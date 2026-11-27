@@ -51,7 +51,7 @@ FF Tycoon is a short, web-based **management** game in which the player runs a f
 
 **Anti-goals (failure even if it technically works)**
 - **It plays like an ad.** If the pitch shows up before the fun, the target audience closes the tab. **(owner)**
-- **It names or mocks real competitors.** Every rival vendor is fictional, such as "LegacyFreight 2003". The repo is public, and mocking a real company invites legal trouble. **(owner)** The same goes for customers and candidates: all names are made up.
+- **It names or mocks real competitors.** Every rival vendor is fictional, such as "Kludgeport 2003". The repo is public, and mocking a real company invites legal trouble. **(owner)** The same goes for customers and candidates: all names are made up.
 - **It takes a political side.** War, pandemic and tariff events are described generically ("conflict near a strait") and never name countries or sides. **(design call)**
 - **It becomes micromanagement.** The player never assigns individual tasks, and adding offices adds things to watch, not clicks.
 - **It feels unfair.** GoFreight products help in ways that make sense in the real world. They aren't magic buttons, and a player who skips them can still finish a run.
@@ -341,13 +341,13 @@ How several effects on one lever combine is **(builder)**. It must stay predicta
 
 ### Software lineup **(owner)**
 
-All vendor names except GoFreight are fictional placeholders. The builder checks each against real companies before the build (anti-goals).
+All vendor names except GoFreight are fictional placeholders. They were checked against real companies on 2026-11-28 and renamed where a real freight business or software product came close (anti-goals).
 
 | Product | Price per office | Requires | Good at | Weak spot |
 |---|---|---|---|---|
-| **LegacyFreight 2003** (FMS) | low | — | Ops: +1 open task per person | **Clunky:** Ops 5% slower |
-| **Monolith Freight Suite** (FMS) | high | — | Ops and Accounting: +1 open task per person | **Slow-moving:** price rises 10% a year, and it never improves |
-| **RateBinder** (RMS) | low | — | Sales quotes a little faster | **Stale rates:** no win-chance bonus |
+| **Kludgeport 2003** (FMS) | low | — | Ops: +1 open task per person | **Clunky:** Ops 5% slower |
+| **Gravalith Suite** (FMS) | high | — | Ops and Accounting: +1 open task per person | **Slow-moving:** price rises 10% a year, and it never improves |
+| **Mothbinder** (RMS) | low | — | Sales quotes a little faster | **Stale rates:** no win-chance bonus |
 | **GoFreight FMS** | middle | launches in year 3 | Ops and Accounting: many more open tasks per person (invoices come from shipment data) | Arrives later, and switching costs (below) |
 | **GoFreight RMS** | middle | launches in year 4 | Sales faster (and Pricing, once M4 opens it) **and** win chance up | |
 | **GoFreight FMS + RMS combo** | — | both | **A:** each shipment earns 5–8% more, because the quoted rate carries into the shipment and the invoice. **B:** invoice tasks need less work, because the invoice comes from the quote. **(owner: A+B)** | Tuned together with GoFreight FMS so it doesn't stack too strongly |
@@ -357,9 +357,9 @@ All vendor names except GoFreight are fictional placeholders. The builder checks
 - **Only one FMS and one RMS at a time.** **(owner)**
 - **Software is priced per office per month**, and one subscription covers every office. Expanding raises software cost, which keeps the cash flow display relevant. **(design call)**
 - **Vendors change over time** **(design call, the owner will judge it in play)**:
-  - Monolith's price rises 10% a year.
-  - LegacyFreight ages badly: from year 4 it has an occasional **outage day** with no Ops work in any office, a little more often each year. The log says so ("LegacyFreight is down again, Ops lost a day").
-  - RateBinder stays the same.
+  - Gravalith's price rises 10% a year.
+  - Kludgeport ages badly: from year 4 it has an occasional **outage day** with no Ops work in any office, a little more often each year. The log says so ("Kludgeport is down again, Ops lost a day").
+  - Mothbinder stays the same.
   - GoFreight's price stays the same. Its edge is new products, never a yearly bonus.
 - **Effects should make sense in the real world** (see the anti-goals). GoFreight's advantage must be clear, but a player who never buys it can still finish a run. GoFreight gets the same contract terms as every rival. **(owner)**
 
