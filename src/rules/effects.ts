@@ -119,7 +119,10 @@ function earlier(a: number | null, b: number | null): number | null {
   return Math.min(a, b);
 }
 
-/** Spreadsheet overhead's workload add in an office on `day`. Task 5 (growing without an FMS) fills it in. */
+/**
+ * Spreadsheet overhead's extra share of work in an office on `day` (0.3 is +30%). Task 5 (growing without an FMS)
+ * fills it in with `overheadAdd`; the fold turns it into a workload multiplier of `1 + overheadAdd`.
+ */
 function overheadAt(_s: GameState, _officeId: string, _day: number): number {
   return 0;
 }
@@ -160,12 +163,15 @@ export function foldEffects(s: GameState, day: number, today: { outage?: boolean
 
   if (!acting.some((sub) => CATEGORY_OF[sub.productId] === 'fms')) {
     for (const office of s.offices) {
-      const amount = overheadAt(s, office.id, day);
-      if (amount !== 0) add({ lever: 'workload', op: 'add', amount }, { kind: 'overhead' }, office.id, day);
+      const extra = overheadAt(s, office.id, day);
+      if (extra !== 0) add({ lever: 'workload', op: 'mul', amount: 1 + extra }, { kind: 'overhead' }, office.id, day);
     }
   }
 
-  if (today.outage) add({ lever: 'speed', op: 'mul', amount: 0, depts: ['ops'] }, { kind: 'outage' }, null, day);
+  if (today.outage) {
+    add({ lever: 'speed', op: 'mul', amount: B.software.outage.speedMul, depts: ['ops'] }, { kind: 'outage' }, null,
+      day);
+  }
 
   // A track acts at the highest level owned in each place, not the sum of its levels.
   const tracks = new Map<string, { id: UpgradeId; level: number; officeId: string | null; untilDay: number | null }>();
@@ -229,13 +235,9 @@ function taskCtx(task: Task, shipment?: Shipment): EffectContext {
   return { officeId: task.officeId, dept: task.dept, kind: task.kind, bothEndsOwn };
 }
 
-/**
- * A task's effective workload, read each day against its stored base. Workload adds are shares of the task's own
- * workload (spreadsheet overhead's +30% is 0.3): `workload × (1 + add) × mul`.
- */
+/** A task's effective workload, read each day against its stored base. */
 export function workloadOf(fx: EffectTable, task: Task, shipment: Shipment | undefined): number {
-  const m = fx.mod('workload', taskCtx(task, shipment));
-  return Math.max(0, task.workload * (1 + m.add) * m.mul);
+  return Math.max(0, apply(task.workload, fx.mod('workload', taskCtx(task, shipment))));
 }
 
 /** A task's effective minimum duration in days, read each day against its stored base. */
@@ -256,10 +258,12 @@ export function lateFeeOf(fx: EffectTable, task: Task): number {
   return Math.max(B.effects.minLateFee, Math.round(apply(base, fx.mod('lateFee', taskCtx(task)))));
 }
 
-/** What an office's new prospect rate or repeat chance is multiplied by. Adds are shares, as for workload. */
+/**
+ * What an office's new prospect rate or repeat chance is multiplied by. Request effects are multipliers only (a
+ * catalog test holds every one to `op: 'mul'`), so this is the lever's `mul`.
+ */
 export function requestMul(fx: EffectTable, officeId: string, lever: 'newRequests' | 'repeatRequests'): number {
-  const m = fx.mod(lever, { officeId, dept: 'sales' });
-  return Math.max(0, (1 + m.add) * m.mul);
+  return Math.max(0, fx.mod(lever, { officeId, dept: 'sales' }).mul);
 }
 
 /** A new shipment's margin at `officeId` from its jittered `base`, before rounding. */
@@ -267,7 +271,7 @@ export function marginOf(fx: EffectTable, officeId: string, base: number): numbe
   return apply(base, fx.mod('margin', { officeId, dept: 'sales' }));
 }
 
-/** Points added to a salesperson's win chance at `officeId`. */
+/** Points added to a salesperson's win chance at `officeId`. Win-chance effects are adds only (a catalog test). */
 export function winBonus(fx: EffectTable, officeId: string): number {
   return fx.mod('winChance', { officeId, dept: 'sales' }).add;
 }
@@ -292,8 +296,7 @@ export function rerollCostOf(fx: EffectTable): number {
   return Math.round(apply(B.hiring.rerollCost, companyMod(fx, 'rerollCost')));
 }
 
-/** What every agent's daily chance of sending a handling task is multiplied by. */
+/** What every agent's daily chance of sending a handling task is multiplied by; like requests, multipliers only. */
 export function handlingMul(fx: EffectTable): number {
-  const m = companyMod(fx, 'handlingRate');
-  return Math.max(0, (1 + m.add) * m.mul);
+  return Math.max(0, companyMod(fx, 'handlingRate').mul);
 }

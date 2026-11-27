@@ -147,6 +147,7 @@ describe('generateRequests', () => {
     s.upgrades.push({ upgradeId: 'tradeShow', officeId: 'o1', level: 1, startDay: 0, endDay: null });
     const fx = foldEffects(s, 1);
     const boost = B.upgrades.tradeShow.requestMul;
+    expect(boost).toBe(1.3);
     expect(requestMul(fx, 'o1', 'newRequests')).toBeCloseTo(boost, 10);
     expect(requestMul(fx, 'o1', 'repeatRequests')).toBeCloseTo(boost, 10);
     expect(requestMul(fx, s.offices[1].id, 'newRequests')).toBe(1);
@@ -186,6 +187,7 @@ describe('generateRequests', () => {
     const discounted = structuredClone(full);
     discounted.upgrades.push({ upgradeId: 'discountPricing', officeId: null, level: 1, startDay: 0, endDay: null });
     const mul = B.upgrades.discountPricing.marginMul;
+    expect(mul).toBe(0.9);
     for (let day = 1; day <= 200; day++) {
       for (const s of [full, discounted]) {
         s.day = day;

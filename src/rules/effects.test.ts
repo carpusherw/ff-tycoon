@@ -1,5 +1,5 @@
 import { B } from './balance';
-import { PRODUCTS, UPGRADE_IDS, UPGRADES, type ProductId, type UpgradeId } from './catalog';
+import { COMBO_EFFECTS, PRODUCTS, UPGRADE_IDS, UPGRADES, type ProductId, type UpgradeId } from './catalog';
 import {
   capacityOf,
   effectTable,
@@ -95,6 +95,19 @@ describe('the effects fold', () => {
     expect(capacityOf(backward, e)).toBe(18);
   });
 
+  it("a workload add is work, not a share: (base + add) × mul on the task's own workload", () => {
+    const effects: ActiveEffect[] = [
+      { lever: 'workload', op: 'mul', amount: 2, source: { kind: 'outage' }, officeId: null, depts: DEPTS, untilDay: null },
+      { lever: 'workload', op: 'add', amount: 0.5, source: { kind: 'outage' }, officeId: null, depts: DEPTS,
+        untilDay: null },
+    ];
+    const fx = effectTable(1, effects);
+    const sh = shipment({ kind: 'office', officeId: 'o1' }, { kind: 'agent', agentId: 'a1' });
+    // (1.5 + 0.5) × 2, where a share reading would give 1.5 × 1.5 × 2 = 4.5.
+    expect(workloadOf(fx, task({ workload: 1.5 }), sh)).toBe(4);
+    expect(workloadOf(fx, task({ workload: 2.5 }), sh)).toBe(6);
+  });
+
   it('Kludgeport 2003: Ops +1 capacity and 5% slower', () => {
     const s = newGame();
     expect(PRODUCTS.legacyFms.name).toBe('Kludgeport 2003');
@@ -127,6 +140,7 @@ describe('the effects fold', () => {
   it('GoFreight AI acts on what its parents cover', () => {
     const ai = B.software.products.gofreightAi;
     const rms = B.software.products.gofreightRms.speedMul;
+    expect([ai.speedMul, ai.minDurationMul, rms]).toEqual([1.3, 0.75, 1.25]);
     const cases: { parents: ProductId[]; covered: DeptKey[] }[] = [
       { parents: ['gofreightFms'], covered: ['ops', 'accounting'] },
       { parents: ['gofreightRms'], covered: ['sales'] },
@@ -160,9 +174,10 @@ describe('the effects fold', () => {
     subscribe(s, 'gofreightRms', 0, { endDay: 60 });
     const both = foldEffects(s, 30);
     expect(sources(both.effects)).toContain('combo');
-    expect(workloadOf(both, invoice, sh)).toBeCloseTo(B.software.combo.invoiceWorkloadMul, 10);
+    expect(workloadOf(both, invoice, sh)).toBeCloseTo(0.7, 10);
     expect(workloadOf(both, booking, sh)).toBe(2);
-    expect(marginOf(both, 'o1', 1000)).toBeCloseTo(1000 * B.software.combo.marginMul, 10);
+    expect(marginOf(both, 'o1', 1000)).toBeCloseTo(1060, 10);
+    expect(B.software.combo).toEqual({ marginMul: 1.06, invoiceWorkloadMul: 0.7 });
 
     // RMS ends on day 60, and the combo with it.
     expect(sources(foldEffects(s, 60).effects)).toContain('combo');
@@ -176,6 +191,8 @@ describe('the effects fold', () => {
     subscribe(s, 'gofreightFms', 100, { replaces: 'legacyFms' });
     const cutover = B.software.cutover.speedMul;
     const legacy = B.software.products.legacyFms.speedMul;
+    expect(B.software.cutover).toEqual({ speedMul: 0.8, switchDays: 21, firstDays: 14 });
+    expect(legacy).toBe(0.95);
 
     // A first FMS: days 11 to 24, on Kludgeport's department only.
     expect(speedMul(s, 11, 'ops')).toBeCloseTo(legacy * cutover, 10);
@@ -206,6 +223,9 @@ describe('the effects fold', () => {
 
   it('a track counts its highest level only; a timed item stops after its days; a policy stops the day after it\'s switched off', () => {
     const levels = B.upgrades.officeEquipment.speedMul;
+    expect(levels).toEqual([1.03, 1.06, 1.1]);
+    expect([B.upgrades.tradeShow.days, B.upgrades.tradeShow.requestMul, B.upgrades.overtime.speedMul])
+      .toEqual([90, 1.3, 1.1]);
     const track = newGame();
     own(track, 'officeEquipment', 'o1', 5, { level: 1 });
     own(track, 'officeEquipment', 'o1', 8, { level: 2 });
@@ -237,6 +257,7 @@ describe('the effects fold', () => {
     own(s, 'printer', 'o2', 0);
     own(s, 'standingDesk', null, 0);
     const espresso = B.upgrades.espresso.speedMul;
+    expect([espresso, B.upgrades.printer.speedMul, B.upgrades.standingDesk.speedMul]).toEqual([1.03, 1.08, 1.1]);
     expect(speedMul(s, 1, 'ops', 'o1')).toBeCloseTo(espresso, 10);
     expect(speedMul(s, 1, 'ops', 'o2')).toBe(1);
     expect(speedMul(s, 1, 'accounting', 'o2')).toBeCloseTo(B.upgrades.printer.speedMul, 10);
@@ -258,8 +279,33 @@ describe('the effects fold', () => {
     const t = task({ workload: 2.2 });
     const between = shipment({ kind: 'office', officeId: 'o1' }, { kind: 'office', officeId: 'o2' });
     const toAgent = shipment({ kind: 'office', officeId: 'o1' }, { kind: 'agent', agentId: 'a1' });
-    expect(workloadOf(fx, t, between)).toBeCloseTo(2.2 / B.upgrades.videoCalls.workloadDiv, 10);
+    expect(B.upgrades.videoCalls.workloadDiv).toBe(1.1);
+    expect(workloadOf(fx, t, between)).toBeCloseTo(2, 10);
     expect(workloadOf(fx, t, toAgent)).toBe(2.2);
+  });
+
+  it('request and handling effects only multiply, and win-chance effects only add', () => {
+    // Their readers return a multiplier (requests, handling) or points (win chance), so the other op has no place.
+    const all = [
+      ...Object.values(PRODUCTS).flatMap((p) => p.effects),
+      ...COMBO_EFFECTS,
+      ...Object.values(UPGRADES).flatMap((u) => u.effects.flat()),
+    ];
+    for (const e of all) {
+      if (['newRequests', 'repeatRequests', 'handlingRate'].includes(e.lever)) expect(e.op).toBe('mul');
+      if (e.lever === 'winChance') expect(e.op).toBe('add');
+    }
+  });
+
+  it('an outage stops Ops speed company-wide for that day only', () => {
+    const s = newGame();
+    secondOffice(s);
+    expect(B.software.outage.speedMul).toBe(0);
+    const down = foldEffects(s, 1, { outage: true });
+    expect(down.effects.map((e) => e.source)).toEqual([{ kind: 'outage' }]);
+    expect(speedOf(down, hire(s, 'ops', 'o2'))).toBe(0);
+    expect(speedOf(down, hire(s, 'sales', 'o1'))).toBe(1);
+    expect(foldEffects(s, 1).effects).toEqual([]);
   });
 
   it('no upgrade raises capacity or shortens a minimum duration', () => {

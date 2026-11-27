@@ -196,30 +196,20 @@ describe('stepDay', () => {
     if (!loaded.ok) throw new Error(loaded.reason);
     const s = loaded.state as GameState;
     expect(s.day).toBe(40);
-    // The office passes 10 active shipments on day 45, where spreadsheet overhead would start, so the run stops before.
-    let mostActive = 0;
-    while (s.day < 44) {
+    while (s.day < 150) {
       stepDay(s);
       s.pauseReasons = [];
-      for (const o of s.offices) {
-        const active = s.shipments.filter(
-          (sh) =>
-            sh.status !== 'done' &&
-            sh.status !== 'lost' &&
-            (sh.sellingOfficeId === o.id ||
-              (sh.origin.kind === 'office' && sh.origin.officeId === o.id) ||
-              (sh.destination.kind === 'office' && sh.destination.officeId === o.id)),
-        ).length;
-        mostActive = Math.max(mostActive, active);
-      }
     }
-    expect(mostActive).toBeLessThanOrEqual(10);
-    expect(s.day).toBe(44);
-    expect(s.cash).toBe(56141);
-    expect(s.stats.quotesWon).toBe(7);
-    expect(s.stats.quotesLost).toBe(11);
-    expect(s.rngState).toBe(706683966);
-    expect(s.tasks.map((t) => t.id)).toEqual(['t91', 't93', 't96', 't100']);
+    // Literals from a run of the same save on the rules before the effects fold (commit 7250fa2).
+    expect(s.ended).toBeNull();
+    expect(s.cash).toBe(55910);
+    expect(s.stats.quotesWon).toBe(22);
+    expect(s.stats.quotesLost).toBe(96);
+    expect(s.rngState).toBe(433937166);
+    expect(s.tasks.map((t) => t.id)).toEqual([
+      't452', 't454', 't458', 't460', 't462', 't464', 't467', 't469', 't471', 't472', 't475', 't477', 't479', 't481',
+      't482',
+    ]);
   });
 
   it('step is fast', () => {

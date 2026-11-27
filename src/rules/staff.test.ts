@@ -323,8 +323,8 @@ describe('gacha hiring', () => {
     // Without the recruiter, the next roll is back to 3.
     s.upgrades = [];
     expect(rerollCandidates(s, nextDayEffects(s))).toEqual({ ok: true });
-    expect(s.hiring!.candidates).toHaveLength(B.hiring.candidatesPerRoll);
-    expect(s.hiring!.rollSize).toBe(B.hiring.candidatesPerRoll);
+    expect(s.hiring!.candidates).toHaveLength(3);
+    expect(s.hiring!.rollSize).toBe(3);
   });
 
   it('the job board makes a re-roll cost 200', () => {

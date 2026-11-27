@@ -114,9 +114,8 @@ describe('work engine', () => {
 
     s.subscriptions.push({ productId: 'gofreightFms', startDay: 0, endDay: null, replaces: null });
     assignTasks(s, foldEffects(s, 1));
-    expect(s.tasks.filter((t) => t.assigneeId === owner.id)).toHaveLength(
-      2 + B.software.products.gofreightFms.capacityAdd,
-    );
+    expect(B.software.products.gofreightFms.capacityAdd).toBe(3);
+    expect(s.tasks.filter((t) => t.assigneeId === owner.id)).toHaveLength(5);
   });
 
   it('with capacity cut below what someone holds, nothing is dropped or unassigned', () => {
@@ -149,6 +148,23 @@ describe('work engine', () => {
     expect(s.tasks).toEqual([]);
   });
 
+  it('on an outage day no Ops task progresses in any office', () => {
+    const { s, owner } = setup(3);
+    s.offices.push({ id: 'o2', portId: 'SIN', regionId: 'SG', rent: 2000 });
+    const far: Employee = { ...owner, id: 'e90', isOwner: false, officeId: 'o2', speed: 1 };
+    const seller: Employee = { ...owner, id: 'e91', isOwner: false, dept: 'sales', speed: 1 };
+    s.employees.push(far, seller);
+    const booking = addTask(s, 't1', { assigneeId: owner.id });
+    const farBooking = addTask(s, 't2', { officeId: 'o2', assigneeId: far.id });
+    const quote = addTask(s, 't3', { kind: 'quote', dept: 'sales', minDuration: 1, workload: 2, assigneeId: seller.id });
+
+    const fx = foldEffects(s, 1, { outage: true });
+    expect(progressTasks(s, fx)).toEqual([]);
+    expect(booking.progress).toBe(0);
+    expect(farBooking.progress).toBe(0);
+    expect(quote.progress).toBe(1);
+  });
+
   it('AI shortens the minimum duration of tasks already open', () => {
     const { s, owner } = setup(3);
     const booking = addTask(s, 't1', { assigneeId: owner.id });
@@ -159,7 +175,8 @@ describe('work engine', () => {
     s.subscriptions.push({ productId: 'gofreightAi', startDay: 0, endDay: null, replaces: null });
     // Day 30 is past both cut-overs. The minimum duration drops from 4 days to 3, so a day absorbs 2 / 3.
     runDays(s, 1, foldEffects(s, 30));
-    expect(booking.progress).toBeCloseTo(0.5 + 2 / (4 * B.software.products.gofreightAi.minDurationMul), 10);
+    expect(B.software.products.gofreightAi.minDurationMul).toBe(0.75);
+    expect(booking.progress).toBeCloseTo(0.5 + 2 / 3, 10);
     expect(booking.minDuration).toBe(4);
   });
 });

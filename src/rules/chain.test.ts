@@ -244,8 +244,8 @@ describe('task chain', () => {
     s.day = 1;
     const rush = foldEffects(s, s.day);
     const deadlineOf = (kind: TaskKind) => createTask(s, rush, kind, shipment, 'o1').deadline - s.day;
-    expect(deadlineOf('quote')).toBe(B.tasks.quote.deadlineDays - 1);
-    expect(deadlineOf('booking')).toBe(B.tasks.booking.deadlineDays - 2);
+    expect(deadlineOf('quote')).toBe(4);
+    expect(deadlineOf('booking')).toBe(8);
     expect(deadlineOf('arrival')).toBe(B.tasks.arrival.deadlineDays);
     expect(deadlineOf('invoice')).toBe(B.tasks.invoice.deadlineDays);
 
