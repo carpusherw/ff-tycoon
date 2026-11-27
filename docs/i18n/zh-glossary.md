@@ -2,7 +2,7 @@
 
 The game's Chinese wording follows the terms Taiwan forwarders (Traditional Chinese, `zh-Hant`) and mainland forwarders (Simplified Chinese, `zh-Hans`) use at work.
 
-Researched 2026-11-05. "Source" is one public page per market where the term shows up in a forwarder's own context (a job ad, a forwarder or carrier page, a regulation). Where no market-specific page was found, the row says so. The strings themselves live in `src/i18n/zhHant.ts` and `src/i18n/zhHans.ts`; when you add or change Chinese copy, use the terms below and add a row for any new industry term.
+Researched 2026-11-05; the software and upgrade terms (M3) on 2026-11-28. "Source" is one public page per market where the term shows up in a forwarder's own context (a job ad, a forwarder or carrier page, a regulation). Where no market-specific page was found, the row says so. The strings themselves live in `src/i18n/zhHant.ts` and `src/i18n/zhHans.ts`; when you add or change Chinese copy, use the terms below and add a row for any new industry term.
 
 ## Sources
 
@@ -23,6 +23,31 @@ Short names used in the tables:
 - CN-ops: 货代操作（海运）招聘 — https://campus.niuqizp.com/job-vmrNLZtZn.html
 - CN-lp: a forwarder's guide to 港杂费 / 本地费用 — https://www.sino-shipping.com/zh/freight-costs-from-china/hidden-charges/local-port-fees-in-china-shanghai-ningbo-shenzhen/
 - CN-cost: 货运代理费用拆解 — https://suaidglobal.com/zh-cn/insights/freight-forwarding-cost/
+
+Added for the software terms (M3). Most come from software buyers' writing rather than forwarders' own, because few public pages show forwarders talking about their systems:
+
+- TW-ithome: iThome on software licence contracts (軟體廠商、授權合約) — https://www.ithome.com.tw/news/98762
+- TW-pr: a forwarder-software vendor's press release on iThome (雲端貨代管理軟體、訂閱制服務) — https://www.ithome.com.tw/pr/152271
+- TW-sub: 數位時代 on subscription services (訂閱制、月費、解約) — https://www.bnext.com.tw/article/69464/the-increasing-subscription-can%27t-find-the-cancel-button0526
+- TW-renew: 4Gamers on the digital ministry's plan against default auto-renewal (自動續約) — https://www.4gamers.com.tw/news/detail/81565/taiwanese-goverment-plan--forbidden-auto-subscription
+- TW-exit: 電腦王阿達 on phone-plan exit fees (提前解約、違約金、合約到期) — https://www.koc.com.tw/?p=59196
+- TW-cio: CIO Taiwan, 不平行的平行作業 (moving to a new ERP: 上線、新舊系統) — https://www.cio.com.tw/?p=58435
+- CN-fx: 人人都是产品经理 on a forwarder owner's month-end report (货代系统、人工台账、单票毛利) — https://www.woshipm.com/operate/6422647.html
+- CN-switch: 人人都是产品经理, 新老系统切换之数据迁移 (an e-commerce ERP switch) — https://www.woshipm.com/pd/6025778.html
+- CN-saas: 36氪 on SaaS renewal rates (续约率、按年订阅) — https://www.36kr.com/p/1724815720449
+- CN-rate: IT之家, a buyer's white paper on freight-rate services for forwarders (运价管理、服务商) — https://www.ithome.com/1/019/023.htm
+- CN-exit: 黑猫投诉, a complaint about leaving a broadband contract early (取消合约、违约金) — https://tousu.sina.com.cn/complaint/view/17373924180/
+- TW-ptt: PTT Salary, a Taiwan forwarder sales job offer and its bonus (booking 的淨利) — https://www.ptt.cc/bbs/Salary/M.1473878075.A.F2E.html
+- TW-rate: a Taiwan forwarder's guide to ocean freight quotes (海運運價) — https://t3ex-tec.com/ocean-freight-cost-surcharges/
+- TW-erp: an ERP pricing guide for Taiwan buyers (資料轉換、月費) — https://maven93.com/guides/erp-cost.html
+- TW-ocr: a Taiwan ocean OP on retyping customs papers and using AI to read them (每票貨物、AI OCR) — https://masonailab.com/career/ai-logistics-customs/
+- TW-down: 中央社 on the July 2024 global outage at Taoyuan airport (當機) — https://www.cna.com.tw/news/ahel/202407190240.aspx
+- TW-trade: Taiwan Bigdata on Taiwan traders' hand-copied orders (抄單) — https://bigdata.com.tw/posts/0c182154-715a-4a06-b757-2f37e1b25ba6
+- CN-price: a mainland forwarder-software pricing page (每账号、每月) — https://www.newfms.com/pricing
+- CN-down: 虎嗅 on the July 2024 global outage and air freight (宕机) — https://m.huxiu.com/article/3269223.html
+- CN-lost: 百运网 on a lost ocean B/L (提单丢失、单据) — https://m.by56.com/news/30256.html
+- CN-margin: 人人都是产品经理 on per-shipment profit in forwarder software (单票利润、单票毛利) — https://www.woshipm.com/share/6342496.html
+- CN-terms: architect.pub on SaaS payment, renewal and termination terms (到期、续约、提前终止费) — https://architect.pub/saas-agreements-101-payment-renewal-and-termination-terms-part-2
 
 ## Industry terms
 
@@ -56,10 +81,29 @@ Short names used in the tables:
 | Job ad / hiring | 職缺 / 徵才（求才） | TW-ad「求才登記」「徵聘」; 104 uses 職缺 | 招聘 / 岗位（在招岗位） | CN-hr「招聘」 | The game says 刊登職缺 and 发布招聘岗位. From M2 the hire button reads 招募 · $800 / 招聘 · $800, with the tooltip 招募業務 / 招募 OP / 招募會計 and 招聘销售 / 招聘操作 / 招聘财务 (**owner's choice**, verb first, replacing 為…招募 / 为…招聘). |
 | Candidate | 應徵者 | general HR usage | 候选人 | general HR usage | Hiring dialog. |
 | Hire (a candidate) | 錄用 / 錄取 | general HR usage | 录用 | general HR usage (录用通知) | The game says 錄用 / 录用. |
+| Software | 軟體 | TW-ithome「軟體廠商」 | 软件 | CN-switch「日常软件上线」 | M3: the Software panel and the money line's software costs (軟體費用 / 软件费用). |
+| FMS (forwarder management system) | FMS（貨代管理系統；口語常只說「系統」或 ERP） | TW-pr「雲端貨代一站式管理軟體」「貨運承攬（Freight Forwarder）管理系統」 | FMS（货代系统；也说货代 ERP） | CN-fx「货代系统」「货代 ERP/FMS」 | M3: the category tag on each FMS card. The game keeps the acronym and explains it once: FMS（貨代管理系統）/ FMS（货代系统）. TW-pr is a vendor's own press release, so it shows the market's word, not forwarders' speech. |
+| RMS (rate management system) | RMS（運價管理系統） | TW-rate「海運運價」 for 運價; no TW page found for 運價管理系統 itself | RMS（运价管理系统） | CN-rate「智能运价管理型厂商」「运价查询」 | M3: the category tag on each RMS card. The Taiwan full name is **low confidence** (no source found). |
+| Subscription | 訂閱（訂閱制） | TW-sub「訂閱制服務」; TW-pr「訂閱制服務」 | 订阅 | CN-saas「按照年订阅的方式进行收费」 | M3: the Subscribe button and the "subscriptions" money line. |
+| Monthly fee | 月費 | TW-sub「支付月費」; TW-erp「月費」 | 月费（每…每月） | CN-price「每账号」「每月」 | M3: prices per office per month (每間辦公室月費 / 每个办公室每月). CN-price quotes software per account per month rather than writing 月费. |
+| Contract (one year) | 合約 | TW-ithome「授權合約」; TW-exit | 合同 | no CN page opened for 合同; CN-exit says 合约 for a broadband plan | M3: the contract line on a product card. 合同 is the mainland word for a business contract; 合约 reads like a phone plan. |
+| Renewal (renews on its own) | 續約 / 自動續約 | TW-renew「禁止預設自動續約」 | 续约 / 自动续约（续费） | CN-saas「续约率」「一年为期的续费」 | M3: the renewal switch (自動續約 / 自动续约). CN-saas has 续约 and 续费 but not 自动续约 itself. |
+| Contract end | 合約到期（到期日） | TW-exit「合約到期前一天解約」 | 合同到期（到期日） | CN-terms「协议到期后寻求续约」 | M3: "Ends free on day N" (第 N 天到期，不收費 / 第 N 天到期，不收费). |
+| Contract anniversary (the yearly day a contract renews) | 合約週年（每年的簽約日） | **low confidence (no source found)**; TW-renew and TW-exit only say 續約 and 到期 | 合同周年（每年的签约日） | **low confidence (no source found)**; CN-terms only says 到期 and 续约 | M3: the day a subscription renews, the day "renewal off" ends it free, and the end of the early-exit window. |
+| Early-exit fee | 提前解約金（違約金） | TW-exit「若提前解約」「電信違約金」 | 提前终止费（违约金） | CN-terms「提前终止费」; CN-exit「要收违约金」 | M3: switch and cancel previews. TW-exit and CN-exit are phone or broadband plans; CN-terms is about software contracts, so the mainland term follows it. |
+| Migration fee | 資料轉換費 | TW-erp「資料轉換」 (a cost line in ERP quotes) | 数据迁移费 | CN-switch「新老系统切换之数据迁移」 | M3: switch preview, about $3,000 per office. |
+| Cut-over period | 系統切換期 | TW-cio「切換到新系統」「上線前的平行作業階段」 | 系统切换期 | CN-switch「新老系统切换」「新系统实施上线」 | M3: the department header tag while it lasts. Taiwan writes 新舊系統, the mainland 新老系统. |
+| Vendor (software) | 廠商（軟體廠商） | TW-ithome「軟體廠商」 | 服务商 / 厂商 | CN-rate「服务商」「智能运价管理型厂商」 | M3: the vendor on a product card. In CN-rate 供应商 means freight suppliers, so the software one is 服务商. |
+| AI | AI | TW-ocr「AI OCR」 | AI | CN-fx「AI 智能体」 | M3: written in Latin letters in both markets; product names that contain AI keep it. |
+| Outage (system down) | 系統當機 | TW-down「全球大當機也波及航空公司的報到系統」 | 系统宕机 | CN-down「蓝屏宕机」「空运可能几周才恢复」 | M3: the Kludgeport outage log line. Both sources are the same 2024 outage seen from airports and air freight. |
+| Spreadsheet overhead | 試算表負擔 | **low confidence (no source found)** for the term; TW-trade「手動抄單」 and TW-ocr「一個字一個字敲進公司的系統裡」 show the hand work | 表格负担 | CN-fx「人工台账」 for the hand work; no page found for the term | M3: the department header tag ("Spreadsheet overhead +18%") and its first log line. Forwarders usually say a real spreadsheet product's name (CN-fx does), so the game uses the generic 試算表 / 表格. 人工台账 (hand-kept ledgers) is the mainland way to say running on spreadsheets. The owner may prefer other wording. |
+| Lost paperwork | 文件遺失 | **low confidence (no source found)**; 文件 as in the Documentation row | 单据丢失 | CN-lost「海运提单丢失」「单据」 | M3: the lost-task log line. |
+| Profit per shipment | 每票利潤 | TW-ptt「booking的淨利」 counts profit per booking; **low confidence** for 每票利潤 itself | 单票利润 | CN-margin「单票利润」 | M3: the FMS + RMS combo card (each shipment earns more). Unlike 損益 / 盈亏 (Profit), this one is never negative. |
+| Margin per shipment | 每票毛利 | **low confidence (no source found)**; TW-ptt counts 淨利 per booking | 单票毛利 | CN-fx「单票毛利」; CN-margin「单票毛利」 | M3: the margin lever (Discount pricing's −10%, the combo's +6%). 毛利 is what a shipment earns over its freight cost, before office costs. |
 
 ## Other game wording
 
-These came in after play-testing and use plain business Chinese rather than forwarder jargon. No market source was looked up for them.
+These use plain business Chinese rather than forwarder jargon, and no market source was looked up for them. The earlier rows came in after play-testing; the M3 rows (upgrades and policies) were written for the build.
 
 | Concept (English copy) | zh-Hant | zh-Hans | Note |
 |---|---|---|---|
@@ -83,11 +127,36 @@ These came in after play-testing and use plain business Chinese rather than forw
 | Agent job (tag on an agent's handling task) | 指定貨 | 指定货 | Forwarders' word for cargo an overseas agent nominates to you. Not looked up in a market source. |
 | Payments received (revenue, M2) | 已收款項 | 已收款 | Replaces "Invoices paid" once local charges and agent fees count as revenue. |
 | Offices (phone tab: office switcher and departments) | 辦公室 | 办公室 | Replaces the 部門 / 部门 tab in M2. |
+| Launch (a product launches) | 推出 | 推出 | M3: launch cards. The mainland 上线 means a company going live on a system (CN-switch), so a vendor's launch stays 推出. |
+| Upgrade | 升級 | 升级 | M3: the Upgrades panel. |
+| Track level (I / II / III) | 第 I / II / III 級 | 第 I / II / III 级 | M3: track upgrades; only the next level shows. |
+| Policy (a company rule the player can switch off) | 政策 | 政策 | M3: Overtime, Discount pricing and Accept rush requests. |
+| Office equipment | 辦公設備 | 办公设备 | M3 upgrade (track). |
+| Espresso machine | 義式咖啡機 | 意式咖啡机 | M3 upgrade. Taiwan says 義式, the mainland 意式. |
+| Printer that never jams | 永不卡紙的印表機 | 永不卡纸的打印机 | M3 upgrade. 印表機 / 打印机 is a regional split. |
+| Owner's standing desk | 老闆的升降桌 | 老板的升降桌 | M3 upgrade. |
+| Open-plan office | 開放式辦公室 | 开放式办公室 | M3 upgrade. |
+| Overtime | 加班 | 加班 | M3 policy. |
+| Company website | 公司官網 | 公司官网 | M3 upgrade (track). |
+| Trade-show booth | 展覽攤位 | 展会展位 | M3 upgrade (timed). |
+| Marketing campaign | 行銷活動 | 营销活动 | M3 upgrade (timed). Taiwan says 行銷, the mainland 营销. |
+| Customer gift baskets | 客戶禮盒 | 客户礼盒 | M3 upgrade (timed). Gift boxes are what Taiwan and mainland firms send clients at the festivals. |
+| Discount pricing | 折扣報價 | 折扣报价 | M3 policy. |
+| Accept rush requests | 接急件 | 接急单 | M3 policy. Taiwan says 急件, the mainland 急单. |
+| Move to a cheaper building | 搬到便宜的辦公大樓 | 搬到便宜的写字楼 | M3 upgrade. 写字楼 is the mainland word for an office building. |
+| Cut-off wall calendar | 結關月曆 | 截关挂历 | M3 upgrade. Uses the Cut-off row's 結關 / 截关. |
+| Payment reminder letters | 催款通知函 | 催款函 | M3 upgrade. |
+| Recruiter partnership | 獵頭合作 | 猎头合作 | M3 upgrade, in the hiring dialog. |
+| Job board account | 人力銀行帳號 | 招聘网站账号 | M3 upgrade, in the hiring dialog. 人力銀行 is Taiwan's generic word for a job board. |
+| Agent gala dinner | 代理答謝晚宴 | 代理答谢晚宴 | M3 upgrade (timed). 代理 as in the Overseas agent row. |
+| Inter-office video calls | 跨辦公室視訊會議 | 跨办公室视频会议 | M3 upgrade, unlocks at two offices. Taiwan says 視訊, the mainland 视频. |
 
 ## Source caveat
 
 CN-flow, CN-sino, CN-hr, CN-ops, TW-ad and TW-op were opened and the quoted phrases read directly. TW-iv, TW-tc, TW-one, TW-lc, TW-yang, CN-cut, CN-lp and CN-cost are cited from search-result excerpts and were not opened one by one. No 104人力銀行 listing page could be fetched; 職缺 is 104's own site vocabulary.
 
+All M3 sources (TW-ithome to CN-terms) were downloaded on 2026-11-28 and every quoted phrase was found in the page text. Their contexts differ from a forwarder's office: TW-exit and CN-exit are phone and broadband plans, TW-cio and CN-switch are ERP projects outside forwarding, TW-down and CN-down are airports and air freight, TW-trade is trading companies, TW-pr is a vendor's press release, TW-erp and CN-price are vendor pages, and CN-fx, CN-rate and CN-margin promote products. TW-ptt is from 2016. No public page was found where Taiwan forwarders name their FMS or RMS, or for either market's word for a contract anniversary, spreadsheet overhead, or (in Taiwan) lost paperwork and margin per shipment; those rows say **low confidence (no source found)**.
+
 ## Where Taiwan mixes English
 
-Taiwan forwarders routinely say OP, Booking, S/O, B/L, Local Charge, Debit Note and T/T in speech and in job ads. The game keeps "OP" for the Operations department and uses Chinese for the rest, because 訂艙, 結關 and 帳單 are what Taiwan forwarders write.
+Taiwan forwarders routinely say OP, Booking, S/O, B/L, Local Charge, Debit Note and T/T in speech and in job ads. The game keeps "OP" for the Operations department and uses Chinese for the rest, because 訂艙, 結關 and 帳單 are what Taiwan forwarders write. FMS, RMS and AI stay in English in both languages, with the Chinese name in brackets where a card first shows it.
