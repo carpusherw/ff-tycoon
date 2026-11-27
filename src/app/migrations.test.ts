@@ -19,6 +19,11 @@ const v1Saves = Object.entries(
 ).map(([path, raw]) => [path.replace('./__fixtures__/saves/v1/', ''), JSON.parse(raw) as SaveRecord] as const);
 const v1NewGame = () => structuredClone(v1Saves.find(([name]) => name === 'day-0000-new-game.json')![1]);
 
+/** The frozen version-2 saves, by file name. */
+const v2Saves = Object.entries(
+  import.meta.glob<string>('./__fixtures__/saves/v2/*.json', { eager: true, query: '?raw', import: 'default' }),
+).map(([path, raw]) => [path.replace('./__fixtures__/saves/v2/', ''), JSON.parse(raw) as SaveRecord] as const);
+
 /** What `migrateSave` makes of `raw`, which must succeed. */
 function migrated(raw: unknown): SaveRecord {
   const result = migrateSave(structuredClone(raw));
@@ -27,10 +32,10 @@ function migrated(raw: unknown): SaveRecord {
 }
 
 describe('migrateSave', () => {
-  it('the current version is 2, a new game has it, and version 1 has an upgrade step', () => {
-    expect(CURRENT_SAVE_VERSION).toBe(2);
+  it('the current version is 3, a new game has it, and versions 1 and 2 have an upgrade step', () => {
+    expect(CURRENT_SAVE_VERSION).toBe(3);
     expect(newGame().version).toBe(CURRENT_SAVE_VERSION);
-    expect(Object.keys(migrations)).toEqual(['1']);
+    expect(Object.keys(migrations)).toEqual(['1', '2']);
   });
 
   it('passes a current save through unchanged', () => {
@@ -55,10 +60,10 @@ describe('migrateSave', () => {
     expect(result).toEqual({ ok: false, reason: expect.stringMatching(/newer version/) });
   });
 
-  it('a save claiming version 3 is refused as newer', () => {
-    expect(migrateSave({ ...asJson(newGame()), version: 3 })).toEqual({
+  it('a save claiming version 4 is refused as newer', () => {
+    expect(migrateSave({ ...asJson(newGame()), version: 4 })).toEqual({
       ok: false,
-      reason: expect.stringMatching(/newer version \(save version 3\)/),
+      reason: expect.stringMatching(/newer version \(save version 4\)/),
     });
   });
 
@@ -127,7 +132,8 @@ describe('migrateSave', () => {
       ['a candidate with a NaN speed', { officeId: 'o1', dept: 'ops', candidates: [{ candidateId: 'c1', name: 'Mei', salary: 3000, speed: NaN, capacity: 2, winRate: 0 }] }],
     ])('leaves a pre-slots session with %s for validation to reject', (_name, hiring) => {
       const old = { ...v1NewGame(), hiring };
-      expect(migrateSave(old)).toEqual({ ok: true, state: { ...migrated(v1NewGame()), hiring } });
+      // The version 2 → 3 step gives any session its roll size; validation still rejects the rest of it.
+      expect(migrateSave(old)).toEqual({ ok: true, state: { ...migrated(v1NewGame()), hiring: { ...hiring, rollSize: 3 } } });
       expect(isValidSave(migrated(old))).toBe(false);
     });
 
@@ -157,9 +163,8 @@ describe('migrateSave', () => {
 
   describe('version 1 to 2', () => {
     it.each(v1Saves)('v1 → v2 names every agent and keeps the rest (%s)', (_name, v1) => {
-      const v2 = migrated(v1);
-      expect(v2.version).toBe(2);
-      expect(isValidSave(v2)).toBe(true);
+      // The step alone: loading goes on to version 3 (checked in 'v1 saves still reach v3 through both steps').
+      const v2 = migrations[1](structuredClone(v1)) as SaveRecord;
 
       expect(v2.agents).toEqual(
         v1.agents.map((a: SaveRecord, i: number) => ({ ...a, name: AGENT_NAMES[i % AGENT_NAMES.length], signedDay: 0 })),
@@ -245,6 +250,87 @@ describe('migrateSave', () => {
       v1.agents = Array.from({ length: AGENT_NAMES.length + 1 }, (_, i) => ({ id: `a${i}`, portId: 'LAX', regionId: 'US-W' }));
       const v2 = migrations[1](v1) as SaveRecord;
       expect(v2.agents[AGENT_NAMES.length].name).toBe(AGENT_NAMES[0]);
+    });
+  });
+  describe('version 2 to 3', () => {
+    it.each(v2Saves)('v2 → v3 starts with no software and keeps the rest (%s)', (_name, v2) => {
+      const v3 = migrated(v2);
+      expect(v3.version).toBe(3);
+      expect(isValidSave(v3)).toBe(true);
+
+      expect(v3.subscriptions).toEqual([]);
+      expect(v3.upgrades).toEqual([]);
+      expect(v3.cards).toEqual([]);
+      expect(v3.overheadNoticed).toBe(false);
+      expect(v3.overheadRampFrom).toBe(v2.day);
+      expect(v3.yearTotals).toEqual({ ...v2.yearTotals, software: 0, upgrades: 0 });
+      expect(v3.yearReports).toEqual(v2.yearReports.map((r: SaveRecord) => ({ ...r, software: 0, upgrades: 0 })));
+      expect(v3.hiring).toEqual(v2.hiring === null ? null : { ...v2.hiring, rollSize: 3 });
+      for (const key of ['shipments', 'tasks', 'cash', 'day', 'rngState', 'nextId', 'seed', 'mode', 'offices', 'agents', 'employees', 'customers', 'log', 'stats', 'yearStart', 'pauseReasons', 'ended']) {
+        expect(v3[key], key).toEqual(v2[key]);
+      }
+    });
+
+    it('an open hiring session gets a roll size of 3', () => {
+      const [, v2] = v2Saves.find(([name]) => name === 'day-0150-hiring-open.json')!;
+      expect(v2.hiring).not.toBeNull();
+      const v3 = migrated(v2);
+      expect(v3.hiring).toEqual({ ...v2.hiring, rollSize: 3 });
+      expect(isValidSave(v3)).toBe(true);
+      // The places of the roll are counted against its roll size.
+      expect(isValidSave({ ...v3, hiring: { ...v3.hiring, rollSize: 4 } })).toBe(false);
+    });
+
+    it.each(v1Saves)('v1 saves still reach v3 through both steps (%s)', (_name, v1) => {
+      const step1 = vi.spyOn(migrations, 1);
+      const step2 = vi.spyOn(migrations, 2);
+      try {
+        const v3 = migrated(v1);
+        expect(step1).toHaveBeenCalledTimes(1);
+        expect(step2).toHaveBeenCalledTimes(1);
+        expect(step2.mock.calls[0][0].version).toBe(2);
+        expect(v3.version).toBe(3);
+        expect(isValidSave(v3)).toBe(true);
+        expect(v3.rngState).toBe(v1.rngState);
+      } finally {
+        step1.mockRestore();
+        step2.mockRestore();
+      }
+    });
+  });
+
+  describe('version 3 links', () => {
+    const sub = (productId: string, endDay: number | null = null, replaces: string | null = null) => ({
+      productId, startDay: 0, endDay, replaces,
+    });
+    const at = (day: number, patch: SaveRecord) => ({ ...asJson(newGame()), day, ...patch });
+
+    it('validation refuses two open FMS, an open AI with no GoFreight parent, an upgrade at an unknown office, and a news pause with no card', () => {
+      expect(isValidSave(at(10, {}))).toBe(true);
+
+      // Two open FMS, also while one has renewal off and runs to its anniversary; one ended today is not open.
+      expect(isValidSave(at(10, { subscriptions: [sub('legacyFms'), sub('gofreightFms')] }))).toBe(false);
+      expect(isValidSave(at(10, { subscriptions: [sub('legacyFms', 360), sub('gofreightFms')] }))).toBe(false);
+      expect(isValidSave(at(10, { subscriptions: [sub('legacyFms', 10), sub('gofreightFms', null, 'legacyFms')] }))).toBe(true);
+      expect(isValidSave(at(10, { subscriptions: [sub('monolithFms'), sub('rateBinderRms')] }))).toBe(true);
+
+      // An open AI needs an open GoFreight FMS or RMS; a rival FMS or an ended GoFreight one doesn't count.
+      expect(isValidSave(at(10, { subscriptions: [sub('gofreightAi')] }))).toBe(false);
+      expect(isValidSave(at(10, { subscriptions: [sub('legacyFms'), sub('gofreightAi')] }))).toBe(false);
+      expect(isValidSave(at(10, { subscriptions: [sub('gofreightFms', 10), sub('gofreightAi')] }))).toBe(false);
+      expect(isValidSave(at(10, { subscriptions: [sub('gofreightRms'), sub('gofreightAi')] }))).toBe(true);
+      expect(isValidSave(at(10, { subscriptions: [sub('gofreightFms', 10), sub('gofreightAi', 10)] }))).toBe(true);
+
+      // An upgrade is company-wide (null) or at one of the player's offices.
+      const upgrade = (officeId: string | null) => ({ upgradeId: 'espresso', officeId, level: 1, startDay: 3, endDay: null });
+      expect(isValidSave(at(10, { upgrades: [upgrade('o99')] }))).toBe(false);
+      expect(isValidSave(at(10, { upgrades: [upgrade('o1'), upgrade(null)] }))).toBe(true);
+
+      // The news pause is held only while a card is waiting.
+      const card = { kind: 'launch', productId: 'gofreightFms', form: 'news', params: {} };
+      expect(isValidSave(at(10, { pauseReasons: ['news'] }))).toBe(false);
+      expect(isValidSave(at(10, { pauseReasons: ['news'], cards: [card] }))).toBe(true);
+      expect(isValidSave(at(10, { cards: [{ kind: 'away', productIds: ['gofreightFms', 'gofreightRms'] }] }))).toBe(true);
     });
   });
 });

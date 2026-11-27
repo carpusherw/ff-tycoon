@@ -44,8 +44,8 @@ export function rollCandidate(s: GameState, officeId: string, dept: DeptKey): Ca
   return { candidateId: newId(s, 'k'), name: pick(s, PERSON_NAMES), speed, capacity, winRate, salary };
 }
 
-function rollAll(s: GameState, officeId: string, dept: DeptKey): Candidate[] {
-  return Array.from({ length: B.hiring.candidatesPerRoll }, () => rollCandidate(s, officeId, dept));
+function rollAll(s: GameState, officeId: string, dept: DeptKey, rollSize: number): Candidate[] {
+  return Array.from({ length: rollSize }, () => rollCandidate(s, officeId, dept));
 }
 
 /** Pays for a job ad and opens a hiring session with a fresh roll of candidates; one session at a time. */
@@ -54,7 +54,8 @@ export function startHiring(s: GameState, officeId: string, dept: DeptKey): Resu
   if (s.cash < B.hiring.jobAdCost) return { ok: false, reason: 'error.cannotAfford' };
   s.cash -= B.hiring.jobAdCost;
   s.yearTotals.hiring += B.hiring.jobAdCost;
-  s.hiring = { officeId, dept, candidates: rollAll(s, officeId, dept), hired: [] };
+  const rollSize = B.hiring.candidatesPerRoll;
+  s.hiring = { officeId, dept, candidates: rollAll(s, officeId, dept, rollSize), hired: [], rollSize };
   return { ok: true };
 }
 
@@ -87,7 +88,8 @@ export function rerollCandidates(s: GameState): Result {
   if (s.cash < B.hiring.rerollCost) return { ok: false, reason: 'error.cannotAfford' };
   s.cash -= B.hiring.rerollCost;
   s.yearTotals.hiring += B.hiring.rerollCost;
-  session.candidates = rollAll(s, session.officeId, session.dept);
+  session.rollSize = B.hiring.candidatesPerRoll;
+  session.candidates = rollAll(s, session.officeId, session.dept, session.rollSize);
   session.hired = [];
   return { ok: true };
 }

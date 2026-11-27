@@ -170,9 +170,11 @@ describe('stepDay', () => {
       revenue: s.stats.revenue.filter((x) => x.day > first).reduce((a, x) => a + x.invoices + x.charges, 0),
       salaries: 0,
       rent: before.yearTotals.rent + spike,
+      software: 0,
       fees: before.yearTotals.fees + feesToday,
       hiring: 0,
       expansion: 0,
+      upgrades: 0,
       profit: s.cash - before.yearStart.cash,
       cashStart: before.yearStart.cash,
       cashEnd: s.cash,
@@ -182,7 +184,7 @@ describe('stepDay', () => {
       staffEnd: 1,
     });
     expect(r.cashEnd).toBeLessThan(0);
-    expect(s.yearTotals).toEqual({ salaries: 0, rent: 0, fees: 0, hiring: 0, expansion: 0 });
+    expect(s.yearTotals).toEqual({ salaries: 0, rent: 0, software: 0, fees: 0, hiring: 0, expansion: 0, upgrades: 0 });
     expect(s.yearStart).toEqual({ cash: s.cash, quotesWon: s.stats.quotesWon, quotesLost: s.stats.quotesLost });
   });
 

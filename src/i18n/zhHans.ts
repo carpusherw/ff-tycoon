@@ -46,6 +46,7 @@ export const zhHans: Record<MsgKey, string> = {
   'pause.yearEnd': '这一年结束了。看看你的数字，再继续经营。',
   'pause.bankrupt': '账上资金为负，公司破产了。',
   'pause.runEnded': '十年期满。',
+  'pause.news': '你的公司有新消息。看一看，再继续经营。',
   'pause.resume': '继续',
   'save.failed': '无法保存进度：浏览器的存储空间已满或被阻止。',
 

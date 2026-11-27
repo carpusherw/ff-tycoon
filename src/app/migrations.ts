@@ -5,7 +5,7 @@ import { arrayOf, candidate, dept, isRecord, str } from './saveGuards';
  * The format of the saved game. Any change to `GameState`'s shape bumps it, adds a step to `migrations` and a new
  * fixture folder under `__fixtures__/saves/` (see AGENTS.md). `GameState['version']` must be bumped with it.
  */
-export const CURRENT_SAVE_VERSION = 2;
+export const CURRENT_SAVE_VERSION = 3;
 
 type SaveRecord = Record<string, unknown>;
 type Step = (s: SaveRecord) => unknown;
@@ -88,8 +88,31 @@ function namedAgentsAndLocalCharges(s: SaveRecord): SaveRecord {
   };
 }
 
+/** Candidates per roll in version 2, when every roll had the same size. */
+const V2_ROLL_SIZE = 3;
+
+/**
+ * Version 2 → 3: the company has no software, upgrades or news cards yet. Spreadsheet overhead ramps in from the
+ * day it was saved (`overheadRampFrom`), so a company carried over from M2 isn't swamped at once. An open hiring
+ * session was rolled with version 2's roll size, and the year figures gain `software` and `upgrades`. It draws no
+ * random numbers, so `rngState` and the run that follows stay as they were.
+ */
+function noSoftwareYet(s: SaveRecord): SaveRecord {
+  return {
+    ...s,
+    subscriptions: [],
+    upgrades: [],
+    cards: [],
+    overheadNoticed: false,
+    overheadRampFrom: s.day,
+    hiring: isRecord(s.hiring) ? { ...s.hiring, rollSize: V2_ROLL_SIZE } : s.hiring,
+    yearTotals: isRecord(s.yearTotals) ? { ...s.yearTotals, software: 0, upgrades: 0 } : s.yearTotals,
+    yearReports: extendEach(s.yearReports, () => ({ software: 0, upgrades: 0 })),
+  };
+}
+
 /** Upgrade steps for every past save version: step N takes a version-N save to version N + 1. */
-export const migrations: Record<number, Step> = { 1: namedAgentsAndLocalCharges };
+export const migrations: Record<number, Step> = { 1: namedAgentsAndLocalCharges, 2: noSoftwareYet };
 
 /** A hiring session exactly as saved before hired slots existed: no `hired`, and every other part well formed. */
 function isPreSlotsHiringSession(h: unknown): boolean {

@@ -44,6 +44,7 @@ export const en = {
   'pause.yearEnd': 'The year is over. Check your numbers, then play on.',
   'pause.bankrupt': 'Cash fell below zero. The company is bankrupt.',
   'pause.runEnded': 'Your ten years are up.',
+  'pause.news': 'News for your company. Have a look, then play on.',
   'pause.resume': 'Resume',
   'save.failed': "Couldn't save your progress — storage is full or blocked.",
 

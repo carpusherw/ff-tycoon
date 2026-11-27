@@ -330,7 +330,7 @@ describe('DepartmentBoard', () => {
 
   it('the Hire buttons are off while a hiring session is open', () => {
     const s = game();
-    s.hiring = { officeId: 'o1', dept: 'sales', candidates: [], hired: [] };
+    s.hiring = { officeId: 'o1', dept: 'sales', candidates: [], hired: [], rollSize: 3 };
     mount(s);
     for (const name of ['Sales', 'Operations', 'Accounting']) {
       expect(within(column(name)).getByRole('button', { name: 'Hire · $800' })).toBeDisabled();

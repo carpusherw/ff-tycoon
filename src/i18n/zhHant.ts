@@ -46,6 +46,7 @@ export const zhHant: Record<MsgKey, string> = {
   'pause.yearEnd': '這一年結束了。看看你的數字，再繼續經營。',
   'pause.bankrupt': '現金跌破零，公司破產了。',
   'pause.runEnded': '十年期滿。',
+  'pause.news': '你的公司有新消息。看一看，再繼續經營。',
   'pause.resume': '繼續',
   'save.failed': '無法儲存進度：瀏覽器的儲存空間已滿或遭到封鎖。',
 

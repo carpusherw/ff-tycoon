@@ -4,7 +4,7 @@ import { revenueSince } from './money';
 import type { GameState, YearTotals } from './types';
 
 export function emptyYearTotals(): YearTotals {
-  return { salaries: 0, rent: 0, fees: 0, hiring: 0, expansion: 0 };
+  return { salaries: 0, rent: 0, software: 0, fees: 0, hiring: 0, expansion: 0, upgrades: 0 };
 }
 
 /**
@@ -15,17 +15,19 @@ export function recordYearReport(s: GameState): void {
   const year = s.day / B.daysPerYear;
   const first = s.day - B.daysPerYear;
   const revenue = revenueSince(s, first).total;
-  const { salaries, rent, fees, hiring, expansion } = s.yearTotals;
+  const { salaries, rent, software, fees, hiring, expansion, upgrades } = s.yearTotals;
 
   s.yearReports.push({
     year,
     revenue,
     salaries,
     rent,
+    software,
     fees,
     hiring,
     expansion,
-    profit: revenue - salaries - rent - fees - hiring - expansion,
+    upgrades,
+    profit: revenue - salaries - rent - software - fees - hiring - expansion - upgrades,
     cashStart: s.yearStart.cash,
     cashEnd: s.cash,
     quotesWon: s.stats.quotesWon - s.yearStart.quotesWon,

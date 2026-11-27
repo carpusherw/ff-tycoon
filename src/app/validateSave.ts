@@ -11,17 +11,20 @@ import type {
   LogEntry,
   Mode,
   Msg,
+  NewsCard,
   Office,
+  OwnedUpgrade,
   PauseReason,
   Shipment,
   ShipmentStatus,
+  Subscription,
   Task,
   TaskKind,
   YearReport,
   YearStart,
   YearTotals,
 } from '../rules/types';
-import { B } from '../rules/balance';
+import { CATEGORY_OF, PRODUCT_IDS, UPGRADE_IDS, type GoFreightId, type ProductId } from '../rules/catalog';
 import { CURRENT_SAVE_VERSION } from './migrations';
 import { arrayOf, bool, candidate, dept, isRecord, nullOr, num, oneOf, shape, str, type Guard } from './saveGuards';
 
@@ -38,7 +41,14 @@ const taskKind = oneOf<TaskKind>({ quote: true, booking: true, arrival: true, in
 const shipmentStatus = oneOf<ShipmentStatus>({
   quoting: true, lost: true, origin: true, atSea: true, destination: true, done: true,
 });
-const pauseReason = oneOf<PauseReason>({ yearEnd: true, bankrupt: true, runEnded: true });
+const pauseReason = oneOf<PauseReason>({ yearEnd: true, bankrupt: true, runEnded: true, news: true });
+
+/** One of `ids`. */
+const idIn = <T extends string>(ids: readonly T[]) =>
+  oneOf<T>(Object.fromEntries(ids.map((id) => [id, true])) as Record<T, true>);
+const productId = idIn(PRODUCT_IDS);
+const upgradeId = idIn(UPGRADE_IDS);
+const goFreightId = oneOf<GoFreightId>({ gofreightFms: true, gofreightRms: true, gofreightAi: true });
 
 const dayRevenue = shape<DayRevenue>({ day: num, invoices: num, charges: num });
 const dayDeliveries = shape<DayDeliveries>({ day: num, count: num });
@@ -52,7 +62,7 @@ const employee = shape<Employee>({
 const hiredSlot = shape<HiredSlot>({ slot: num, name: str, employeeId: str });
 // Required: a session from before hired slots existed is cancelled by `migrateSave` before this check.
 const hiringSession = shape<HiringSession>({
-  officeId: str, dept, candidates: arrayOf(candidate), hired: arrayOf(hiredSlot),
+  officeId: str, dept, candidates: arrayOf(candidate), hired: arrayOf(hiredSlot), rollSize: num,
 });
 const customer = shape<Customer>({
   id: str, name: str, officeId: str, status: oneOf({ prospect: true, active: true }),
@@ -89,12 +99,30 @@ const stats = shape<GameState['stats']>({
 });
 
 const yearReport = shape<YearReport>({
-  year: num, revenue: num, salaries: num, rent: num, fees: num, hiring: num, expansion: num, profit: num,
-  cashStart: num, cashEnd: num,
+  year: num, revenue: num, salaries: num, rent: num, software: num, fees: num, hiring: num, expansion: num,
+  upgrades: num, profit: num, cashStart: num, cashEnd: num,
   quotesWon: num, quotesLost: num, shipmentsDelivered: num, staffEnd: num,
 });
 const yearStart = shape<YearStart>({ cash: num, quotesWon: num, quotesLost: num });
-const yearTotals = shape<YearTotals>({ salaries: num, rent: num, fees: num, hiring: num, expansion: num });
+const yearTotals = shape<YearTotals>({
+  salaries: num, rent: num, software: num, fees: num, hiring: num, expansion: num, upgrades: num,
+});
+
+const subscription = shape<Subscription>({
+  productId, startDay: num, endDay: nullOr(num), replaces: nullOr(productId),
+});
+const ownedUpgrade = shape<OwnedUpgrade>({
+  upgradeId, officeId: nullOr(str), level: num, startDay: num, endDay: nullOr(num),
+});
+const cardParams: Guard = (v) => isRecord(v) && Object.values(v).every(str);
+const launchCard = shape<Extract<NewsCard, { kind: 'launch' }>>({
+  kind: (v) => v === 'launch', productId: goFreightId,
+  form: oneOf({ news: true, agent: true, customer: true, tradeShow: true }), params: cardParams,
+});
+const awayCard = shape<Extract<NewsCard, { kind: 'away' }>>({
+  kind: (v) => v === 'away', productIds: arrayOf(goFreightId),
+});
+const newsCard: Guard = (v) => launchCard(v) || awayCard(v);
 
 const gameState = shape<GameState>({
   version: (v) => v === CURRENT_SAVE_VERSION,
@@ -104,6 +132,8 @@ const gameState = shape<GameState>({
   pauseReasons: arrayOf(pauseReason), ended, stats,
   // Required: a version-1 save from before year reports existed is rejected, and the player starts fresh.
   yearReports: arrayOf(yearReport), yearStart, yearTotals,
+  subscriptions: arrayOf(subscription), upgrades: arrayOf(ownedUpgrade), cards: arrayOf(newsCard),
+  overheadNoticed: bool, overheadRampFrom: nullOr(num),
 });
 
 /**
@@ -113,13 +143,24 @@ const gameState = shape<GameState>({
 function hiringFits(s: GameState): boolean {
   const h = s.hiring;
   if (!h) return true;
-  const n = B.hiring.candidatesPerRoll;
+  const n = h.rollSize;
   if (h.candidates.length + h.hired.length !== n) return false;
   const places = new Set(h.hired.map((x) => x.slot));
   if (places.size !== h.hired.length) return false;
   if (!h.hired.every((x) => Number.isInteger(x.slot) && x.slot >= 0 && x.slot < n)) return false;
   const employeeIds = new Set(s.employees.map((e) => e.id));
   return h.hired.every((x) => employeeIds.has(x.employeeId));
+}
+
+/**
+ * The subscriptions fit together: at most one open in each category, and an open GoFreight AI has an open GoFreight
+ * FMS or RMS to work through. A subscription is open until its `endDay` is on screen.
+ */
+function subscriptionsFit(s: GameState): boolean {
+  const open = s.subscriptions.filter((sub) => sub.endDay === null || sub.endDay > s.day).map((sub) => sub.productId);
+  if (new Set(open.map((id) => CATEGORY_OF[id])).size !== open.length) return false;
+  const isOpen = (id: ProductId) => open.includes(id);
+  return !isOpen('gofreightAi') || isOpen('gofreightFms') || isOpen('gofreightRms');
 }
 
 /** The ids of `records`, or null when two of them share one. */
@@ -160,7 +201,11 @@ function linksHold(s: GameState): boolean {
       (t) =>
         shipments.has(t.shipmentId) && offices.has(t.officeId) && (t.assigneeId === null || employees.has(t.assigneeId)),
     ) &&
-    (s.hiring === null || offices.has(s.hiring.officeId))
+    (s.hiring === null || offices.has(s.hiring.officeId)) &&
+    s.upgrades.every((u) => u.officeId === null || offices.has(u.officeId)) &&
+    subscriptionsFit(s) &&
+    // The news pause waits for the player to look at a card.
+    (!s.pauseReasons.includes('news') || s.cards.length > 0)
   );
 }
 

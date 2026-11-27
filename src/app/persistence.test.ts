@@ -39,7 +39,7 @@ function fakeStorage(opts: { setItemThrows?: boolean } = {}): Storage {
 
 const newGame = () => createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
 
-/** `s` as version 1 saved it: no agent names, local charges or expansion figures. */
+/** `s` as version 1 saved it: no agent names, local charges or expansion figures, and none of version 3's parts. */
 function asVersion1(s: GameState): Record<string, any> {
   const old = structuredClone(s) as unknown as Record<string, any>;
   old.version = 1;
@@ -60,6 +60,12 @@ function asVersion1(s: GameState): Record<string, any> {
   if (s.stats.revenue.some((r) => r.charges !== 0)) throw new Error('version 1 had no local charges');
   old.stats.revenue = s.stats.revenue.map((r) => ({ day: r.day, amount: r.invoices }));
   for (const c of old.customers) c.payments = [];
+  for (const key of ['subscriptions', 'upgrades', 'cards', 'overheadNoticed', 'overheadRampFrom']) delete old[key];
+  if (old.hiring) delete old.hiring.rollSize;
+  for (const totals of [old.yearTotals, ...old.yearReports]) {
+    delete totals.software;
+    delete totals.upgrades;
+  }
   return old;
 }
 
@@ -218,7 +224,7 @@ describe('persistence', () => {
       const loaded = loadGame(storage);
       expect(loaded).not.toBeNull();
       expect(loaded!.hiring).toBeNull();
-      expect(loaded).toEqual({ ...s, hiring: null, agents: namedAsMigrated(s) });
+      expect(loaded).toEqual({ ...s, hiring: null, agents: namedAsMigrated(s), overheadRampFrom: s.day });
     });
 
     it('still rejects a pre-fix session that is itself corrupt', () => {
