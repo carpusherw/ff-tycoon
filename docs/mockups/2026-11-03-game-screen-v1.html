@@ -103,7 +103,7 @@
     <div class="card">
       <b>Freight management system</b><p>Pick one vendor.</p>
       <div class="vendors">
-        <div class="vendor legacy"><b>LegacyFreight 2003</b>Ops +15%. Green screens. Mandatory 3-day training.<div style="margin-top:5px"><button class="btn" data-buy="legacy">$3,000</button></div></div>
+        <div class="vendor legacy"><b>Kludgeport 2003</b>Ops +15%. Needs a 3-day training.<div style="margin-top:5px"><button class="btn" data-buy="legacy">$3,000</button></div></div>
         <div class="vendor gf"><b>GoFreight</b>Ops & Accounting +40%. Invoices from shipment data.<div style="margin-top:5px"><button class="btn" data-buy="gofreight">$5,000</button></div></div>
       </div>
     </div>
@@ -284,7 +284,7 @@ document.addEventListener('click',e=>{
   const emp=e.target.closest('[data-emp]'); if(emp){const x=S.emps[+emp.dataset.emp];x.d=NEXT[x.d];render();return}
   const buy=e.target.closest('[data-buy]'); if(buy&&!buy.disabled){const k=buy.dataset.buy,cost={monitor:800,rms:4000,legacy:3000,gofreight:5000,ai:0}[k];
     if(S.cash<cost){toast('Not enough cash');return} S.cash-=cost;S.up[k]=true;
-    log({monitor:'Bought second monitors',rms:'Bought a rate management system',legacy:'Bought LegacyFreight 2003. The team sighs.',gofreight:'Switched to GoFreight',ai:'Turned on GoFreight AI'}[k],'info');render();return}
+    log({monitor:'Bought second monitors',rms:'Bought a rate management system',legacy:'Bought Kludgeport 2003',gofreight:'Switched to GoFreight',ai:'Turned on GoFreight AI'}[k],'info');render();return}
   const hire=e.target.closest('[data-hire]'); if(hire){const names=['Jay','Nora','Leo','Ivy','Sam','Zoe','Max','Ella','Tom','Ruby'];S.emps.push({n:pick(names),d:hire.dataset.hire});log(`Hired someone for ${hire.dataset.hire}`,'info');render();return}
   const sp=e.target.closest('[data-s]'); if(sp){S.speed=+sp.dataset.s;document.querySelectorAll('[data-s]').forEach(b=>b.classList.toggle('on',b===sp))}
 });
