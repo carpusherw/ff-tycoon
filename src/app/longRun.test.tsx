@@ -3,6 +3,7 @@ import { carefulRun } from '../../scripts/save-fixtures';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
 import { deliveredSince } from '../rules/chain';
+import { nextDayEffects } from '../rules/effects';
 import { cashFlowPerMonth } from '../rules/money';
 import { coveredRegions, lanesFor, openOffice, signAgent } from '../rules/network';
 import { createGame } from '../rules/newGame';
@@ -31,7 +32,7 @@ const SAVE_BUDGET = 1_500_000;
 function hire(s: GameState, dept: DeptKey, n: number, officeId = s.offices[0].id): void {
   while (n > 0) {
     if (s.cash < 10_000) s.cash += 50_000;
-    startHiring(s, officeId, dept);
+    startHiring(s, nextDayEffects(s), officeId, dept);
     while (n > 0 && s.hiring!.candidates.length > 0) {
       hireCandidate(s, s.hiring!.candidates[0].candidateId);
       n -= 1;
@@ -166,7 +167,7 @@ describe('a 10-year run with heavy hiring', () => {
       expect(pruned.stats.quotesWon).toBe(full.stats.quotesWon);
       expect(pruned.stats.quotesLost).toBe(full.stats.quotesLost);
       expect(companyValue(pruned)).toEqual(companyValue(full));
-      expect(cashFlowPerMonth(pruned)).toEqual(cashFlowPerMonth(full));
+      expect(cashFlowPerMonth(pruned, nextDayEffects(pruned))).toEqual(cashFlowPerMonth(full, nextDayEffects(full)));
       expect(deliveredThisMonth(pruned)).toBe(deliveredThisMonth(full));
       expect(pruned.employees).toEqual(full.employees);
       expect(pruned.tasks).toEqual(full.tasks);

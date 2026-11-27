@@ -1,4 +1,7 @@
+import staffHiredV2 from '../app/__fixtures__/saves/v2/day-0040-staff-hired.json?raw';
+import { migrateSave } from '../app/migrations';
 import { B } from './balance';
+import { nextDayEffects } from './effects';
 import { createGame } from './newGame';
 import { cancelHiring, hireCandidate, moveOwner, startHiring } from './staff';
 import { stepDay } from './step';
@@ -188,6 +191,37 @@ describe('stepDay', () => {
     expect(s.yearStart).toEqual({ cash: s.cash, quotesWon: s.stats.quotesWon, quotesLost: s.stats.quotesLost });
   });
 
+  it('with nothing active, a run plays exactly as Milestone 2 did', () => {
+    const loaded = migrateSave(JSON.parse(staffHiredV2));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    const s = loaded.state as GameState;
+    expect(s.day).toBe(40);
+    // The office passes 10 active shipments on day 45, where spreadsheet overhead would start, so the run stops before.
+    let mostActive = 0;
+    while (s.day < 44) {
+      stepDay(s);
+      s.pauseReasons = [];
+      for (const o of s.offices) {
+        const active = s.shipments.filter(
+          (sh) =>
+            sh.status !== 'done' &&
+            sh.status !== 'lost' &&
+            (sh.sellingOfficeId === o.id ||
+              (sh.origin.kind === 'office' && sh.origin.officeId === o.id) ||
+              (sh.destination.kind === 'office' && sh.destination.officeId === o.id)),
+        ).length;
+        mostActive = Math.max(mostActive, active);
+      }
+    }
+    expect(mostActive).toBeLessThanOrEqual(10);
+    expect(s.day).toBe(44);
+    expect(s.cash).toBe(56141);
+    expect(s.stats.quotesWon).toBe(7);
+    expect(s.stats.quotesLost).toBe(11);
+    expect(s.rngState).toBe(706683966);
+    expect(s.tasks.map((t) => t.id)).toEqual(['t91', 't93', 't96', 't100']);
+  });
+
   it('step is fast', () => {
     const s = newGame(3);
     // Enough cash that the run can't end early, so every timed call simulates a real day.
@@ -195,7 +229,7 @@ describe('stepDay', () => {
     const officeId = s.offices[0].id;
     for (const dept of DEPTS) {
       for (let i = 0; i < 2; i++) {
-        expect(startHiring(s, officeId, dept)).toEqual({ ok: true });
+        expect(startHiring(s, nextDayEffects(s), officeId, dept)).toEqual({ ok: true });
         expect(hireCandidate(s, s.hiring!.candidates[0].candidateId)).toEqual({ ok: true });
         cancelHiring(s);
       }

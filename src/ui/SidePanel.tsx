@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { useT } from '../i18n/I18nProvider';
+import { nextDayEffects } from '../rules/effects';
 import { cashFlowPerMonth } from '../rules/money';
 import type { GameState } from '../rules/types';
 import { renderMsg, signedMoney } from './format';
@@ -18,7 +19,7 @@ function Card({ title, className, children }: { title: string; className?: strin
 
 export function MoneySection({ state }: { state: GameState }) {
   const { t, money } = useT();
-  const flow = cashFlowPerMonth(state);
+  const flow = cashFlowPerMonth(state, nextDayEffects(state));
   return (
     <Card title={t('side.money')}>
       <dl className="money-rows">

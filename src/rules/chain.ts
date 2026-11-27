@@ -1,21 +1,15 @@
 import { B } from './balance';
+import { deadlineDaysOf, type EffectTable } from './effects';
 import { newId } from './ids';
 import { addLog } from './log';
 import { addRevenue } from './money';
 import { chance, randRange } from './rng';
 import { winChance } from './sales';
-import type { DeptKey, GameState, Shipment, Task, TaskKind } from './types';
+import { DEPT_OF, type GameState, type Shipment, type Task, type TaskKind } from './types';
 import { transitDays, type PortId } from './world';
 
-const DEPT_OF: Record<TaskKind, DeptKey> = {
-  quote: 'sales',
-  booking: 'ops',
-  arrival: 'ops',
-  invoice: 'accounting',
-  charges: 'accounting',
-};
-
-export function createTask(s: GameState, kind: TaskKind, shipment: Shipment, officeId: string): Task {
+/** A new task with its base workload and minimum duration; its deadline window is read through the effects. */
+export function createTask(s: GameState, fx: EffectTable, kind: TaskKind, shipment: Shipment, officeId: string): Task {
   const spec = B.tasks[kind];
   const task: Task = {
     id: newId(s, 't'),
@@ -27,7 +21,7 @@ export function createTask(s: GameState, kind: TaskKind, shipment: Shipment, off
     progress: 0,
     minDuration: spec.minDuration,
     createdDay: s.day,
-    deadline: s.day + spec.deadlineDays,
+    deadline: s.day + deadlineDaysOf(fx, officeId, kind),
     assigneeId: null,
     late: false,
   };
@@ -45,40 +39,40 @@ export function customerName(s: GameState, shipment: Shipment): string {
 }
 
 /** Bills the customer. Only a sale has one, and its selling office sends the invoice. */
-function createInvoice(s: GameState, shipment: Shipment): void {
+function createInvoice(s: GameState, fx: EffectTable, shipment: Shipment): void {
   const officeId = shipment.kind === 'sale' ? shipment.sellingOfficeId : null;
-  if (officeId) createTask(s, 'invoice', shipment, officeId);
+  if (officeId) createTask(s, fx, 'invoice', shipment, officeId);
 }
 
 /** A booking or arrival worked by an office that didn't sell the shipment: that office bills its local charges. */
-function billFarOffice(s: GameState, task: Task, shipment: Shipment): void {
-  if (task.officeId !== shipment.sellingOfficeId) createTask(s, 'charges', shipment, task.officeId);
+function billFarOffice(s: GameState, fx: EffectTable, task: Task, shipment: Shipment): void {
+  if (task.officeId !== shipment.sellingOfficeId) createTask(s, fx, 'charges', shipment, task.officeId);
 }
 
 /** Starts a shipment's origin leg: a booking at an own office, or the agent's handling days. */
-export function startOrigin(s: GameState, shipment: Shipment): void {
+export function startOrigin(s: GameState, fx: EffectTable, shipment: Shipment): void {
   shipment.status = 'origin';
   if (shipment.origin.kind === 'office') {
-    createTask(s, 'booking', shipment, shipment.origin.officeId);
+    createTask(s, fx, 'booking', shipment, shipment.origin.officeId);
   } else {
     shipment.agentReadyDay = s.day + B.agents.handlingDays;
   }
 }
 
-function depart(s: GameState, shipment: Shipment): void {
+function depart(s: GameState, fx: EffectTable, shipment: Shipment): void {
   shipment.status = 'atSea';
   shipment.departDay = s.day;
   shipment.arriveDay = s.day + transitDays(shipment.fromPortId as PortId, shipment.toPortId as PortId);
-  if (shipment.direction === 'export') createInvoice(s, shipment);
+  if (shipment.direction === 'export') createInvoice(s, fx, shipment);
 }
 
-function arrive(s: GameState, shipment: Shipment): void {
+function arrive(s: GameState, fx: EffectTable, shipment: Shipment): void {
   shipment.arrived = true;
   shipment.status = 'destination';
   if (shipment.destination.kind === 'office') {
-    createTask(s, 'arrival', shipment, shipment.destination.officeId);
+    createTask(s, fx, 'arrival', shipment, shipment.destination.officeId);
   }
-  if (shipment.direction === 'import') createInvoice(s, shipment);
+  if (shipment.direction === 'import') createInvoice(s, fx, shipment);
   maybeFinish(s, shipment);
 }
 
@@ -105,16 +99,16 @@ function maybeFinish(s: GameState, shipment: Shipment): void {
   }
 }
 
-function completeQuote(s: GameState, task: Task, shipment: Shipment): void {
+function completeQuote(s: GameState, fx: EffectTable, task: Task, shipment: Shipment): void {
   const customer = s.customers.find((c) => c.id === shipment.customerId);
   const assignee = s.employees.find((e) => e.id === task.assigneeId);
-  const won = assignee !== undefined && chance(s, winChance(assignee));
+  const won = assignee !== undefined && chance(s, winChance(assignee, fx, task.officeId));
   const params = { customer: customer?.name ?? '' };
   if (won) {
     if (customer) customer.status = 'active';
     s.stats.quotesWon += 1;
     addLog(s, 'good', { key: 'log.quoteWon', params });
-    startOrigin(s, shipment);
+    startOrigin(s, fx, shipment);
   } else {
     loseQuote(s, shipment);
     addLog(s, 'bad', { key: 'log.quoteLost', params });
@@ -148,20 +142,20 @@ function completeCharges(s: GameState, task: Task, shipment: Shipment): void {
 }
 
 /** Moves a shipment along its chain once one of its tasks is finished. */
-export function onTaskCompleted(s: GameState, task: Task): void {
+export function onTaskCompleted(s: GameState, fx: EffectTable, task: Task): void {
   const shipment = s.shipments.find((sh) => sh.id === task.shipmentId);
   if (!shipment) return;
   switch (task.kind) {
     case 'quote':
-      completeQuote(s, task, shipment);
+      completeQuote(s, fx, task, shipment);
       break;
     case 'booking':
-      billFarOffice(s, task, shipment);
-      depart(s, shipment);
+      billFarOffice(s, fx, task, shipment);
+      depart(s, fx, shipment);
       break;
     case 'arrival':
       shipment.arrivalDone = true;
-      billFarOffice(s, task, shipment);
+      billFarOffice(s, fx, task, shipment);
       maybeFinish(s, shipment);
       break;
     case 'invoice':
@@ -174,9 +168,9 @@ export function onTaskCompleted(s: GameState, task: Task): void {
 }
 
 /** Sails ships whose origin agent is ready today, and lands ships due today. */
-export function advanceShipments(s: GameState): void {
+export function advanceShipments(s: GameState, fx: EffectTable): void {
   for (const shipment of s.shipments) {
-    if (shipment.agentReadyDay === s.day) depart(s, shipment);
-    if (shipment.arriveDay === s.day) arrive(s, shipment);
+    if (shipment.agentReadyDay === s.day) depart(s, fx, shipment);
+    if (shipment.arriveDay === s.day) arrive(s, fx, shipment);
   }
 }

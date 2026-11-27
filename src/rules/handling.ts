@@ -1,5 +1,6 @@
 import { B } from './balance';
 import { startOrigin } from './chain';
+import { handlingMul, type EffectTable } from './effects';
 import { newId } from './ids';
 import { addLog } from './log';
 import { chance, pick, randInt } from './rng';
@@ -14,12 +15,13 @@ function opsOffices(s: GameState): Office[] {
 /**
  * Rolls today's handling requests. Each agent may send a shipment to a player office outside its own region that has Ops staff.
  * It goes straight to Ops with no quote and no invoice; the office earns its local charges (Task 6's charges
- * task, since a handling shipment has no selling office).
+ * task, since a handling shipment has no selling office). The day's effects scale each agent's chance.
  */
-export function generateHandling(s: GameState): void {
+export function generateHandling(s: GameState, fx: EffectTable): void {
   const withOps = opsOffices(s);
+  const chancePerAgent = B.handling.requestPerAgentPerDay * handlingMul(fx);
   for (const agent of s.agents) {
-    if (!chance(s, B.handling.requestPerAgentPerDay)) continue;
+    if (!chance(s, chancePerAgent)) continue;
     const targets = withOps.filter((o) => o.regionId !== agent.regionId);
     if (targets.length === 0) continue;
     const office = pick(s, targets);
@@ -49,7 +51,7 @@ export function generateHandling(s: GameState): void {
       arrivalDone: false,
     };
     s.shipments.push(shipment);
-    startOrigin(s, shipment);
+    startOrigin(s, fx, shipment);
     addLog(s, 'good', { key: 'log.handlingRequest',
       params: { agent: agent.name, from: shipment.fromPortId, to: shipment.toPortId } });
   }

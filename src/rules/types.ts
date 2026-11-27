@@ -4,6 +4,14 @@ export type Mode = 'easy' | 'normal' | 'hardcore';
 export type DeptKey = 'sales' | 'ops' | 'accounting';
 export const DEPTS: readonly DeptKey[] = ['sales', 'ops', 'accounting'];
 export type TaskKind = 'quote' | 'booking' | 'arrival' | 'invoice' | 'charges';
+/** The department that works each kind of task. */
+export const DEPT_OF: Record<TaskKind, DeptKey> = {
+  quote: 'sales',
+  booking: 'ops',
+  arrival: 'ops',
+  invoice: 'accounting',
+  charges: 'accounting',
+};
 export type ShipmentStatus = 'quoting' | 'lost' | 'origin' | 'atSea' | 'destination' | 'done';
 export type EndRef = { kind: 'office'; officeId: string } | { kind: 'agent'; agentId: string };
 export type Msg = { key: MsgKey; params?: Record<string, string | number> };

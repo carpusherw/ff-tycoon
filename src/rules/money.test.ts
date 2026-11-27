@@ -1,7 +1,12 @@
+import { B } from './balance';
+import { foldEffects, nextDayEffects, rentOf, type EffectTable } from './effects';
 import { newId } from './ids';
 import { addRevenue, cashFlowPerMonth, fixedMonthlyCosts, monthEnd, revenueSince } from './money';
 import { createGame } from './newGame';
 import type { GameState } from './types';
+
+/** Today's effects, as the daily loop folds them. */
+const fx = (s: GameState): EffectTable => foldEffects(s, s.day);
 
 function gameWithHire(salary: number): GameState {
   const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
@@ -25,9 +30,9 @@ describe('money', () => {
     const s = gameWithHire(3000);
     s.day = 30;
     const cash = s.cash;
-    expect(fixedMonthlyCosts(s)).toEqual({ salaries: 3000, rent: 2000, total: 5000 });
+    expect(fixedMonthlyCosts(s, fx(s))).toEqual({ salaries: 3000, rent: 2000, total: 5000 });
 
-    monthEnd(s);
+    monthEnd(s, fx(s));
     expect(s.cash).toBe(cash - 5000);
     expect(s.ended).toBeNull();
     expect(s.pauseReasons).toEqual([]);
@@ -43,7 +48,7 @@ describe('money', () => {
       { day: 31, invoices: 4000, charges: 1000 },
       { day: 60, invoices: 3000, charges: 0 },
     );
-    expect(cashFlowPerMonth(s)).toEqual({ revenue: 8000, salaries: 3000, rent: 2000, net: 3000 });
+    expect(cashFlowPerMonth(s, fx(s))).toEqual({ revenue: 8000, salaries: 3000, rent: 2000, net: 3000 });
   });
 
   it('books revenue in one entry per day, invoices and local charges apart', () => {
@@ -67,14 +72,14 @@ describe('money', () => {
     s.day = 30;
     s.cash = 4999;
 
-    monthEnd(s);
+    monthEnd(s, fx(s));
     expect(s.cash).toBe(-1);
     expect(s.ended).toEqual({ reason: 'bankrupt', day: 30 });
     expect(s.pauseReasons.filter((r) => r === 'bankrupt')).toHaveLength(1);
     expect(s.log[0]).toEqual({ day: 30, tone: 'bad', msg: { key: 'log.bankrupt' } });
 
     s.day = 60;
-    monthEnd(s);
+    monthEnd(s, fx(s));
     expect(s.ended).toEqual({ reason: 'bankrupt', day: 30 });
     expect(s.pauseReasons.filter((r) => r === 'bankrupt')).toHaveLength(1);
   });
@@ -84,9 +89,39 @@ describe('money', () => {
     s.day = 30;
     s.cash = 5000;
 
-    monthEnd(s);
+    monthEnd(s, fx(s));
     expect(s.cash).toBe(0);
     expect(s.ended).toBeNull();
     expect(s.pauseReasons).toEqual([]);
+  });
+
+  it('overtime raises salaries 10% at the month end and in cash flow', () => {
+    const s = gameWithHire(3000);
+    s.day = 10;
+    s.upgrades.push({ upgradeId: 'overtime', officeId: null, level: 1, startDay: 10, endDay: null });
+    expect(B.upgrades.overtime.salaryMul).toBe(1.1);
+    // The owner's salary of 0 stays 0.
+    expect(cashFlowPerMonth(s, nextDayEffects(s))).toMatchObject({ salaries: 3300, rent: 2000 });
+
+    s.day = 30;
+    const cash = s.cash;
+    expect(fixedMonthlyCosts(s, fx(s))).toEqual({ salaries: 3300, rent: 2000, total: 5300 });
+    monthEnd(s, fx(s));
+    expect(s.cash).toBe(cash - 5300);
+    expect(s.yearTotals.salaries).toBe(3300);
+  });
+
+  it("a cheaper building cuts that office's rent by 25%", () => {
+    const s = gameWithHire(3000);
+    s.offices.push({ id: 'o2', portId: 'SIN', regionId: 'SG', rent: 3000 });
+    s.upgrades.push({ upgradeId: 'cheaperBuilding', officeId: 'o2', level: 1, startDay: 0, endDay: null });
+    s.day = 30;
+    expect(rentOf(fx(s), s.offices[0])).toBe(2000);
+    expect(rentOf(fx(s), s.offices[1])).toBe(2250);
+    expect(fixedMonthlyCosts(s, fx(s))).toEqual({ salaries: 3000, rent: 4250, total: 7250 });
+    const cash = s.cash;
+    monthEnd(s, fx(s));
+    expect(s.cash).toBe(cash - 7250);
+    expect(s.yearTotals.rent).toBe(4250);
   });
 });

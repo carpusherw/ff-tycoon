@@ -2,11 +2,15 @@ import { B } from './balance';
 import { advanceShipments, onTaskCompleted } from './chain';
 import { handleMissedDeadlines } from './deadlines';
 import { generateRequests, prospectRate, prospectsToday } from './demand';
+import { foldEffects, requestMul, type EffectTable } from './effects';
 import { newId } from './ids';
 import { addAgent, farEndFor, lanesFor, openOffice } from './network';
 import { createGame } from './newGame';
 import type { GameState } from './types';
 import { PORTS, type PortId } from './world';
+
+/** Today's effects, as the daily loop folds them. */
+const fx = (s: GameState): EffectTable => foldEffects(s, s.day);
 
 /** A Taipei game with no agents, so tests choose every region's coverage themselves. */
 function bareGame(seed = 1): GameState {
@@ -36,7 +40,7 @@ describe('generateRequests', () => {
     s.customers.push({ id: 'c99', name: 'Test Co', officeId: 'o1', status: 'active' });
     for (let day = 1; day <= 100; day++) {
       s.day = day;
-      generateRequests(s);
+      generateRequests(s, fx(s));
     }
     expect(s.shipments).toEqual([]);
     expect(s.tasks).toEqual([]);
@@ -49,7 +53,7 @@ describe('generateRequests', () => {
     const agentPorts = new Set(s.agents.map((a) => a.portId));
     for (let day = 1; day <= 200; day++) {
       s.day = day;
-      generateRequests(s);
+      generateRequests(s, fx(s));
       // Turn prospects into regulars so repeat requests are exercised too.
       if (day === 100) for (const c of s.customers) c.status = 'active';
     }
@@ -83,7 +87,7 @@ describe('generateRequests', () => {
     const sin = s.offices[1];
     for (let day = 1; day <= 200; day++) {
       s.day = day;
-      generateRequests(s);
+      generateRequests(s, fx(s));
       if (day === 100) for (const c of s.customers) c.status = 'active';
     }
 
@@ -110,7 +114,7 @@ describe('generateRequests', () => {
       let prospects = 0;
       for (let day = 1; day <= days; day++) {
         s.day = day;
-        generateRequests(s);
+        generateRequests(s, fx(s));
         prospects += s.customers.length;
         s.customers = [];
         s.shipments = [];
@@ -135,6 +139,72 @@ describe('generateRequests', () => {
     expect(Math.abs(mean - expected) / expected).toBeLessThan(0.1);
   });
 
+  it("a trade-show booth raises an office's request rate by 30%", () => {
+    const s = bareGame(77);
+    addAgent(s, 'LAX');
+    addAgent(s, 'RTM');
+    expect(openOffice(s, 'SIN')).toEqual({ ok: true });
+    s.upgrades.push({ upgradeId: 'tradeShow', officeId: 'o1', level: 1, startDay: 0, endDay: null });
+    const fx = foldEffects(s, 1);
+    const boost = B.upgrades.tradeShow.requestMul;
+    expect(requestMul(fx, 'o1', 'newRequests')).toBeCloseTo(boost, 10);
+    expect(requestMul(fx, 'o1', 'repeatRequests')).toBeCloseTo(boost, 10);
+    expect(requestMul(fx, s.offices[1].id, 'newRequests')).toBe(1);
+
+    // Each office keeps one regular, to count repeat requests too.
+    const regulars = s.offices.map((o) => ({ id: `r-${o.id}`, name: 'Regular Co', officeId: o.id,
+      status: 'active' as const }));
+    const prospects = new Map<string, number>();
+    const repeats = new Map<string, number>();
+    const days = 20000;
+    for (let day = 1; day <= days; day++) {
+      s.day = day;
+      s.customers = [...regulars];
+      generateRequests(s, fx);
+      for (const c of s.customers) {
+        if (c.status === 'prospect') prospects.set(c.officeId, (prospects.get(c.officeId) ?? 0) + 1);
+      }
+      for (const sh of s.shipments) {
+        if (sh.customerId?.startsWith('r-')) repeats.set(sh.sellingOfficeId!, (repeats.get(sh.sellingOfficeId!) ?? 0) + 1);
+      }
+      s.shipments = [];
+      s.tasks = [];
+    }
+    for (const office of s.offices) {
+      const mul = office.id === 'o1' ? boost : 1;
+      const newRate = prospectRate(lanesFor(s, office.id).length) * mul;
+      const repeatRate = B.demand.repeatPerCustomerPerDay * mul;
+      expect(Math.abs(prospects.get(office.id)! / days - newRate) / newRate).toBeLessThan(0.1);
+      expect(Math.abs(repeats.get(office.id)! / days - repeatRate) / repeatRate).toBeLessThan(0.1);
+    }
+  });
+
+  it('discount pricing lowers new margins by 10% and draws the same random numbers', () => {
+    const full = bareGame(5);
+    addAgent(full, 'LAX');
+    addAgent(full, 'RTM');
+    const discounted = structuredClone(full);
+    discounted.upgrades.push({ upgradeId: 'discountPricing', officeId: null, level: 1, startDay: 0, endDay: null });
+    const mul = B.upgrades.discountPricing.marginMul;
+    for (let day = 1; day <= 200; day++) {
+      for (const s of [full, discounted]) {
+        s.day = day;
+        generateRequests(s, foldEffects(s, day));
+      }
+    }
+    expect(discounted.rngState).toBe(full.rngState);
+    expect(discounted.shipments.length).toBe(full.shipments.length);
+    expect(full.shipments.length).toBeGreaterThan(20);
+    full.shipments.forEach((sh, i) => {
+      const cut = discounted.shipments[i];
+      expect(cut.fromPortId + cut.toPortId).toBe(sh.fromPortId + sh.toPortId);
+      // Both are rounded from the same unrounded margin.
+      expect(Math.abs(cut.margin - sh.margin * mul)).toBeLessThanOrEqual(1);
+      expect(cut.margin).toBeLessThan(sh.margin);
+      expect(cut.agentShare).toBe(Math.round(cut.margin * B.agents.profitShare));
+    });
+  });
+
   it('a far end with an own office uses it', () => {
     const s = bareGame();
     const agent = addAgent(s, 'LAX');
@@ -144,7 +214,7 @@ describe('generateRequests', () => {
     expect(s.agents).toEqual([agent]);
     for (let day = 1; day <= 200; day++) {
       s.day = day;
-      generateRequests(s);
+      generateRequests(s, fx(s));
     }
 
     expect(new Set(s.shipments.map((sh) => sh.sellingOfficeId))).toEqual(new Set(['o1', lax.id]));
@@ -169,15 +239,15 @@ describe('generateRequests', () => {
     const cash = s.cash;
     for (let day = 1; day <= 120; day++) {
       s.day = day;
-      advanceShipments(s);
-      generateRequests(s);
+      advanceShipments(s, fx(s));
+      generateRequests(s, fx(s));
       // The home office finishes its own work the same day; the empty office works nothing.
       for (const task of s.tasks.filter((t) => t.officeId === 'o1')) {
         task.assigneeId = owner.id;
         s.tasks = s.tasks.filter((t) => t !== task);
-        onTaskCompleted(s, task);
+        onTaskCompleted(s, fx(s), task);
       }
-      handleMissedDeadlines(s);
+      handleMissedDeadlines(s, fx(s));
     }
 
     const home = s.shipments.filter((sh) => sh.sellingOfficeId === 'o1');
@@ -199,7 +269,7 @@ describe('generateRequests', () => {
     const before = s.shipments.length;
     for (let day = 121; day <= 160; day++) {
       s.day = day;
-      generateRequests(s);
+      generateRequests(s, fx(s));
     }
     const later = s.shipments.slice(before).filter((sh) => sh.sellingOfficeId === 'o1');
     expect(later.length).toBeGreaterThan(0);

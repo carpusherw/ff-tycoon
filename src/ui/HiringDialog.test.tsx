@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { getStorage, loadGame, saveGame } from '../app/persistence';
 import { createGameStore, type GameStore } from '../app/store';
 import { I18nProvider } from '../i18n/I18nProvider';
+import { nextDayEffects } from '../rules/effects';
 import { createGame } from '../rules/newGame';
 import { hireCandidate, startHiring } from '../rules/staff';
 import type { DeptKey } from '../rules/types';
@@ -9,7 +10,7 @@ import { HiringDialog } from './HiringDialog';
 
 function storeHiring(dept: DeptKey, cash?: number): GameStore {
   const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
-  startHiring(s, 'o1', dept);
+  startHiring(s, nextDayEffects(s), 'o1', dept);
   if (cash !== undefined) s.cash = cash;
   return createGameStore(s);
 }
@@ -82,7 +83,7 @@ describe('HiringDialog', () => {
   it("hiring all three with no cash left for a re-roll keeps focus inside the dialog, on Close", () => {
     const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
     s.cash = 800; // exactly the job ad: nothing left for a re-roll
-    startHiring(s, 'o1', 'ops');
+    startHiring(s, nextDayEffects(s), 'o1', 'ops');
     const store = createGameStore(s);
     mount(store);
     const dialog = screen.getByRole('dialog');

@@ -1,10 +1,12 @@
 import { B } from './balance';
+import { rentOf, salaryOf, type EffectTable } from './effects';
 import { addLog } from './log';
 import type { DayRevenue, GameState } from './types';
 
-export function fixedMonthlyCosts(s: GameState): { salaries: number; rent: number; total: number } {
-  const salaries = s.employees.reduce((sum, e) => sum + e.salary, 0);
-  const rent = s.offices.reduce((sum, o) => sum + o.rent, 0);
+/** This month's salaries and rent, read through `fx`: the day's effects at a month end, `nextDayEffects` on screen. */
+export function fixedMonthlyCosts(s: GameState, fx: EffectTable): { salaries: number; rent: number; total: number } {
+  const salaries = s.employees.reduce((sum, e) => sum + salaryOf(fx, e), 0);
+  const rent = s.offices.reduce((sum, o) => sum + rentOf(fx, o), 0);
   return { salaries, rent, total: salaries + rent };
 }
 
@@ -31,15 +33,18 @@ export function revenueSince(s: GameState, since: number): { invoices: number; c
 }
 
 /** Revenue booked in the 30 days ending today (days `s.day - 29` to `s.day`) against this month's fixed costs. */
-export function cashFlowPerMonth(s: GameState): { revenue: number; salaries: number; rent: number; net: number } {
+export function cashFlowPerMonth(
+  s: GameState,
+  fx: EffectTable,
+): { revenue: number; salaries: number; rent: number; net: number } {
   const revenue = revenueSince(s, s.day - B.daysPerMonth).total;
-  const { salaries, rent, total } = fixedMonthlyCosts(s);
+  const { salaries, rent, total } = fixedMonthlyCosts(s, fx);
   return { revenue, salaries, rent, net: revenue - total };
 }
 
 /** Pays salaries and rent. A month that ends with cash below zero bankrupts the company, once. */
-export function monthEnd(s: GameState): void {
-  const { salaries, rent, total } = fixedMonthlyCosts(s);
+export function monthEnd(s: GameState, fx: EffectTable): void {
+  const { salaries, rent, total } = fixedMonthlyCosts(s, fx);
   s.cash -= total;
   s.yearTotals.salaries += salaries;
   s.yearTotals.rent += rent;

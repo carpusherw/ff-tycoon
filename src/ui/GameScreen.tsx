@@ -5,6 +5,7 @@ import { useGameState, type GameStore } from '../app/store';
 import { useGameClock } from '../app/useGameClock';
 import { useT } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
+import { nextDayEffects } from '../rules/effects';
 import { moveOwner, startHiring } from '../rules/staff';
 import type { DeptKey } from '../rules/types';
 import { runAction } from './actions';
@@ -132,7 +133,7 @@ export function GameScreen({
   const postJobAd = useCallback(
     (officeId: string, dept: DeptKey) => {
       if (!officeId || store.getState().hiring) return;
-      const r = runAction(store, (s) => startHiring(s, officeId, dept));
+      const r = runAction(store, (s) => startHiring(s, nextDayEffects(s), officeId, dept));
       setHireError(r.ok ? null : { officeId, dept, reason: r.reason });
       // A refusal is shown under that office's department, so it comes on screen.
       if (!r.ok) reveal(officeId, dept);

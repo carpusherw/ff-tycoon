@@ -3,6 +3,7 @@ import { useGameState, type GameStore } from '../app/store';
 import { useT } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
 import { B } from '../rules/balance';
+import { nextDayEffects } from '../rules/effects';
 import { cancelHiring, hireCandidate, hiringSlots, rerollCandidates } from '../rules/staff';
 import type { Candidate, DeptKey, Employee, GameState, Result } from '../rules/types';
 import { COUNTRIES } from '../rules/world';
@@ -69,7 +70,7 @@ export function HiringDialog({ store, onClosed }: HiringDialogProps) {
     if (act((s) => hireCandidate(s, c.candidateId))) setHired({ name: c.name });
   };
   const reroll = () => {
-    if (act(rerollCandidates)) setHired(null);
+    if (act((s) => rerollCandidates(s, nextDayEffects(s)))) setHired(null);
   };
   const close = () => store.update(cancelHiring);
 

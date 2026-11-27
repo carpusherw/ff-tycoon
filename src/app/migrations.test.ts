@@ -1,5 +1,6 @@
 import { B } from '../rules/balance';
 import { deliveredSince } from '../rules/chain';
+import { nextDayEffects } from '../rules/effects';
 import { cashFlowPerMonth, revenueSince } from '../rules/money';
 import { AGENT_NAMES } from '../rules/names';
 import { createGame } from '../rules/newGame';
@@ -203,7 +204,7 @@ describe('migrateSave', () => {
       expect(v2.stats.revenue.map((r) => r.day)).toEqual([...new Set(v1.stats.revenue.map((r: SaveRecord) => r.day))]);
       expect(v2.stats.revenue.every((r) => r.charges === 0)).toBe(true);
       expect(companyValue(v2).customerBook).toBe(v1Book);
-      expect(cashFlowPerMonth(v2).revenue).toBe(sum(v1.stats.revenue, v1.day - B.daysPerMonth));
+      expect(cashFlowPerMonth(v2, nextDayEffects(v2)).revenue).toBe(sum(v1.stats.revenue, v1.day - B.daysPerMonth));
       expect(revenueSince(v2, yearStartDay).total).toBe(sum(v1.stats.revenue, yearStartDay));
       expect(revenueSince(v2, -1).total).toBe(sum(v1.stats.revenue, -1));
     });

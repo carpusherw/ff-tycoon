@@ -5,6 +5,7 @@ import { createGameStore, type GameStore } from '../app/store';
 import { t } from '../i18n';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
+import { nextDayEffects } from '../rules/effects';
 import { addAgent } from '../rules/network';
 import { createGame } from '../rules/newGame';
 import { startHiring } from '../rules/staff';
@@ -281,7 +282,7 @@ describe('GameScreen', () => {
 
   it('an ended run freezes the board: inert, no year report or hiring dialog, no hotkeys', () => {
     const s = pausedAtYearEnd(REPORT);
-    startHiring(s, s.offices[0].id, 'sales');
+    startHiring(s, nextDayEffects(s), s.offices[0].id, 'sales');
     s.ended = { reason: 'completed', day: 360 };
     s.pauseReasons.push('runEnded');
     const store = createGameStore(s);
@@ -526,7 +527,7 @@ describe('GameScreen', () => {
 
   it('a hiring session restored from a save returns focus to its job-ad button on close', () => {
     const s = gameOnDay(1);
-    startHiring(s, 'o1', 'accounting');
+    startHiring(s, nextDayEffects(s), 'o1', 'accounting');
     mount(createGameStore(s));
     expect(screen.getByRole('dialog', { name: 'Hiring · Accounting' })).toBeInTheDocument();
 
@@ -537,7 +538,7 @@ describe('GameScreen', () => {
   it("a restored session on the phone layout, for another office and department, shows them and focuses its Hire button", () => {
     resizableWidth(true);
     const s = threeOffices();
-    startHiring(s, 'o90', 'accounting');
+    startHiring(s, nextDayEffects(s), 'o90', 'accounting');
     mount(createGameStore(s));
     expect(screen.getByRole('tab', { name: /^Sales/ })).toHaveAttribute('aria-selected', 'true');
 

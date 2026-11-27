@@ -6,6 +6,7 @@
 import type { Page } from '@playwright/test';
 import { SAVE_KEY } from '../src/app/persistence';
 import { B } from '../src/rules/balance';
+import { nextDayEffects } from '../src/rules/effects';
 import { coveredRegions, openOffice, signAgent } from '../src/rules/network';
 import { createGame } from '../src/rules/newGame';
 import { pruneState } from '../src/rules/prune';
@@ -33,7 +34,7 @@ function monthlyCosts(s: GameState): number {
 
 /** Posts a job ad for `dept` at an office, hires the candidate with the most work per dollar and closes the dialog. */
 function hire(s: GameState, dept: DeptKey, officeId: string): void {
-  if (!startHiring(s, officeId, dept).ok) return;
+  if (!startHiring(s, nextDayEffects(s), officeId, dept).ok) return;
   const value = (c: Candidate) => (c.speed * c.capacity) / c.salary;
   const best = s.hiring!.candidates.reduce((a, b) => (value(b) > value(a) ? b : a));
   hireCandidate(s, best.candidateId);

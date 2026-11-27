@@ -1,3 +1,4 @@
+import { nextDayEffects } from '../rules/effects';
 import { AGENT_NAMES } from '../rules/names';
 import { createGame } from '../rules/newGame';
 import { pruneState } from '../rules/prune';
@@ -77,7 +78,7 @@ const namedAsMigrated = (s: GameState) =>
 function steppedGame() {
   const s = newGame();
   for (let i = 0; i < 120; i++) stepDay(s);
-  expect(startHiring(s, s.offices[0].id, 'ops')).toEqual({ ok: true });
+  expect(startHiring(s, nextDayEffects(s), s.offices[0].id, 'ops')).toEqual({ ok: true });
   expect(s.tasks.length).toBeGreaterThan(0);
   expect(s.shipments.length).toBeGreaterThan(0);
   return s;
@@ -398,7 +399,7 @@ describe('persistence', () => {
       const s = newGame();
       s.cash = 1_000_000;
       for (const dept of ['sales', 'ops', 'accounting'] as const) {
-        startHiring(s, s.offices[0].id, dept);
+        startHiring(s, nextDayEffects(s), s.offices[0].id, dept);
         hireCandidate(s, s.hiring!.candidates[0].candidateId);
         s.hiring = null;
       }

@@ -1,3 +1,4 @@
+import { capacityOf, minDurationOf, speedOf, workloadOf, type EffectTable } from './effects';
 import { DEPTS, type Employee, type GameState, type Task } from './types';
 
 const DONE_EPSILON = 1e-9;
@@ -17,8 +18,11 @@ function openCounts(s: GameState): Map<string, number> {
   return counts;
 }
 
-/** Gives queued tasks to the department staff member with the most free capacity slots. */
-export function assignTasks(s: GameState): void {
+/**
+ * Gives queued tasks to the department staff member with the most free capacity slots. Someone holding more than
+ * their capacity (cut by an effect) keeps every task and just gets no more.
+ */
+export function assignTasks(s: GameState, fx: EffectTable): void {
   const open = openCounts(s);
   for (const office of s.offices) {
     for (const dept of DEPTS) {
@@ -27,11 +31,12 @@ export function assignTasks(s: GameState): void {
       const queue = s.tasks
         .filter((t) => t.assigneeId === null && t.officeId === office.id && t.dept === dept)
         .sort(byUrgency);
+      const capacity = new Map(staff.map((e) => [e.id, capacityOf(fx, e)]));
       for (const task of queue) {
         let best: Employee | null = null;
         let bestFree = 0;
         for (const e of staff) {
-          const free = e.capacity - (open.get(e.id) ?? 0);
+          const free = capacity.get(e.id)! - (open.get(e.id) ?? 0);
           if (free > bestFree) {
             best = e;
             bestFree = free;
@@ -45,20 +50,28 @@ export function assignTasks(s: GameState): void {
   }
 }
 
-/** Spends each employee's speed on their open tasks for one day; returns and removes finished tasks. */
-export function progressTasks(s: GameState): Task[] {
+/**
+ * Spends each employee's speed on their open tasks for one day; returns and removes finished tasks. A task's
+ * workload and minimum duration are read through the day's effects, so a task whose workload fell below its
+ * progress finishes today.
+ */
+export function progressTasks(s: GameState, fx: EffectTable): Task[] {
+  const shipments = new Map(s.shipments.map((sh) => [sh.id, sh]));
+  const workload = new Map(s.tasks.map((t) => [t, workloadOf(fx, t, shipments.get(t.shipmentId))]));
   for (const e of s.employees) {
-    let budget = e.speed;
+    let budget = speedOf(fx, e);
     const mine = s.tasks.filter((t) => t.assigneeId === e.id).sort(byUrgency);
     for (const task of mine) {
       if (budget <= 0) break;
-      const gain = Math.max(0, Math.min(budget, task.workload / task.minDuration, task.workload - task.progress));
+      const w = workload.get(task)!;
+      const gain = Math.max(0, Math.min(budget, w / minDurationOf(fx, task), w - task.progress));
       task.progress += gain;
       budget -= gain;
     }
   }
-  const done = s.tasks.filter((t) => t.progress >= t.workload - DONE_EPSILON);
-  s.tasks = s.tasks.filter((t) => t.progress < t.workload - DONE_EPSILON);
+  const finished = (t: Task) => t.progress >= workload.get(t)! - DONE_EPSILON;
+  const done = s.tasks.filter(finished);
+  s.tasks = s.tasks.filter((t) => !finished(t));
   return done;
 }
 

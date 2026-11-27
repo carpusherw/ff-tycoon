@@ -4,6 +4,7 @@ import { useT } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
 import { B } from '../rules/balance';
 import { deliveredSince } from '../rules/chain';
+import { nextDayEffects } from '../rules/effects';
 import { cashFlowPerMonth } from '../rules/money';
 import type { GameState } from '../rules/types';
 import { fixedOne, signedMoney, yearOfDay } from './format';
@@ -42,7 +43,7 @@ function shipmentsPerOperator(s: GameState): number {
 
 export function TopBar({ state, speed, onSpeed, locked = false, onSettings, gearRef, onHelp }: TopBarProps) {
   const { t, tx, money, lang } = useT();
-  const net = cashFlowPerMonth(state).net;
+  const net = cashFlowPerMonth(state, nextDayEffects(state)).net;
   const year = yearOfDay(state.day);
   const quotes = state.stats.quotesWon + state.stats.quotesLost;
   const winRate = quotes === 0 ? '—' : `${Math.round((100 * state.stats.quotesWon) / quotes)}%`;

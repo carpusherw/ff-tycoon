@@ -1,3 +1,5 @@
+import { B } from './balance';
+import { foldEffects, type EffectTable } from './effects';
 import { createGame } from './newGame';
 import type { Employee, GameState, Task } from './types';
 import { assignTasks, progressTasks, unassignAll } from './work';
@@ -31,11 +33,11 @@ function addTask(s: GameState, id: string, over: Partial<Task> = {}): Task {
   return task;
 }
 
-function runDays(s: GameState, n: number): Task[] {
+function runDays(s: GameState, n: number, fx: EffectTable = foldEffects(s, s.day + 1)): Task[] {
   const done: Task[] = [];
   for (let i = 0; i < n; i++) {
-    assignTasks(s);
-    done.push(...progressTasks(s));
+    assignTasks(s, fx);
+    done.push(...progressTasks(s, fx));
   }
   return done;
 }
@@ -79,7 +81,7 @@ describe('work engine', () => {
     const late = addTask(s, 't1', { deadline: 9 });
     const early = addTask(s, 't2', { deadline: 5 });
 
-    assignTasks(s);
+    assignTasks(s, foldEffects(s, 1));
     expect(early.assigneeId).toBe(owner.id);
     expect(late.assigneeId).toBeNull();
   });
@@ -102,5 +104,62 @@ describe('work engine', () => {
     unassignAll(s, owner.id);
     expect(mine.assigneeId).toBeNull();
     expect(other.assigneeId).toBe('e99');
+  });
+
+  it('an FMS lets an operator open more bookings', () => {
+    const { s, owner } = setup(2);
+    for (const id of ['t1', 't2', 't3', 't4', 't5', 't6']) addTask(s, id);
+    assignTasks(s, foldEffects(s, 1));
+    expect(s.tasks.filter((t) => t.assigneeId === owner.id)).toHaveLength(2);
+
+    s.subscriptions.push({ productId: 'gofreightFms', startDay: 0, endDay: null, replaces: null });
+    assignTasks(s, foldEffects(s, 1));
+    expect(s.tasks.filter((t) => t.assigneeId === owner.id)).toHaveLength(
+      2 + B.software.products.gofreightFms.capacityAdd,
+    );
+  });
+
+  it('with capacity cut below what someone holds, nothing is dropped or unassigned', () => {
+    const { s, owner } = setup(3);
+    const held = ['t1', 't2', 't3'].map((id) => addTask(s, id, { assigneeId: owner.id }));
+    const queued = addTask(s, 't4');
+    // The open-plan office takes one open task off everyone: the owner can keep 2 but holds 3.
+    s.upgrades.push({ upgradeId: 'openPlan', officeId: 'o1', level: 1, startDay: 0, endDay: null });
+
+    expect(runDays(s, 1, foldEffects(s, 1))).toEqual([]);
+    expect(s.tasks).toEqual([...held, queued]);
+    expect(held.every((t) => t.assigneeId === owner.id && t.progress > 0)).toBe(true);
+    expect(queued.assigneeId).toBeNull();
+  });
+
+  it('workload falling below progress finishes the task that day', () => {
+    const { s, owner } = setup(3);
+    owner.dept = 'accounting';
+    owner.speed = 0;
+    const invoice = addTask(s, 't1', { kind: 'invoice', dept: 'accounting', workload: 1, progress: 0.8,
+      minDuration: 1, assigneeId: owner.id });
+    expect(runDays(s, 1)).toEqual([]);
+
+    // GoFreight FMS and RMS together cut an invoice's workload to 0.7, under the 0.8 already done.
+    s.subscriptions.push({ productId: 'gofreightFms', startDay: 0, endDay: null, replaces: null });
+    s.subscriptions.push({ productId: 'gofreightRms', startDay: 0, endDay: null, replaces: null });
+    expect(runDays(s, 1, foldEffects(s, 30))).toEqual([invoice]);
+    expect(invoice.progress).toBe(0.8);
+    expect(invoice.workload).toBe(1);
+    expect(s.tasks).toEqual([]);
+  });
+
+  it('AI shortens the minimum duration of tasks already open', () => {
+    const { s, owner } = setup(3);
+    const booking = addTask(s, 't1', { assigneeId: owner.id });
+    runDays(s, 1);
+    expect(booking.progress).toBe(0.5);
+
+    s.subscriptions.push({ productId: 'gofreightFms', startDay: 0, endDay: null, replaces: null });
+    s.subscriptions.push({ productId: 'gofreightAi', startDay: 0, endDay: null, replaces: null });
+    // Day 30 is past both cut-overs. The minimum duration drops from 4 days to 3, so a day absorbs 2 / 3.
+    runDays(s, 1, foldEffects(s, 30));
+    expect(booking.progress).toBeCloseTo(0.5 + 2 / (4 * B.software.products.gofreightAi.minDurationMul), 10);
+    expect(booking.minDuration).toBe(4);
   });
 });

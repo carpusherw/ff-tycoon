@@ -5,6 +5,7 @@
  * pruned as loading prunes it, so each fixture is what a player who reloaded that day has saved.
  */
 import { B } from '../src/rules/balance';
+import { nextDayEffects } from '../src/rules/effects';
 import { coveredRegions, openOffice, signAgent } from '../src/rules/network';
 import { createGame } from '../src/rules/newGame';
 import { pruneState } from '../src/rules/prune';
@@ -39,7 +40,7 @@ function monthlyCosts(s: GameState): number {
  * per dollar; the dialog stays open unless `close`.
  */
 function hireInto(s: GameState, dept: DeptKey, close = true, officeId = s.offices[0].id): void {
-  if (!startHiring(s, officeId, dept).ok) return;
+  if (!startHiring(s, nextDayEffects(s), officeId, dept).ok) return;
   const value = (c: Candidate) => (c.speed * c.capacity) / c.salary;
   const best = s.hiring!.candidates.reduce((a, b) => (value(b) > value(a) ? b : a));
   hireCandidate(s, best.candidateId);

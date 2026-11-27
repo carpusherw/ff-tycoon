@@ -1,6 +1,7 @@
 import { B } from './balance';
 import { createTask, onTaskCompleted } from './chain';
 import { handleMissedDeadlines } from './deadlines';
+import { foldEffects, nextDayEffects, type EffectTable } from './effects';
 import { newId } from './ids';
 import { monthEnd } from './money';
 import { canSign, openOffice, signAgent } from './network';
@@ -9,6 +10,9 @@ import { hireCandidate, rerollCandidates, startHiring } from './staff';
 import type { GameState, Task, TaskKind } from './types';
 import { PORTS, type PortId } from './world';
 import { recordYearReport } from './yearReport';
+
+/** Today's effects, as the daily loop folds them. */
+const fx = (s: GameState): EffectTable => foldEffects(s, s.day);
 
 function gameWithHire(salary: number): GameState {
   const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
@@ -55,7 +59,7 @@ function collect(s: GameState, day: number, amount: number): void {
 function payYear(s: GameState, year: number): void {
   for (let m = 1; m <= 12; m++) {
     s.day = (year - 1) * B.daysPerYear + m * B.daysPerMonth;
-    monthEnd(s);
+    monthEnd(s, fx(s));
   }
 }
 
@@ -77,7 +81,7 @@ describe('year reports', () => {
     payYear(s, 1);
     lateTask(s, 'booking');
     lateTask(s, 'invoice');
-    handleMissedDeadlines(s);
+    handleMissedDeadlines(s, fx(s));
 
     recordYearReport(s);
 
@@ -111,7 +115,7 @@ describe('year reports', () => {
     s.stats.delivered.push({ day: 300, count: 1 });
     payYear(s, 1);
     lateTask(s, 'invoice');
-    handleMissedDeadlines(s);
+    handleMissedDeadlines(s, fx(s));
     recordYearReport(s);
     const year1 = s.yearReports[0];
     expect(year1).toMatchObject({ revenue: 8000, fees: 150, quotesWon: 3, quotesLost: 1, shipmentsDelivered: 1 });
@@ -150,8 +154,8 @@ describe('year reports', () => {
     const s = gameWithHire(3000);
     collect(s, 90, 80000);
     s.day = 100;
-    expect(startHiring(s, 'o1', 'sales')).toEqual({ ok: true });
-    expect(rerollCandidates(s)).toEqual({ ok: true });
+    expect(startHiring(s, nextDayEffects(s), 'o1', 'sales')).toEqual({ ok: true });
+    expect(rerollCandidates(s, nextDayEffects(s))).toEqual({ ok: true });
     expect(hireCandidate(s, s.hiring!.candidates[0].candidateId)).toEqual({ ok: true });
     payYear(s, 1);
 
@@ -200,9 +204,9 @@ describe('year reports', () => {
       arrivalDone: true,
     });
     s.day = 40;
-    const charges = createTask(s, 'charges', s.shipments[0], lax.id);
+    const charges = createTask(s, fx(s), 'charges', s.shipments[0], lax.id);
     s.tasks = s.tasks.filter((t) => t !== charges);
-    onTaskCompleted(s, charges);
+    onTaskCompleted(s, fx(s), charges);
     payYear(s, 1);
 
     recordYearReport(s);
