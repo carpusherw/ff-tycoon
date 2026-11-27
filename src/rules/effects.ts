@@ -258,12 +258,10 @@ export function lateFeeOf(fx: EffectTable, task: Task): number {
   return Math.max(B.effects.minLateFee, Math.round(apply(base, fx.mod('lateFee', taskCtx(task)))));
 }
 
-/**
- * What an office's new prospect rate or repeat chance is multiplied by. Request effects are multipliers only (a
- * catalog test holds every one to `op: 'mul'`), so this is the lever's `mul`.
- */
-export function requestMul(fx: EffectTable, officeId: string, lever: 'newRequests' | 'repeatRequests'): number {
-  return Math.max(0, fx.mod(lever, { officeId, dept: 'sales' }).mul);
+/** An office's new prospect rate (a day) or a regular's repeat chance (a day), from its `base`. */
+export function requestRate(fx: EffectTable, officeId: string, lever: 'newRequests' | 'repeatRequests',
+  base: number): number {
+  return Math.max(0, apply(base, fx.mod(lever, { officeId, dept: 'sales' })));
 }
 
 /** A new shipment's margin at `officeId` from its jittered `base`, before rounding. */
@@ -271,9 +269,9 @@ export function marginOf(fx: EffectTable, officeId: string, base: number): numbe
   return apply(base, fx.mod('margin', { officeId, dept: 'sales' }));
 }
 
-/** Points added to a salesperson's win chance at `officeId`. Win-chance effects are adds only (a catalog test). */
-export function winBonus(fx: EffectTable, officeId: string): number {
-  return fx.mod('winChance', { officeId, dept: 'sales' }).add;
+/** A quote's win chance at `officeId` from the salesperson's `base` (winRate × roughRateFactor), before the clamp. */
+export function winChanceAt(fx: EffectTable, officeId: string, base: number): number {
+  return apply(base, fx.mod('winChance', { officeId, dept: 'sales' }));
 }
 
 /** An office's monthly rent. */
@@ -296,7 +294,7 @@ export function rerollCostOf(fx: EffectTable): number {
   return Math.round(apply(B.hiring.rerollCost, companyMod(fx, 'rerollCost')));
 }
 
-/** What every agent's daily chance of sending a handling task is multiplied by; like requests, multipliers only. */
-export function handlingMul(fx: EffectTable): number {
-  return Math.max(0, companyMod(fx, 'handlingRate').mul);
+/** Each agent's daily chance of sending a handling task, from its `base`. */
+export function handlingRate(fx: EffectTable, base: number): number {
+  return Math.max(0, apply(base, companyMod(fx, 'handlingRate')));
 }

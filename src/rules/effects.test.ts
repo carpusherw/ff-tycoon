@@ -1,20 +1,24 @@
 import { B } from './balance';
-import { COMBO_EFFECTS, PRODUCTS, UPGRADE_IDS, UPGRADES, type ProductId, type UpgradeId } from './catalog';
+import { PRODUCTS, UPGRADE_IDS, UPGRADES, type ProductId, type UpgradeId } from './catalog';
 import {
   capacityOf,
   effectTable,
   effectsOn,
   foldEffects,
+  handlingRate,
   marginOf,
   minDurationOf,
   nextDayEffects,
+  requestRate,
   speedOf,
   workloadOf,
   type ActiveEffect,
   type Effect,
+  type Lever,
 } from './effects';
 import { newId } from './ids';
 import { createGame } from './newGame';
+import { winChance } from './sales';
 import { DEPTS, type DeptKey, type Employee, type GameState, type Shipment, type Task } from './types';
 
 function newGame(): GameState {
@@ -284,17 +288,21 @@ describe('the effects fold', () => {
     expect(workloadOf(fx, t, toAgent)).toBe(2.2);
   });
 
-  it('request and handling effects only multiply, and win-chance effects only add', () => {
-    // Their readers return a multiplier (requests, handling) or points (win chance), so the other op has no place.
-    const all = [
-      ...Object.values(PRODUCTS).flatMap((p) => p.effects),
-      ...COMBO_EFFECTS,
-      ...Object.values(UPGRADES).flatMap((u) => u.effects.flat()),
-    ];
-    for (const e of all) {
-      if (['newRequests', 'repeatRequests', 'handlingRate'].includes(e.lever)) expect(e.op).toBe('mul');
-      if (e.lever === 'winChance') expect(e.op).toBe('add');
-    }
+  it('requests, handling and win chance follow (base + add) × mul too', () => {
+    const levers: Lever[] = ['newRequests', 'repeatRequests', 'handlingRate', 'winChance'];
+    const fx = effectTable(1, levers.flatMap((lever): ActiveEffect[] => [
+      { lever, op: 'mul', amount: 1.5, source: { kind: 'outage' }, officeId: null, depts: DEPTS, untilDay: null },
+      { lever, op: 'add', amount: 0.1, source: { kind: 'outage' }, officeId: null, depts: DEPTS, untilDay: null },
+    ]));
+    // (0.5 + 0.1) × 1.5, (0.04 + 0.1) × 1.5, (0.08 + 0.1) × 1.5.
+    expect(requestRate(fx, 'o1', 'newRequests', 0.5)).toBeCloseTo(0.9, 10);
+    expect(requestRate(fx, 'o1', 'repeatRequests', 0.04)).toBeCloseTo(0.21, 10);
+    expect(handlingRate(fx, 0.08)).toBeCloseTo(0.27, 10);
+    // A win rate of 0.5 is 0.3 at the rough rate: (0.3 + 0.1) × 1.5; and the clamp still holds after both.
+    const s = newGame();
+    const seller = { ...s.employees[0], winRate: 0.5 };
+    expect(winChance(seller, fx, 'o1')).toBeCloseTo(0.6, 10);
+    expect(winChance({ ...seller, winRate: 1 }, fx, 'o1')).toBe(0.95);
   });
 
   it('an outage stops Ops speed company-wide for that day only', () => {

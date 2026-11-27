@@ -1,5 +1,5 @@
 import { B } from './balance';
-import { foldEffects, winBonus, type EffectTable } from './effects';
+import { foldEffects, winChanceAt, type EffectTable } from './effects';
 import { createGame } from './newGame';
 import { winChance } from './sales';
 import type { Employee, GameState } from './types';
@@ -32,8 +32,8 @@ describe('winChance', () => {
     const both = foldEffects(s, 30);
     expect(B.software.products.gofreightRms.winBonus).toBe(0.05);
     expect(B.upgrades.discountPricing.winBonus).toBe(0.05);
-    expect(winBonus(rms, 'o1')).toBeCloseTo(0.05, 10);
-    expect(winBonus(both, 'o1')).toBeCloseTo(0.1, 10);
+    expect(winChanceAt(rms, 'o1', 0.3)).toBeCloseTo(0.35, 10);
+    expect(winChanceAt(both, 'o1', 0.3)).toBeCloseTo(0.4, 10);
     expect(winChance(salesperson(0.5), rms, 'o1')).toBeCloseTo(0.35, 10);
     expect(winChance(salesperson(0.5), both, 'o1')).toBeCloseTo(0.4, 10);
     expect(winChance(salesperson(1.5), both, 'o1')).toBe(0.95);

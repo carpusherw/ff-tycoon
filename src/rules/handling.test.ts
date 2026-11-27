@@ -1,7 +1,7 @@
 import { B } from './balance';
 import { advanceShipments, customerName, onTaskCompleted } from './chain';
 import { handleMissedDeadlines } from './deadlines';
-import { foldEffects, handlingMul, type EffectTable } from './effects';
+import { foldEffects, handlingRate, type EffectTable } from './effects';
 import { generateHandling } from './handling';
 import { newId } from './ids';
 import { addAgent, openOffice } from './network';
@@ -246,7 +246,7 @@ describe('agent handling tasks', () => {
     addEmployee(s, 'o1', 'ops');
     s.upgrades.push({ upgradeId: 'agentGala', officeId: null, level: 1, startDay: 0, endDay: null });
     const gala = foldEffects(s, 1);
-    expect(handlingMul(gala)).toBeCloseTo(B.upgrades.agentGala.handlingMul, 10);
+    expect(handlingRate(gala, 0.08)).toBeCloseTo(0.1, 10);
     expect(B.upgrades.agentGala.handlingMul).toBe(1.25);
 
     const days = 20000;

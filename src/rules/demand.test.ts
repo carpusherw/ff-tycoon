@@ -2,7 +2,7 @@ import { B } from './balance';
 import { advanceShipments, onTaskCompleted } from './chain';
 import { handleMissedDeadlines } from './deadlines';
 import { generateRequests, prospectRate, prospectsToday } from './demand';
-import { foldEffects, requestMul, type EffectTable } from './effects';
+import { foldEffects, requestRate, type EffectTable } from './effects';
 import { newId } from './ids';
 import { addAgent, farEndFor, lanesFor, openOffice } from './network';
 import { createGame } from './newGame';
@@ -148,9 +148,9 @@ describe('generateRequests', () => {
     const fx = foldEffects(s, 1);
     const boost = B.upgrades.tradeShow.requestMul;
     expect(boost).toBe(1.3);
-    expect(requestMul(fx, 'o1', 'newRequests')).toBeCloseTo(boost, 10);
-    expect(requestMul(fx, 'o1', 'repeatRequests')).toBeCloseTo(boost, 10);
-    expect(requestMul(fx, s.offices[1].id, 'newRequests')).toBe(1);
+    expect(requestRate(fx, 'o1', 'newRequests', 0.5)).toBeCloseTo(0.65, 10);
+    expect(requestRate(fx, 'o1', 'repeatRequests', 0.04)).toBeCloseTo(0.052, 10);
+    expect(requestRate(fx, s.offices[1].id, 'newRequests', 0.5)).toBe(0.5);
 
     // Each office keeps one regular, to count repeat requests too.
     const regulars = s.offices.map((o) => ({ id: `r-${o.id}`, name: 'Regular Co', officeId: o.id,

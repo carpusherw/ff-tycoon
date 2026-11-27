@@ -1,6 +1,6 @@
 import { B } from './balance';
 import { startOrigin } from './chain';
-import { handlingMul, type EffectTable } from './effects';
+import { handlingRate, type EffectTable } from './effects';
 import { newId } from './ids';
 import { addLog } from './log';
 import { chance, pick, randInt } from './rng';
@@ -19,7 +19,7 @@ function opsOffices(s: GameState): Office[] {
  */
 export function generateHandling(s: GameState, fx: EffectTable): void {
   const withOps = opsOffices(s);
-  const chancePerAgent = B.handling.requestPerAgentPerDay * handlingMul(fx);
+  const chancePerAgent = handlingRate(fx, B.handling.requestPerAgentPerDay);
   for (const agent of s.agents) {
     if (!chance(s, chancePerAgent)) continue;
     const targets = withOps.filter((o) => o.regionId !== agent.regionId);

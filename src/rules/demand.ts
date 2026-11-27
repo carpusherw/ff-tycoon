@@ -1,6 +1,6 @@
 import { B } from './balance';
 import { createTask } from './chain';
-import { marginOf, requestMul, type EffectTable } from './effects';
+import { marginOf, requestRate, type EffectTable } from './effects';
 import { newId } from './ids';
 import { COMPANY_NAMES } from './names';
 import { farEndFor, lanesFor } from './network';
@@ -68,7 +68,7 @@ export function generateRequests(s: GameState, fx: EffectTable): void {
     const lanes = lanesFor(s, office.id);
     if (lanes.length === 0) continue;
     tradingOffices.set(office.id, { office, lanes });
-    const rate = prospectRate(lanes.length) * requestMul(fx, office.id, 'newRequests');
+    const rate = requestRate(fx, office.id, 'newRequests', prospectRate(lanes.length));
     for (let n = prospectsToday(s, rate); n > 0; n--) {
       const prospect: Customer = {
         id: newId(s, 'c'),
@@ -83,7 +83,7 @@ export function generateRequests(s: GameState, fx: EffectTable): void {
   for (const customer of regulars) {
     const trading = tradingOffices.get(customer.officeId);
     if (!trading) continue;
-    const repeat = B.demand.repeatPerCustomerPerDay * requestMul(fx, customer.officeId, 'repeatRequests');
+    const repeat = requestRate(fx, customer.officeId, 'repeatRequests', B.demand.repeatPerCustomerPerDay);
     if (chance(s, repeat)) createRequest(s, fx, customer, trading.office, trading.lanes);
   }
 }
