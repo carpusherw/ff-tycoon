@@ -76,6 +76,14 @@ describe('upgrades', () => {
     expect(s.log[0].msg).toEqual({ key: 'log.upgradeBought', params: { upgrade: 'officeEquipment' } });
   });
 
+  it('upgradeCost refuses an invalid level', () => {
+    expect(() => upgradeCost('espresso', 2)).toThrow('espresso has no level 2');
+    expect(() => upgradeCost('espresso', 0)).toThrow();
+    expect(() => upgradeCost('espresso', 1.5)).toThrow();
+    expect(() => upgradeCost('officeEquipment', 4)).toThrow();
+    expect(upgradeCost('officeEquipment', 3)).toEqual({ price: 7000, monthly: 0 });
+  });
+
   it('the espresso machine bills $100 at each month end', () => {
     const s = newGame();
     s.day = 5;

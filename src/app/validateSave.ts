@@ -25,6 +25,7 @@ import type {
   YearTotals,
 } from '../rules/types';
 import { CATEGORY_OF, PRODUCT_IDS, UPGRADE_IDS, type GoFreightId, type ProductId } from '../rules/catalog';
+import { upgradesFit } from '../rules/upgrades';
 import { CURRENT_SAVE_VERSION } from './migrations';
 import { arrayOf, bool, candidate, dept, isRecord, nullOr, num, oneOf, shape, str, type Guard } from './saveGuards';
 
@@ -203,6 +204,7 @@ function linksHold(s: GameState): boolean {
     ) &&
     (s.hiring === null || offices.has(s.hiring.officeId)) &&
     s.upgrades.every((u) => u.officeId === null || offices.has(u.officeId)) &&
+    upgradesFit(s) &&
     subscriptionsFit(s) &&
     // The news pause waits for the player to look at a card.
     (!s.pauseReasons.includes('news') || s.cards.length > 0)

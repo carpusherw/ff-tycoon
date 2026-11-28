@@ -322,16 +322,55 @@ describe('migrateSave', () => {
       expect(isValidSave(at(10, { subscriptions: [sub('gofreightRms'), sub('gofreightAi')] }))).toBe(true);
       expect(isValidSave(at(10, { subscriptions: [sub('gofreightFms', 10), sub('gofreightAi', 10)] }))).toBe(true);
 
-      // An upgrade is company-wide (null) or at one of the player's offices.
-      const upgrade = (officeId: string | null) => ({ upgradeId: 'espresso', officeId, level: 1, startDay: 3, endDay: null });
-      expect(isValidSave(at(10, { upgrades: [upgrade('o99')] }))).toBe(false);
-      expect(isValidSave(at(10, { upgrades: [upgrade('o1'), upgrade(null)] }))).toBe(true);
+      // An office upgrade is at one of the player's offices; a company one is company-wide (null).
+      const upgrade = (upgradeId: string, officeId: string | null) =>
+        ({ upgradeId, officeId, level: 1, startDay: 3, endDay: null });
+      expect(isValidSave(at(10, { upgrades: [upgrade('espresso', 'o99')] }))).toBe(false);
+      expect(isValidSave(at(10, { upgrades: [upgrade('espresso', 'o1'), upgrade('standingDesk', null)] }))).toBe(true);
 
       // The news pause is held only while a card is waiting.
       const card = { kind: 'launch', productId: 'gofreightFms', form: 'news', params: {} };
       expect(isValidSave(at(10, { pauseReasons: ['news'] }))).toBe(false);
       expect(isValidSave(at(10, { pauseReasons: ['news'], cards: [card] }))).toBe(true);
       expect(isValidSave(at(10, { cards: [{ kind: 'away', productIds: ['gofreightFms', 'gofreightRms'] }] }))).toBe(true);
+    });
+
+    const owned = (upgradeId: string, officeId: string | null, level = 1, endDay: number | null = null) =>
+      ({ upgradeId, officeId, level, startDay: 3, endDay });
+
+    it('a save with an upgrade level beyond its levels is refused', () => {
+      expect(isValidSave(at(10, { upgrades: [owned('espresso', 'o1', 1)] }))).toBe(true);
+      for (const level of [2, 0, -1, 1.5]) {
+        expect(isValidSave(at(10, { upgrades: [owned('espresso', 'o1', level)] }))).toBe(false);
+      }
+      const track = [1, 2, 3].map((level) => owned('officeEquipment', 'o1', level));
+      expect(isValidSave(at(10, { upgrades: track }))).toBe(true);
+      expect(isValidSave(at(10, { upgrades: [...track, owned('officeEquipment', 'o1', 4)] }))).toBe(false);
+    });
+
+    it('a save with an upgrade in the wrong place is refused', () => {
+      // Office and header items need an office; company and hiring items take none.
+      expect(isValidSave(at(10, { upgrades: [owned('espresso', null)] }))).toBe(false);
+      expect(isValidSave(at(10, { upgrades: [owned('printer', null)] }))).toBe(false);
+      expect(isValidSave(at(10, { upgrades: [owned('standingDesk', 'o1')] }))).toBe(false);
+      expect(isValidSave(at(10, { upgrades: [owned('recruiter', 'o1')] }))).toBe(false);
+      expect(isValidSave(at(10, { upgrades: [owned('overtime', 'o1')] }))).toBe(false);
+      expect(isValidSave(at(10, {
+        upgrades: [owned('printer', 'o1'), owned('recruiter', null), owned('overtime', null)],
+      }))).toBe(true);
+    });
+
+    it('a save with a duplicate single item is refused', () => {
+      expect(isValidSave(at(10, { upgrades: [owned('espresso', 'o1'), owned('espresso', 'o1')] }))).toBe(false);
+      expect(isValidSave(at(10, { upgrades: [owned('standingDesk', null), owned('standingDesk', null)] }))).toBe(false);
+      // A track holds each level once; a policy is on at most once, but may have been on before.
+      expect(isValidSave(at(10, {
+        upgrades: [owned('officeEquipment', 'o1', 1), owned('officeEquipment', 'o1', 1)],
+      }))).toBe(false);
+      expect(isValidSave(at(10, { upgrades: [owned('overtime', null), owned('overtime', null)] }))).toBe(false);
+      expect(isValidSave(at(10, { upgrades: [owned('overtime', null, 1, 5), owned('overtime', null)] }))).toBe(true);
+      // A timed item can be bought again once it ran out.
+      expect(isValidSave(at(10, { upgrades: [owned('tradeShow', 'o1'), owned('tradeShow', 'o1')] }))).toBe(true);
     });
   });
 });

@@ -45,8 +45,14 @@ export function actingUpgrades(s: GameState, day: number): ActingUpgrade[] {
   return [...out, ...tracks.values()];
 }
 
-/** What a level costs: its one-time price and its monthly cost. */
+/** Whether `level` is one of the upgrade's levels: a whole number from 1 to its `levels`. */
+export function isUpgradeLevel(id: UpgradeId, level: number): boolean {
+  return Number.isInteger(level) && level >= 1 && level <= UPGRADES[id].levels;
+}
+
+/** What a level costs: its one-time price and its monthly cost. Throws for a level the upgrade doesn't have. */
 export function upgradeCost(id: UpgradeId, level: number): { price: number; monthly: number } {
+  if (!isUpgradeLevel(id, level)) throw new Error(`${id} has no level ${level}`);
   const { price, monthly } = B.upgrades[id];
   return { price: price[level - 1], monthly: monthly[level - 1] };
 }
@@ -74,10 +80,30 @@ export function nextLevel(s: GameState, id: UpgradeId, officeId: string | null):
 }
 
 /** Office and header items are bought for one of the player's offices; company and hiring items for none. */
-function rightPlace(s: GameState, id: UpgradeId, officeId: string | null): boolean {
+export function rightPlace(s: GameState, id: UpgradeId, officeId: string | null): boolean {
   const where = UPGRADES[id].where;
   if (where === 'office' || where === 'dept') return officeId !== null && s.offices.some((o) => o.id === officeId);
   return officeId === null;
+}
+
+/**
+ * Whether the upgrade records could have come from playing: every level is one the upgrade has, every record is in
+ * its place, a single item is owned at most once per place, a track has each level at most once per place, and a
+ * policy is on at most once. Timed items may repeat, as they're bought again once run out.
+ */
+export function upgradesFit(s: GameState): boolean {
+  const seen = new Set<string>();
+  for (const u of s.upgrades) {
+    if (!isUpgradeLevel(u.upgradeId, u.level) || !rightPlace(s, u.upgradeId, u.officeId)) return false;
+    const shape = UPGRADES[u.upgradeId].shape;
+    const place = `${u.upgradeId}|${u.officeId}`;
+    const key = shape === 'single' ? place : shape === 'track' ? `${place}|${u.level}`
+      : shape === 'policy' && u.endDay === null ? `${place}|on` : null;
+    if (key === null) continue;
+    if (seen.has(key)) return false;
+    seen.add(key);
+  }
+  return true;
 }
 
 /** Whether the next level of `id` can be bought in that place now. */
