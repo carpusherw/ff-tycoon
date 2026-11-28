@@ -149,22 +149,28 @@ export interface SwitchCost { replaces: ProductId | null; migrationFee: number; 
 const nextMonthEnd = (day: number) => (Math.floor(day / B.daysPerMonth) + 1) * B.daysPerMonth;
 
 /**
- * The subscription a new product replaces: the category's open one, or else one cancelled so recently that it acted
- * this billing month (or today), so cancelling first costs the same as switching. A re-bought product replaces nothing.
- * `open` says whether it still has to be ended (and its exit fee paid).
+ * The subscription a new product replaces. Only the category's most recent record counts: the open one, else the one
+ * that ended last (ties: the one started last). It is replaced when it is open or ended this billing month (or today,
+ * even if it never acted), so cancelling first costs the same as switching, and when it's a different product: buying
+ * back the product just cancelled replaces nothing. `open` says whether it still has to be ended (and its exit fee
+ * paid).
  */
 function replacedSubscription(s: GameState, id: ProductId): { sub: Subscription; open: boolean } | null {
   const category = CATEGORY_OF[id];
   const open = openSubscription(s, category);
+  let latest = open;
+  if (!latest) {
+    for (const sub of s.subscriptions) {
+      if (CATEGORY_OF[sub.productId] !== category) continue;
+      const end = sub.endDay ?? Infinity;
+      const best = latest?.endDay ?? -Infinity;
+      if (!latest || end > best || (end === best && sub.startDay >= latest.startDay)) latest = sub;
+    }
+  }
+  if (!latest || latest.productId === id) return null;
   if (open) return { sub: open, open: true };
   const since = Math.min(s.day, nextMonthEnd(s.day) - B.daysPerMonth + 1);
-  let recent: Subscription | null = null;
-  for (const sub of s.subscriptions) {
-    if (CATEGORY_OF[sub.productId] !== category || sub.productId === id || sub.endDay === null) continue;
-    if (sub.endDay <= sub.startDay || sub.endDay < since) continue;
-    if (!recent || sub.endDay >= (recent.endDay ?? 0)) recent = sub;
-  }
-  return recent ? { sub: recent, open: false } : null;
+  return latest.endDay !== null && latest.endDay >= since ? { sub: latest, open: false } : null;
 }
 
 export function subscribeCost(s: GameState, id: ProductId): SwitchCost {

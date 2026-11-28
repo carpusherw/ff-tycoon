@@ -222,6 +222,62 @@ describe('subscriptions', () => {
     expect(subscribeCost(monthEndDay, 'legacyFms')).toMatchObject({ replaces: null, upfront: 0 });
   });
 
+  it('subscribing, cancelling and switching on one day costs the same as switching directly', () => {
+    const setup = () => {
+      const s = newGame();
+      s.cash = 100000;
+      secondOffice(s);
+      buy(s, 'legacyFms', 40);
+      return s;
+    };
+    const direct = setup();
+    const directCost = subscribeCost(direct, 'monolithFms');
+    expect(subscribe(direct, 'monolithFms')).toEqual({ ok: true });
+
+    const twoStep = setup();
+    expect(cancelSubscription(twoStep, 'legacyFms')).toEqual({ ok: true });
+    const afterCancel = subscribeCost(twoStep, 'monolithFms');
+    expect(subscribe(twoStep, 'monolithFms')).toEqual({ ok: true });
+
+    // Kludgeport never acted, so it isn't billed; a whole contract year is left: 12 months at half of 300 × 2.
+    expect(directCost).toMatchObject({ replaces: 'legacyFms', migrationFee: 6000, exitFee: 3600, upfront: 9600,
+      oldBilledThisMonth: 0, cutoverDays: 21 });
+    expect(afterCancel).toMatchObject({ replaces: 'legacyFms', migrationFee: 6000, exitFee: 0, upfront: 6000,
+      oldBilledThisMonth: 0, cutoverDays: 21 });
+    expect(twoStep.cash).toBe(direct.cash);
+    expect(twoStep.yearTotals.upgrades).toBe(direct.yearTotals.upgrades);
+    expect(twoStep.subscriptions.at(-1)).toEqual(direct.subscriptions.at(-1));
+    expect(sourcesOn(twoStep, 61)).toEqual(sourcesOn(direct, 61));
+    for (const day of [60, 90]) {
+      direct.day = day;
+      twoStep.day = day;
+      expect(billSoftware(twoStep)).toBe(billSoftware(direct));
+    }
+    direct.day = 60;
+    expect(billSoftware(direct)).toBe(1800);
+  });
+
+  it('re-buying the product you just cancelled after switching back is not a switch', () => {
+    const s = newGame();
+    s.cash = 100000;
+    buy(s, 'legacyFms', 0);
+    // All in one billing month (days 31 to 60), so Gravalith is still billed this month when Kludgeport is re-bought.
+    buy(s, 'monolithFms', 35);
+    buy(s, 'legacyFms', 38);
+    s.day = 40;
+    expect(cancelSubscription(s, 'legacyFms')).toEqual({ ok: true });
+    s.day = 45;
+    expect(subscribeCost(s, 'legacyFms')).toMatchObject({ replaces: null, migrationFee: 0, exitFee: 0, upfront: 0,
+      oldBilledThisMonth: 0, cutoverDays: 14 });
+    const cash = s.cash;
+    expect(subscribe(s, 'legacyFms')).toEqual({ ok: true });
+    expect(s.cash).toBe(cash);
+    expect(s.subscriptions.at(-1)).toEqual({ productId: 'legacyFms', startDay: 45, endDay: null, replaces: null });
+    expect(s.log[0].msg.key).toBe('log.subscribed');
+    // Gravalith, from the older switch, is still a switch away.
+    expect(subscribeCost(s, 'monolithFms').replaces).toBe('legacyFms');
+  });
+
   it('one dollar short is refused and changes nothing; exactly enough succeeds', () => {
     const s = launchedBy(760);
     buy(s, 'legacyFms', 30);
