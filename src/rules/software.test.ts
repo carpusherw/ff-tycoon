@@ -164,6 +164,64 @@ describe('subscriptions', () => {
     expect(billSoftware(s)).toBe(1200);
   });
 
+  it('cancelling then subscribing within the month costs the same as switching directly', () => {
+    const setup = () => {
+      const s = newGame();
+      s.cash = 100000;
+      buy(s, 'legacyFms', 0);
+      secondOffice(s);
+      s.day = 40;
+      return s;
+    };
+    const direct = setup();
+    const directCost = subscribeCost(direct, 'monolithFms');
+    expect(subscribe(direct, 'monolithFms')).toEqual({ ok: true });
+
+    const twoStep = setup();
+    const exit = cancelCost(twoStep, 'legacyFms').exitFee;
+    expect(cancelSubscription(twoStep, 'legacyFms')).toEqual({ ok: true });
+    const afterCancel = subscribeCost(twoStep, 'monolithFms');
+    expect(subscribe(twoStep, 'monolithFms')).toEqual({ ok: true });
+
+    // 320 days left in the year: 11 months at half of 300 × 2 offices; migration 3000 × 2.
+    expect(directCost).toMatchObject({ replaces: 'legacyFms', migrationFee: 6000, exitFee: 3300, upfront: 9300,
+      oldBilledThisMonth: 600, cutoverDays: 21 });
+    expect(afterCancel).toMatchObject({ replaces: 'legacyFms', migrationFee: 6000, exitFee: 0, upfront: 6000,
+      oldBilledThisMonth: 600, cutoverDays: 21 });
+    expect(exit + afterCancel.upfront).toBe(directCost.upfront);
+    expect(twoStep.cash).toBe(direct.cash);
+    expect(twoStep.yearTotals.upgrades).toBe(direct.yearTotals.upgrades);
+    expect(twoStep.subscriptions.at(-1)).toEqual(direct.subscriptions.at(-1));
+    expect(twoStep.log[0].msg).toEqual(direct.log[0].msg);
+    expect(sourcesOn(twoStep, 61)).toEqual(sourcesOn(direct, 61));
+    expect(sourcesOn(twoStep, 61)).toContainEqual({ kind: 'cutover', productId: 'monolithFms' });
+    for (const day of [60, 90]) {
+      direct.day = day;
+      twoStep.day = day;
+      expect(billSoftware(twoStep)).toBe(billSoftware(direct));
+    }
+    direct.day = 60;
+    expect(billSoftware(direct)).toBe(600 + 1800);
+
+    // Later in the same month it is still a switch; once a month end has billed the old product's last month, not.
+    const later = setup();
+    cancelSubscription(later, 'legacyFms');
+    later.day = 59;
+    expect(subscribeCost(later, 'monolithFms'))
+      .toMatchObject({ replaces: 'legacyFms', upfront: 6000, cutoverDays: 21 });
+    later.day = 61;
+    expect(subscribeCost(later, 'monolithFms')).toMatchObject({ replaces: null, upfront: 0, cutoverDays: 14 });
+
+    // Cancelling on a month end and buying the same day is a switch too, with no second bill for the old product.
+    const monthEndDay = setup();
+    monthEndDay.day = 60;
+    cancelSubscription(monthEndDay, 'legacyFms');
+    expect(subscribeCost(monthEndDay, 'monolithFms')).toMatchObject({ replaces: 'legacyFms', migrationFee: 6000,
+      exitFee: 0, oldBilledThisMonth: 0, cutoverDays: 21 });
+    // Buying the same product again is not a switch.
+    expect(subscribeCost(monthEndDay, 'legacyFms')).toMatchObject({ replaces: null, upfront: 0 });
+  });
+
   it('one dollar short is refused and changes nothing; exactly enough succeeds', () => {
     const s = launchedBy(760);
     buy(s, 'legacyFms', 30);

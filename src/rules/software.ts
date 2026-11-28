@@ -138,29 +138,54 @@ function endAi(s: GameState): void {
 
 /**
  * Everything subscribing to a product costs and changes. A switch (`replaces` set) pays the migration fee and the old
- * product's exit fee now (`upfront`), and the old product is billed once more at this month end (paying twice).
+ * product's exit fee now (`upfront`), and the old product is billed once more at this month end (paying twice). Buying
+ * a product soon after cancelling another in its category is a switch too, without the exit fee paid at the cancel.
  * `monthlyChange` is the change to the monthly software bill, counting GoFreight AI if the switch ends it.
  */
 export interface SwitchCost { replaces: ProductId | null; migrationFee: number; exitFee: number; upfront: number;
   oldBilledThisMonth: number; newMonthly: number; monthlyChange: number; cutoverDays: number; endsAi: boolean }
 
+/** The next month end after day `day`: the bill a purchase made on `day` is first part of. */
+const nextMonthEnd = (day: number) => (Math.floor(day / B.daysPerMonth) + 1) * B.daysPerMonth;
+
+/**
+ * The subscription a new product replaces: the category's open one, or else one cancelled so recently that it acted
+ * this billing month (or today), so cancelling first costs the same as switching. A re-bought product replaces nothing.
+ * `open` says whether it still has to be ended (and its exit fee paid).
+ */
+function replacedSubscription(s: GameState, id: ProductId): { sub: Subscription; open: boolean } | null {
+  const category = CATEGORY_OF[id];
+  const open = openSubscription(s, category);
+  if (open) return { sub: open, open: true };
+  const since = Math.min(s.day, nextMonthEnd(s.day) - B.daysPerMonth + 1);
+  let recent: Subscription | null = null;
+  for (const sub of s.subscriptions) {
+    if (CATEGORY_OF[sub.productId] !== category || sub.productId === id || sub.endDay === null) continue;
+    if (sub.endDay <= sub.startDay || sub.endDay < since) continue;
+    if (!recent || sub.endDay >= (recent.endDay ?? 0)) recent = sub;
+  }
+  return recent ? { sub: recent, open: false } : null;
+}
+
 export function subscribeCost(s: GameState, id: ProductId): SwitchCost {
   const offices = s.offices.length;
-  const old = openSubscription(s, CATEGORY_OF[id]);
+  const replaced = replacedSubscription(s, id);
+  const old = replaced?.sub ?? null;
   const replaces = old?.productId ?? null;
   const migrationFee = old ? SW.migrationFeePerOffice * offices : 0;
-  const fee = old ? exitFee(s, old) : 0;
+  // A product cancelled earlier this month paid its exit fee then.
+  const fee = replaced?.open ? exitFee(s, replaced.sub) : 0;
   let oldBilledThisMonth = 0;
   let oldMonthly = 0;
   if (old) {
-    const billDay = (Math.floor(s.day / B.daysPerMonth) + 1) * B.daysPerMonth;
-    const after = s.subscriptions.map((sub) => (sub === old ? { ...sub, endDay: s.day } : sub));
+    const billDay = nextMonthEnd(s.day);
+    const after = s.subscriptions.map((sub) => (sub === old && replaced?.open ? { ...sub, endDay: s.day } : sub));
     if (billedProducts(after, billDay).has(old.productId)) {
       oldBilledThisMonth = monthlyPrice(old.productId, billDay) * offices;
     }
-    oldMonthly = monthlyPrice(old.productId, billingDay(s)) * offices;
+    if (replaced?.open) oldMonthly = monthlyPrice(old.productId, billingDay(s)) * offices;
   }
-  const ends = old !== null && endsAi(s, old.productId, id);
+  const ends = replaced?.open === true && endsAi(s, replaced.sub.productId, id);
   const newMonthly = monthlyPrice(id, billingDay(s)) * offices;
   const aiMonthly = ends ? monthlyPrice('gofreightAi', billingDay(s)) * offices : 0;
   return { replaces, migrationFee, exitFee: fee, upfront: migrationFee + fee, oldBilledThisMonth, newMonthly,
@@ -185,6 +210,7 @@ export function subscribe(s: GameState, id: ProductId): Result {
   const check = canSubscribe(s, id);
   if (!check.ok) return check;
   const cost = subscribeCost(s, id);
+  // Ends the old product when it's still open; one cancelled this month has ended already.
   const old = cost.replaces ? openSubscriptionTo(s, cost.replaces) : null;
   if (old) old.endDay = s.day;
   s.subscriptions.push({ productId: id, startDay: s.day, endDay: null, replaces: cost.replaces });
