@@ -1,6 +1,7 @@
 import { B } from './balance';
 import { createGame } from './newGame';
 import { pruneState } from './prune';
+import { billSoftware } from './software';
 import { stepDay } from './step';
 import type { Customer, GameState, Shipment, ShipmentStatus, Task } from './types';
 
@@ -79,6 +80,23 @@ describe('pruneState', () => {
     expect(s.yearReports).toEqual(before.yearReports);
     expect(s.log).toEqual(before.log);
     expect(s.tasks).toEqual(before.tasks);
+  });
+  it('an ended subscription is kept until its last month is billed', () => {
+    const s = newGame();
+    s.subscriptions = [
+      { productId: 'rateBinderRms', startDay: 0, endDay: 29, replaces: null },
+      { productId: 'legacyFms', startDay: 0, endDay: 45, replaces: null },
+      { productId: 'gofreightRms', startDay: 50, endDay: null, replaces: null },
+    ];
+    // Day 60's month end bills Kludgeport's last month (days 31 to 45); Mothbinder's was billed on day 30.
+    s.day = 60;
+    expect(billSoftware(s)).toBe(300 + 500);
+    pruneState(s);
+    expect(s.subscriptions.map((sub) => sub.productId)).toEqual(['legacyFms', 'gofreightRms']);
+    s.day = 90;
+    expect(billSoftware(s)).toBe(500);
+    pruneState(s);
+    expect(s.subscriptions.map((sub) => sub.productId)).toEqual(['gofreightRms']);
   });
 });
 

@@ -1,13 +1,20 @@
 import { B } from './balance';
 import { rentOf, salaryOf, type EffectTable } from './effects';
 import { addLog } from './log';
+import { billSoftware, softwareMonthlyCost } from './software';
 import type { DayRevenue, GameState } from './types';
 
-/** This month's salaries and rent, read through `fx`: the day's effects at a month end, `nextDayEffects` on screen. */
-export function fixedMonthlyCosts(s: GameState, fx: EffectTable): { salaries: number; rent: number; total: number } {
+/**
+ * This month's salaries and rent, read through `fx` (the day's effects at a month end, `nextDayEffects` on screen),
+ * and the open subscriptions' monthly bill. `upgrades` is the upgrades' monthly costs.
+ */
+export function fixedMonthlyCosts(s: GameState, fx: EffectTable): { salaries: number; rent: number; software: number;
+  upgrades: number; total: number } {
   const salaries = s.employees.reduce((sum, e) => sum + salaryOf(fx, e), 0);
   const rent = s.offices.reduce((sum, o) => sum + rentOf(fx, o), 0);
-  return { salaries, rent, total: salaries + rent };
+  const software = softwareMonthlyCost(s);
+  const upgrades = 0;
+  return { salaries, rent, software, upgrades, total: salaries + rent + software + upgrades };
 }
 
 /** Books money received today in today's revenue entry: a customer's invoice paid, or local charges. */
@@ -42,13 +49,19 @@ export function cashFlowPerMonth(
   return { revenue, salaries, rent, net: revenue - total };
 }
 
-/** Pays salaries and rent. A month that ends with cash below zero bankrupts the company, once. */
+/**
+ * Pays salaries, rent and the month's software bill (`billSoftware`). A month that ends with cash below zero bankrupts
+ * the company, once.
+ */
 export function monthEnd(s: GameState, fx: EffectTable): void {
-  const { salaries, rent, total } = fixedMonthlyCosts(s, fx);
-  s.cash -= total;
+  const { salaries, rent } = fixedMonthlyCosts(s, fx);
+  const software = billSoftware(s);
+  s.cash -= salaries + rent + software;
   s.yearTotals.salaries += salaries;
   s.yearTotals.rent += rent;
-  addLog(s, 'info', { key: 'log.payroll', params: { amount: total } });
+  s.yearTotals.software += software;
+  addLog(s, 'info', { key: 'log.payroll', params: { amount: salaries + rent } });
+  if (software > 0) addLog(s, 'info', { key: 'log.softwareBilled', params: { amount: software } });
   if (s.cash >= 0 || s.ended) return;
   s.ended = { reason: 'bankrupt', day: s.day };
   if (!s.pauseReasons.includes('bankrupt')) s.pauseReasons.push('bankrupt');

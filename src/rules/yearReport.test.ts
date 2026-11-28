@@ -6,6 +6,7 @@ import { newId } from './ids';
 import { monthEnd } from './money';
 import { canSign, openOffice, signAgent } from './network';
 import { createGame } from './newGame';
+import { cancelSubscription, subscribe, subscribeCost } from './software';
 import { hireCandidate, rerollCandidates, startHiring } from './staff';
 import type { GameState, Task, TaskKind } from './types';
 import { PORTS, type PortId } from './world';
@@ -219,5 +220,40 @@ describe('year reports', () => {
     expect(r.profit).toBe(r.revenue - r.salaries - r.rent - r.fees - r.hiring - r.expansion);
     expect(r.profit).toBe(r.cashEnd - r.cashStart);
     expect(s.yearTotals.expansion).toBe(0);
+  });
+
+  it('profit equals the change in cash with subscriptions, a switch and an exit fee', () => {
+    const s = gameWithHire(3000);
+    collect(s, 5, 100000);
+    const at = (day: number, act: () => void) => {
+      s.day = day;
+      act();
+    };
+    const monthEndOf = (m: number) => {
+      s.day = m * B.daysPerMonth;
+      monthEnd(s, fx(s));
+    };
+    at(10, () => expect(subscribe(s, 'legacyFms')).toEqual({ ok: true }));
+    at(10, () => expect(subscribe(s, 'rateBinderRms')).toEqual({ ok: true }));
+    for (let m = 1; m <= 3; m++) monthEndOf(m);
+    at(100, () => {
+      // 270 days left in Kludgeport's year: 9 months at half of 300, plus the 3000 migration fee.
+      expect(subscribeCost(s, 'monolithFms')).toMatchObject({ migrationFee: 3000, exitFee: 1350, upfront: 4350 });
+      expect(subscribe(s, 'monolithFms')).toEqual({ ok: true });
+    });
+    for (let m = 4; m <= 6; m++) monthEndOf(m);
+    // 170 days left in Mothbinder's year: 6 months at half of 300.
+    at(200, () => expect(cancelSubscription(s, 'rateBinderRms')).toEqual({ ok: true }));
+    for (let m = 7; m <= 12; m++) monthEndOf(m);
+
+    recordYearReport(s);
+
+    const [r] = s.yearReports;
+    // Kludgeport months 1-4, Gravalith 4-12, Mothbinder 1-7.
+    expect(r.software).toBe(4 * 300 + 9 * 900 + 7 * 300);
+    expect(r.upgrades).toBe(4350 + 900);
+    expect(r.profit).toBe(r.revenue - r.salaries - r.rent - r.software - r.fees - r.hiring - r.expansion - r.upgrades);
+    expect(r.profit).toBe(r.cashEnd - r.cashStart);
+    expect(s.ended).toBeNull();
   });
 });

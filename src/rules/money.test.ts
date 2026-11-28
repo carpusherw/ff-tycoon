@@ -30,7 +30,7 @@ describe('money', () => {
     const s = gameWithHire(3000);
     s.day = 30;
     const cash = s.cash;
-    expect(fixedMonthlyCosts(s, fx(s))).toEqual({ salaries: 3000, rent: 2000, total: 5000 });
+    expect(fixedMonthlyCosts(s, fx(s))).toEqual({ salaries: 3000, rent: 2000, software: 0, upgrades: 0, total: 5000 });
 
     monthEnd(s, fx(s));
     expect(s.cash).toBe(cash - 5000);
@@ -105,7 +105,7 @@ describe('money', () => {
 
     s.day = 30;
     const cash = s.cash;
-    expect(fixedMonthlyCosts(s, fx(s))).toEqual({ salaries: 3300, rent: 2000, total: 5300 });
+    expect(fixedMonthlyCosts(s, fx(s))).toEqual({ salaries: 3300, rent: 2000, software: 0, upgrades: 0, total: 5300 });
     monthEnd(s, fx(s));
     expect(s.cash).toBe(cash - 5300);
     expect(s.yearTotals.salaries).toBe(3300);
@@ -118,7 +118,7 @@ describe('money', () => {
     s.day = 30;
     expect(rentOf(fx(s), s.offices[0])).toBe(2000);
     expect(rentOf(fx(s), s.offices[1])).toBe(2250);
-    expect(fixedMonthlyCosts(s, fx(s))).toEqual({ salaries: 3000, rent: 4250, total: 7250 });
+    expect(fixedMonthlyCosts(s, fx(s))).toEqual({ salaries: 3000, rent: 4250, software: 0, upgrades: 0, total: 7250 });
     const cash = s.cash;
     monthEnd(s, fx(s));
     expect(s.cash).toBe(cash - 7250);

@@ -265,4 +265,16 @@ export const zhHans: Record<MsgKey, string> = {
   'hotkey.inDialogs': '窗口中',
   'hotkey.continue': '看完年度报告后继续',
   'hotkey.help': '显示这份列表',
+  // M3 software subscriptions (Task 6)
+  'log.subscribed': '已订阅 {product}，系统切换期 {days} 天。',
+  'log.switched': '已从 {from} 换成 {to}，系统切换期 {days} 天。',
+  'log.cutoverDone': '{product} 的系统切换期结束了。',
+  'log.cancelled': '已取消订阅 {product}。',
+  'log.aiEnded': 'GoFreight AI 已结束：它需要 GoFreight FMS 或 RMS。',
+  'log.softwareBilled': '支付软件费用 {amount}。',
+  'log.outage': '{product} 又系统宕机了，操作停工一天。',
+  'error.notLaunched': '这款产品还没推出。',
+  'error.alreadySubscribed': '你已经订阅这款产品了。',
+  'error.needsGofreight': 'GoFreight AI 需要 GoFreight FMS 或 RMS。',
+  'error.notSubscribed': '你没有订阅这款产品。',
 };

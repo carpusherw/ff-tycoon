@@ -263,6 +263,18 @@ export const en = {
   'hotkey.inDialogs': 'In dialogs',
   'hotkey.continue': 'Continue after a year report',
   'hotkey.help': 'Show this list',
+  // M3 software subscriptions (Task 6)
+  'log.subscribed': 'Subscribed to {product}: {days} days of cut-over.',
+  'log.switched': 'Switched from {from} to {to}: {days} days of cut-over.',
+  'log.cutoverDone': 'The {product} cut-over is done.',
+  'log.cancelled': 'Cancelled {product}.',
+  'log.aiEnded': 'GoFreight AI ended: it needs GoFreight FMS or RMS.',
+  'log.softwareBilled': 'Paid {amount} for software.',
+  'log.outage': '{product} is down again, Ops lost a day.',
+  'error.notLaunched': "That product hasn't launched yet.",
+  'error.alreadySubscribed': 'You already subscribe to that.',
+  'error.needsGofreight': 'GoFreight AI needs GoFreight FMS or RMS.',
+  'error.notSubscribed': "You don't subscribe to that.",
 } as const;
 
 export type MsgKey = keyof typeof en;

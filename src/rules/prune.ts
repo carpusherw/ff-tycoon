@@ -9,6 +9,7 @@ import type { GameState } from './types';
  *   (company value); the year report reads the year ending today, cash flow and shipments per operator the last
  *   30 days.
  * - prospects no shipment points at.
+ * - subscriptions that ended before the last month: their last month is already billed.
  * The quote counters, year reports and log are kept as they are.
  */
 export function pruneState(s: GameState): void {
@@ -19,4 +20,5 @@ export function pruneState(s: GameState): void {
   s.customers = s.customers.filter((c) => c.status === 'active' || quoted.has(c.id));
   s.stats.revenue = s.stats.revenue.filter((r) => r.day > since);
   s.stats.delivered = s.stats.delivered.filter((d) => d.day > since);
+  s.subscriptions = s.subscriptions.filter((sub) => sub.endDay === null || sub.endDay >= s.day - B.daysPerMonth);
 }
