@@ -244,6 +244,15 @@ export const zhHant: Record<MsgKey, string> = {
   'log.officeOpened': '在{city}開了辦公室，月租 {rent}。',
   'log.handlingRequest': '國外代理 {agent} 交給你一票指定貨：{from} → {to}。',
 
+  // M3: growing without an FMS.
+  'log.overheadNoticed': '{city}的試算表快撐不住了：每項任務的工作量多 {pct}%。導入 FMS 就能解決。',
+  'log.paperworkLost': '{customer} 的{task}在試算表裡弄丟了，回到佇列重做。',
+  'taskName.quote': '報價',
+  'taskName.booking': '訂艙',
+  'taskName.arrival': '到港',
+  'taskName.invoice': '帳單',
+  'taskName.charges': 'Local Charge',
+
   'error.cannotAfford': '錢不夠，付不起。',
   'error.noHiring': '目前沒有開放中的職缺。',
   'error.hiringOpen': '已經有一則職缺在招募中。',

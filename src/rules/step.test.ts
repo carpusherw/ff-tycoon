@@ -3,6 +3,7 @@ import { migrateSave } from '../app/migrations';
 import { B } from './balance';
 import { nextDayEffects } from './effects';
 import { createGame } from './newGame';
+import { activeShipments } from './overhead';
 import { cancelHiring, hireCandidate, moveOwner, startHiring } from './staff';
 import { stepDay } from './step';
 import { DEPTS, type GameState } from './types';
@@ -196,10 +197,17 @@ describe('stepDay', () => {
     if (!loaded.ok) throw new Error(loaded.reason);
     const s = loaded.state as GameState;
     expect(s.day).toBe(40);
+    // Nothing may act: no office passes the free active-shipment count, so spreadsheet overhead stays 0 throughout.
+    let mostActive = 0;
     while (s.day < 150) {
+      // The table the coming day folds.
+      expect(nextDayEffects(s).effects).toEqual([]);
       stepDay(s);
       s.pauseReasons = [];
+      for (const office of s.offices) mostActive = Math.max(mostActive, activeShipments(s, office.id));
     }
+    expect(mostActive).toBeLessThanOrEqual(B.overhead.free);
+    expect(s.overheadNoticed).toBe(false);
     // Literals from a run of the same save on the rules before the effects fold (commit 7250fa2).
     expect(s.ended).toBeNull();
     expect(s.cash).toBe(55910);

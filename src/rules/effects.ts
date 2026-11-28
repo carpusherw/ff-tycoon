@@ -9,6 +9,7 @@ import {
   type ProductId,
   type UpgradeId,
 } from './catalog';
+import { overheadAdd } from './overhead';
 import {
   DEPT_OF,
   DEPTS,
@@ -120,14 +121,6 @@ function earlier(a: number | null, b: number | null): number | null {
 }
 
 /**
- * Spreadsheet overhead's extra share of work in an office on `day` (0.3 is +30%). Task 5 (growing without an FMS)
- * fills it in with `overheadAdd`; the fold turns it into a workload multiplier of `1 + overheadAdd`.
- */
-function overheadAt(_s: GameState, _officeId: string, _day: number): number {
-  return 0;
-}
-
-/**
  * Collects every effect acting on played day `day`: software, the GoFreight combo, cut-overs, spreadsheet overhead,
  * an outage (`today.outage`) and upgrades. Folding draws no random numbers.
  */
@@ -163,7 +156,8 @@ export function foldEffects(s: GameState, day: number, today: { outage?: boolean
 
   if (!acting.some((sub) => CATEGORY_OF[sub.productId] === 'fms')) {
     for (const office of s.offices) {
-      const extra = overheadAt(s, office.id, day);
+      // Spreadsheet overhead's share of extra work (0.3 is +30%) becomes a workload multiplier of 1 + share.
+      const extra = overheadAdd(s, office.id, day);
       if (extra !== 0) add({ lever: 'workload', op: 'mul', amount: 1 + extra }, { kind: 'overhead' }, office.id, day);
     }
   }
