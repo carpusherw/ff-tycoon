@@ -7,11 +7,13 @@ import { openOffice } from './network';
 import { createGame } from './newGame';
 import { nextFloat } from './rng';
 import {
+  announceLaunches,
   billSoftware,
   canCancel,
   cancelCost,
   cancelSubscription,
   canSubscribe,
+  dismissCard,
   exitFee,
   isLaunched,
   launchDays,
@@ -25,7 +27,8 @@ import {
   subscribeCost,
 } from './software';
 import { stepDay } from './step';
-import type { Employee, GameState, Mode, Task } from './types';
+import type { Employee, GameState, Mode, NewsCard, Task } from './types';
+import { buyUpgrade } from './upgrades';
 
 function newGame(mode: Mode = 'normal', seed = 1): GameState {
   return createGame({ seed, homePortId: 'TPE', mode });
@@ -596,5 +599,145 @@ describe('Kludgeport outages', () => {
     stepDay(u);
     expect(here.progress).toBeGreaterThan(0);
     expect(there.progress).toBeGreaterThan(0);
+  });
+});
+
+type LaunchCard = Extract<NewsCard, { kind: 'launch' }>;
+type Form = LaunchCard['form'];
+
+/** A Normal game on `seed`, on the day before its GoFreight FMS launches. */
+function dayBeforeLaunch(seed: number): GameState {
+  const s = newGame('normal', seed);
+  s.day = launchDays(seed, 'normal').gofreightFms - 1;
+  return s;
+}
+
+/** What a launch can mention: `agents` keeps the starter agents, `customers` adds an active one and a prospect. */
+function withWhatThePlayerHas(s: GameState, has: { agents?: boolean; customers?: boolean; booth?: boolean }): void {
+  if (!has.agents) s.agents = [];
+  if (has.customers) {
+    s.customers.push({ id: newId(s, 'c'), name: 'Picklezorp Snacks', officeId: 'o1', status: 'active' });
+    s.customers.push({ id: newId(s, 'c'), name: 'Fizzlewump Sodas', officeId: 'o1', status: 'prospect' });
+  }
+  // Bought the day before, the booth runs on the launch day.
+  if (has.booth) expect(buyUpgrade(s, 'tradeShow', 'o1')).toEqual({ ok: true });
+}
+
+/** GoFreight FMS's launch card on each of `seeds`, with what the player has set up the day before. */
+function launchCards(has: Parameters<typeof withWhatThePlayerHas>[1], seeds = 80): Map<Form, LaunchCard[]> {
+  const byForm = new Map<Form, LaunchCard[]>();
+  for (let seed = 1; seed <= seeds; seed++) {
+    const s = dayBeforeLaunch(seed);
+    withWhatThePlayerHas(s, has);
+    const agents = s.agents.map((a) => ({ agent: a.name, city: a.portId }));
+    stepDay(s);
+
+    // One card, the news pause once, and the card's text in the log.
+    expect(s.cards).toHaveLength(1);
+    expect(s.pauseReasons.filter((r) => r === 'news')).toEqual(['news']);
+    const card = s.cards[0] as LaunchCard;
+    expect(card.kind).toBe('launch');
+    expect(card.productId).toBe('gofreightFms');
+    expect(s.log.filter((l) => l.msg.key.startsWith('card.'))).toEqual([
+      { day: s.day, tone: 'info', msg: { key: `card.${card.form}.gofreightFms`, params: card.params } },
+    ]);
+    // The params name what the player has.
+    if (card.form === 'news') expect(card.params).toEqual({});
+    if (card.form === 'agent') expect(agents).toContainEqual(card.params);
+    if (card.form === 'customer') expect(card.params).toEqual({ customer: 'Picklezorp Snacks' });
+    if (card.form === 'tradeShow') expect(card.params).toEqual({ city: 'TPE' });
+    byForm.set(card.form, [...(byForm.get(card.form) ?? []), card]);
+  }
+  return byForm;
+}
+
+describe('GoFreight launch cards', () => {
+  it('a launch pushes one card and a news pause, and its form only uses what the player has', () => {
+    expect([...launchCards({}).keys()]).toEqual(['news']);
+    expect([...launchCards({ agents: true }).keys()].sort()).toEqual(['agent', 'news']);
+    expect([...launchCards({ customers: true }).keys()].sort()).toEqual(['customer', 'news']);
+    expect([...launchCards({ booth: true }).keys()].sort()).toEqual(['news', 'tradeShow']);
+    expect([...launchCards({ agents: true, customers: true, booth: true }).keys()].sort())
+      .toEqual(['agent', 'customer', 'news', 'tradeShow']);
+
+    // Quiet days draw no random number; the launch day does.
+    const quiet = dayBeforeLaunch(1);
+    quiet.day -= 1;
+    const before = quiet.rngState;
+    announceLaunches(quiet, foldEffects(quiet, quiet.day));
+    expect(quiet.rngState).toBe(before);
+    expect(quiet.cards).toEqual([]);
+    quiet.day = launchDays(1, 'normal').gofreightFms;
+    announceLaunches(quiet, foldEffects(quiet, quiet.day));
+    expect(quiet.rngState).not.toBe(before);
+    expect(quiet.cards).toHaveLength(1);
+
+    // A second launch while the first card waits adds its card; the news pause is held once.
+    const later = dayBeforeLaunch(1);
+    stepDay(later);
+    later.day = launchDays(1, 'normal').gofreightRms - 1;
+    stepDay(later);
+    expect(later.cards.map((c) => c.kind === 'launch' && c.productId)).toEqual(['gofreightFms', 'gofreightRms']);
+    expect(later.pauseReasons).toEqual(['news']);
+  });
+
+  it('every form has the same effect: the product is on the list from that day', () => {
+    const seen = new Set<Form>();
+    for (let seed = 1; seed <= 80 && seen.size < 4; seed++) {
+      const s = dayBeforeLaunch(seed);
+      withWhatThePlayerHas(s, { agents: true, customers: true, booth: true });
+      expect(isLaunched(s, 'gofreightFms')).toBe(false);
+      expect(canSubscribe(s, 'gofreightFms')).toEqual({ ok: false, reason: 'error.notLaunched' });
+      stepDay(s);
+      const card = s.cards[0] as LaunchCard;
+      if (seen.has(card.form)) continue;
+      seen.add(card.form);
+      expect(isLaunched(s, 'gofreightFms'), card.form).toBe(true);
+      expect(canSubscribe(s, 'gofreightFms'), card.form).toEqual({ ok: true });
+      expect(subscribe(s, 'gofreightFms'), card.form).toEqual({ ok: true });
+      // RMS and AI are still to come, whatever the card said.
+      expect(isLaunched(s, 'gofreightRms'), card.form).toBe(false);
+      expect(isLaunched(s, 'gofreightAi'), card.form).toBe(false);
+    }
+    expect([...seen].sort()).toEqual(['agent', 'customer', 'news', 'tradeShow']);
+  });
+
+  it('dismissing the last card clears the news pause', () => {
+    const s = dayBeforeLaunch(1);
+    stepDay(s);
+    s.day = launchDays(1, 'normal').gofreightRms - 1;
+    stepDay(s);
+    s.pauseReasons.push('yearEnd');
+    const [first, second] = s.cards;
+
+    dismissCard(s);
+    expect(s.cards).toEqual([second]);
+    expect(s.pauseReasons).toEqual(['news', 'yearEnd']);
+    dismissCard(s);
+    expect(s.cards).toEqual([]);
+    // Only the news pause goes; the year end still waits for its report.
+    expect(s.pauseReasons).toEqual(['yearEnd']);
+    expect(first).not.toEqual(second);
+    // With no card left, dismissing changes nothing.
+    dismissCard(s);
+    expect(s.cards).toEqual([]);
+    expect(s.pauseReasons).toEqual(['yearEnd']);
+  });
+
+  it('a launch on a year-end day holds both the year-end and the news pause', () => {
+    let seed = 1;
+    while (launchDays(seed, 'normal').gofreightFms !== 2 * B.daysPerYear) seed++;
+    const s = dayBeforeLaunch(seed);
+    stepDay(s);
+    expect(s.day).toBe(720);
+    expect(s.cards).toHaveLength(1);
+    expect([...s.pauseReasons].sort()).toEqual(['news', 'yearEnd']);
+  });
+
+  it('Easy has no launch card: everything is on the list from the start', () => {
+    const s = newGame('easy');
+    for (let day = 1; day <= 3; day++) stepDay(s);
+    expect(s.cards).toEqual([]);
+    expect(s.pauseReasons).toEqual([]);
   });
 });

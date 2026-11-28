@@ -1,4 +1,6 @@
 import { AGENT_NAMES } from '../rules/names';
+import { launchedProducts } from '../rules/software';
+import type { Mode } from '../rules/types';
 import { arrayOf, candidate, dept, isRecord, str } from './saveGuards';
 
 /**
@@ -91,18 +93,38 @@ function namedAgentsAndLocalCharges(s: SaveRecord): SaveRecord {
 /** Candidates per roll in version 2, when every roll had the same size. */
 const V2_ROLL_SIZE = 3;
 
+const MODES: readonly unknown[] = ['easy', 'normal', 'hardcore'] satisfies Mode[];
+
 /**
- * Version 2 → 3: the company has no software, upgrades or news cards yet. Spreadsheet overhead ramps in from the
- * day it was saved (`overheadRampFrom`), so a company carried over from M2 isn't swamped at once. An open hiring
- * session was rolled with version 2's roll size, and the year figures gain `software` and `upgrades`. It draws no
- * random numbers, so `rngState` and the run that follows stay as they were.
+ * The cards a version-2 save comes back to: one "While you were away" card listing the GoFreight products that
+ * launched by the day it was saved, with the news pause, or none. Their launch cards never come. A malformed seed,
+ * mode or day is left for validation.
+ */
+function whileYouWereAway(s: SaveRecord): Pick<SaveRecord, 'cards' | 'pauseReasons'> {
+  const { seed, mode, day, pauseReasons } = s;
+  if (typeof seed !== 'number' || !MODES.includes(mode) || typeof day !== 'number') return { cards: [], pauseReasons };
+  const launched = launchedProducts(seed, mode as Mode, day);
+  if (launched.length === 0) return { cards: [], pauseReasons };
+  const addNews = Array.isArray(pauseReasons) && !pauseReasons.includes('news');
+  return {
+    cards: [{ kind: 'away', productIds: launched }],
+    pauseReasons: addNews ? [...pauseReasons, 'news'] : pauseReasons,
+  };
+}
+
+/**
+ * Version 2 → 3: the company has no software or upgrades yet, and the GoFreight products that launched while it was
+ * away wait on one card. Spreadsheet overhead ramps in from the day it was saved (`overheadRampFrom`), so a company
+ * carried over from M2 isn't swamped at once. An open hiring session was rolled with version 2's roll size, and the
+ * year figures gain `software` and `upgrades`. It draws no random numbers, so `rngState` and the run that follows
+ * stay as they were.
  */
 function noSoftwareYet(s: SaveRecord): SaveRecord {
   return {
     ...s,
     subscriptions: [],
     upgrades: [],
-    cards: [],
+    ...whileYouWereAway(s),
     overheadNoticed: false,
     overheadRampFrom: s.day,
     hiring: isRecord(s.hiring) ? { ...s.hiring, rollSize: V2_ROLL_SIZE } : s.hiring,

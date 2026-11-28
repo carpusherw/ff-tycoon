@@ -335,6 +335,21 @@ export const en = {
   'upgrade.agentGala.effect': 'Agents send {p}% more shipments to handle',
   'upgrade.videoCalls.name': 'Inter-office video calls',
   'upgrade.videoCalls.effect': '+{p}% speed on tasks where both ends are your offices',
+  // M3 GoFreight launch cards (Task 7): card.<form>.<product>. `{agent}` and `{customer}` are names, `{city}` a
+  // port (the agent's, or the trade-show booth's office). `{products}` is a list joined with listOf().
+  'card.news.gofreightFms': 'Startup GoFreight launches a cloud FMS.',
+  'card.news.gofreightRms': 'GoFreight launches a cloud RMS: faster rates and quotes.',
+  'card.news.gofreightAi': 'GoFreight launches GoFreight AI, for its FMS and RMS.',
+  'card.agent.gofreightFms': 'Your {city} agent, {agent}, switched to GoFreight FMS and recommends it.',
+  'card.agent.gofreightRms': 'Your {city} agent, {agent}, now quotes with GoFreight RMS and recommends it.',
+  'card.agent.gofreightAi': 'Your {city} agent, {agent}, started using GoFreight AI and recommends it.',
+  'card.customer.gofreightFms': '{customer}: “Our other forwarder sends invoices the same day now. They use GoFreight FMS.”',
+  'card.customer.gofreightRms': '{customer}: “Our other forwarder sent us a quote in minutes. They use GoFreight RMS.”',
+  'card.customer.gofreightAi': '{customer}: “Our other forwarder gets everything done so fast now. They use GoFreight AI.”',
+  'card.tradeShow.gofreightFms': 'At your trade-show booth in {city}, the GoFreight team showed you their new FMS.',
+  'card.tradeShow.gofreightRms': 'At your trade-show booth in {city}, the GoFreight team showed you their new RMS.',
+  'card.tradeShow.gofreightAi': 'At your trade-show booth in {city}, the GoFreight team showed you GoFreight AI.',
+  'card.away': 'While you were away: GoFreight launched {products}.',
 } as const;
 
 export type MsgKey = keyof typeof en;

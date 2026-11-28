@@ -1,12 +1,13 @@
 import { B } from './balance';
 import { AI_PARENTS, CATEGORY_OF, PRODUCTS, type Category, type GoFreightId, type ProductId } from './catalog';
+import type { EffectTable } from './effects';
 import { addLog } from './log';
-import { chance, randInt } from './rng';
-import type { GameState, Mode, Result, Subscription } from './types';
+import { chance, pick, randInt } from './rng';
+import type { GameState, Mode, NewsCard, Result, Subscription } from './types';
 
 /**
- * Software subscriptions (§11): GoFreight's launch dates, subscribing, switching, cancelling, renewal, dependent
- * products ending together, month-end billing and Kludgeport's outage days. What a product does while it acts is in
+ * Software subscriptions (§11): GoFreight's launch dates and launch cards, subscribing, switching, cancelling,
+ * renewal, dependent products ending together, month-end billing and Kludgeport's outage days. What a product does while it acts is in
  * the effects fold (effects.ts); this file decides what the player owns and what it costs.
  *
  * Prices are per office per month. Every preview here is what the action charges: the rules call the same functions.
@@ -27,6 +28,12 @@ export function launchDays(seed: number, mode: Mode): Record<GoFreightId, number
   const days = {} as Record<GoFreightId, number>;
   for (const id of GOFREIGHT_IDS) days[id] = Math.max(1, SW.launch[id] + randInt(rng, -jitterDays, jitterDays));
   return days;
+}
+
+/** The GoFreight products launched by day `day`, in launch order. */
+export function launchedProducts(seed: number, mode: Mode, day: number): GoFreightId[] {
+  const days = launchDays(seed, mode);
+  return GOFREIGHT_IDS.filter((id) => days[id] <= day);
 }
 
 /** Rival products are always on the list; a GoFreight product from its launch day. */
@@ -295,4 +302,54 @@ export function rollOutage(s: GameState): boolean {
   if (!chance(s, chancePerYear * years)) return false;
   addLog(s, 'bad', { key: 'log.outage', params: { product: PRODUCTS.legacyFms.name } });
   return true;
+}
+
+type LaunchCard = Extract<NewsCard, { kind: 'launch' }>;
+
+/**
+ * The ways a launch can reach the player today, each with the names it uses: always the news; a referral from one
+ * of the player's agents; a remark from an active customer; a meeting at a trade-show booth running today.
+ */
+function launchForms(s: GameState, fx: EffectTable): (() => Pick<LaunchCard, 'form' | 'params'>)[] {
+  const forms: (() => Pick<LaunchCard, 'form' | 'params'>)[] = [() => ({ form: 'news', params: {} })];
+  if (s.agents.length > 0) {
+    forms.push(() => {
+      const agent = pick(s, s.agents);
+      return { form: 'agent', params: { agent: agent.name, city: agent.portId } };
+    });
+  }
+  const active = s.customers.filter((c) => c.status === 'active');
+  if (active.length > 0) forms.push(() => ({ form: 'customer', params: { customer: pick(s, active).name } }));
+  const booths = [...new Set(fx.effects.flatMap((e) =>
+    e.source.kind === 'upgrade' && e.source.upgradeId === 'tradeShow' && e.officeId !== null ? [e.officeId] : []))];
+  if (booths.length > 0) {
+    forms.push(() => {
+      const officeId = pick(s, booths);
+      return { form: 'tradeShow', params: { city: s.offices.find((o) => o.id === officeId)!.portId } };
+    });
+  }
+  return forms;
+}
+
+/**
+ * GoFreight's launch cards (§11), after today's effects are folded: each product launching today gets one card, in
+ * a form picked from those the player's company allows today. Every form has the same effect (the product is on the
+ * list from today); only the words change. The news pause is held while a card waits, and the card's text goes in
+ * the log. Draws from the main stream only on a launch day.
+ */
+export function announceLaunches(s: GameState, fx: EffectTable): void {
+  const days = launchDays(s.seed, s.mode);
+  for (const productId of GOFREIGHT_IDS) {
+    if (days[productId] !== s.day) continue;
+    const { form, params } = pick(s, launchForms(s, fx))();
+    s.cards.push({ kind: 'launch', productId, form, params });
+    if (!s.pauseReasons.includes('news')) s.pauseReasons.push('news');
+    addLog(s, 'info', { key: `card.${form}.${productId}`, params });
+  }
+}
+
+/** Puts away the first waiting card (See software or Later); the news pause ends with the last one. */
+export function dismissCard(s: GameState): void {
+  s.cards.shift();
+  if (s.cards.length === 0) s.pauseReasons = s.pauseReasons.filter((r) => r !== 'news');
 }

@@ -5,6 +5,8 @@ import { cashFlowPerMonth, revenueSince } from '../rules/money';
 import { AGENT_NAMES } from '../rules/names';
 import { createGame } from '../rules/newGame';
 import { companyValue } from '../rules/score';
+import { dismissCard, isLaunched, launchDays } from '../rules/software';
+import { stepDay } from '../rules/step';
 import type { GameState } from '../rules/types';
 import { CURRENT_SAVE_VERSION, migrateSave, migrations } from './migrations';
 import { isValidSave } from './validateSave';
@@ -261,15 +263,61 @@ describe('migrateSave', () => {
 
       expect(v3.subscriptions).toEqual([]);
       expect(v3.upgrades).toEqual([]);
-      expect(v3.cards).toEqual([]);
+      // What launched while the save was away is on one card (exact cards: the tests below).
+      const days = launchDays(v2.seed, v2.mode);
+      const launched = (['gofreightFms', 'gofreightRms', 'gofreightAi'] as const).filter((id) => days[id] <= v2.day);
+      expect(v3.cards).toEqual(launched.length ? [{ kind: 'away', productIds: launched }] : []);
+      expect(v3.pauseReasons).toEqual(launched.length ? [...v2.pauseReasons, 'news'] : v2.pauseReasons);
       expect(v3.overheadNoticed).toBe(false);
       expect(v3.overheadRampFrom).toBe(v2.day);
       expect(v3.yearTotals).toEqual({ ...v2.yearTotals, software: 0, upgrades: 0 });
       expect(v3.yearReports).toEqual(v2.yearReports.map((r: SaveRecord) => ({ ...r, software: 0, upgrades: 0 })));
       expect(v3.hiring).toEqual(v2.hiring === null ? null : { ...v2.hiring, rollSize: 3 });
-      for (const key of ['shipments', 'tasks', 'cash', 'day', 'rngState', 'nextId', 'seed', 'mode', 'offices', 'agents', 'employees', 'customers', 'log', 'stats', 'yearStart', 'pauseReasons', 'ended']) {
+      for (const key of ['shipments', 'tasks', 'cash', 'day', 'rngState', 'nextId', 'seed', 'mode', 'offices', 'agents', 'employees', 'customers', 'log', 'stats', 'yearStart', 'ended']) {
         expect(v3[key], key).toEqual(v2[key]);
       }
+    });
+
+    it("an M2 save past GoFreight FMS's launch gets one While-you-were-away card listing what has launched, and no launch card later for those", () => {
+      const [, v2] = v2Saves.find(([name]) => name === 'day-1500-second-office.json')!;
+      // Seed 1: FMS launched on day 735 and RMS on 1062; AI comes on day 1745.
+      expect(launchDays(v2.seed, v2.mode)).toEqual({ gofreightFms: 735, gofreightRms: 1062, gofreightAi: 1745 });
+      expect(v2.pauseReasons).toEqual([]);
+
+      const v3 = migrated(v2) as GameState;
+      expect(v3.cards).toEqual([{ kind: 'away', productIds: ['gofreightFms', 'gofreightRms'] }]);
+      expect(v3.pauseReasons).toEqual(['news']);
+      expect(v3.rngState).toBe(v2.rngState);
+      expect(isValidSave(v3)).toBe(true);
+      // Both are on the list at once.
+      expect(isLaunched(v3, 'gofreightFms')).toBe(true);
+      expect(isLaunched(v3, 'gofreightRms')).toBe(true);
+      expect(isLaunched(v3, 'gofreightAi')).toBe(false);
+
+      // The player reads it; FMS and RMS never get a launch card of their own. AI gets one on its launch day.
+      dismissCard(v3);
+      expect(v3.pauseReasons).toEqual([]);
+      while (v3.day < 1744) {
+        stepDay(v3);
+        v3.pauseReasons = v3.pauseReasons.filter((r) => r !== 'yearEnd');
+      }
+      expect(v3.cards).toEqual([]);
+      stepDay(v3);
+      expect(v3.cards).toEqual([expect.objectContaining({ kind: 'launch', productId: 'gofreightAi' })]);
+      expect(v3.pauseReasons).toEqual(['news']);
+    });
+
+    it('an M2 save from before any launch gets no card and keeps its year-end pause', () => {
+      const [, v2] = v2Saves.find(([name]) => name === 'day-0360-year-end.json')!;
+      // The earliest any GoFreight product can launch is day 661.
+      expect(B.software.launch.gofreightFms - B.software.launch.jitterDays).toBe(661);
+      expect(v2.day).toBe(360);
+      expect(v2.pauseReasons).toEqual(['yearEnd']);
+
+      const v3 = migrated(v2);
+      expect(v3.cards).toEqual([]);
+      expect(v3.pauseReasons).toEqual(['yearEnd']);
+      expect(isValidSave(v3)).toBe(true);
     });
 
     it('an open hiring session gets a roll size of 3', () => {

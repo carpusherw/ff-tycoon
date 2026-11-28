@@ -336,4 +336,18 @@ export const zhHans: Record<MsgKey, string> = {
   'upgrade.agentGala.effect': '国外代理多交 {p}% 指定货',
   'upgrade.videoCalls.name': '跨办公室视频会议',
   'upgrade.videoCalls.effect': '两端都是你的办公室的任务，速度 +{p}%',
+  // M3 GoFreight launch cards (Task 7).
+  'card.news.gofreightFms': '初创公司 GoFreight 推出云端 FMS。',
+  'card.news.gofreightRms': 'GoFreight 推出云端 RMS，查运价、做报价更快。',
+  'card.news.gofreightAi': 'GoFreight 推出 GoFreight AI，搭配自家的 FMS 和 RMS 使用。',
+  'card.agent.gofreightFms': '你在{city}的国外代理 {agent} 换成了 GoFreight FMS，推荐你也试试。',
+  'card.agent.gofreightRms': '你在{city}的国外代理 {agent} 现在用 GoFreight RMS 报价，推荐你也试试。',
+  'card.agent.gofreightAi': '你在{city}的国外代理 {agent} 开始用 GoFreight AI，推荐你也试试。',
+  'card.customer.gofreightFms': '{customer}：“我们另一家货代现在当天就开账单，他们用的是 GoFreight FMS。”',
+  'card.customer.gofreightRms': '{customer}：“我们另一家货代几分钟就把报价发给我们了，他们用的是 GoFreight RMS。”',
+  'card.customer.gofreightAi': '{customer}：“我们另一家货代现在什么都做得好快，他们用的是 GoFreight AI。”',
+  'card.tradeShow.gofreightFms': '在{city}的展会展位上，GoFreight 团队向你展示了他们的新 FMS。',
+  'card.tradeShow.gofreightRms': '在{city}的展会展位上，GoFreight 团队向你展示了他们的新 RMS。',
+  'card.tradeShow.gofreightAi': '在{city}的展会展位上，GoFreight 团队向你展示了 GoFreight AI。',
+  'card.away': '你不在的时候，GoFreight 推出了{products}。',
 };

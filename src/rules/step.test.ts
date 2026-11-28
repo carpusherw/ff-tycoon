@@ -82,7 +82,8 @@ describe('stepDay', () => {
     s.cash = 1_000_000;
     for (let year = 1; year <= 3; year++) {
       run(s, B.daysPerYear);
-      expect(s.pauseReasons).toEqual(['yearEnd']);
+      // Seed 1's GoFreight FMS launches on day 735, in year 3: its card waits too.
+      expect(s.pauseReasons).toEqual(year < 3 ? ['yearEnd'] : ['yearEnd', 'news']);
       expect(s.log).toContainEqual({ day: year * B.daysPerYear, tone: 'info', msg: { key: 'log.yearEnd', params: { year } } });
     }
   });
@@ -93,7 +94,8 @@ describe('stepDay', () => {
     run(s, B.runDays + 5);
     expect(s.day).toBe(B.runDays);
     expect(s.ended).toEqual({ reason: 'completed', day: B.runDays });
-    expect(s.pauseReasons.slice(-2)).toEqual(['yearEnd', 'runEnded']);
+    // Unanswered, the year ends and the three launch cards each hold their pause once.
+    expect(s.pauseReasons).toEqual(['yearEnd', 'news', 'runEnded']);
   });
 
   it('records a report at each year end, including year 10 on day 3600', () => {
