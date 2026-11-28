@@ -1,18 +1,27 @@
 /**
  * The scripted runs behind the golden save fixtures (`npm run save-fixtures`). Each one plays the game the way the
  * app does: `createGame`, then `stepDay` with the player's actions in between (job ads, hires, closing the hiring
- * dialog, resuming after a year end, signing agents, opening a second office), with no cash added. The state is then
- * pruned as loading prunes it, so each fixture is what a player who reloaded that day has saved.
+ * dialog, resuming after a year end, putting away news cards, signing agents, opening a second office, buying
+ * software and upgrades), with no cash added. The state is then pruned as loading prunes it, so each fixture is what
+ * a player who reloaded that day has saved.
  */
 import { B } from '../src/rules/balance';
+import { CATEGORY_OF, UPGRADES, type GoFreightId, type UpgradeId } from '../src/rules/catalog';
 import { nextDayEffects } from '../src/rules/effects';
+import { fixedMonthlyCosts } from '../src/rules/money';
 import { coveredRegions, openOffice, signAgent } from '../src/rules/network';
 import { createGame } from '../src/rules/newGame';
+import { overheadAdd } from '../src/rules/overhead';
 import { pruneState } from '../src/rules/prune';
+import { dismissCard, isLaunched, launchDays, openSubscription, subscribe, subscribeCost } from '../src/rules/software';
 import { cancelHiring, hireCandidate, startHiring } from '../src/rules/staff';
 import { stepDay } from '../src/rules/step';
 import { DEPTS, type Candidate, type DeptKey, type GameState } from '../src/rules/types';
+import { buyUpgrade, nextLevel, setPolicy, upgradeCost } from '../src/rules/upgrades';
 import { PORTS, route, type HomePortId, type PortId } from '../src/rules/world';
+
+/** How a scripted player plays: `software` buys software and office upgrades as it grows (on unless off). */
+export interface PlayerOptions { software?: boolean }
 
 /**
  * A department's open tasks at an office per unit of its capacity: above 1, its queue is longer than its staff can
@@ -30,9 +39,9 @@ function busiestDept(s: GameState, officeId: string): DeptKey {
   return DEPTS.reduce((best, d) => (backlog(s, officeId, d) > backlog(s, officeId, best) ? d : best));
 }
 
-/** Monthly payroll and rent. */
+/** This month's fixed costs as the Money panel shows them: salaries, rent, software and upgrades. */
 function monthlyCosts(s: GameState): number {
-  return s.employees.reduce((sum, e) => sum + e.salary, 0) + s.offices.reduce((sum, o) => sum + o.rent, 0);
+  return fixedMonthlyCosts(s, nextDayEffects(s)).total;
 }
 
 /**
@@ -85,26 +94,72 @@ function expand(s: GameState): void {
   hireInto(s, 'sales', true, officeId);
 }
 
+const GOFREIGHT: readonly GoFreightId[] = ['gofreightFms', 'gofreightRms', 'gofreightAi'];
+
+/** Whether `id` is the open product in its category. */
+const owns = (s: GameState, id: GoFreightId) => openSubscription(s, CATEGORY_OF[id])?.productId === id;
+
+/**
+ * Buys software at a month end, keeping 6 months of costs: GoFreight FMS (a switch from Kludgeport if it has it),
+ * then GoFreight RMS and AI, from the first month end after each launches. Before GoFreight FMS launches, it
+ * subscribes to Kludgeport once any office's spreadsheet overhead is noticeable.
+ */
+function buySoftware(s: GameState): void {
+  for (const id of GOFREIGHT) {
+    if (owns(s, id)) continue;
+    if (!isLaunched(s, id) || s.cash <= monthlyCosts(s) * 6 + subscribeCost(s, id).upfront) break;
+    if (!subscribe(s, id).ok) break;
+  }
+  if (openSubscription(s, 'fms') || isLaunched(s, 'gofreightFms')) return;
+  const noticeable = s.offices.some((o) => overheadAdd(s, o.id, s.day) >= B.overhead.noticeable);
+  if (noticeable && s.cash > monthlyCosts(s) * 6) subscribe(s, 'legacyFms');
+}
+
+/** The upgrades the careful player buys in each office: office equipment level by level, and the wall calendar. */
+const CAREFUL_UPGRADES: readonly UpgradeId[] = ['officeEquipment', 'wallCalendar'];
+
+/** Buys the next level of each careful upgrade in each office, keeping 8 months of costs. */
+function buyUpgrades(s: GameState): void {
+  for (const office of s.offices) {
+    for (const id of CAREFUL_UPGRADES) {
+      const level = nextLevel(s, id, office.id);
+      if (level !== null && s.cash > monthlyCosts(s) * 8 + upgradeCost(id, level).price) buyUpgrade(s, id, office.id);
+    }
+  }
+}
+
 /**
  * A careful player: at each month end, hires into each office's department whose queue outgrew it, keeping 4 months
- * of costs, then expands.
+ * of costs, then expands, then (unless `software` is off) buys software and upgrades.
  */
-function manage(s: GameState): void {
+function manage(s: GameState, software: boolean): void {
   if (s.day % B.daysPerMonth !== 0) return;
   for (const office of s.offices) {
     const dept = busiestDept(s, office.id);
     if (backlog(s, office.id, dept) > 1 && s.cash > monthlyCosts(s) * 4 + 5_000) hireInto(s, dept, true, office.id);
   }
   expand(s);
+  if (!software) return;
+  buySoftware(s);
+  buyUpgrades(s);
 }
 
-/** Plays to `day`, resuming after every year end before it, as a player pressing Resume would. */
-function playTo(s: GameState, day: number): void {
+/** Puts away every waiting news card, as a player pressing Later on each would; the news pause ends with them. */
+function dismissCards(s: GameState): void {
+  while (s.cards.length > 0) dismissCard(s);
+}
+
+/**
+ * Plays to `day`, resuming after every year end and putting away every news card before it, as a player pressing
+ * Resume and Later would.
+ */
+function playTo(s: GameState, day: number, { software = true }: PlayerOptions = {}): void {
   while (s.day < day && !s.ended) {
     stepDay(s);
     if (s.day < day) {
       s.pauseReasons = s.pauseReasons.filter((r) => r !== 'yearEnd');
-      manage(s);
+      dismissCards(s);
+      manage(s, software);
     }
   }
 }
@@ -113,10 +168,13 @@ function newGame(seed: number, homePortId: HomePortId): GameState {
   return createGame({ seed, homePortId, mode: 'normal' });
 }
 
-/** A careful player's run from a new game to `day` (or until it ends), pruned as loading prunes it. */
-export function carefulRun(seed: number, homePortId: HomePortId, day: number): GameState {
+/**
+ * A careful player's run from a new game to `day` (or until it ends), pruned as loading prunes it. It buys software
+ * and upgrades unless `software` is false.
+ */
+export function carefulRun(seed: number, homePortId: HomePortId, day: number, opts: PlayerOptions = {}): GameState {
   const s = newGame(seed, homePortId);
-  playTo(s, day);
+  playTo(s, day, opts);
   pruneState(s);
   return s;
 }
@@ -127,6 +185,90 @@ function fixture(s: GameState, day: number, check?: [string, (s: GameState) => b
   if (check && !check[1](s)) throw new Error(`day ${day}: ${check[0]}`);
   pruneState(s);
   return s;
+}
+
+/** A fixture's file name (without `.json`): its day, four digits, then what it shows. */
+const fileName = (day: number, name: string) => `day-${String(day).padStart(4, '0')}-${name}`;
+
+/** The first month end after day `day`. */
+const nextMonthEnd = (day: number) => (Math.floor(day / B.daysPerMonth) + 1) * B.daysPerMonth;
+
+/** The day the month holding day `day` started after: its last month end. */
+const lastMonthEnd = (day: number) => Math.floor(day / B.daysPerMonth) * B.daysPerMonth;
+
+/** The M3 scenarios, each on a day picked from its seed's GoFreight launch days but the overhead one. */
+function m3Fixtures(): Record<string, GameState> {
+  // GoFreight FMS's launch day: its card is up and the news pause held.
+  const cardDay = launchDays(2, 'normal').gofreightFms;
+  const launchCard = newGame(2, 'RTM');
+  playTo(launchCard, cardDay);
+
+  // Seed 1 TPE has Kludgeport when GoFreight FMS launches. On the launch day the player reads the card and switches,
+  // mid-month, so the save is a week into the cut-over with Kludgeport ended and its last month not billed yet.
+  const switchDay = launchDays(1, 'normal').gofreightFms;
+  const cutoverDay = switchDay + 7;
+  if (cutoverDay >= nextMonthEnd(switchDay)) throw new Error(`the switch on day ${switchDay} is too near a month end`);
+  const cutover = newGame(1, 'TPE');
+  playTo(cutover, switchDay);
+  dismissCards(cutover);
+  const switched = subscribe(cutover, 'gofreightFms');
+  if (!switched.ok) throw new Error(`day ${switchDay}: the switch to GoFreight FMS failed (${switched.reason})`);
+  playTo(cutover, cutoverDay);
+
+  // A player who never buys software, busy enough that paperwork was just lost.
+  const overheadDay = 1000;
+  const overhead = newGame(2, 'RTM');
+  playTo(overhead, overheadDay, { software: false });
+
+  // The whole GoFreight set, ten days after the month end that bought AI. Then overtime on, a trade-show booth and
+  // website I and II in the home office, five days before the save.
+  const suiteBuyDay = nextMonthEnd(launchDays(1, 'normal').gofreightAi) + 10;
+  const suiteDay = suiteBuyDay + 5;
+  const suite = newGame(1, 'TPE');
+  playTo(suite, suiteBuyDay);
+  const home = suite.offices[0].id;
+  for (const buy of [
+    () => setPolicy(suite, 'overtime', true),
+    () => buyUpgrade(suite, 'tradeShow', home),
+    () => buyUpgrade(suite, 'website', home),
+    () => buyUpgrade(suite, 'website', home),
+  ]) {
+    const bought = buy();
+    if (!bought.ok) throw new Error(`day ${suiteBuyDay}: a purchase failed (${bought.reason})`);
+  }
+  playTo(suite, suiteDay);
+
+  return {
+    [fileName(cardDay, 'launch-card')]: fixture(launchCard, cardDay, [
+      'needs a GoFreight FMS launch card and the news pause',
+      (s) => s.cards.some((c) => c.kind === 'launch' && c.productId === 'gofreightFms') && s.pauseReasons.includes('news'),
+    ]),
+    [fileName(cutoverDay, 'cutover')]: fixture(cutover, cutoverDay, [
+      'needs GoFreight FMS mid cut-over, replacing Kludgeport ended this month and not billed yet',
+      (s) =>
+        s.subscriptions.some((sub) => sub.productId === 'legacyFms' && sub.endDay === switchDay &&
+          switchDay > lastMonthEnd(s.day)) &&
+        s.subscriptions.some((sub) => sub.productId === 'gofreightFms' && sub.replaces === 'legacyFms' &&
+          sub.startDay === switchDay && s.day - sub.startDay < B.software.cutover.switchDays),
+    ]),
+    [fileName(overheadDay, 'overhead')]: fixture(overhead, overheadDay, [
+      'needs no software, an office past noticeable overhead and lost paperwork in the log',
+      (s) =>
+        s.subscriptions.length === 0 && s.upgrades.length === 0 &&
+        s.offices.some((o) => overheadAdd(s, o.id, s.day) >= B.overhead.noticeable) &&
+        s.log.some((l) => l.msg.key === 'log.paperworkLost'),
+    ]),
+    [fileName(suiteDay, 'gofreight-suite')]: fixture(suite, suiteDay, [
+      'needs GoFreight FMS, RMS and AI, a policy on, a timed item running and a track at level 2',
+      (s) =>
+        GOFREIGHT.every((id) => owns(s, id)) &&
+        s.upgrades.some((u) => UPGRADES[u.upgradeId].shape === 'policy' && u.endDay === null) &&
+        s.upgrades.some((u) => UPGRADES[u.upgradeId].shape === 'timed' && u.startDay < s.day &&
+          s.day <= u.startDay + UPGRADES[u.upgradeId].days!) &&
+        s.upgrades.some((u) => UPGRADES[u.upgradeId].shape === 'track' && u.level === 2 &&
+          !s.upgrades.some((v) => v.upgradeId === u.upgradeId && v.officeId === u.officeId && v.level > 2)),
+    ]),
+  };
 }
 
 /** File name (without `.json`) → state. */
@@ -176,5 +318,6 @@ export function buildSaveFixtures(): Record<string, GameState> {
         s.tasks.some((t) => t.kind === 'charges'),
     ]),
     'day-2000-late-game': fixture(late, 2000),
+    ...m3Fixtures(),
   };
 }

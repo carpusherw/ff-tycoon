@@ -2,16 +2,19 @@ import { render } from '@testing-library/react';
 import { carefulRun } from '../../scripts/save-fixtures';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
+import { CATEGORY_OF, UPGRADE_IDS, UPGRADES, type GoFreightId, type UpgradeId } from '../rules/catalog';
 import { deliveredSince } from '../rules/chain';
 import { nextDayEffects } from '../rules/effects';
-import { cashFlowPerMonth } from '../rules/money';
+import { cashFlowPerMonth, fixedMonthlyCosts } from '../rules/money';
 import { coveredRegions, lanesFor, openOffice, signAgent } from '../rules/network';
 import { createGame } from '../rules/newGame';
 import { pruneState } from '../rules/prune';
 import { companyValue } from '../rules/score';
+import { dismissCard, isLaunched, openSubscription, subscribe, subscribeCost } from '../rules/software';
 import { cancelHiring, hireCandidate, startHiring } from '../rules/staff';
 import { stepDay } from '../rules/step';
 import { DEPTS, type DeptKey, type GameState } from '../rules/types';
+import { buyUpgrade, nextLevel, upgradeCost } from '../rules/upgrades';
 import { PORTS, type HomePortId, type PortId } from '../rules/world';
 import { TopBar } from '../ui/TopBar';
 
@@ -82,16 +85,55 @@ function hireToWorkload(s: GameState): void {
 /** Where the stress player opens its three other offices: the first three of these outside its home region. */
 const STRESS_OFFICE_PORTS: PortId[] = ['LAX', 'RTM', 'SIN', 'SHA'];
 
+const GOFREIGHT: readonly GoFreightId[] = ['gofreightFms', 'gofreightRms', 'gofreightAi'];
+
+/** Whether `id` is the open product in its category. */
+const owns = (s: GameState, id: GoFreightId) => openSubscription(s, CATEGORY_OF[id])?.productId === id;
+
+/**
+ * The upgrades the stress player buys: every one bought in an office or one of its departments, except the demand
+ * upgrades. Those are left out because the stress player has unlimited cash: with them it grows far past what any
+ * real player can afford (R14).
+ */
+const DEMAND_UPGRADES: readonly UpgradeId[] = ['website', 'tradeShow', 'marketing'];
+const OFFICE_UPGRADES = UPGRADE_IDS.filter((id) =>
+  (UPGRADES[id].where === 'office' || UPGRADES[id].where === 'dept') && !DEMAND_UPGRADES.includes(id));
+
+/**
+ * Subscribes to each GoFreight product from the first month end after it launches, and buys each stress upgrade's
+ * next level in each office, topping cash up for each.
+ */
+function buyEverything(s: GameState): void {
+  for (const id of GOFREIGHT) {
+    if (owns(s, id) || !isLaunched(s, id)) continue;
+    s.cash += subscribeCost(s, id).upfront;
+    subscribe(s, id);
+  }
+  for (const office of s.offices) {
+    for (const id of OFFICE_UPGRADES) {
+      const level = nextLevel(s, id, office.id);
+      if (level === null) continue;
+      s.cash += upgradeCost(id, level).price;
+      buyUpgrade(s, id, office.id);
+    }
+  }
+}
+
 /**
  * The busy company growing a full network: an agent signed at a month end until every region is covered (by year
  * 3), then three more offices opened at the end of year 4, so four offices trade on 22 lanes for years 5 to 10, each
- * staffed and hiring to its own workload. Cash is topped up as for the busy company.
+ * staffed and hiring to its own workload. It buys the GoFreight set and the stress upgrades as it goes. Cash is
+ * topped up as for the busy company, counting software and upgrades in its monthly costs.
  */
 const stress = {
   start: policy.start,
-  beforeDay: policy.beforeDay,
+  beforeDay(s: GameState): void {
+    const monthly = fixedMonthlyCosts(s, nextDayEffects(s)).total;
+    if (s.cash < monthly * 2 + 10_000) s.cash += monthly * 3 + 20_000;
+  },
   afterDay(s: GameState): void {
     s.pauseReasons = [];
+    while (s.cards.length > 0) dismissCard(s);
     if (s.day % B.daysPerMonth !== 0) return;
     const covered = coveredRegions(s);
     const uncovered = (Object.keys(PORTS) as PortId[]).find((p) => !covered.has(PORTS[p].regionId));
@@ -111,6 +153,7 @@ const stress = {
       }
     }
     hireToWorkload(s);
+    buyEverything(s);
   },
 };
 
@@ -215,6 +258,12 @@ describe('a 10-year run growing a full network', () => {
       expect(s.offices).toHaveLength(4);
       for (const office of s.offices) expect(lanesFor(s, office.id)).toHaveLength(22);
       expect(s.shipments.some((sh) => sh.kind === 'handling')).toBe(true);
+      expect(GOFREIGHT.filter((id) => owns(s, id))).toEqual(GOFREIGHT);
+      for (const office of s.offices) {
+        for (const id of OFFICE_UPGRADES) {
+          expect(nextLevel(s, id, office.id), `${id} in ${office.id}`).toBeNull();
+        }
+      }
       expect(largest).toBeGreaterThan(0);
       fullNetworkMs.sort((a, b) => a - b);
       expect(fullNetworkMs[Math.floor(fullNetworkMs.length / 2)]).toBeLessThan(20);
@@ -222,16 +271,57 @@ describe('a 10-year run growing a full network', () => {
   );
 });
 
+/** The careful player's seeds and home ports for the 10-year checks. */
+const CAREFUL_RUNS: [number, HomePortId][] = [
+  [1, 'SHA'],
+  [1, 'TPE'],
+  [2, 'RTM'],
+];
+
+/** The careful player's 10-year runs, played once per seed, port and choice and shared by the tests below. */
+const tenYearRuns = new Map<string, GameState>();
+function tenYears(seed: number, port: HomePortId, software: boolean): GameState {
+  const key = `${seed} ${port} ${software}`;
+  if (!tenYearRuns.has(key)) tenYearRuns.set(key, carefulRun(seed, port, B.runDays, { software }));
+  return tenYearRuns.get(key)!;
+}
+
+describe('a careful player over 10 years (§2)', () => {
+  it.each(CAREFUL_RUNS)(
+    'a careful player who never buys software still finishes 10 years (seed %i, %s)',
+    { timeout: 60_000 },
+    (seed, port) => {
+      const s = tenYears(seed, port, false);
+      expect(s.ended).toEqual({ reason: 'completed', day: B.runDays });
+      expect(s.subscriptions).toEqual([]);
+      expect(s.upgrades).toEqual([]);
+      expect(s.yearTotals.software).toBe(0);
+      expect(s.yearReports.every((r) => r.software === 0 && r.upgrades === 0)).toBe(true);
+    },
+  );
+
+  it.each(CAREFUL_RUNS)(
+    'a careful player who buys software finishes 10 years and ends worth more than without it (seed %i, %s)',
+    { timeout: 60_000 },
+    (seed, port) => {
+      const s = tenYears(seed, port, true);
+      expect(s.ended).toEqual({ reason: 'completed', day: B.runDays });
+      expect(GOFREIGHT.filter((id) => owns(s, id))).toEqual(GOFREIGHT);
+      for (const office of s.offices) {
+        expect(nextLevel(s, 'officeEquipment', office.id), `office equipment in ${office.id}`).toBeNull();
+        expect(nextLevel(s, 'wallCalendar', office.id), `wall calendar in ${office.id}`).toBeNull();
+      }
+      expect(companyValue(s).total).toBeGreaterThan(companyValue(tenYears(seed, port, false)).total);
+    },
+  );
+});
+
 describe("the fixture player's 10-year saves", () => {
-  it.each<[number, HomePortId]>([
-    [1, 'SHA'],
-    [1, 'TPE'],
-    [2, 'RTM'],
-  ])(
+  it.each(CAREFUL_RUNS)(
     'a careful player with a second office stays within the budget at day 3600 (seed %i, %s)',
     { timeout: 60_000 },
     (seed, port) => {
-      const s = carefulRun(seed, port, B.runDays);
+      const s = tenYears(seed, port, true);
       expect(s.day).toBe(B.runDays);
       expect(s.ended?.reason).toBe('completed');
       expect(s.offices).toHaveLength(2);
