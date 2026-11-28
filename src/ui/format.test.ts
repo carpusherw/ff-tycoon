@@ -13,4 +13,19 @@ describe('renderMsg', () => {
     expect(renderMsg(i18n('zh-Hant'), msg)).toBe('國外代理 Brinequoll Lines 交給你一票指定貨：上海 → 台北。');
     expect(renderMsg(i18n('zh-Hans'), msg)).toBe('国外代理 Brinequoll Lines 交给你一票指定货：上海 → 台北。');
   });
+
+  it('renders lost paperwork with the task named, and the overhead notice with its city', () => {
+    const lost = { key: 'log.paperworkLost', params: { task: 'invoice', customer: 'Acme Toys' } } as const;
+    expect(renderMsg(i18n('en'), lost)).toBe('The Acme Toys invoice got lost in a spreadsheet. It goes back to the queue.');
+    expect(renderMsg(i18n('zh-Hant'), lost)).toBe('Acme Toys 的帳單在試算表裡弄丟了，回到佇列重做。');
+    expect(renderMsg(i18n('zh-Hans'), lost)).toBe('Acme Toys 的账单在表格里丢了，回到队列重做。');
+    const charges = { key: 'log.paperworkLost', params: { task: 'charges', customer: 'Brinequoll Lines' } } as const;
+    expect(renderMsg(i18n('zh-Hant'), charges)).toBe('Brinequoll Lines 的 Local Charge 在試算表裡弄丟了，回到佇列重做。');
+
+    const noticed = { key: 'log.overheadNoticed', params: { city: 'TPE', pct: 5 } } as const;
+    expect(renderMsg(i18n('en'), noticed))
+      .toBe('Taipei is outgrowing its spreadsheets: every task there needs 5% more work. An FMS would fix it.');
+    expect(renderMsg(i18n('zh-Hant'), noticed)).toBe('台北的試算表快撐不住了：每項任務的工作量多 5%。導入 FMS 就能解決。');
+    expect(renderMsg(i18n('zh-Hans'), noticed)).toBe('台北的表格快撑不住了：每项任务的工作量多 5%。用上 FMS 就能解决。');
+  });
 });

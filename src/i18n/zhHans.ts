@@ -244,6 +244,15 @@ export const zhHans: Record<MsgKey, string> = {
   'log.officeOpened': '在{city}开了办公室，月租 {rent}。',
   'log.handlingRequest': '国外代理 {agent} 交给你一票指定货：{from} → {to}。',
 
+  // M3: growing without an FMS.
+  'log.overheadNoticed': '{city}的表格快撑不住了：每项任务的工作量多 {pct}%。用上 FMS 就能解决。',
+  'log.paperworkLost': '{customer} 的{task}在表格里丢了，回到队列重做。',
+  'taskName.quote': '报价',
+  'taskName.booking': '订舱',
+  'taskName.arrival': '到港',
+  'taskName.invoice': '账单',
+  'taskName.charges': '本地费用',
+
   'error.cannotAfford': '资金不够，付不起。',
   'error.noHiring': '目前没有在招的岗位。',
   'error.hiringOpen': '已经有一个岗位在招聘中。',

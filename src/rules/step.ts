@@ -6,6 +6,7 @@ import { foldEffects } from './effects';
 import { generateHandling } from './handling';
 import { addLog } from './log';
 import { monthEnd } from './money';
+import { lostPaperwork, noticeOverhead } from './overhead';
 import { pruneState } from './prune';
 import { rollOutage, startSoftwareDay } from './software';
 import type { GameState } from './types';
@@ -24,6 +25,8 @@ export function stepDay(s: GameState): void {
   generateHandling(s, fx);
   assignTasks(s, fx);
   for (const task of progressTasks(s, fx)) onTaskCompleted(s, fx, task);
+  noticeOverhead(s, fx);
+  lostPaperwork(s, fx);
   assignTasks(s, fx);
   handleMissedDeadlines(s, fx);
   if (s.day % B.daysPerMonth === 0) {

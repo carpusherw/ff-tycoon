@@ -242,6 +242,15 @@ export const en = {
   'log.officeOpened': 'Opened an office in {city}. Rent is {rent} a month.',
   'log.handlingRequest': '{agent} sent you a shipment to handle: {from} → {to}.',
 
+  // M3: growing without an FMS. `{task}` is a task kind, shown as its taskName.* noun.
+  'log.overheadNoticed': '{city} is outgrowing its spreadsheets: every task there needs {pct}% more work. An FMS would fix it.',
+  'log.paperworkLost': 'The {customer} {task} got lost in a spreadsheet. It goes back to the queue.',
+  'taskName.quote': 'quote',
+  'taskName.booking': 'booking',
+  'taskName.arrival': 'arrival',
+  'taskName.invoice': 'invoice',
+  'taskName.charges': 'local charges',
+
   'error.cannotAfford': "You can't afford that.",
   'error.noHiring': 'No hiring session is open.',
   'error.hiringOpen': 'A hiring session is already open.',

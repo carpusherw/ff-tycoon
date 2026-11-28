@@ -85,14 +85,14 @@ export const B = {
 
   /**
    * Spreadsheet overhead without an FMS, per office, from its n active shipments: a workload add of
-   * min(maxAdd, fullAdd × max(0, n − free) / (full − free)).
+   * min(maxAdd, fullAdd × max(0, n − free) / (full − free)). Active shipments are won and not yet done.
    */
   overhead: {
-    free: 10,
-    full: 60,
+    free: 30,
+    full: 120,
     fullAdd: 0.3,
     maxAdd: 0.5,
-    /** From here the tag shows, the first-time log line fires and paperwork can get lost. */
+    /** From here (45 active shipments) the tag shows, the first-time log line fires and paperwork can get lost. */
     noticeable: 0.05,
     /** Daily chance per office: min(max, base + perShipment × (n − the count where overhead is noticeable)). */
     lost: { base: 0.02, perShipment: 0.001, max: 0.15 },

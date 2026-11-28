@@ -2,7 +2,7 @@ import type { I18n } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
 import { B } from '../rules/balance';
 import { PORTS, type PortId } from '../rules/world';
-import type { DeptKey, Msg } from '../rules/types';
+import type { DeptKey, Msg, TaskKind } from '../rules/types';
 
 export const DEPT_KEYS: Record<DeptKey, MsgKey> = {
   sales: 'dept.sales',
@@ -34,13 +34,25 @@ const MONEY_PARAMS = new Set(['amount', 'fee', 'rent']);
 
 const PORT_PARAMS = new Set(['city', 'from', 'to']);
 
-/** Renders a log message in the current language: money-like params as money, and port-id params as their cities. */
+const TASK_NAMES: Record<TaskKind, MsgKey> = {
+  quote: 'taskName.quote',
+  booking: 'taskName.booking',
+  arrival: 'taskName.arrival',
+  invoice: 'taskName.invoice',
+  charges: 'taskName.charges',
+};
+
+/**
+ * Renders a log message in the current language: money-like params as money, port-id params as their cities, and a
+ * task-kind `task` param as the task's name.
+ */
 export function renderMsg({ t, money }: I18n, msg: Msg): string {
   if (!msg.params) return t(msg.key);
   const params: Record<string, string | number> = {};
   for (const [name, value] of Object.entries(msg.params)) {
     if (MONEY_PARAMS.has(name) && typeof value === 'number') params[name] = money(value);
     else if (PORT_PARAMS.has(name) && value in PORTS) params[name] = t(PORTS[value as PortId].cityKey);
+    else if (name === 'task' && Object.hasOwn(TASK_NAMES, value)) params[name] = t(TASK_NAMES[value as TaskKind]);
     else params[name] = value;
   }
   return t(msg.key, params);

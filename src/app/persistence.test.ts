@@ -225,7 +225,9 @@ describe('persistence', () => {
       const loaded = loadGame(storage);
       expect(loaded).not.toBeNull();
       expect(loaded!.hiring).toBeNull();
-      expect(loaded).toEqual({ ...s, hiring: null, agents: namedAsMigrated(s), overheadRampFrom: s.day });
+      // The v2 → v3 step starts the M3 fields afresh: the overhead ramps in from the save's day, not yet noticed.
+      expect(loaded).toEqual({ ...s, hiring: null, agents: namedAsMigrated(s), overheadNoticed: false,
+        overheadRampFrom: s.day });
     });
 
     it('still rejects a pre-fix session that is itself corrupt', () => {
