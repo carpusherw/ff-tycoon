@@ -14,6 +14,15 @@ describe('renderMsg', () => {
     expect(renderMsg(i18n('zh-Hans'), msg)).toBe('国外代理 Brinequoll Lines 交给你一票指定货：上海 → 台北。');
   });
 
+  it('renders an upgrade param as the upgrade name', () => {
+    const msg = { key: 'log.upgradeBought', params: { upgrade: 'espresso' } } as const;
+    expect(renderMsg(i18n('en'), msg)).toBe('Bought Espresso machine.');
+    expect(renderMsg(i18n('zh-Hant'), msg)).toBe('購買了義式咖啡機。');
+    expect(renderMsg(i18n('zh-Hans'), msg)).toBe('购买了意式咖啡机。');
+    const policy = { key: 'log.policyOn', params: { upgrade: 'overtime' } } as const;
+    expect(renderMsg(i18n('en'), policy)).toBe('Switched on the Overtime policy.');
+  });
+
   it('renders lost paperwork with the task named, and the overhead notice with its city', () => {
     const lost = { key: 'log.paperworkLost', params: { task: 'invoice', customer: 'Acme Toys' } } as const;
     expect(renderMsg(i18n('en'), lost)).toBe('The Acme Toys invoice got lost in a spreadsheet. It goes back to the queue.');

@@ -10,6 +10,7 @@ import {
   type UpgradeId,
 } from './catalog';
 import { overheadAdd } from './overhead';
+import { actingUpgrades } from './upgrades';
 import {
   DEPT_OF,
   DEPTS,
@@ -167,29 +168,11 @@ export function foldEffects(s: GameState, day: number, today: { outage?: boolean
       day);
   }
 
-  // A track acts at the highest level owned in each place, not the sum of its levels.
-  const tracks = new Map<string, { id: UpgradeId; level: number; officeId: string | null; untilDay: number | null }>();
-  for (const owned of s.upgrades) {
-    const upgrade = UPGRADES[owned.upgradeId];
-    const untilDay = upgrade.days === undefined ? owned.endDay : earlier(owned.startDay + upgrade.days, owned.endDay);
-    if (!actsOn(owned.startDay, untilDay, day)) continue;
-    if (upgrade.shape === 'track') {
-      const key = `${owned.upgradeId}|${owned.officeId}`;
-      const best = tracks.get(key);
-      if (!best || owned.level > best.level) {
-        tracks.set(key, { id: owned.upgradeId, level: owned.level, officeId: owned.officeId, untilDay });
-      }
-      continue;
-    }
-    addUpgrade(owned.upgradeId, owned.level, owned.officeId, untilDay);
-  }
-  for (const best of tracks.values()) addUpgrade(best.id, best.level, best.officeId, best.untilDay);
-
-  function addUpgrade(id: UpgradeId, level: number, officeId: string | null, untilDay: number | null): void {
-    const upgrade = UPGRADES[id];
+  for (const { upgradeId, level, officeId, untilDay } of actingUpgrades(s, day)) {
+    const upgrade = UPGRADES[upgradeId];
     for (const effect of upgrade.effects[level - 1] ?? []) {
       const depts = upgrade.where === 'dept' && upgrade.dept ? [upgrade.dept] : resolve(effect.depts);
-      add(effect, { kind: 'upgrade', upgradeId: id, level }, officeId, untilDay, depts);
+      add(effect, { kind: 'upgrade', upgradeId, level }, officeId, untilDay, depts);
     }
   }
 

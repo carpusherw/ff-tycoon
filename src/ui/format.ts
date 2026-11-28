@@ -1,6 +1,7 @@
 import type { I18n } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
 import { B } from '../rules/balance';
+import { UPGRADES, type UpgradeId } from '../rules/catalog';
 import { PORTS, type PortId } from '../rules/world';
 import type { DeptKey, Msg, TaskKind } from '../rules/types';
 
@@ -42,9 +43,13 @@ const TASK_NAMES: Record<TaskKind, MsgKey> = {
   charges: 'taskName.charges',
 };
 
+/** An upgrade's name and effect keys; the types check every upgrade has both. */
+export const upgradeNameKey = (id: UpgradeId) => `upgrade.${id}.name` as const satisfies MsgKey;
+export const upgradeEffectKey = (id: UpgradeId) => `upgrade.${id}.effect` as const satisfies MsgKey;
+
 /**
- * Renders a log message in the current language: money-like params as money, port-id params as their cities, and a
- * task-kind `task` param as the task's name.
+ * Renders a log message in the current language: money-like params as money, port-id params as their cities, a
+ * task-kind `task` param as the task's name and an upgrade-id `upgrade` param as the upgrade's name.
  */
 export function renderMsg({ t, money }: I18n, msg: Msg): string {
   if (!msg.params) return t(msg.key);
@@ -53,6 +58,7 @@ export function renderMsg({ t, money }: I18n, msg: Msg): string {
     if (MONEY_PARAMS.has(name) && typeof value === 'number') params[name] = money(value);
     else if (PORT_PARAMS.has(name) && value in PORTS) params[name] = t(PORTS[value as PortId].cityKey);
     else if (name === 'task' && Object.hasOwn(TASK_NAMES, value)) params[name] = t(TASK_NAMES[value as TaskKind]);
+    else if (name === 'upgrade' && Object.hasOwn(UPGRADES, value)) params[name] = t(upgradeNameKey(value as UpgradeId));
     else params[name] = value;
   }
   return t(msg.key, params);

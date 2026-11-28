@@ -98,6 +98,31 @@ describe('pruneState', () => {
     pruneState(s);
     expect(s.subscriptions.map((sub) => sub.productId)).toEqual(['gofreightRms']);
   });
+
+  it('drops policies switched off and timed upgrades that ran out more than a month ago', () => {
+    const s = newGame();
+    s.upgrades = [
+      { upgradeId: 'overtime', officeId: null, level: 1, startDay: 5, endDay: 40 },
+      { upgradeId: 'overtime', officeId: null, level: 1, startDay: 50, endDay: 60 },
+      { upgradeId: 'discountPricing', officeId: null, level: 1, startDay: 5, endDay: null },
+      // Ran out on day 100 and on day 20.
+      { upgradeId: 'tradeShow', officeId: 'o1', level: 1, startDay: 10, endDay: null },
+      { upgradeId: 'marketing', officeId: 'o1', level: 1, startDay: -40, endDay: null },
+      { upgradeId: 'espresso', officeId: 'o1', level: 1, startDay: 0, endDay: null },
+      { upgradeId: 'officeEquipment', officeId: 'o1', level: 1, startDay: 0, endDay: null },
+    ];
+    const ids = () => s.upgrades.map((u) => `${u.upgradeId}:${u.startDay}`);
+    s.day = 60;
+    pruneState(s);
+    // Switched off today: kept. The booth ran out less than a month ago.
+    expect(ids()).toEqual(['overtime:50', 'discountPricing:5', 'tradeShow:10', 'espresso:0', 'officeEquipment:0']);
+    s.day = 130;
+    pruneState(s);
+    expect(ids()).toEqual(['discountPricing:5', 'tradeShow:10', 'espresso:0', 'officeEquipment:0']);
+    s.day = 131;
+    pruneState(s);
+    expect(ids()).toEqual(['discountPricing:5', 'espresso:0', 'officeEquipment:0']);
+  });
 });
 
 describe('stepDay prunes at each month end', () => {
