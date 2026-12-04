@@ -2877,39 +2877,10 @@ kbd.kbd-combo,
   background: var(--bad-soft);
   border: 1px solid var(--bad);
 }
-.ups-label {
-  font: 700 11px/1.5 var(--font-body);
-  color: var(--muted);
-}
-.up-chip {
-  padding: 1px 8px;
-  border: 1.5px solid var(--line);
-  border-radius: var(--radius-pill);
-  background: var(--panel-2);
-  color: var(--text);
-  font: 700 11px/1.5 var(--font-body);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.up-chip.is-owned {
-  border-style: dashed;
-  background: var(--panel);
-  color: var(--muted);
-  cursor: default;
-}
 
 /* Software and upgrade lists: one row per item. */
 .sw-dialog {
   max-width: 760px;
-}
-.sw-tabs {
-  display: flex;
-  gap: var(--space-3);
-  margin: 0 0 var(--space-4);
-}
-.sw-tabs .tab {
-  flex: 0 1 auto;
-  padding-inline: 14px;
 }
 .sw-cat {
   margin: var(--space-4) 0 var(--space-2);
@@ -3141,12 +3112,6 @@ kbd.kbd-combo,
 .up-group:first-child {
   margin-top: 0;
 }
-.side-card .up-item {
-  padding: 8px 10px;
-}
-.side-card .up-name {
-  font-size: 13px;
-}
 
 /* Confirm steps: the cost lines, then what changes. */
 .confirm-list {
@@ -3210,20 +3175,6 @@ kbd.kbd-combo,
   border-left: 2px solid var(--line);
 }
 
-/* Side column: the extra cards scroll with the log */
-.game.is-fixed-height .side.is-m3 {
-  overflow-y: auto;
-  padding-right: 2px;
-}
-.game.is-fixed-height .side.is-m3 .log {
-  flex: none;
-}
-.game.is-fixed-height .side.is-m3 .log-lines {
-  max-height: 220px;
-}
-.side-card .sw-list {
-  grid-template-columns: minmax(0, 1fr);
-}
 .topbar .sw-btn {
   flex: none;
 }
@@ -3251,6 +3202,124 @@ kbd.kbd-combo,
 
 .small-dialog .amt {
   white-space: nowrap;
+}
+
+/* ===== Round 2 (owner's review) ===== */
+
+/* Software and Upgrades side by side in the top bar. */
+.top-btns {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+/* Department tools: Upgrades and Hire as one group at the right end, Hire last, so Hire keeps its x whether
+   the owner works here or a late badge shows. If the row is too narrow the group wraps, still right-aligned. */
+.dept-act {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+.dept-act .dept-ups {
+  position: relative;
+}
+.ups-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 7;
+  width: min(300px, 80vw);
+  padding: 10px 12px;
+  border: var(--border) solid var(--brand);
+  border-radius: var(--radius-inner);
+  background: var(--panel);
+  box-shadow: var(--lift);
+  text-align: left;
+}
+.ups-pop h3 {
+  margin: 0 0 8px;
+  font: 700 15px/1.2 var(--font-round);
+}
+.ups-pop .up-item {
+  padding: 8px 10px;
+}
+
+/* A same-size stand-in for a Buy button once bought, so nothing moves. */
+.btn.is-bought {
+  border-style: dashed;
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--good);
+  box-shadow: 0 3px 0 transparent;
+  cursor: default;
+  white-space: nowrap;
+}
+
+/* Phone: a department's upgrades as a bottom sheet. */
+.dialog-backdrop.sheet-backdrop {
+  place-items: end stretch;
+  padding: 0;
+}
+.dialog-backdrop.sheet-backdrop > .sheet {
+  margin-block: auto 0;
+}
+.sheet {
+  width: 100%;
+  min-width: 0;
+  padding: 14px 14px 20px;
+  border-color: var(--brand);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  outline: none;
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: 10px;
+}
+.sheet-head h2 {
+  margin: 0;
+  font: 700 17px/1.2 var(--font-round);
+}
+.sheet .close {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+/* Questions box, round 2: one open question, the decisions folded underneath. */
+.mock-questions .mock-open {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mock-questions .mock-open .mock-q-opts {
+  max-width: 560px;
+}
+.mock-q-see {
+  margin-top: 5px;
+  padding: 3px 10px;
+  border: 1.5px solid var(--accent);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  color: var(--text);
+  font: 700 11.5px/1.3 var(--font-body);
+  cursor: pointer;
+}
+.mock-decided {
+  margin-top: 8px;
+}
+.mock-decided summary {
+  cursor: pointer;
+  font-weight: 800;
+}
+.mock-decided ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+/* Buy and its "Bought ✓" stand-in share one width too, so buying never rewraps the row. */
+.up-side .btn-small {
+  min-width: 100px;
 }
 </style>
 </head>
@@ -3299,7 +3368,10 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     mapNote: ['Map: as shipped in M2', '地圖：與 M2 相同', '地图：与 M2 相同'],
 
     // Software
-    swBtn: ['Software', '軟體', '软件'], swBtnTip: ['Software and upgrades', '軟體與升級', '软件与升级'],
+    swBtn: ['Software', '軟體', '软件'], swBtnTip: ['Software', '軟體', '软件'],
+    upBtn: ['Upgrades', '升級', '升级'], upBtnTip: ['Company upgrades and policies', '全公司升級與政策', '全公司升级与政策'],
+    officeUpsBtn: ['Office upgrades', '辦公室升級', '办公室升级'], deptUpsTitle: ['{d} upgrades', '{d}升級', '{d}升级'],
+    bought: ['Bought ✓', '已購買 ✓', '已购买 ✓'], maxed: ['All levels ✓', '已到最高級 ✓', '已到最高级 ✓'],
     swTitle: ['Software', '軟體', '软件'],
     swHeld: ['The clock is paused while this is open.', '開著這個畫面時，時間暫停。', '打开这个画面时，时间暂停。'],
     swRuns: ['The clock keeps running.', '時間照常走。', '时间照常走。'],
@@ -3309,16 +3381,16 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     cat_ai: ['AI', 'AI', 'AI'],
     priceOffice: ['{p} / office / mo', '每間辦公室 {p} / 月', '每个办公室每月 {p}'],
     swTotal: ['Software: {t} / mo for {n} offices ({p} per office)', '軟體：{n} 間辦公室共 {t} / 月（每間 {p}）', '软件：{n} 个办公室共 {t} / 月（每个 {p}）'],
-    swNone: ['No software yet: every office runs on spreadsheets.', '還沒有軟體：每間辦公室都在用試算表。', '还没有软件：每个办公室都在用表格。'],
+    swNone: ['No software yet: every office runs on spreadsheets.', '還沒有軟體：每間辦公室都在用試算表。', '还没有软件：每个办公室都在用电子表格。'],
     bOwned: ['Subscribed', '已訂閱', '已订阅'], bCut: ['Cut-over · {d} d left', '系統切換期 · 還有 {d} 天', '系统切换期 · 还有 {d} 天'],
     bAvail: ['Available', '可訂閱', '可订阅'], bNeeds: ['Needs GoFreight FMS or RMS', '需要 GoFreight FMS 或 RMS', '需要 GoFreight FMS 或 RMS'],
-    renewsOn: ['Contract anniversary: day {d}. Renews on its own.', '合約週年：第 {d} 天，會自動續約。', '合同周年：第 {d} 天，会自动续约。'],
+    renewsOn: ['Contract anniversary: day {d}. Renews on its own.', '合約週年日：第 {d} 天，會自動續約。', '合同周年日：第 {d} 天，会自动续约。'],
     endsFree: ['Renewal off: ends free on day {d}.', '已關閉自動續約：第 {d} 天到期，不收費。', '已关闭自动续约：第 {d} 天到期，不收费。'],
     oneYear: ['One-year contract, renews on its own.', '一年約，到期自動續約。', '一年合同，到期自动续约。'],
     renews: ['Renews', '自動續約', '自动续约'],
     subscribe: ['Subscribe', '訂閱', '订阅'], switchTo: ['Switch', '換成這套', '换成这套'], cancelSub: ['Cancel', '取消訂閱', '取消订阅'],
     aiOn: ['Working on: {d}', '作用於：{d}', '作用于：{d}'],
-    combo: ['GoFreight FMS + RMS together: each shipment earns 6% more, and invoices need 30% less work.', 'GoFreight FMS + RMS 一起用：每票利潤多 6%，帳單工作量少 30%。', 'GoFreight FMS + RMS 一起用：单票利润多 6%，账单工作量少 30%。'],
+    combo: ['GoFreight FMS + RMS together: each shipment earns 6% more, and invoices need 30% less work.', 'GoFreight FMS + RMS 一起用：每票利潤多 6%，帳單工作量少 30%。', 'GoFreight FMS + RMS 一起用：每票利润多 6%，账单工作量少 30%。'],
     p_kludgeport: ['Cheap and clunky. Around since 2003.', '便宜但笨重，從 2003 年用到現在。', '便宜但笨重，从 2003 年用到现在。'],
     g_kludgeport: ['Ops: +1 open task per person', 'OP：每人容量 +1', '操作：每人容量 +1'],
     w_kludgeport: ['Ops 5% slower. From year 4 it goes down now and then.', 'OP 慢 5%。第 4 年起偶爾當機。', '操作慢 5%。第 4 年起偶尔宕机。'],
@@ -3350,14 +3422,14 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     cfAlsoPay: ['You also pay {p} for this month.', '這個月也還要付 {p} 的費用。', '这个月也还要付 {p} 的费用。'],
     cfCutFirst: ['Cut-over: Ops in every office works 20% slower for 2 weeks (no old data to move).', '系統切換期：每間辦公室的 OP 慢 20%，持續 2 週（沒有舊資料要搬）。', '系统切换期：每个办公室的操作慢 20%，持续 2 周（没有旧数据要搬）。'],
     cfCutSwitch: ['Cut-over: Ops and Accounting in every office work 20% slower for 3 weeks.', '系統切換期：每間辦公室的 OP 與會計慢 20%，持續 3 週。', '系统切换期：每个办公室的操作与财务慢 20%，持续 3 周。'],
-    cfSpreadsheetsGone: ['Spreadsheet overhead ends in every office.', '每間辦公室的試算表負擔都會消失。', '每个办公室的表格负担都会消失。'],
+    cfSpreadsheetsGone: ['Spreadsheet overhead ends in every office.', '每間辦公室維護試算表的隱形成本都會消失。', '每个办公室维护电子表格的隐性成本都会消失。'],
     cfFirstBill: ['One-year contract, first bill at the month end. Renews on its own on day {d}.', '一年約，月底第一次扣款。第 {d} 天自動續約。', '一年合同，月底第一次扣款。第 {d} 天自动续约。'],
     cfEndsAi: ['Ends GoFreight AI the same day, with no fee of its own.', '同一天也結束 GoFreight AI，不另收費用。', '同一天也结束 GoFreight AI，不另收费用。'],
     cfAiSales: ['GoFreight AI keeps working, on Sales only.', 'GoFreight AI 繼續使用，但只作用於業務。', 'GoFreight AI 继续使用，但只作用于销售。'],
     cfComboStops: ['The FMS + RMS combo stops.', 'FMS + RMS 搭配效果停止。', 'FMS + RMS 搭配效果停止。'],
-    cfBackToSheets: ['Back to spreadsheets: spreadsheet overhead returns in every office.', '回到試算表：每間辦公室的試算表負擔會回來。', '回到表格：每个办公室的表格负担会回来。'],
-    cfFreeHint: ['Leaving at the anniversary is free: turn renewal off and it ends on day {d}.', '在合約週年離開不收費：關閉自動續約，第 {d} 天就會結束。', '在合同周年离开不收费：关闭自动续约，第 {d} 天就会结束。'],
-    cfRenewText: ['{p} keeps working and billing until day {d}, its contract anniversary, then ends free.', '{p} 會照常使用、照常扣款到第 {d} 天（合約週年），然後免費結束。', '{p} 会照常使用、照常扣款到第 {d} 天（合同周年），然后免费结束。'],
+    cfBackToSheets: ['Back to spreadsheets: spreadsheet overhead returns in every office.', '回到試算表：每間辦公室維護試算表的隱形成本會回來。', '回到电子表格：每个办公室维护电子表格的隐性成本会回来。'],
+    cfFreeHint: ['Leaving at the anniversary is free: turn renewal off and it ends on day {d}.', '在合約週年日離開不收費：關閉自動續約，第 {d} 天就會結束。', '在合同周年日离开不收费：关闭自动续约，第 {d} 天就会结束。'],
+    cfRenewText: ['{p} keeps working and billing until day {d}, its contract anniversary, then ends free.', '{p} 會照常使用、照常扣款到第 {d} 天（合約週年日），然後免費結束。', '{p} 会照常使用、照常扣款到第 {d} 天（合同周年日），然后免费结束。'],
     cfKeep: ['Keep it', '保留', '保留'], cfKeepRenew: ['Keep renewing', '保持自動續約', '保持自动续约'], cfTurnOff: ['Turn off', '關閉', '关闭'],
     cfDoSubscribe: ['Subscribe', '訂閱', '订阅'], cfDoSwitch: ['Switch · {a}', '換成這套 · {a}', '换成这套 · {a}'], cfDoCancel: ['Cancel it · {a}', '取消訂閱 · {a}', '取消订阅 · {a}'],
 
@@ -3370,20 +3442,20 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     lc_customer: ['Picklezorp Snacks: “Our other forwarder sends invoices the same day now. They use GoFreight FMS.”', 'Picklezorp Snacks：「我們另一家貨代現在當天就開帳單，他們用的是 GoFreight FMS。」', 'Picklezorp Snacks：“我们另一家货代现在当天就开账单，他们用的是 GoFreight FMS。”'],
     lc_trade: ['At your trade-show booth in Taipei, the GoFreight team showed you their new FMS.', '在台北的展覽攤位上，GoFreight 團隊向你展示了他們的新 FMS。', '在台北的展会展位上，GoFreight 团队向你展示了他们的新 FMS。'],
     lcPaused: ['The clock is paused.', '時間已暫停。', '时间已暂停。'],
-    lcRunning: ['Auto-pause is off: the clock keeps running.', '自動暫停已關閉：時間照常走。', '自动暂停已关闭：时间照常走。'],
+    lcRunning: ['“Pause at each year end” is off, so the game keeps running.', '「每年結束時暫停」已關閉，遊戲照常進行。', '“每年结束时暂停”已关闭，游戏照常进行。'],
     seeSw: ['See software', '看看軟體', '看看软件'], later: ['Later', '稍後', '稍后'],
     awayTitle: ['While you were away', '你不在的時候', '你不在的时候'],
     awayText: ['GoFreight launched FMS and RMS.', 'GoFreight 推出了 FMS 和 RMS。', 'GoFreight 推出了 FMS 和 RMS。'],
-    awayNote: ['Your company still runs on spreadsheets. Spreadsheet overhead comes in gently over the next 90 days.', '你的公司還在用試算表。試算表負擔會在接下來 90 天慢慢出現。', '你的公司还在用表格。表格负担会在接下来 90 天慢慢出现。'],
+    awayNote: ['Your company still runs on spreadsheets. Spreadsheet overhead comes in gently over the next 90 days.', '你的公司還在用試算表。維護試算表的隱形成本會在接下來 90 天慢慢出現。', '你的公司还在用电子表格。维护电子表格的隐性成本会在接下来 90 天慢慢出现。'],
 
     // Board effects and log
-    tagOverhead: ['Spreadsheet overhead +{p}%', '試算表負擔 +{p}%', '表格负担 +{p}%'],
+    tagOverhead: ['Spreadsheet overhead +{p}%', '維護試算表的隱形成本 +{p}%', '维护电子表格的隐性成本 +{p}%'],
     tagCut: ['Cut-over −20% · {d} d left', '系統切換期 −20% · 還有 {d} 天', '系统切换期 −20% · 还有 {d} 天'],
     tagOutage: ['Kludgeport is down: no Ops work today', 'Kludgeport 當機：今天 OP 無法作業', 'Kludgeport 宕机：今天操作无法作业'],
     upLabel: ['Upgrade:', '升級：', '升级：'],
     logOutage: ['Kludgeport is down again, Ops lost a day.', 'Kludgeport 又當機了，OP 停擺一天。', 'Kludgeport 又宕机了，操作停了一天。'],
-    logLost: ['The Fizzlewump Sodas invoice got lost in a spreadsheet. It goes back to the queue.', 'Fizzlewump Sodas 的帳單在試算表裡弄丟了，回到佇列重做。', 'Fizzlewump Sodas 的账单在表格里丢了，回到队列重做。'],
-    logOverhead: ['Taipei is outgrowing its spreadsheets: every task there needs 5% more work. An FMS would fix it.', '台北的試算表快撐不住了：每項任務的工作量多 5%。導入 FMS 就能解決。', '台北的表格快撑不住了：每项任务的工作量多 5%。用上 FMS 就能解决。'],
+    logLost: ['The Fizzlewump Sodas invoice got lost in a spreadsheet. It goes back to the queue.', '試算表裡的文件遺失了：Fizzlewump Sodas 的帳單回到佇列重做。', '电子表格里的文件丢失了：Fizzlewump Sodas 的账单回到队列重做。'],
+    logOverhead: ['Taipei is outgrowing its spreadsheets: every task there needs 5% more work. An FMS would fix it.', '台北的試算表快撐不住了：每項任務的工作量多 5%。導入 FMS 就能解決。', '台北的电子表格快撑不住了：每项任务的工作量多 5%。用上 FMS 就能解决。'],
     logCut: ['GoFreight FMS cut-over: Ops and Accounting work 20% slower for 9 more days.', 'GoFreight FMS 系統切換期：OP 與會計還要慢 20%，再 9 天。', 'GoFreight FMS 系统切换期：操作与财务还要慢 20%，再 9 天。'],
     logSwitched: ['Switched to GoFreight FMS: $14,400 in migration and early-exit fees.', '換成 GoFreight FMS：資料轉換費與提前解約金共 $14,400。', '换成 GoFreight FMS：数据迁移费与提前终止费共 $14,400。'],
     logLaunch: ['GoFreight launched FMS. See it in Software.', 'GoFreight 推出 FMS，可在「軟體」查看。', 'GoFreight 推出 FMS，可在“软件”查看。'],
@@ -3419,7 +3491,7 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     u_tradeShow: ['Trade-show booth', '展覽攤位', '展会展位'], e_tradeShow: ['Requests +30%', '詢價 +30%', '询价 +30%'],
     u_marketing: ['Marketing campaign', '行銷活動', '营销活动'], e_marketing: ['New customers +50%', '新客戶 +50%', '新客户 +50%'],
     u_giftBaskets: ['Customer gift baskets', '客戶禮盒', '客户礼盒'], e_giftBaskets: ['Repeat requests +20%', '老客戶詢價 +20%', '老客户询价 +20%'],
-    u_discountPricing: ['Discount pricing', '折扣報價', '折扣报价'], e_discountPricing: ['Win chance +5 points', '成交率 +5 個百分點', '成单率 +5 个百分点'], c_discountPricing: ['margin per shipment −10%', '每票毛利 −10%', '单票毛利 −10%'],
+    u_discountPricing: ['Discount pricing', '折扣報價', '折扣报价'], e_discountPricing: ['Win chance +5 points', '成交率 +5 個百分點', '成单率 +5 个百分点'], c_discountPricing: ['margin per shipment −10%', '每票毛利 −10%', '每票毛利 −10%'],
     u_rushRequests: ['Accept rush requests', '接急件', '接急单'], e_rushRequests: ['Requests +20%', '詢價 +20%', '询价 +20%'], c_rushRequests: ['quote deadline 1 day shorter, booking deadline 2 days shorter', '報價期限少 1 天、訂艙期限少 2 天', '报价期限少 1 天、订舱期限少 2 天'],
     u_cheaperBuilding: ['Move to a cheaper building', '搬到便宜的辦公大樓', '搬到便宜的写字楼'], e_cheaperBuilding: ['Rent −25%, new customers −10%', '房租 −25%，新客戶 −10%', '房租 −25%，新客户 −10%'],
     u_wallCalendar: ['Cut-off wall calendar', '結關月曆', '截关挂历'], e_wallCalendar: ['Late-booking fee $600 → $400', '錯過結關罰款 $600 → $400', '错过截关罚款 $600 → $400'],
@@ -3452,7 +3524,7 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     hkMove: ['Have owner work in Sales, Operations or Accounting', '讓老闆到業務、OP 或會計工作', '让老板到销售、操作或财务工作'],
     hkHire: ['Post a job ad where the owner works', '為老闆所在的部門刊登職缺', '为老板所在的部门发布招聘岗位'],
     hkOffice: ['Previous / next office', '上一間 / 下一間辦公室', '上一个 / 下一个办公室'],
-    hkSoftware: ['Software and upgrades', '軟體與升級', '软件与升级'],
+    hkSoftware: ['Software', '軟體', '软件'], hkUpgrades: ['Company upgrades and policies', '全公司升級與政策', '全公司升级与政策'],
     hkHelp: ['Show this list', '顯示這份清單', '显示这份清单'], newFlag: ['New', '新', '新'],
   };
   const CITY = { TPE: ['Taipei', '台北', '台北'], LAX: ['Los Angeles', '洛杉磯', '洛杉矶'], SGN: ['Ho Chi Minh City', '胡志明市', '胡志明市'], FXT: ['Felixstowe', '費利克斯托', '费利克斯托'], SHA: ['Shanghai', '上海', '上海'], RTM: ['Rotterdam', '鹿特丹', '鹿特丹'], HAM: ['Hamburg', '漢堡', '汉堡'], DXB: ['Dubai', '杜拜', '迪拜'], PUS: ['Busan', '釜山', '釜山'], SIN: ['Singapore', '新加坡', '新加坡'], SYD: ['Sydney', '雪梨', '悉尼'], SSZ: ['Santos', '桑托斯', '桑托斯'], BOM: ['Mumbai', '孟買', '孟买'] };
@@ -3493,7 +3565,7 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     owner: { office: 'TPE', dept: 'sales' },
     back: null,
     dialog: null, // 'software' | 'confirm' | 'launch' | 'hire' | 'report' | 'help'
-    swTab: 'software',
+    deptPop: null, // department whose upgrades popover / sheet is open
     confirm: null, // { kind: 'first' | 'switch' | 'cancel' | 'renew', id }
     launch: null, // 'news' | 'agent' | 'customer' | 'trade' | 'away'
     autoPause: true,
@@ -3520,7 +3592,8 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
   // Open by default on a laptop; folded on a phone, where it would fill the first screen.
   let qOpen = saved('m3mock.q', window.matchMedia('(max-width: 768px)').matches ? 'closed' : 'open') === 'open';
   // Open layout questions: the current pick for each (A is the recommendation unless marked).
-  const Q = { where: saved('m3mock.where', 'A'), clock: saved('m3mock.clock', 'A'), key: saved('m3mock.key', 'A'), company: saved('m3mock.company', 'A'), launchOff: saved('m3mock.launchOff', 'A') };
+  // The one open question; the mockup shows option A unless B is picked.
+  const Q = { launchOff: saved('m3mock.launchOff', 'A') };
 
   const t = (k, p = {}) => {
     let s = W[k] ? W[k][lang] : k;
@@ -3558,7 +3631,8 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
   const hasFms = () => !!S.sw.fms;
   const gfParents = () => ['fms', 'rms'].filter((c) => S.sw[c] && S.sw[c].id.startsWith('gf'));
   const combo = () => S.sw.fms?.id === 'gfFms' && S.sw.rms?.id === 'gfRms';
-  const heldByDialog = () => (S.dialog === 'software' && Q.where === 'A' && Q.clock === 'A') || S.dialog === 'hire' || S.dialog === 'report' || S.dialog === 'help' || S.dialog === 'confirm' || (S.dialog === 'launch' && S.autoPause);
+  // Every dialog holds the clock, except a launch card when "Pause at each year end" is off.
+  const heldByDialog = () => !!S.dialog && !(S.dialog === 'launch' && !S.autoPause);
 
   // ---------- Board data (Taipei detailed; the other offices short) ----------
   const BOARD = {
@@ -3628,9 +3702,9 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     const date = lang
       ? `第 <span class="num-year">${year}</span> 年（共 10 年）· 第 <span class="num-day">${DAY}</span> 天`
       : `Year <span class="num-year">${year}</span> of 10 · Day <span class="num-day">${DAY}</span>`;
-    const swBtn = Q.where === 'A'
-      ? `<span class="tip"><button type="button" class="btn btn-soft btn-small sw-btn" data-act="software"${tipAttr(t('swBtnTip'), Q.key === 'A' ? 'W' : '')}>${t('swBtn')}</button></span>`
-      : '';
+    // Software and Upgrades, side by side (owner, round 2).
+    const btns = `<span class="tip"><button type="button" class="btn btn-soft btn-small sw-btn" data-act="software"${tipAttr(t('swBtnTip'), 'W')}>${t('swBtn')}</button></span>
+      <span class="tip"><button type="button" class="btn btn-soft btn-small sw-btn" data-act="upgrades"${tipAttr(t('upBtnTip'), 'U')}>${t('upBtn')}</button></span>`;
     const staffN = S.offices.reduce((n, o) => n + DEPTS.reduce((m, d) => m + staffOf(o, d).length, 0), 0);
     return `<header class="topbar">
       <div class="brand"><span class="logo">${icon('logo')}</span><span class="brand-name">${t('title')}</span></div>
@@ -3638,23 +3712,25 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
       <div class="pill pill-date"><b class="num">${date}</b><div class="speed" role="group" aria-label="Game speed">${sp}</div></div>
       <div class="pill"><b class="num num-rate">36%</b><small>${t('win')}</small></div>
       <div class="pill"><b class="num num-staff">${staffN}</b><small>${t('staff')}</small></div>
-      ${swBtn}
+      <div class="top-btns">${btns}</div>
       <span class="tip tip-gear tip-help"><button type="button" class="gear help-btn" data-act="help" aria-label="${t('help')}"${tipAttr(t('help'), '?')}>${icon('help')}</button></span>
       <span class="tip tip-gear"><button type="button" class="gear" aria-label="${t('settings')}"${tipAttr(t('settings'))}>${icon('gear')}</button></span>
     </header>`;
   }
 
+  // The office row: shown even with one office, so "Office upgrades" always has a home at its right end.
   function officeSwitch() {
-    if (S.offices.length < 2) return '';
     const tabs = S.offices.map((p) => {
       const late = DEPTS.reduce((n, d) => n + lateOf(p, d), 0);
       const star = S.owner.office === p ? '<span class="star" aria-hidden="true">★</span>' : '';
       return `<button type="button" class="office-tab" data-office="${p}" aria-pressed="${S.viewed === p}"><span class="office-dot" aria-hidden="true">${p === 'TPE' ? '⌂' : '●'}</span>${star}<span>${city(p)}</span>${late ? `<span class="badge-late num">${t('late', { n: late })}</span>` : ''}</button>`;
     }).join('');
+    const steps = S.offices.length > 1;
     return `<div class="office-switch" role="group" aria-label="${t('offices')}">
-      <span class="tip"><button type="button" class="step-btn" data-act="prev" aria-label="${t('prevOffice')}"${tipAttr(t('prevOffice'), '[')}>‹</button></span>
+      ${steps ? `<span class="tip"><button type="button" class="step-btn" data-act="prev" aria-label="${t('prevOffice')}"${tipAttr(t('prevOffice'), '[')}>‹</button></span>` : ''}
       <div class="office-switch-list">${tabs}</div>
-      <span class="tip"><button type="button" class="step-btn" data-act="next" aria-label="${t('nextOffice')}"${tipAttr(t('nextOffice'), ']')}>›</button></span>
+      ${steps ? `<span class="tip"><button type="button" class="step-btn" data-act="next" aria-label="${t('nextOffice')}"${tipAttr(t('nextOffice'), ']')}>›</button></span>` : ''}
+      <span class="tip office-ups"><button type="button" class="btn btn-soft btn-small" data-act="officeups"${tipAttr(t('officeUps', { c: city(S.viewed) }))}>${t('officeUpsBtn')}</button></span>
     </div>`;
   }
 
@@ -3670,7 +3746,7 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
       <span class="due num${hot ? ' is-due' : ''}">${dueText}</span></div></li>`;
   }
 
-  // Department-header upgrades (§11: printer, wall calendar, reminder letters).
+  // Department upgrades (§11: printer, wall calendar, reminder letters). Sales has none yet.
   const DEPT_UPS = { ops: [['wallCalendar', 600]], accounting: [['printer', 1200], ['reminderLetters', 400]], sales: [] };
 
   function staffCard(oid, dept, e) {
@@ -3690,6 +3766,16 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
       <dl class="staff-stats"><dt>${t('salary')}</dt><dd>${e.owner ? '—' : t('perMonth', { a: usd(S.ups.company.overtime ? 2860 : 2600) })}</dd></dl></div>`;
   }
 
+  // A department's upgrades: a popover under its Upgrades button on the laptop, a bottom sheet on the phone.
+  function deptUpsList(oid, dept) {
+    const u = S.ups[oid] || {};
+    return `<ul class="up-list">${DEPT_UPS[dept].map(([id, price]) => upRow(id, t('shSingle'), t('e_' + id), sideOf(id, oid, price, 0, !!u[id]))).join('')}</ul>`;
+  }
+  function deptPopover(oid, dept) {
+    if (S.deptPop !== dept || narrowNow()) return '';
+    return `<div class="ups-pop" role="dialog" aria-label="${esc(t('deptUpsTitle', { d: t(dept) }))}"><h3>${t('deptUpsTitle', { d: t(dept) })}</h3>${deptUpsList(oid, dept)}</div>`;
+  }
+
   function deptColumn(oid, dept) {
     const staff = staffOf(oid, dept);
     const tasks = tasksOf(oid, dept);
@@ -3698,22 +3784,18 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     const work = here
       ? `<span class="dept-here"><span class="star" aria-hidden="true">★</span> ${t('youWorkHere')}</span>`
       : `<span class="tip"><button type="button" class="btn btn-soft btn-small" data-work="${dept}">${t('workHere')}</button></span>`;
-    const hire = `<span class="tip"><button type="button" class="btn btn-small" data-hire="${dept}">${t('hireBtn')}</button></span>`;
-    // Effects and the department's own upgrades, under the header.
+    // Upgrades, then Hire last, as one group pushed to the right end: Hire keeps its x whatever is on the left
+    // (shipped in M2). When the row is too narrow, the group wraps to its own line, still at the right end.
+    const ups = DEPT_UPS[dept].length
+      ? `<span class="tip dept-ups"><button type="button" class="btn btn-soft btn-small" data-deptups="${dept}" aria-expanded="${S.deptPop === dept}"${tipAttr(t('deptUpsTitle', { d: t(dept) }))}>${t('upBtn')}</button>${deptPopover(oid, dept)}</span>`
+      : '';
+    const hire = `<span class="tip dept-hire"><button type="button" class="btn btn-small" data-hire="${dept}">${t('hireBtn')}</button></span>`;
     const tags = [];
     const oh = overheadPct(oid);
     if (oh) tags.push(`<span class="fx-tag is-overhead">${t('tagOverhead', { p: oh })}</span>`);
     if (cutLeft(dept)) tags.push(`<span class="fx-tag is-cutover">${t('tagCut', { d: cutLeft(dept) })}</span>`);
     if (S.log === 'outage' && dept === 'ops' && S.sw.fms?.id === 'kludgeport') tags.push(`<span class="fx-tag is-outage">${t('tagOutage')}</span>`);
-    const ups = DEPT_UPS[dept].map(([id, price]) => {
-      const has = S.ups[oid]?.[id];
-      return has
-        ? `<span class="up-chip is-owned"${tipAttr(t('u_' + id) + ': ' + t('e_' + id))}>✓ ${t('u_' + id)}</span>`
-        : `<span class="tip"><button type="button" class="up-chip" data-buyup="${id}" data-where="${oid}"${tipAttr(t('u_' + id) + ' · ' + usd(price), '')} data-hint="${esc(t('e_' + id))}">${t('u_' + id)} · ${usd(price)}</button></span>`;
-    });
-    const extras = tags.length || ups.length
-      ? `<div class="dept-extras">${tags.join('')}${ups.length ? `<span class="ups-label">${t('upLabel')}</span>${ups.join('')}` : ''}</div>`
-      : '';
+    const extras = tags.length ? `<div class="dept-extras">${tags.join('')}</div>` : '';
     const chips = staff.map((e, i) => {
       const open = S.staffPop && S.staffPop.dept === dept && S.staffPop.i === i;
       const capNow = e.cap + sources(oid, dept, e.owner).reduce((n, s) => n + s[2], 0);
@@ -3724,7 +3806,7 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
       <div class="dept-head"><span class="dept-badge">${icon(dept)}</span>
         <div class="dept-name"><h2>${t(dept)}</h2><small>${t(dept + 'Hint')}</small></div>
         <span class="dept-queue"><b class="num">${tasks.length}</b>${t('tasks')}</span>
-        <div class="dept-tools">${work}${hire}${late ? `<span class="dept-late num">${t('late', { n: late })}</span>` : ''}</div>${extras}</div>
+        <div class="dept-tools">${work}${late ? `<span class="dept-late num">${t('late', { n: late })}</span>` : ''}<span class="dept-act">${ups}${hire}</span></div>${extras}</div>
       ${staff.length ? `<div class="staff-wrap"><ul class="staff" style="--chip-w: 64px; --chip-owner-w: 76px; --chip-more-w: 40px; --chip-gap: 6px;">${chips}</ul>${pop}</div>` : `<p class="dept-empty">${t('empty')}</p>`}
       <div class="dept-tasks scroll" role="region" aria-label="${t(dept)}"><ul class="tasks">${tasks.map(taskCard).join('')}</ul></div>
     </section>`;
@@ -3743,11 +3825,10 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
   }
 
   function mapCard(narrow) {
-    const sw = perOffice();
     const pop = S.openPop
       ? `<div class="pin-pop mock-pop-demo" role="dialog" aria-label="${city('FXT')}"><button type="button" class="pop-close" data-act="closeopen" aria-label="${t('close')}">✕</button>
         <h3>${city('FXT')}</h3><p class="pop-sub">${t('popOpen')}</p><div class="pop-actions"><span class="tip tip-block"><button type="button" class="btn pop-btn">${t('openBtn')}</button></span></div>
-        <p class="pop-rent">${t('openCosts', { r: usd(3400), s: usd(sw) })}</p></div>`
+        <p class="pop-rent">${t('openCosts', { r: usd(3400), s: usd(perOffice()) })}</p></div>`
       : '';
     return `<section class="card mock-map${narrow ? ' is-compact' : ''}"><span>${t('mapNote')}</span>${pop}</section>`;
   }
@@ -3801,7 +3882,7 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
       actions = `<button type="button" class="switch" role="switch" aria-checked="${mine.renew}" data-renew="${P.cat}"><span class="switch-track" aria-hidden="true"></span>${t('renews')}</button>
         <span class="tip"><button type="button" class="btn btn-soft btn-small" data-cancel="${P.cat}">${t('cancelSub')}</button></span>`;
     } else if (blocked) {
-      actions = `<span class="tip"><button type="button" class="btn btn-small" disabled>${t('subscribe')}</button></span>`;
+      actions = `<span></span><span class="tip"><button type="button" class="btn btn-small" disabled>${t('subscribe')}</button></span>`;
     } else {
       const other = S.sw[P.cat];
       actions = `<span></span><span class="tip"><button type="button" class="btn btn-small" data-sub="${id}">${other ? t('switchTo') : t('subscribe')}</button></span>`;
@@ -3835,64 +3916,72 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     return `<li class="up-item${locked ? ' is-locked' : ''}"><div class="up-main"><p class="up-name">${t('u_' + id)}<span class="up-shape">${shape}</span></p>
       <p class="up-effect">${effect}</p></div><div class="up-side">${side}</div></li>`;
   }
-  const buyBtn = (id, where, price, monthly) => `<span class="up-cost">${usd(price)}${monthly ? ` ${t('plusMo', { a: usd(monthly) })}` : ''}</span><span class="tip"><button type="button" class="btn btn-small" data-buyup="${id}" data-where="${where}">${t('buy')}</button></span>`;
+  // The cost line and then the Buy button, or a "Bought ✓" of the same size in its place, so buying never
+  // changes the row's height (like the M2 pin popup).
+  const costLine = (price, monthly) => `<span class="up-cost">${price ? usd(price) : ''}${price && monthly ? ' ' : ''}${monthly ? t('plusMo', { a: usd(monthly) }) : ''}</span>`;
+  const doneChip = (label) => `<span class="btn btn-small is-bought" aria-disabled="true">${label}</span>`;
+  function sideOf(id, where, price, monthly, has, label) {
+    return costLine(price, monthly) + (has
+      ? doneChip(label || t('bought'))
+      : `<span class="tip"><button type="button" class="btn btn-small" data-buyup="${id}" data-where="${where}">${t('buy')}</button></span>`);
+  }
   function officeUpgrades(oid) {
     const u = S.ups[oid] || {};
     const rows = OFFICE_UPS.map(([id, shape, price, extra, monthly]) => {
       if (shape === 'track') {
         const lvl = u[id] || 0;
         const n = price.length;
-        if (lvl >= n) return upRow(id, t('shTrack', { l: roman(n), n: roman(n) }), t('e_' + id, { p: extra[n - 1] }), `<span class="up-owned">✓ ${t('owned')}</span>`);
+        if (lvl >= n) return upRow(id, t('shTrack', { l: roman(n), n: roman(n) }), t('e_' + id, { p: extra[n - 1] }), sideOf(id, oid, price[n - 1], monthly ? monthly[n - 1] : 0, true, t('maxed')));
         const now = lvl ? `<p class="up-note">${t('nowLevel', { l: roman(lvl), e: t('e_' + id, { p: extra[lvl - 1] }) })}</p>` : '';
-        return upRow(id, t('shTrack', { l: roman(lvl + 1), n: roman(n) }), t('e_' + id, { p: extra[lvl] }) + now, buyBtn(id, oid, price[lvl], monthly ? monthly[lvl] : 0));
+        return upRow(id, t('shTrack', { l: roman(lvl + 1), n: roman(n) }), t('e_' + id, { p: extra[lvl] }) + now, sideOf(id, oid, price[lvl], monthly ? monthly[lvl] : 0, false));
       }
       if (shape === 'timed') {
         const daysLeft = u[id] || 0;
-        if (daysLeft) return upRow(id, t('shTimed', { m: extra }), `${t('e_' + id)}<p class="up-note">${t('left', { m: Math.ceil(daysLeft / 30), d: DAY + daysLeft })}</p>`, `<span class="up-owned">${t('running')}</span>`);
-        return upRow(id, t('shTimed', { m: extra }), t('e_' + id), buyBtn(id, oid, price));
+        const note = daysLeft ? `<p class="up-note">${t('left', { m: Math.ceil(daysLeft / 30), d: DAY + daysLeft })}</p>` : '';
+        return upRow(id, t('shTimed', { m: extra }), t('e_' + id) + note, sideOf(id, oid, price, 0, !!daysLeft, t('running')));
       }
-      if (u[id]) return upRow(id, t('shSingle'), t('e_' + id), `<span class="up-owned">✓ ${t('owned')}</span>${monthly ? `<span class="up-cost">${t('plusMo', { a: usd(monthly) })}</span>` : ''}`);
-      return upRow(id, t('shSingle'), t('e_' + id), buyBtn(id, oid, price, monthly));
+      return upRow(id, t('shSingle'), t('e_' + id), sideOf(id, oid, price, monthly, !!u[id]));
     });
     return `<ul class="up-list">${rows.join('')}</ul>`;
   }
   function companyUpgrades() {
     const c = S.ups.company;
     const sw = (id) => `<button type="button" class="switch" role="switch" aria-checked="${!!c[id]}" data-policy="${id}"><span class="switch-track" aria-hidden="true"></span>${c[id] ? t('on') : t('off')}</button>`;
-    const items = [];
-    items.push(c.standingDesk
-      ? upRow('standingDesk', t('shSingle'), t('e_standingDesk'), `<span class="up-owned">✓ ${t('owned')}</span>`)
-      : upRow('standingDesk', t('shSingle'), t('e_standingDesk'), buyBtn('standingDesk', 'company', 800)));
-    items.push(upRow('giftBaskets', t('shTimed', { m: 12 }), t('e_giftBaskets'), buyBtn('giftBaskets', 'company', 2500)));
-    items.push(upRow('agentGala', t('shTimed', { m: 12 }), t('e_agentGala'), buyBtn('agentGala', 'company', 5000)));
     const solo = S.offices.length < 2;
-    items.push(solo
-      ? upRow('videoCalls', t('shMonthly'), `${t('e_videoCalls')}<p class="up-note">${t('locked')}</p>`, `<span class="up-cost">${t('plusMo', { a: usd(400) })}</span><span class="tip"><button type="button" class="btn btn-small" disabled>${t('buy')}</button></span>`, true)
-      : c.videoCalls
-        ? upRow('videoCalls', t('shMonthly'), t('e_videoCalls'), `<span class="up-owned">✓ ${t('owned')}</span><span class="up-cost">${t('plusMo', { a: usd(400) })}</span>`)
-        : upRow('videoCalls', t('shMonthly'), t('e_videoCalls'), `<span class="up-cost">${t('plusMo', { a: usd(400) })}</span><span class="tip"><button type="button" class="btn btn-small" data-buyup="videoCalls" data-where="company">${t('buy')}</button></span>`));
+    const items = [
+      upRow('standingDesk', t('shSingle'), t('e_standingDesk'), sideOf('standingDesk', 'company', 800, 0, !!c.standingDesk)),
+      upRow('giftBaskets', t('shTimed', { m: 12 }), t('e_giftBaskets'), sideOf('giftBaskets', 'company', 2500, 0, !!c.giftBaskets, t('running'))),
+      upRow('agentGala', t('shTimed', { m: 12 }), t('e_agentGala'), sideOf('agentGala', 'company', 5000, 0, !!c.agentGala, t('running'))),
+      solo
+        ? upRow('videoCalls', t('shMonthly'), `${t('e_videoCalls')}<p class="up-note">${t('locked')}</p>`, `${costLine(0, 400)}<span class="tip"><button type="button" class="btn btn-small" disabled>${t('buy')}</button></span>`, true)
+        : upRow('videoCalls', t('shMonthly'), t('e_videoCalls'), sideOf('videoCalls', 'company', 0, 400, !!c.videoCalls)),
+    ];
     const pol = ['overtime', 'discountPricing', 'rushRequests'].map((id) => upRow(id, t('shPolicy'), `${t('e_' + id)}<p class="up-note">${t('policyCost', { c: t('c_' + id) })}</p>`, sw(id)));
     return `<h3 class="up-group">${t('grpItems')}</h3><ul class="up-list">${items.join('')}</ul><h3 class="up-group">${t('grpPolicies')}</h3><ul class="up-list">${pol.join('')}</ul>`;
   }
-  const officeCard = () => `<section class="card side-card"><h2>${t('officeUps', { c: city(S.viewed) })}</h2>${officeUpgrades(S.viewed)}</section>`;
-  const companyCard = () => `<section class="card side-card"><h2>${t('companyUps')}</h2>${companyUpgrades()}</section>`;
-  function softwareCard() {
-    const tabs = Q.company === 'A' ? swTabs() : '';
-    const body = Q.company === 'A' && S.swTab === 'company' ? companyUpgrades() : softwareBody();
-    return `<section class="card side-card" id="sw-card"><h2>${t('swTitle')}</h2>${tabs}${body}</section>`;
-  }
-  const swTabs = () => `<div class="sw-tabs" role="tablist">${[['software', 'tabSw'], ['company', 'tabCo']].map(([id, k]) => `<button type="button" role="tab" class="tab" data-swtab="${id}" aria-selected="${S.swTab === id}">${t(k)}</button>`).join('')}</div>`;
 
   // ---------- Dialogs ----------
   const ribbon = (id, title, sub, closeAct) => `<div class="ribbon"><div class="ribbon-text"><h2 id="${id}">${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div>${closeAct ? `<span class="tip"><button type="button" class="close" data-act="${closeAct}" aria-label="${t('close')}"${tipAttr(t('close'), 'Esc')}><span aria-hidden="true">✕</span></button></span>` : ''}</div>`;
   const dlg = (cls, labelId, inner, backdrop, style = '') => `<div class="dialog-backdrop" data-backdrop="${backdrop}"><div class="card ${cls}" role="dialog" aria-modal="true" aria-labelledby="${labelId}" tabindex="-1"${style ? ` style="${style}"` : ''}>${inner}</div></div>`;
 
   function softwareDialog() {
-    if (S.dialog !== 'software' || Q.where !== 'A') return '';
-    const sub = Q.clock === 'A' ? t('swHeld') : t('swRuns');
-    const tabs = Q.company === 'A' ? swTabs() : '';
-    const body = Q.company === 'A' && S.swTab === 'company' ? companyUpgrades() : softwareBody();
-    return dlg('hire sw-dialog', 'sw-title', `${ribbon('sw-title', t('swTitle'), sub, 'closesw')}${tabs}${body}`, 'software');
+    if (S.dialog !== 'software') return '';
+    return dlg('hire sw-dialog', 'sw-title', `${ribbon('sw-title', t('swTitle'), t('swHeld'), 'closedialog')}${softwareBody()}`, 'software');
+  }
+  function companyDialog() {
+    if (S.dialog !== 'company') return '';
+    return dlg('hire sw-dialog', 'co-title', `${ribbon('co-title', t('companyUps'), t('swHeld'), 'closedialog')}${companyUpgrades()}`, 'company');
+  }
+  function officeDialog() {
+    if (S.dialog !== 'office') return '';
+    return dlg('hire sw-dialog', 'of-title', `${ribbon('of-title', t('officeUps', { c: city(S.viewed) }), t('swHeld'), 'closedialog')}${officeUpgrades(S.viewed)}`, 'office');
+  }
+  // Phone: a department's upgrades as a bottom sheet.
+  function deptSheet() {
+    if (!S.deptPop || !narrowNow()) return '';
+    return `<div class="dialog-backdrop sheet-backdrop" data-backdrop="sheet"><div class="card sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title" tabindex="-1" style="--dept: var(--${S.deptPop}); --dept-soft: var(--${S.deptPop}-soft);">
+      <div class="sheet-head"><h2 id="sh-title">${t('deptUpsTitle', { d: t(S.deptPop) })}</h2><span class="tip"><button type="button" class="close" data-act="closesheet" aria-label="${t('close')}"><span aria-hidden="true">✕</span></button></span></div>
+      ${deptUpsList(S.viewed, S.deptPop)}</div></div>`;
   }
 
   function confirmDialog() {
@@ -3933,15 +4022,15 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
       cost = exit;
       title = t('cfCancelTitle', { p: P.name });
       rows = row(t('cfExit', { p: P.name, m: monthsEn(m) }), amt(usd(-exit)));
-      let saved = P.price(DAY) * n;
+      let freed = P.price(DAY) * n;
       if (own.id.startsWith('gf') && S.sw.ai && c.cat !== 'ai') {
         const otherParent = gfParents().filter((x) => x !== c.cat).length;
         if (otherParent) list.push(t('cfAiSales'));
-        else { list.push(t('cfEndsAi')); saved += PRODUCTS.gfAi.price(DAY) * n; }
+        else { list.push(t('cfEndsAi')); freed += PRODUCTS.gfAi.price(DAY) * n; }
       }
       if (combo() && c.cat !== 'ai') list.push(t('cfComboStops'));
       if (c.cat === 'fms') list.push(t('cfBackToSheets'));
-      flowAfter = flow + saved;
+      flowAfter = flow + freed;
       note = t('cfFreeHint', { d: anniversary(own.since) });
       action = t('cfDoCancel', { a: usd(cost) });
     } else {
@@ -3982,17 +4071,13 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
       <dl class="stats"><div class="stat"><dt>${t('speed')}</dt><dd>${pips(sp, 1.5)}<span class="stat-value">${t('speedVal', { v: sp.toFixed(1) })}</span></dd></div>
       <div class="stat"><dt>${t('capacity')}</dt><dd>${pips(cap, 5)}<span class="stat-value">${t('capVal', { n: cap })}</span></dd></div></dl>
       <span class="salary">${t('perMonth', { a: usd(sal) })}</span><span class="tip tip-block"><button type="button" class="btn"${tipAttr(t('hireOne'), String(i + 1))}>${t('hireOne')}</button></span></li>`).join('');
-    const rec = c.recruiter
-      ? upRow('recruiter', t('shMonthly'), t('e_recruiter'), `<span class="up-owned">✓ ${t('owned')}</span><span class="up-cost">${t('plusMo', { a: usd(300) })}</span>`)
-      : upRow('recruiter', t('shMonthly'), t('e_recruiter'), `<span class="up-cost">${t('plusMo', { a: usd(300) })}</span><span class="tip"><button type="button" class="btn btn-small" data-buyup="recruiter" data-where="company">${t('buy')}</button></span>`);
-    const jb = c.jobBoard
-      ? upRow('jobBoard', t('shSingle'), t('e_jobBoard'), `<span class="up-owned">✓ ${t('owned')}</span>`)
-      : upRow('jobBoard', t('shSingle'), t('e_jobBoard'), buyBtn('jobBoard', 'company', 1500));
+    const rec = upRow('recruiter', t('shMonthly'), t('e_recruiter'), sideOf('recruiter', 'company', 0, 300, !!c.recruiter));
+    const jb = upRow('jobBoard', t('shSingle'), t('e_jobBoard'), sideOf('jobBoard', 'company', 1500, 0, !!c.jobBoard));
     const cols = n === 4 ? ' style="grid-template-columns: repeat(4, minmax(0, 1fr));"' : '';
-    return dlg('hire', 'hire-title', `${ribbon('hire-title', t('hireTitle', { d: t('ops') }), t('hireHint', { n }), 'closehire')}
+    return dlg('hire', 'hire-title', `${ribbon('hire-title', t('hireTitle', { d: t('ops') }), t('hireHint', { n }), 'closedialog')}
       <ul class="cands"${cols}>${cands}</ul>
       <div class="hire-foot"><span class="tip"><button type="button" class="btn btn-soft">${icon('dice')} ${t('reroll', { c: usd(c.jobBoard ? 200 : 400) })}</button></span><span>${t('rerollHint')}</span></div>
-      <h3 class="up-group" style="margin-top:14px">${t('upLabel').replace(/[:：]$/, '')}</h3><ul class="up-list">${rec}${jb}</ul>`, 'hire', '--dept: var(--ops); --dept-soft: var(--ops-soft);');
+      <h3 class="up-group" style="margin-top:14px">${t('upBtn')}</h3><ul class="up-list">${rec}${jb}</ul>`, 'hire', '--dept: var(--ops); --dept-soft: var(--ops-soft);');
   }
 
   function reportDialog() {
@@ -4002,15 +4087,15 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
       ${r('rpRevenue', '+$1,154,900', 'is-income')}${r('rpSalaries', '−$549,100')}${r('rpRent', '−$84,000')}${r('rpFees', '−$9,450')}${r('rpHiring', '−$6,400')}
       ${r('rpExpansion', '−$55,000')}${r('rpSoftware', '−$21,600')}${r('rpUpgrades', '−$14,350')}
       ${r('rpProfit', '+$415,000', 'money-net is-good')}${r('rpCash', '$312,400 → $727,400', 'money-sub')}</dl>
-      <span class="tip tip-block"><button type="button" class="btn btn-wide" data-act="closereport">${t('rpContinue')}</button></span>`, 'report');
+      <span class="tip tip-block"><button type="button" class="btn btn-wide" data-act="closedialog">${t('rpContinue')}</button></span>`, 'report');
   }
 
   function helpDialog() {
     if (S.dialog !== 'help') return '';
     const row = (keys, what, isNew) => `<div class="hotkey-row"><dt>${keys}</dt><dd>${what}${isNew ? `<span class="new-flag">${t('newFlag')}</span>` : ''}</dd></div>`;
-    return dlg('small-dialog', 'hk-title', `${ribbon('hk-title', t('hkTitle'), '', 'closehelp')}<section class="hotkeys"><dl>
+    return dlg('small-dialog', 'hk-title', `${ribbon('hk-title', t('hkTitle'), '', 'closedialog')}<section class="hotkeys"><dl>
       ${row(kbd('Space'), t('hkPause'))}${row(kbd('1') + kbd('3') + kbd('5'), t('hkSpeed'))}${row(kbd('S') + kbd('O') + kbd('A'), t('hkMove'))}
-      ${row(kbd('H'), t('hkHire'))}${row(kbd('[') + kbd(']'), t('hkOffice'))}${Q.key === 'A' ? row(kbd('W'), t('hkSoftware'), true) : ''}${row(kbd('?') + kbd('/'), t('hkHelp'))}
+      ${row(kbd('H'), t('hkHire'))}${row(kbd('[') + kbd(']'), t('hkOffice'))}${row(kbd('W'), t('hkSoftware'), true)}${row(kbd('U'), t('hkUpgrades'), true)}${row(kbd('?') + kbd('/'), t('hkHelp'))}
     </dl></section>`, 'help');
   }
 
@@ -4019,46 +4104,50 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
 
   function game() {
     const narrow = narrowNow();
-    const modal = !!S.dialog;
+    const modal = !!S.dialog || (narrow && !!S.deptPop);
     let main;
     if (!narrow) {
-      const side = [moneyCard(), Q.where === 'B' ? softwareCard() : '', officeCard(), Q.company === 'B' ? companyCard() : '', logCard()].join('');
-      main = `<main class="game-main game-grid"><div class="game-left">${mapCard(false)}${officeSwitch()}${board(false)}</div><aside class="side is-m3">${side}</aside></main>`;
+      main = `<main class="game-main game-grid"><div class="game-left">${mapCard(false)}${officeSwitch()}${board(false)}</div><aside class="side">${moneyCard()}${logCard()}</aside></main>`;
     } else {
-      const tabs = [['offices', 'tabOffices'], ['upgrades', 'tabUpgrades'], ...(Q.where === 'B' ? [['software', 'tabSoftware']] : []), ['money', 'tabMoney'], ['log', 'tabLog']];
+      const tabs = [['offices', 'tabOffices'], ['money', 'tabMoney'], ['log', 'tabLog']];
       const tabBar = `<div class="tabs" role="tablist">${tabs.map(([id, k]) => `<button type="button" role="tab" class="tab" data-tab="${id}" aria-selected="${S.phoneTab === id}">${t(k)}</button>`).join('')}</div>`;
       const panels = {
         offices: `<div class="tab-panel is-board" role="tabpanel">${officeSwitch()}${board(true)}</div>`,
-        upgrades: `<div class="tab-panel scroll" role="tabpanel">${officeSwitch()}${officeCard()}${Q.company === 'B' ? companyCard() : ''}</div>`,
-        software: `<div class="tab-panel scroll" role="tabpanel">${softwareCard()}</div>`,
         money: `<div class="tab-panel scroll" role="tabpanel">${moneyCard()}</div>`,
         log: `<div class="tab-panel scroll" role="tabpanel">${logCard()}</div>`,
       };
       main = `<main class="game-main">${mapCard(true)}${tabBar}${panels[S.phoneTab] || panels.offices}</main>`;
     }
-    const dialogs = softwareDialog() + confirmDialog() + launchDialog() + hireDialog() + reportDialog() + helpDialog();
+    const dialogs = softwareDialog() + companyDialog() + officeDialog() + deptSheet() + confirmDialog() + launchDialog() + hireDialog() + reportDialog() + helpDialog();
     return `<div class="game is-fixed-height${narrow ? ' is-narrow' : ''}" tabindex="-1"><div class="game-body"${modal ? ' inert' : ''}>${topbar()}${main}</div>${dialogs}<div class="tooltip" role="tooltip" hidden></div></div>`;
   }
 
-  // ---------- Mockup chrome: open questions box and controls (English, for the owner) ----------
+  // ---------- Mockup chrome: decisions, the open question, and controls (English, for the owner) ----------
+  const DECIDED = [
+    'Software screen: a dialog from the Software button in the top bar (laptop and phone). It holds the clock. Key W.',
+    'Company-wide upgrades and policies: their own Upgrades button next to Software, opening an Upgrades dialog. It holds the clock. Key U.',
+    'Office upgrades: an "Office upgrades" button at the right end of the office row (shown even with one office), opening "{city} office upgrades". It holds the clock. On the phone the row sits at the top of the Offices tab.',
+    'Department upgrades: an Upgrades button in the header tools row, next to Hire; a popover on the laptop, a bottom sheet on the phone. Hire stays rightmost and never moves.',
+    'Hiring dialog: buying the recruiter or job board swaps the button for a same-size "Bought ✓", so the dialog keeps its height.',
+  ];
   const QUESTIONS = [
-    ['where', 'Where does the software screen live?', ['A', 'Dialog from a Software button in the top bar, on laptop and phone', true], ['B', 'Side card on the laptop, Software tab on the phone', false]],
-    ['clock', 'Does the software screen hold the clock? (only with A above)', ['A', 'Yes, like hiring: paused while open', true], ['B', 'No, the game keeps running', false]],
-    ['key', 'A key for it?', ['A', 'W ("software"), shown in the tooltip and the shortcut list', true], ['B', 'No key, button only', false]],
-    ['company', 'Where do company-wide upgrades and policies live?', ['A', 'A Company upgrades tab next to Software', true], ['B', 'Their own side card (laptop) / under Upgrades (phone)', false]],
-    ['launchOff', 'With auto-pause off, does a launch card still show?', ['A', 'Yes, without holding the clock', true], ['B', 'No, a log line only', false]],
+    ['launchOff', 'Settings has “Pause at each year end”. If a player turns it off, a GoFreight launch can’t pause the game. Should the launch card still pop up while the game keeps running (A), or only a log line (B)?',
+      ['A', 'The card pops up; the game keeps running', true], ['B', 'Only a log line', false], 'l-off'],
   ];
   function questionsBox() {
-    if (!qOpen) return `<div class="mock-questions"><div class="mock-questions-head"><h2>Open layout questions (5)</h2><button type="button" class="mock-toggle" data-mock="q">Show</button></div></div>`;
-    const items = QUESTIONS.map(([id, q, a, b]) => {
+    if (!qOpen) return `<div class="mock-questions"><div class="mock-questions-head"><h2>Open layout question (1) · decided (5)</h2><button type="button" class="mock-toggle" data-mock="q">Show</button></div></div>`;
+    const items = QUESTIONS.map(([id, q, a, b, state]) => {
       const opt = ([v, label, rec]) => `<button type="button" data-q="${id}" data-val="${v}" aria-pressed="${Q[id] === v}"><b>${v}</b>${rec ? ' <span class="mock-rec">★ recommended</span>' : ''}<br>${esc(label)}</button>`;
-      return `<li><b>${q}</b><div class="mock-q-opts">${opt(a)}${opt(b)}</div></li>`;
+      return `<li><b>${esc(q)}</b><div class="mock-q-opts">${opt(a)}${opt(b)}</div><button type="button" class="mock-q-see" data-state="${state}">See it</button></li>`;
     }).join('');
-    return `<div class="mock-questions"><div class="mock-questions-head"><h2>Open layout questions</h2><span>Pick A or B: the mockup changes to match. ★ is my recommendation.</span><button type="button" class="mock-toggle" data-mock="q">Hide</button></div><ol>${items}</ol></div>`;
+    const done = DECIDED.map((d) => `<li>${esc(d)}</li>`).join('');
+    return `<div class="mock-questions"><div class="mock-questions-head"><h2>Open layout question</h2><span>Pick A or B: the mockup changes to match. ★ is my recommendation.</span><button type="button" class="mock-toggle" data-mock="q">Hide</button></div>
+      <ol class="mock-open">${items}</ol>
+      <details class="mock-decided"><summary>Decided in the owner’s review (5)</summary><ul>${done}</ul></details></div>`;
   }
   const STATES = [
     ['Board'],
-    ['b-none', 'No FMS yet: spreadsheet overhead tags, lost-paperwork log'], ['b-outage', 'Kludgeport outage day (Ops tag + log)'], ['b-cut', 'GoFreight FMS in cut-over (9 d left)'],
+    ['b-none', 'No FMS yet: overhead tags, lost-paperwork log'], ['b-outage', 'Kludgeport outage day (Ops tag + log)'], ['b-cut', 'GoFreight FMS in cut-over (9 d left)'],
     ['b-chip', 'Staff card: speed and capacity by source (Mei, Ops)'], ['b-chip-cut', 'Staff card during cut-over (GoFreight set)'],
     ['Software'],
     ['s-main', 'Software: rivals owned, GoFreight available, AI needs a parent'], ['s-suite', 'Software: GoFreight FMS + RMS + AI, combo line'], ['s-none', 'Software: nothing yet'],
@@ -4067,25 +4156,25 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     ['c-cancel', 'Cancel GoFreight FMS: ends AI, back to spreadsheets'], ['c-cancel-suite', 'Cancel GoFreight FMS with RMS kept: AI on Sales only'], ['c-renew', 'Renewal off: ends free on day N'],
     ['Launch cards'],
     ['l-news', 'Launch card: news'], ['l-agent', 'Launch card: your agent recommends it'], ['l-customer', 'Launch card: a customer’s remark'], ['l-trade', 'Launch card: at the trade-show booth'],
-    ['l-away', '"While you were away" (M2 save)'], ['l-off', 'A launch with auto-pause off (follows question 5)'],
+    ['l-away', '"While you were away" (M2 save)'], ['l-off', 'A launch with “Pause at each year end” off (the open question)'],
     ['Upgrades'],
-    ['u-office', 'Office upgrades (Taipei: tracks, timed with months left)'], ['u-dept', 'Department headers: printer, calendar, letters (Los Angeles)'],
-    ['u-hire', 'Hiring dialog: recruiter (4 candidates), job board'], ['u-company', 'Company-wide items and policies (follows question 4)'], ['u-solo', 'One office only: video calls locked'],
+    ['u-office', 'Office upgrades dialog (Taipei: tracks, timed with months left)'], ['u-dept', 'Department upgrades popover (Taipei Accounting)'], ['u-dept-la', 'Hire stays put: Los Angeles (late badge, overhead tag)'],
+    ['u-hire', 'Hiring dialog: recruiter bought (4 candidates), job board to buy'], ['u-company', 'Upgrades dialog: company items and policies'], ['u-solo', 'One office: the office row stays; video calls locked'],
     ['Money'],
-    ['m-money', 'Money panel: Software, Upgrades, Overtime salaries'], ['m-report', 'Year report with Software and Upgrades'], ['m-open', 'Open office: +rent · +software'], ['m-help', 'Shortcut list (W, if question 3 is A)'],
+    ['m-money', 'Money panel: Software, Upgrades, Overtime salaries'], ['m-report', 'Year report with Software and Upgrades'], ['m-open', 'Open office: +rent · +software'], ['m-help', 'Shortcut list (W, U)'],
     ['Phone'],
-    ['p-board', 'Phone: Ops tab with overhead tag'], ['p-software', 'Phone: software screen'], ['p-upgrades', 'Phone: Upgrades tab'], ['p-confirm', 'Phone: switch confirm'], ['p-hire', 'Phone: hiring with 4 candidates'],
+    ['p-board', 'Phone: Ops tab, office row with Office upgrades'], ['p-sheet', 'Phone: department upgrades bottom sheet'], ['p-software', 'Phone: software dialog'], ['p-office', 'Phone: office upgrades dialog'], ['p-confirm', 'Phone: switch confirm'], ['p-hire', 'Phone: hiring with 4 candidates'],
     ['reset', 'Reset the mockup'],
   ];
   function mockPanel() {
     const seg = (name, cur, opts) => `<div class="mock-seg" role="group">${opts.map(([v, l]) => `<button type="button" data-mock="${name}" data-val="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
     const states = STATES.map((s) => (s.length === 1 ? `<li class="group">${s[0]}</li>` : `<li><button type="button" data-state="${s[0]}">${esc(s[1])}</button></li>`)).join('');
     return `<div class="mock-fab">${panelOpen ? `<div class="mock-panel" role="dialog" aria-label="Mockup controls">
-        <h2>M3 Software &amp; upgrades mockup</h2><p>Static data; buttons work in the mockup only. Numbers are the plan's placeholders.</p>
+        <h2>M3 Software &amp; upgrades mockup</h2><p>Round 2. Static data; buttons work in the mockup only. Numbers are the plan's placeholders.</p>
         <h3>View</h3>${seg('view', view, [['auto', 'Auto'], ['laptop', 'Laptop'], ['phone', 'Phone frame']])}
         <h3>Theme</h3>${seg('theme', theme, [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']])}
         <h3>Language</h3>${seg('lang', LANGS[lang], [['en', 'English'], ['zhHant', '繁體中文'], ['zhHans', '简体中文']])}
-        <h3>Auto-pause</h3>${seg('autopause', S.autoPause ? 'on' : 'off', [['on', 'On'], ['off', 'Off']])}
+        <h3>Settings: Pause at each year end</h3>${seg('autopause', S.autoPause ? 'on' : 'off', [['on', 'On'], ['off', 'Off']])}
         <h3>Jump to a state</h3><ul class="mock-states">${states}</ul>
       </div>` : ''}<button type="button" class="mock-toggle" data-mock="panel" aria-expanded="${panelOpen}">${panelOpen ? 'Hide mockup controls' : 'Mockup controls ▸'}</button></div>`;
   }
@@ -4099,25 +4188,17 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     const g = game();
     const phoneFrame = view === 'phone' && !window.matchMedia('(max-width: 768px)').matches;
     root.innerHTML = `${questionsBox()}${phoneFrame ? `<div class="phone-stage"><div class="phone-frame">${g}</div></div>` : g}${mockPanel()}`;
-    if (pendingScroll) { root.querySelector(pendingScroll)?.scrollIntoView({ block: 'nearest' }); pendingScroll = null; }
   }
-  let pendingScroll = null;
 
   // ---------- Actions ----------
   const setScen = (id) => { S.scen = id; S.sw = JSON.parse(JSON.stringify(SCEN[id])); };
-  function openSoftware() {
-    if (Q.where === 'A') { S.dialog = 'software'; S.swTab = 'software'; }
-    else { S.dialog = null; S.phoneTab = 'software'; pendingScroll = '#sw-card'; }
-    render();
-  }
+  const openDialog = (d) => { S.dialog = d; S.deptPop = null; S.staffPop = null; render(); };
   function doConfirm() {
     const c = S.confirm;
-    if (c.kind === 'first') S.sw[PRODUCTS[c.id].cat] = { id: c.id, since: DAY, renew: true, cutLeft: 14 };
     // Every price shown before a decision is what the decision charges.
     S.cash -= c.cost || 0;
-    if (c.kind === 'switch') {
-      S.sw[PRODUCTS[c.id].cat] = { id: c.id, since: DAY, renew: true, cutLeft: 21 };
-    }
+    if (c.kind === 'first') S.sw[PRODUCTS[c.id].cat] = { id: c.id, since: DAY, renew: true, cutLeft: 14 };
+    if (c.kind === 'switch') S.sw[PRODUCTS[c.id].cat] = { id: c.id, since: DAY, renew: true, cutLeft: 21 };
     if (c.kind === 'cancel') {
       const otherParent = gfParents().filter((x) => x !== c.cat).length;
       S.sw[c.cat] = null;
@@ -4135,14 +4216,14 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     if (id.startsWith('p-')) view = 'phone';
     if (id === 'reset') { view = saved('m3mock.view', 'auto'); return render(); }
     switch (id) {
-      case 'b-none': setScen('none'); S.log = 'none'; S.viewed = 'TPE'; break;
+      case 'b-none': setScen('none'); S.log = 'none'; break;
       case 'b-outage': S.log = 'outage'; break;
       case 'b-cut': setScen('suite'); S.log = 'suite'; break;
       case 'b-chip': S.staffPop = { dept: 'ops', i: 0 }; S.deptTab = 'ops'; break;
       case 'b-chip-cut': setScen('suite'); S.log = 'suite'; S.staffPop = { dept: 'ops', i: 0 }; break;
-      case 's-main': return openSoftware();
-      case 's-suite': setScen('suite'); S.log = 'suite'; return openSoftware();
-      case 's-none': setScen('none'); S.log = 'none'; return openSoftware();
+      case 's-main': S.dialog = 'software'; break;
+      case 's-suite': setScen('suite'); S.log = 'suite'; S.dialog = 'software'; break;
+      case 's-none': setScen('none'); S.log = 'none'; S.dialog = 'software'; break;
       case 'c-first': setScen('none'); S.log = 'none'; S.dialog = 'confirm'; S.confirm = { kind: 'first', id: 'kludgeport' }; break;
       case 'c-switch': S.dialog = 'confirm'; S.confirm = { kind: 'switch', id: 'gfFms' }; break;
       case 'c-short': S.cash = 12300; S.dialog = 'confirm'; S.confirm = { kind: 'switch', id: 'gfFms' }; break;
@@ -4150,30 +4231,26 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
       case 'c-cancel-suite': setScen('suite'); S.dialog = 'confirm'; S.confirm = { kind: 'cancel', cat: 'fms' }; break;
       case 'c-renew': S.dialog = 'confirm'; S.confirm = { kind: 'renew', cat: 'fms' }; break;
       case 'l-news': case 'l-agent': case 'l-customer': case 'l-trade':
-        setScen('main'); S.dialog = 'launch'; S.launch = id.slice(2); break;
+        S.dialog = 'launch'; S.launch = id.slice(2); break;
       case 'l-away': setScen('none'); S.log = 'none'; S.dialog = 'launch'; S.launch = 'away'; break;
       case 'l-off':
         S.autoPause = false;
         if (Q.launchOff === 'A') { S.dialog = 'launch'; S.launch = 'news'; } else S.log = 'launchOff';
         break;
-      case 'u-office': S.viewed = 'TPE'; S.phoneTab = 'upgrades'; pendingScroll = '.side .up-list'; break;
-      case 'u-dept': S.viewed = 'LAX'; S.deptTab = 'accounting'; break;
+      case 'u-office': S.dialog = 'office'; break;
+      case 'u-dept': S.deptPop = 'accounting'; S.deptTab = 'accounting'; break;
+      case 'u-dept-la': setScen('none'); S.log = 'none'; S.viewed = 'LAX'; break;
       case 'u-hire': S.dialog = 'hire'; break;
-      case 'u-company':
-        if (Q.company === 'A') { if (Q.where === 'A') { S.dialog = 'software'; } else { S.phoneTab = 'software'; pendingScroll = '#sw-card'; } S.swTab = 'company'; }
-        else { S.phoneTab = 'upgrades'; }
-        break;
-      case 'u-solo':
-        S.offices = ['TPE'];
-        if (Q.company === 'A') { if (Q.where === 'A') S.dialog = 'software'; else S.phoneTab = 'software'; S.swTab = 'company'; } else S.phoneTab = 'upgrades';
-        break;
+      case 'u-company': S.dialog = 'company'; break;
+      case 'u-solo': S.offices = ['TPE']; S.dialog = 'company'; break;
       case 'm-money': S.phoneTab = 'money'; break;
       case 'm-report': S.dialog = 'report'; break;
       case 'm-open': S.openPop = true; break;
       case 'm-help': S.dialog = 'help'; break;
-      case 'p-board': setScen('none'); S.log = 'none'; S.phoneTab = 'offices'; S.deptTab = 'ops'; break;
-      case 'p-software': return openSoftware();
-      case 'p-upgrades': S.phoneTab = 'upgrades'; break;
+      case 'p-board': setScen('none'); S.log = 'none'; S.deptTab = 'ops'; break;
+      case 'p-sheet': S.deptTab = 'accounting'; S.deptPop = 'accounting'; break;
+      case 'p-software': S.dialog = 'software'; break;
+      case 'p-office': S.dialog = 'office'; break;
       case 'p-confirm': S.dialog = 'confirm'; S.confirm = { kind: 'switch', id: 'gfFms' }; break;
       case 'p-hire': S.dialog = 'hire'; break;
       default:
@@ -4183,9 +4260,13 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
 
   root.addEventListener('click', (ev) => {
     const el = ev.target.closest('button, [data-backdrop]');
-    if (!el) { if (S.staffPop) { S.staffPop = null; render(); } return; }
+    if (!el) {
+      if (S.staffPop || (S.deptPop && !ev.target.closest('.ups-pop'))) { S.staffPop = null; S.deptPop = null; render(); }
+      return;
+    }
     const d = el.dataset;
     if (d.backdrop && ev.target === el) {
+      if (d.backdrop === 'sheet') { S.deptPop = null; render(); return; }
       if (d.backdrop !== 'confirm' && d.backdrop !== 'launch') { S.dialog = null; render(); }
       return;
     }
@@ -4197,18 +4278,17 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     if (d.mock === 'autopause') { S.autoPause = d.val === 'on'; return render(); }
     if (d.q) {
       Q[d.q] = d.val; keep('m3mock.' + d.q, d.val);
-      if (d.q === 'where') { if (d.val === 'B' && S.dialog === 'software') { S.dialog = null; S.phoneTab = 'software'; } }
-      if (d.q === 'launchOff' && !S.autoPause && S.launch) { if (d.val === 'B') { S.dialog = null; S.log = 'launchOff'; } }
+      if (d.q === 'launchOff' && !S.autoPause && (S.launch || S.log === 'launchOff')) jump('l-off');
       return render();
     }
     if (d.state) return jump(d.state);
-    if (d.office) { S.viewed = d.office; S.staffPop = null; return render(); }
+    if (d.office) { S.viewed = d.office; S.staffPop = null; S.deptPop = null; return render(); }
     if (d.work) { S.owner = { office: S.viewed, dept: d.work }; return render(); }
-    if (d.hire) { if (d.hire === 'ops') S.dialog = 'hire'; return render(); }
-    if (d.chip) { const [dept, i] = d.chip.split(':'); S.staffPop = S.staffPop && S.staffPop.dept === dept && S.staffPop.i === +i ? null : { dept, i: +i }; return render(); }
+    if (d.hire) { if (d.hire === 'ops') openDialog('hire'); return; }
+    if (d.deptups) { S.deptPop = S.deptPop === d.deptups ? null : d.deptups; S.staffPop = null; return render(); }
+    if (d.chip) { const [dept, i] = d.chip.split(':'); S.staffPop = S.staffPop && S.staffPop.dept === dept && S.staffPop.i === +i ? null : { dept, i: +i }; S.deptPop = null; return render(); }
     if (d.tab) { S.phoneTab = d.tab; return render(); }
-    if (d.depttab) { S.deptTab = d.depttab; S.staffPop = null; return render(); }
-    if (d.swtab) { S.swTab = d.swtab; return render(); }
+    if (d.depttab) { S.deptTab = d.depttab; S.staffPop = null; S.deptPop = null; return render(); }
     if (d.speed !== undefined) { S.speed = Number(d.speed); return render(); }
     if (d.sub) {
       const cat = PRODUCTS[d.sub].cat;
@@ -4229,40 +4309,45 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
       if (id === 'officeEquipment' || id === 'website') where[id] = (where[id] || 0) + 1;
       else if (id === 'tradeShow') where[id] = 90;
       else if (id === 'marketing') where[id] = 60;
+      else if (id === 'giftBaskets' || id === 'agentGala') where[id] = 360;
       else where[id] = true;
       return render();
     }
     switch (d.act) {
-      case 'software': return openSoftware();
-      case 'closesw': S.dialog = null; return render();
+      case 'software': return openDialog('software');
+      case 'upgrades': return openDialog('company');
+      case 'officeups': return openDialog('office');
+      case 'closedialog': S.dialog = null; return render();
+      case 'closesheet': S.deptPop = null; return render();
       case 'closeconfirm': S.confirm = null; S.dialog = S.back || null; return render();
       case 'doconfirm': return doConfirm();
       case 'dorenew': S.sw[S.confirm.cat].renew = false; S.confirm = null; S.dialog = S.back || null; return render();
       case 'later': S.dialog = null; S.launch = null; return render();
-      case 'seesw': S.launch = null; return openSoftware();
-      case 'closehire': case 'closereport': case 'closehelp': S.dialog = null; return render();
+      case 'seesw': S.launch = null; return openDialog('software');
       case 'closeopen': S.openPop = false; return render();
       case 'prev': case 'next': {
         const i = S.offices.indexOf(S.viewed);
         S.viewed = S.offices[(i + (d.act === 'next' ? 1 : -1) + S.offices.length) % S.offices.length];
-        S.staffPop = null;
+        S.staffPop = null; S.deptPop = null;
         return render();
       }
-      case 'help': S.dialog = 'help'; return render();
+      case 'help': return openDialog('help');
       default:
     }
   });
   document.addEventListener('keydown', (ev) => {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     if (ev.key === 'Escape') {
-      if (S.staffPop) { S.staffPop = null; return render(); }
+      if (S.staffPop || S.deptPop) { S.staffPop = null; S.deptPop = null; return render(); }
       if (S.dialog && S.dialog !== 'launch') { S.dialog = S.dialog === 'confirm' ? S.back || null : null; S.confirm = null; return render(); }
       if (panelOpen) { panelOpen = false; return render(); }
       return;
     }
     if (S.dialog) return;
-    if ((ev.key === 'w' || ev.key === 'W') && Q.key === 'A') openSoftware();
-    else if (ev.key === '?' || ev.key === '/') { S.dialog = 'help'; render(); }
+    const k = ev.key.toLowerCase();
+    if (k === 'w') openDialog('software');
+    else if (k === 'u') openDialog('company');
+    else if (ev.key === '?' || ev.key === '/') openDialog('help');
     else if (ev.key === '[' || ev.key === ']') { const i = S.offices.indexOf(S.viewed); S.viewed = S.offices[(i + (ev.key === ']' ? 1 : -1) + S.offices.length) % S.offices.length]; render(); }
   });
 
