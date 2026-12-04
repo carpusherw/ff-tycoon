@@ -150,6 +150,11 @@ function threeOffices(empty = true) {
 const switcher = () => screen.getByRole('group', { name: 'Offices' });
 const officeButton = (city: string) => within(switcher()).getByRole('button', { name: new RegExp(`^${city}`) });
 const opsTasks = () => screen.getByRole('region', { name: 'Operations' }).querySelectorAll('li.task').length;
+/** Whether the owner's own chip is the first slot of that department's staff row (where Work here would be). */
+function ownerChipLeads(dept: string): boolean {
+  const row = within(screen.getByRole('region', { name: dept })).getByRole('list', { name: 'Staff' });
+  return within(row).getAllByRole('listitem')[0].querySelector('.chip.is-owner') !== null;
+}
 
 /** A tap on the dimmed area around a dialog: pressed and released on the backdrop itself. */
 function tapBackdrop(dialog: HTMLElement) {
@@ -611,7 +616,7 @@ describe('GameScreen', () => {
     expect(store.getState().employees[0].dept).toBe('sales');
     fireEvent.click(opsTab, { detail: 1 });
     expect(store.getState().employees[0].dept).toBe('ops');
-    expect(within(screen.getByRole('region', { name: 'Operations' })).getByText('You work here')).toBeInTheDocument();
+    expect(ownerChipLeads('Operations')).toBe(true);
   });
 
   it('"Work here" in Operations moves the owner there and updates the chips', () => {
@@ -626,8 +631,9 @@ describe('GameScreen', () => {
     expect(within(ops).getByRole('button', { name: /^You,/ })).toBeInTheDocument();
     expect(within(sales).queryByRole('button', { name: /^You,/ })).not.toBeInTheDocument();
     expect(within(ops).queryByRole('button', { name: 'Work here' })).not.toBeInTheDocument();
-    // Focus follows to the new "You work here" state instead of falling to the page.
-    expect(document.activeElement).toBe(within(ops).getByText('You work here').closest('[tabindex]'));
+    // The owner's chip takes Work here's first slot, and focus follows to it instead of falling to the page.
+    expect(ownerChipLeads('Operations')).toBe(true);
+    expect(document.activeElement).toBe(within(ops).getByRole('button', { name: /^You,/ }));
     expect(within(sales).getByRole('button', { name: 'Work here' })).toBeInTheDocument();
   });
 
@@ -640,7 +646,7 @@ describe('GameScreen', () => {
     expect(officeButton('Taipei').querySelector('.star')).not.toBeNull();
     expect(officeButton('Singapore').querySelector('.star')).toBeNull();
     expect(opsTasks()).toBe(1);
-    expect(within(screen.getByRole('region', { name: 'Sales' })).getByText('You work here')).toBeInTheDocument();
+    expect(ownerChipLeads('Sales')).toBe(true);
 
     fireEvent.click(officeButton('Singapore'));
     expect(officeButton('Singapore')).toHaveAttribute('aria-pressed', 'true');
@@ -692,7 +698,7 @@ describe('GameScreen', () => {
     expect(officeButton('Taipei').querySelector('.star')).toBeNull();
     // The owner was Taipei's only staff, so it's flagged now.
     expect(within(officeButton('Taipei')).getByText('No staff yet')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Operations' })).getByText('You work here')).toBeInTheDocument();
+    expect(ownerChipLeads('Operations')).toBe(true);
 
     // S moves the owner within the office on screen.
     fireEvent.keyDown(document.body, { key: 's', code: 'KeyS' });
@@ -750,7 +756,7 @@ describe('GameScreen', () => {
     };
     check();
     fireEvent.click(within(ops()).getByRole('button', { name: 'Work here' }));
-    expect(within(ops()).getByText('You work here')).toBeInTheDocument();
+    expect(ownerChipLeads('Operations')).toBe(true);
     check();
     act(() => store.update((d) => void (d.day = 16)));
     expect(within(ops()).getByText('1 late')).toBeInTheDocument();

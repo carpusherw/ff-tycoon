@@ -7,6 +7,7 @@ import type { Page } from '@playwright/test';
 import { SAVE_KEY } from '../src/app/persistence';
 import { B } from '../src/rules/balance';
 import { nextDayEffects } from '../src/rules/effects';
+import { newId } from '../src/rules/ids';
 import { coveredRegions, openOffice, signAgent } from '../src/rules/network';
 import { createGame } from '../src/rules/newGame';
 import { pruneState } from '../src/rules/prune';
@@ -155,6 +156,19 @@ export function lateOperations(): GameState {
   const r = openOffice(s, 'SIN');
   if (!r.ok) throw new Error(`can't open an office at Singapore: ${r.reason}`);
   pruneState(s);
+  return s;
+}
+
+/**
+ * `state` with `n` more won shipments at sea, sold by its first office, so that office shows spreadsheet overhead
+ * (75 more give at least +15%). Each copies an existing shipment under a new id; for layout checks only.
+ */
+export function withOverhead(s: GameState, n = 75): GameState {
+  const model = s.shipments[0];
+  if (!model) throw new Error('no shipment to copy');
+  for (let i = 0; i < n; i++) {
+    s.shipments.push({ ...model, id: newId(s, 's'), status: 'atSea', sellingOfficeId: s.offices[0].id });
+  }
   return s;
 }
 

@@ -4,7 +4,7 @@ import { useT } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
 import { B } from '../rules/balance';
 import { deliveredSince } from '../rules/chain';
-import { nextDayEffects } from '../rules/effects';
+import { nextDayEffects, type EffectTable } from '../rules/effects';
 import { cashFlowPerMonth } from '../rules/money';
 import type { GameState } from '../rules/types';
 import { fixedOne, signedMoney, yearOfDay } from './format';
@@ -14,6 +14,8 @@ import { UpgradesButton } from './Upgrades';
 
 export interface TopBarProps {
   state: GameState;
+  /** The next played day's effects, worked out once per state by the screen; without it the bar works them out. */
+  fx?: EffectTable;
   speed: Speed;
   onSpeed: (v: Speed) => void;
   /** While true only Pause is offered: a pause reason or the hiring dialog holds the clock. */
@@ -48,6 +50,7 @@ function shipmentsPerOperator(s: GameState): number {
 
 export function TopBar({
   state,
+  fx,
   speed,
   onSpeed,
   locked = false,
@@ -58,7 +61,7 @@ export function TopBar({
   onUpgrades,
 }: TopBarProps) {
   const { t, tx, money, lang } = useT();
-  const net = cashFlowPerMonth(state, nextDayEffects(state)).net;
+  const net = cashFlowPerMonth(state, fx ?? nextDayEffects(state)).net;
   const year = yearOfDay(state.day);
   const quotes = state.stats.quotesWon + state.stats.quotesLost;
   const winRate = quotes === 0 ? '—' : `${Math.round((100 * state.stats.quotesWon) / quotes)}%`;

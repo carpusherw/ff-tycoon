@@ -468,6 +468,26 @@ export const en = {
   'upgrades.policyCost': 'costs: {cost}',
   'upgrades.cantAfford': 'Not enough cash: you have {cash}.',
   'hotkey.upgrades': 'Company upgrades and policies',
+  // M3 effects and costs on screen (Task 12). `{amount}` is a signed figure ("+1", "−20%"); `{source}` names where
+  // it comes from: a product, an upgrade or one of the fx.* words.
+  'dept.overheadTag': 'Spreadsheet overhead +{pct}%',
+  'dept.cutoverTag': 'Cut-over {pct} · {n} d left',
+  'staff.base': '{v} on their own',
+  'staff.source': '{amount} {source}',
+  'staff.sourcePoints': '{amount} points {source}',
+  'fx.cutover': 'cut-over',
+  'fx.overhead': 'spreadsheet overhead',
+  'fx.combo': 'GoFreight FMS + RMS',
+  'fx.outage': '{product} outage',
+  'money.salariesOvertime': 'Salaries (+{pct}% overtime)',
+  'money.rentOffices.one': 'Office rent ({n} office)',
+  'money.rentOffices.other': 'Office rent ({n} offices)',
+  'money.software.one': 'Software ({n} office)',
+  'money.software.other': 'Software ({n} offices)',
+  'money.upgrades': 'Upgrades (monthly costs)',
+  'report.software': 'Software (subscriptions)',
+  'report.upgrades': 'Upgrades (purchases, monthly costs, migration and early-exit fees)',
+  'pop.rentSoftware': '+{rent} / mo rent · +{software} / mo software',
 } as const;
 
 export type MsgKey = keyof typeof en;

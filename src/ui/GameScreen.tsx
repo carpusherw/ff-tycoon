@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Speed } from '../app/clock';
 import type { Settings } from '../app/persistence';
 import { useGameState, type GameStore } from '../app/store';
@@ -71,6 +71,8 @@ export function GameScreen({
 }: GameScreenProps) {
   const { t } = useT();
   const state = useGameState(store, (s) => s);
+  // What the next played day uses: the board, the money panel and the top bar show it, worked out once per state.
+  const fx = useMemo(() => nextDayEffects(state), [state]);
   const clock = useGameClock(store, settings, onSaved);
   const narrow = useMediaQuery(NARROW_QUERY);
   const touchOnly = useTouchOnly();
@@ -269,6 +271,7 @@ export function GameScreen({
   const board = (
     <DepartmentBoard
       state={state}
+      fx={fx}
       officeId={viewedOfficeId}
       onWorkHere={workHere}
       onHire={hireHere}
@@ -288,7 +291,7 @@ export function GameScreen({
         {board}
       </>
     ),
-    money: <MoneySection state={state} />,
+    money: <MoneySection state={state} fx={fx} />,
     log: <LogSection state={state} />,
   };
 
@@ -307,6 +310,7 @@ export function GameScreen({
         <div className="game-body" inert={modalOpen || frozen}>
           <TopBar
             state={state}
+            fx={fx}
             speed={clock.speed}
             onSpeed={clock.setSpeed}
             locked={clock.locked}
@@ -347,7 +351,7 @@ export function GameScreen({
                 {switcher}
                 {board}
               </div>
-              <SidePanel state={state} />
+              <SidePanel state={state} fx={fx} />
             </main>
           )}
         </div>

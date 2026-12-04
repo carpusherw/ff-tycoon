@@ -92,6 +92,41 @@ describe('PinPopup', () => {
     expect(open.contains(rent)).toBe(false);
   });
 
+  it('Open office shows the software it adds, and only rent with no software', () => {
+    const s = game();
+    // A new office joins every open subscription: GoFreight FMS $600 and Mothbinder $300 per office a month.
+    s.subscriptions.push(
+      { productId: 'gofreightFms', startDay: 0, endDay: null, replaces: null },
+      { productId: 'rateBinderRms', startDay: 0, endDay: null, replaces: null },
+    );
+    const store = createGameStore(s);
+    const port = uncovered(s);
+    const view = mount(store);
+    let pop = openPopup(view.container, port);
+    const line = `+${money(rentOf(port))} / mo rent · +$900 / mo software`;
+    expect(shown(pop, line)).toHaveClass('pop-rent');
+    // The sizer holds it too, so the popup is as wide as the line.
+    expect([...pop.querySelectorAll('.pop-sizer > *')].map((el) => el.textContent)).toContain(line);
+    view.unmount();
+
+    const none = createGameStore(game());
+    pop = openPopup(mount(none).container, port);
+    expect(shown(pop, `+${money(rentOf(port))} / mo rent`)).toHaveClass('pop-rent');
+    expect(pop).not.toHaveTextContent('software');
+  });
+
+  it.each<[Lang, string]>([
+    ['zh-Hant', '每月房租 +{rent} · 每月軟體 +$600'],
+    ['zh-Hans', '每月房租 +{rent} · 每月软件 +$600'],
+  ])('the Open office line names the software in %s', (lang, text) => {
+    const s = game();
+    s.subscriptions.push({ productId: 'gofreightFms', startDay: 0, endDay: null, replaces: null });
+    const store = createGameStore(s);
+    const port = uncovered(s);
+    const pop = openPopup(mount(store, {}, lang).container, port);
+    expect(shown(pop, text.replace('{rent}', money(rentOf(port))))).toHaveClass('pop-rent');
+  });
+
   it('signing adds a named agent pin and the popup shows the agent', () => {
     const store = createGameStore(game());
     const port = uncovered(store.getState());

@@ -58,7 +58,9 @@ test('expanding from the map: sign an agent, open an office there, and both surv
   }
   const ops = column(page, 'Operations');
   await ops.getByRole('button', { name: 'Work here' }).click();
-  await expect(ops.getByText('You work here')).toBeVisible();
+  // The owner's own chip takes Work here's place at the front of the staff row.
+  await expect(ops.locator('.staff > li').first().locator('.chip.is-owner')).toBeVisible();
+  await expect(ops.getByRole('button', { name: 'Work here' })).toHaveCount(0);
   await expect(ops.locator('.dept-empty')).toHaveCount(0);
   await expect(switcher(page).getByRole('button', { name: /Durban/ }).locator('.star')).toBeVisible();
   await expect(switcher(page).getByRole('button', { name: /Shanghai/ }).locator('.star')).toHaveCount(0);

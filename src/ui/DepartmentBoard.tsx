@@ -1,21 +1,22 @@
-import { memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { memo, useId, useMemo, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { useT } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
 import { B } from '../rules/balance';
 import { customerName } from '../rules/chain';
 import { isDueSoon } from '../rules/deadlines';
-import { nextDayEffects, rollSizeOf } from '../rules/effects';
+import { effectsOn, nextDayEffects, rollSizeOf, workloadOf, type EffectTable } from '../rules/effects';
+import { overheadTag } from '../rules/overhead';
 import { byUrgency } from '../rules/work';
 import { DEPTS, type DeptKey, type GameState, type Task } from '../rules/types';
 import { PORTS, type PortId } from '../rules/world';
 import { DEPT_KEYS, fixedOne } from './format';
 import { DeptIcon, PersonIcon } from './Icons';
 import { Combo, Kbd } from './Kbd';
-import { StaffRow } from './StaffRow';
+import { signedPct, StaffRow } from './StaffRow';
 import { Tooltip } from './Tooltip';
 import { DeptUpgrades, type BuyUpgrade } from './Upgrades';
 import { useDoubleActivate } from './useDoubleActivate';
-import { DEPT_HOTKEYS, hireKeys } from './useHotkeys';
+import { hireKeys } from './useHotkeys';
 
 const HINT_KEYS: Record<DeptKey, MsgKey> = {
   sales: 'dept.salesHint',
@@ -36,6 +37,8 @@ export interface HireError {
 
 export interface DepartmentBoardProps {
   state: GameState;
+  /** The effects acting on the next played day (`nextDayEffects`), worked out once per state by the screen. */
+  fx?: EffectTable;
   /** The office on screen: only its staff and tasks are shown. */
   officeId: string;
   /** Moves the owner to that department of the office on screen. */
@@ -67,6 +70,10 @@ type TaskLabel = (task: Task) => TaskText;
 /** What every column shares, worked out once per render. */
 interface BoardShared {
   labelOf: TaskLabel;
+  /** The effects the board shows: the next played day's. */
+  table: EffectTable;
+  /** A task's effective workload, which its progress is measured against. */
+  workOf: (task: Task) => number;
   /** Candidates a job ad rolls now (the recruiter adds one). */
   rollSize: number;
 }
@@ -97,12 +104,17 @@ export function DepartmentBoard(props: DepartmentBoardProps) {
       return { label, tag: null, agentTag: false };
     };
   }, [state, t, money]);
-  const rollSize = rollSizeOf(nextDayEffects(state));
-  if (layout === 'tabs') return <DeptTabs {...props} labelOf={labelOf} rollSize={rollSize} />;
+  const table = useMemo(() => props.fx ?? nextDayEffects(state), [props.fx, state]);
+  const workOf = useMemo(() => {
+    const shipmentById = new Map(state.shipments.map((sh) => [sh.id, sh]));
+    return (task: Task) => workloadOf(table, task, shipmentById.get(task.shipmentId));
+  }, [state, table]);
+  const shared: BoardShared = { labelOf, table, workOf, rollSize: rollSizeOf(table) };
+  if (layout === 'tabs') return <DeptTabs {...props} {...shared} />;
   return (
     <div className="depts">
       {DEPTS.map((dept) => (
-        <DeptColumn key={dept} dept={dept} {...props} labelOf={labelOf} rollSize={rollSize} />
+        <DeptColumn key={dept} dept={dept} {...props} {...shared} />
       ))}
     </div>
   );
@@ -113,7 +125,7 @@ export function DepartmentBoard(props: DepartmentBoardProps) {
  * the chosen department's column below. It opens on the owner's department and then stays where the
  * player put it, even when the owner moves.
  */
-function DeptTabs({ labelOf, rollSize, ...props }: BoardShared & DepartmentBoardProps) {
+function DeptTabs(props: BoardShared & DepartmentBoardProps) {
   const { state, officeId, onWorkHere, deptTab, onDeptTab } = props;
   const { t } = useT();
   const [ownSelected, setOwnSelected] = useState<DeptKey>(
@@ -157,7 +169,7 @@ function DeptTabs({ labelOf, rollSize, ...props }: BoardShared & DepartmentBoard
         ))}
       </div>
       <div className="depts dept-tab-panel" role="tabpanel" id={panelId} aria-labelledby={tabId(selected)}>
-        <DeptColumn {...props} dept={selected} scrollTasks labelOf={labelOf} rollSize={rollSize} />
+        <DeptColumn {...props} dept={selected} scrollTasks />
       </div>
     </>
   );
@@ -235,10 +247,15 @@ function DeptColumn({
   scrollTasks,
   layout = 'columns',
   labelOf,
+  table,
+  workOf,
   rollSize,
 }: { dept: DeptKey } & BoardShared & DepartmentBoardProps) {
   const { t, tn, tx, money } = useT();
   const { staff, tasks, late, ownerHere } = deptOf(state, officeId, dept);
+  // Spreadsheet overhead (the whole office) and a cut-over (this department), in plain words under the tools row.
+  const overhead = overheadTag(table, officeId);
+  const cutovers = effectsOn(table, 'speed', { officeId, dept }).filter((e) => e.source.kind === 'cutover');
   // Every task is shown; the list scrolls inside the column.
   tasks.sort(byUrgency);
   const headingId = `dept-${dept}`;
@@ -251,14 +268,6 @@ function DeptColumn({
     },
     { ignoreControls: true },
   );
-
-  // The Work here button disappears once pressed, so focus follows to the "You work here" tag.
-  const hereRef = useRef<HTMLSpanElement>(null);
-  const moved = useRef(false);
-  useEffect(() => {
-    if (ownerHere && moved.current) hereRef.current?.focus();
-    moved.current = false;
-  }, [ownerHere]);
 
   return (
     <section className="card dept" style={deptVars(dept)} aria-labelledby={headingId} {...double}>
@@ -274,33 +283,11 @@ function DeptColumn({
           <b className="num">{tasks.length}</b>
           {tn('dept.inQueue', tasks.length)}
         </span>
+        {/* The tools row: the late badge on the left; Upgrades and Hire, one group pushed to the row's right end
+            with Hire last, so Hire stays put whatever is on its left. Shift and the department's letter post for it;
+            H (where the owner works) is told in the text, so the tooltip stays the same when the owner moves. */}
         <div className="dept-tools">
-          {ownerHere ? (
-            <span className="dept-here" ref={hereRef} tabIndex={-1}>
-              <span className="star" aria-hidden="true">
-                ★
-              </span>{' '}
-              {t('dept.youWorkHere')}
-            </span>
-          ) : (
-            <Tooltip text={t('dept.workHere')} keys={[DEPT_HOTKEYS[dept]]} hint={t('dept.workHereHint')}>
-              <button
-                type="button"
-                className="btn btn-soft btn-small"
-                aria-keyshortcuts={DEPT_HOTKEYS[dept]}
-                onClick={() => {
-                  moved.current = true;
-                  onWorkHere(dept);
-                }}
-              >
-                {t('dept.workHere')}
-              </button>
-            </Tooltip>
-          )}
           {late > 0 && <span className="dept-late num">{tn('dept.late', late)}</span>}
-          {/* Upgrades and Hire, one group pushed to the row's right end with Hire last, so Hire stays put whatever is
-              on its left. Shift and the department's letter post for it; H (where the owner works) is told in the
-              text, so the tooltip stays the same when the owner moves. */}
           <span className="dept-act">
             {onBuyUpgrade && (
               <DeptUpgrades
@@ -330,6 +317,19 @@ function DeptColumn({
             </Tooltip>
           </span>
         </div>
+        {(overhead !== null || cutovers.length > 0) && (
+          <div className="dept-extras">
+            {overhead !== null && (
+              <span className="fx-tag is-overhead">{t('dept.overheadTag', { pct: Math.round(overhead * 100) })}</span>
+            )}
+            {cutovers.map((e, i) => (
+              <span key={i} className="fx-tag is-cutover">
+                {/* Days left: from the next played day (the table's) through the cut-over's last one. */}
+                {t('dept.cutoverTag', { pct: signedPct(e.amount), n: (e.untilDay ?? table.day) - table.day + 1 })}
+              </span>
+            ))}
+          </div>
+        )}
         {hireError?.officeId === officeId && hireError.dept === dept && (
           <p className="error dept-error" role="alert">
             {t(hireError.reason)}
@@ -337,11 +337,7 @@ function DeptColumn({
         )}
       </div>
 
-      {staff.length === 0 ? (
-        <p className="dept-empty">{t('dept.empty')}</p>
-      ) : (
-        <StaffRow staff={staff} state={state} title={t(DEPT_KEYS[dept])} />
-      )}
+      <StaffRow staff={staff} state={state} fx={table} title={t(DEPT_KEYS[dept])} dept={dept} onWorkHere={onWorkHere} />
 
       {/* A scrolling list takes focus (tabIndex 0) so the keyboard can scroll it. */}
       <div
@@ -358,7 +354,7 @@ function DeptColumn({
               daysLeft={task.deadline - state.day}
               dueSoon={isDueSoon(task, state.day)}
               progress={task.progress}
-              workload={task.workload}
+              workload={workOf(task)}
               waiting={task.assigneeId === null}
             />
           ))}

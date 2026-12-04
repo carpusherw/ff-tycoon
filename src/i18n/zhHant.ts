@@ -249,7 +249,7 @@ export const zhHant: Record<MsgKey, string> = {
 
   // M3: growing without an FMS.
   'log.overheadNoticed': '{city}的試算表快撐不住了：每項任務的工作量多 {pct}%。導入 FMS 就能解決。',
-  'log.paperworkLost': '{customer} 的{task}在試算表裡弄丟了，回到佇列重做。',
+  'log.paperworkLost': '試算表裡的文件遺失了：{customer} 的{task}回到佇列重做。',
   'taskName.quote': '報價',
   'taskName.booking': '訂艙',
   'taskName.arrival': '到港',
@@ -466,4 +466,23 @@ export const zhHant: Record<MsgKey, string> = {
   'upgrades.policyCost': '代價：{cost}',
   'upgrades.cantAfford': '現金不足：你只有 {cash}。',
   'hotkey.upgrades': '全公司升級與政策',
+  // M3 effects and costs on screen (Task 12).
+  'dept.overheadTag': '維護試算表的隱形成本 +{pct}%',
+  'dept.cutoverTag': '系統切換期 {pct} · 還有 {n} 天',
+  'staff.base': '本身 {v}',
+  'staff.source': '{amount} {source}',
+  'staff.sourcePoints': '{amount} 個百分點 {source}',
+  'fx.cutover': '系統切換期',
+  'fx.overhead': '維護試算表的隱形成本',
+  'fx.combo': 'GoFreight FMS + RMS',
+  'fx.outage': '{product} 當機',
+  'money.salariesOvertime': '薪資（含加班 +{pct}%）',
+  'money.rentOffices.one': '辦公室房租（{n} 間）',
+  'money.rentOffices.other': '辦公室房租（{n} 間）',
+  'money.software.one': '軟體（{n} 間辦公室）',
+  'money.software.other': '軟體（{n} 間辦公室）',
+  'money.upgrades': '升級（每月費用）',
+  'report.software': '軟體（訂閱）',
+  'report.upgrades': '升級（購買、每月費用、資料轉換費與提前解約金）',
+  'pop.rentSoftware': '每月房租 +{rent} · 每月軟體 +{software}',
 };

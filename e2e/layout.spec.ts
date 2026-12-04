@@ -3,7 +3,7 @@ import { t, type Lang } from '../src/i18n';
 import { createGame } from '../src/rules/newGame';
 import { PORTS, type PortId } from '../src/rules/world';
 import { project } from '../src/ui/map/projection';
-import { fullNetwork, lateOperations, savedGame, seedSave } from './saves';
+import { fullNetwork, lateOperations, savedGame, seedSave, withOverhead } from './saves';
 
 /** The map as drawn: its hit circles, the map's size, whether its phone strip scrolls, and the page's width. */
 function mapLayout(page: Page) {
@@ -532,19 +532,29 @@ test.describe('the Hire button stays put', () => {
     test.describe(`${viewport.width} px`, () => {
       test.use({ viewport });
 
-      test('with the owner in Operations or elsewhere, and with or without a late badge', async ({ page }) => {
-        // Taipei's Operations has a late task and nobody in it; Singapore is a second office with nobody at all.
-        await seedSave(page, lateOperations());
+      test('with the owner in Operations or elsewhere, with or without a late badge or an overhead tag', async ({ page }) => {
+        // Taipei's Operations has a late task and nobody in it, and Taipei has spreadsheet overhead; Singapore is a
+        // second office with nobody at all and no overhead.
+        await seedSave(page, withOverhead(lateOperations()));
         await continuePaused(page);
         if (viewport === PHONE) await page.getByRole('tab', { name: /^Operations/ }).click();
         const ops = page.getByRole('region', { name: 'Operations', exact: true });
         const hire = ops.locator('[data-hire-dept="ops"]');
+        const tools = ops.locator('.dept-tools');
         const late = ops.locator('.dept-late');
-        const here = ops.getByText('You work here');
+        const tag = ops.locator('.fx-tag.is-overhead');
+        // Where the owner works, the owner's own chip is the staff row's first slot.
+        const here = ops.locator('.staff > li').first().locator('.chip.is-owner');
         const xs: number[] = [];
-        const record = async () => xs.push((await hire.boundingBox())!.x);
+        const record = async () => {
+          xs.push((await hire.boundingBox())!.x);
+          // The late badge, Upgrades and Hire stay on one line.
+          const row = (await tools.boundingBox())!;
+          expect(row.height, 'tools row height').toBeLessThanOrEqual(32);
+        };
 
         await expect(late).toBeVisible();
+        await expect(tag).toHaveText(/^Spreadsheet overhead \+\d+%$/);
         await expect(here).toHaveCount(0);
         await record();
         await page.keyboard.press('o');
@@ -554,6 +564,7 @@ test.describe('the Hire button stays put', () => {
         await page.keyboard.press(']');
         await expect(page.locator('.office-tab[aria-pressed="true"]')).toContainText('Singapore');
         await expect(late).toHaveCount(0);
+        await expect(tag).toHaveCount(0);
         await expect(here).toHaveCount(0);
         await record();
         await page.keyboard.press('o');
