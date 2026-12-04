@@ -3321,6 +3321,21 @@ kbd.kbd-combo,
 .up-side .btn-small {
   min-width: 100px;
 }
+
+/* ===== Round 3: Work here leads the staff row; the settings hint ===== */
+.chip-work {
+  height: var(--chip-h, 26px);
+  padding-block: 0;
+  white-space: nowrap;
+}
+.staff-wrap .dept-empty {
+  margin-top: var(--space-2);
+}
+.settings-hint {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3) 26px;
+  font-size: 12px;
+  color: var(--muted);
+}
 </style>
 </head>
 <body>
@@ -3442,7 +3457,11 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     lc_customer: ['Picklezorp Snacks: “Our other forwarder sends invoices the same day now. They use GoFreight FMS.”', 'Picklezorp Snacks：「我們另一家貨代現在當天就開帳單，他們用的是 GoFreight FMS。」', 'Picklezorp Snacks：“我们另一家货代现在当天就开账单，他们用的是 GoFreight FMS。”'],
     lc_trade: ['At your trade-show booth in Taipei, the GoFreight team showed you their new FMS.', '在台北的展覽攤位上，GoFreight 團隊向你展示了他們的新 FMS。', '在台北的展会展位上，GoFreight 团队向你展示了他们的新 FMS。'],
     lcPaused: ['The clock is paused.', '時間已暫停。', '时间已暂停。'],
-    lcRunning: ['“Pause at each year end” is off, so the game keeps running.', '「每年結束時暫停」已關閉，遊戲照常進行。', '“每年结束时暂停”已关闭，游戏照常进行。'],
+    lcRunning: ['“Pause for big moments” is off, so the game keeps running.', '「重大時刻暫停」已關閉，遊戲照常進行。', '“重大时刻暂停”已关闭，游戏照常进行。'],
+    stTitle: ['Settings', '設定', '设置'], stLang: ['Language', '語言', '语言'], stTheme: ['Theme', '外觀', '外观'],
+    stThemeSystem: ['Follow the browser', '跟隨瀏覽器', '跟随浏览器'], stNewGame: ['New game', '新遊戲', '新游戏'],
+    stBig: ['Pause for big moments', '重大時刻暫停', '重大时刻暂停'],
+    stBigHint: ['Year-end reports and news cards pause the game.', '年度報告和新聞卡會暫停遊戲。', '年度报告和新闻卡会暂停游戏。'],
     seeSw: ['See software', '看看軟體', '看看软件'], later: ['Later', '稍後', '稍后'],
     awayTitle: ['While you were away', '你不在的時候', '你不在的时候'],
     awayText: ['GoFreight launched FMS and RMS.', 'GoFreight 推出了 FMS 和 RMS。', 'GoFreight 推出了 FMS 和 RMS。'],
@@ -3592,8 +3611,6 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
   // Open by default on a laptop; folded on a phone, where it would fill the first screen.
   let qOpen = saved('m3mock.q', window.matchMedia('(max-width: 768px)').matches ? 'closed' : 'open') === 'open';
   // Open layout questions: the current pick for each (A is the recommendation unless marked).
-  // The one open question; the mockup shows option A unless B is picked.
-  const Q = { launchOff: saved('m3mock.launchOff', 'A') };
 
   const t = (k, p = {}) => {
     let s = W[k] ? W[k][lang] : k;
@@ -3714,7 +3731,7 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
       <div class="pill"><b class="num num-staff">${staffN}</b><small>${t('staff')}</small></div>
       <div class="top-btns">${btns}</div>
       <span class="tip tip-gear tip-help"><button type="button" class="gear help-btn" data-act="help" aria-label="${t('help')}"${tipAttr(t('help'), '?')}>${icon('help')}</button></span>
-      <span class="tip tip-gear"><button type="button" class="gear" aria-label="${t('settings')}"${tipAttr(t('settings'))}>${icon('gear')}</button></span>
+      <span class="tip tip-gear"><button type="button" class="gear" data-act="settings" aria-label="${t('settings')}"${tipAttr(t('settings'))}>${icon('gear')}</button></span>
     </header>`;
   }
 
@@ -3781,11 +3798,9 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     const tasks = tasksOf(oid, dept);
     const late = lateOf(oid, dept);
     const here = S.owner.office === oid && S.owner.dept === dept;
-    const work = here
-      ? `<span class="dept-here"><span class="star" aria-hidden="true">★</span> ${t('youWorkHere')}</span>`
-      : `<span class="tip"><button type="button" class="btn btn-soft btn-small" data-work="${dept}">${t('workHere')}</button></span>`;
-    // Upgrades, then Hire last, as one group pushed to the right end: Hire keeps its x whatever is on the left
-    // (shipped in M2). When the row is too narrow, the group wraps to its own line, still at the right end.
+    // Work here leads the staff row; where the owner works, that first spot is the owner's own chip (owner, round 3).
+    const workChip = here ? '' : `<li><span class="tip"><button type="button" class="btn btn-soft btn-small chip-work" data-work="${dept}">${t('workHere')}</button></span></li>`;
+    // The tools row: the late badge on the left; Upgrades, then Hire last, as one group at the right end.
     const ups = DEPT_UPS[dept].length
       ? `<span class="tip dept-ups"><button type="button" class="btn btn-soft btn-small" data-deptups="${dept}" aria-expanded="${S.deptPop === dept}"${tipAttr(t('deptUpsTitle', { d: t(dept) }))}>${t('upBtn')}</button>${deptPopover(oid, dept)}</span>`
       : '';
@@ -3802,12 +3817,13 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
       return `<li><button type="button" class="chip${e.owner ? ' is-owner' : ''}${e.open >= capNow ? ' is-full' : ''}" data-chip="${dept}:${i}" aria-expanded="${open}"><span class="avatar" aria-hidden="true">${esc(e.name[0])}</span>${e.owner ? '<span class="star" aria-hidden="true">★</span>' : ''}<span class="chip-load num">${e.open}/${capNow}</span></button></li>`;
     }).join('');
     const pop = S.staffPop && S.staffPop.dept === dept ? staffCard(oid, dept, staff[S.staffPop.i]) : '';
+    const row = `<div class="staff-wrap"><ul class="staff" style="--chip-w: 64px; --chip-owner-w: 76px; --chip-more-w: 40px; --chip-gap: 6px;">${workChip}${chips}</ul>${pop}${staff.length ? '' : `<p class="dept-empty">${t('empty')}</p>`}</div>`;
     return `<section class="card dept" data-dept="${dept}" style="--dept: var(--${dept}); --dept-soft: var(--${dept}-soft);">
       <div class="dept-head"><span class="dept-badge">${icon(dept)}</span>
         <div class="dept-name"><h2>${t(dept)}</h2><small>${t(dept + 'Hint')}</small></div>
         <span class="dept-queue"><b class="num">${tasks.length}</b>${t('tasks')}</span>
-        <div class="dept-tools">${work}${late ? `<span class="dept-late num">${t('late', { n: late })}</span>` : ''}<span class="dept-act">${ups}${hire}</span></div>${extras}</div>
-      ${staff.length ? `<div class="staff-wrap"><ul class="staff" style="--chip-w: 64px; --chip-owner-w: 76px; --chip-more-w: 40px; --chip-gap: 6px;">${chips}</ul>${pop}</div>` : `<p class="dept-empty">${t('empty')}</p>`}
+        <div class="dept-tools">${late ? `<span class="dept-late num">${t('late', { n: late })}</span>` : ''}<span class="dept-act">${ups}${hire}</span></div>${extras}</div>
+      ${row}
       <div class="dept-tasks scroll" role="region" aria-label="${t(dept)}"><ul class="tasks">${tasks.map(taskCard).join('')}</ul></div>
     </section>`;
   }
@@ -4090,6 +4106,18 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
       <span class="tip tip-block"><button type="button" class="btn btn-wide" data-act="closedialog">${t('rpContinue')}</button></span>`, 'report');
   }
 
+  function settingsDialog() {
+    if (S.dialog !== 'settings') return '';
+    const names = ['English', '繁體中文', '简体中文'];
+    const sel = (opts) => `<select>${opts.map((o) => `<option>${o}</option>`).join('')}</select>`;
+    return dlg('small-dialog', 'st-title', `${ribbon('st-title', t('stTitle'), '', 'closedialog')}<div class="settings">
+      <label>${t('stLang')}</label>${sel([names[lang], ...names.filter((_, i) => i !== lang)])}
+      <label>${t('stTheme')}</label>${sel([t('stThemeSystem')])}
+      <div class="settings-check"><input id="st-big" type="checkbox" data-bigmoments="1"${S.autoPause ? ' checked' : ''}><label for="st-big">${t('stBig')}</label></div>
+      <p class="settings-hint">${t('stBigHint')}</p>
+      <button type="button" class="btn btn-soft">${t('stNewGame')}</button></div>`, 'settings');
+  }
+
   function helpDialog() {
     if (S.dialog !== 'help') return '';
     const row = (keys, what, isNew) => `<div class="hotkey-row"><dt>${keys}</dt><dd>${what}${isNew ? `<span class="new-flag">${t('newFlag')}</span>` : ''}</dd></div>`;
@@ -4118,7 +4146,7 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
       };
       main = `<main class="game-main">${mapCard(true)}${tabBar}${panels[S.phoneTab] || panels.offices}</main>`;
     }
-    const dialogs = softwareDialog() + companyDialog() + officeDialog() + deptSheet() + confirmDialog() + launchDialog() + hireDialog() + reportDialog() + helpDialog();
+    const dialogs = softwareDialog() + companyDialog() + officeDialog() + deptSheet() + confirmDialog() + launchDialog() + hireDialog() + reportDialog() + helpDialog() + settingsDialog();
     return `<div class="game is-fixed-height${narrow ? ' is-narrow' : ''}" tabindex="-1"><div class="game-body"${modal ? ' inert' : ''}>${topbar()}${main}</div>${dialogs}<div class="tooltip" role="tooltip" hidden></div></div>`;
   }
 
@@ -4129,21 +4157,14 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     'Office upgrades: an "Office upgrades" button at the right end of the office row (shown even with one office), opening "{city} office upgrades". It holds the clock. On the phone the row sits at the top of the Offices tab.',
     'Department upgrades: an Upgrades button in the header tools row, next to Hire; a popover on the laptop, a bottom sheet on the phone. Hire stays rightmost and never moves.',
     'Hiring dialog: buying the recruiter or job board swaps the button for a same-size "Bought ✓", so the dialog keeps its height.',
-  ];
-  const QUESTIONS = [
-    ['launchOff', 'Settings has “Pause at each year end”. If a player turns it off, a GoFreight launch can’t pause the game. Should the launch card still pop up while the game keeps running (A), or only a log line (B)?',
-      ['A', 'The card pops up; the game keeps running', true], ['B', 'Only a log line', false], 'l-off'],
+    'Settings: "Pause at each year end" becomes "Pause for big moments": year-end reports and news cards pause the game. With it off, a launch card still pops up and the game keeps running.',
+    '"Work here" moves to the start of the staff row; where the owner works, that spot is the owner\'s chip. The header tools row holds the late badge, then Upgrades and Hire at the right end.',
+    'The spreadsheet-overhead tag keeps the full term.',
   ];
   function questionsBox() {
-    if (!qOpen) return `<div class="mock-questions"><div class="mock-questions-head"><h2>Open layout question (1) · decided (5)</h2><button type="button" class="mock-toggle" data-mock="q">Show</button></div></div>`;
-    const items = QUESTIONS.map(([id, q, a, b, state]) => {
-      const opt = ([v, label, rec]) => `<button type="button" data-q="${id}" data-val="${v}" aria-pressed="${Q[id] === v}"><b>${v}</b>${rec ? ' <span class="mock-rec">★ recommended</span>' : ''}<br>${esc(label)}</button>`;
-      return `<li><b>${esc(q)}</b><div class="mock-q-opts">${opt(a)}${opt(b)}</div><button type="button" class="mock-q-see" data-state="${state}">See it</button></li>`;
-    }).join('');
     const done = DECIDED.map((d) => `<li>${esc(d)}</li>`).join('');
-    return `<div class="mock-questions"><div class="mock-questions-head"><h2>Open layout question</h2><span>Pick A or B: the mockup changes to match. ★ is my recommendation.</span><button type="button" class="mock-toggle" data-mock="q">Hide</button></div>
-      <ol class="mock-open">${items}</ol>
-      <details class="mock-decided"><summary>Decided in the owner’s review (5)</summary><ul>${done}</ul></details></div>`;
+    return `<div class="mock-questions"><div class="mock-questions-head"><h2>All layout questions decided</h2><span>Round 3, after the owner's answers.</span></div>
+      <details class="mock-decided"${qOpen ? ' open' : ''}><summary data-mock="q">Decisions (${DECIDED.length})</summary><ul>${done}</ul></details></div>`;
   }
   const STATES = [
     ['Board'],
@@ -4156,12 +4177,12 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     ['c-cancel', 'Cancel GoFreight FMS: ends AI, back to spreadsheets'], ['c-cancel-suite', 'Cancel GoFreight FMS with RMS kept: AI on Sales only'], ['c-renew', 'Renewal off: ends free on day N'],
     ['Launch cards'],
     ['l-news', 'Launch card: news'], ['l-agent', 'Launch card: your agent recommends it'], ['l-customer', 'Launch card: a customer’s remark'], ['l-trade', 'Launch card: at the trade-show booth'],
-    ['l-away', '"While you were away" (M2 save)'], ['l-off', 'A launch with “Pause at each year end” off (the open question)'],
+    ['l-away', '"While you were away" (M2 save)'], ['l-off', 'A launch with “Pause for big moments” off: the card shows, the game runs'],
     ['Upgrades'],
-    ['u-office', 'Office upgrades dialog (Taipei: tracks, timed with months left)'], ['u-dept', 'Department upgrades popover (Taipei Accounting)'], ['u-dept-la', 'Hire stays put: Los Angeles (late badge, overhead tag)'],
+    ['u-office', 'Office upgrades dialog (Taipei: tracks, timed with months left)'], ['u-dept', 'Department upgrades popover (Taipei Accounting)'], ['u-dept-la', 'Los Angeles: late badge, Upgrades and Hire on one line'],
     ['u-hire', 'Hiring dialog: recruiter bought (4 candidates), job board to buy'], ['u-company', 'Upgrades dialog: company items and policies'], ['u-solo', 'One office: the office row stays; video calls locked'],
     ['Money'],
-    ['m-money', 'Money panel: Software, Upgrades, Overtime salaries'], ['m-report', 'Year report with Software and Upgrades'], ['m-open', 'Open office: +rent · +software'], ['m-help', 'Shortcut list (W, U)'],
+    ['m-money', 'Money panel: Software, Upgrades, Overtime salaries'], ['m-report', 'Year report with Software and Upgrades'], ['m-open', 'Open office: +rent · +software'], ['m-help', 'Shortcut list (W, U)'], ['m-settings', 'Settings: “Pause for big moments”'],
     ['Phone'],
     ['p-board', 'Phone: Ops tab, office row with Office upgrades'], ['p-sheet', 'Phone: department upgrades bottom sheet'], ['p-software', 'Phone: software dialog'], ['p-office', 'Phone: office upgrades dialog'], ['p-confirm', 'Phone: switch confirm'], ['p-hire', 'Phone: hiring with 4 candidates'],
     ['reset', 'Reset the mockup'],
@@ -4170,11 +4191,11 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     const seg = (name, cur, opts) => `<div class="mock-seg" role="group">${opts.map(([v, l]) => `<button type="button" data-mock="${name}" data-val="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
     const states = STATES.map((s) => (s.length === 1 ? `<li class="group">${s[0]}</li>` : `<li><button type="button" data-state="${s[0]}">${esc(s[1])}</button></li>`)).join('');
     return `<div class="mock-fab">${panelOpen ? `<div class="mock-panel" role="dialog" aria-label="Mockup controls">
-        <h2>M3 Software &amp; upgrades mockup</h2><p>Round 2. Static data; buttons work in the mockup only. Numbers are the plan's placeholders.</p>
+        <h2>M3 Software &amp; upgrades mockup</h2><p>Round 3. Static data; buttons work in the mockup only. Numbers are the plan's placeholders.</p>
         <h3>View</h3>${seg('view', view, [['auto', 'Auto'], ['laptop', 'Laptop'], ['phone', 'Phone frame']])}
         <h3>Theme</h3>${seg('theme', theme, [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']])}
         <h3>Language</h3>${seg('lang', LANGS[lang], [['en', 'English'], ['zhHant', '繁體中文'], ['zhHans', '简体中文']])}
-        <h3>Settings: Pause at each year end</h3>${seg('autopause', S.autoPause ? 'on' : 'off', [['on', 'On'], ['off', 'Off']])}
+        <h3>Settings: Pause for big moments</h3>${seg('autopause', S.autoPause ? 'on' : 'off', [['on', 'On'], ['off', 'Off']])}
         <h3>Jump to a state</h3><ul class="mock-states">${states}</ul>
       </div>` : ''}<button type="button" class="mock-toggle" data-mock="panel" aria-expanded="${panelOpen}">${panelOpen ? 'Hide mockup controls' : 'Mockup controls ▸'}</button></div>`;
   }
@@ -4235,7 +4256,7 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
       case 'l-away': setScen('none'); S.log = 'none'; S.dialog = 'launch'; S.launch = 'away'; break;
       case 'l-off':
         S.autoPause = false;
-        if (Q.launchOff === 'A') { S.dialog = 'launch'; S.launch = 'news'; } else S.log = 'launchOff';
+        S.dialog = 'launch'; S.launch = 'news';
         break;
       case 'u-office': S.dialog = 'office'; break;
       case 'u-dept': S.deptPop = 'accounting'; S.deptTab = 'accounting'; break;
@@ -4247,6 +4268,7 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
       case 'm-report': S.dialog = 'report'; break;
       case 'm-open': S.openPop = true; break;
       case 'm-help': S.dialog = 'help'; break;
+      case 'm-settings': S.dialog = 'settings'; break;
       case 'p-board': setScen('none'); S.log = 'none'; S.deptTab = 'ops'; break;
       case 'p-sheet': S.deptTab = 'accounting'; S.deptPop = 'accounting'; break;
       case 'p-software': S.dialog = 'software'; break;
@@ -4258,7 +4280,11 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     render();
   }
 
+  root.addEventListener('change', (ev) => {
+    if (ev.target.dataset?.bigmoments) { S.autoPause = ev.target.checked; render(); }
+  });
   root.addEventListener('click', (ev) => {
+    if (ev.target.closest('summary[data-mock="q"]')) { qOpen = !qOpen; keep('m3mock.q', qOpen ? 'open' : 'closed'); return; }
     const el = ev.target.closest('button, [data-backdrop]');
     if (!el) {
       if (S.staffPop || (S.deptPop && !ev.target.closest('.ups-pop'))) { S.staffPop = null; S.deptPop = null; render(); }
@@ -4276,11 +4302,6 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
     if (d.mock === 'theme') { theme = d.val; keep('m3mock.theme', theme); return render(); }
     if (d.mock === 'lang') { lang = LANGS.indexOf(d.val); keep('m3mock.lang', d.val); return render(); }
     if (d.mock === 'autopause') { S.autoPause = d.val === 'on'; return render(); }
-    if (d.q) {
-      Q[d.q] = d.val; keep('m3mock.' + d.q, d.val);
-      if (d.q === 'launchOff' && !S.autoPause && (S.launch || S.log === 'launchOff')) jump('l-off');
-      return render();
-    }
     if (d.state) return jump(d.state);
     if (d.office) { S.viewed = d.office; S.staffPop = null; S.deptPop = null; return render(); }
     if (d.work) { S.owner = { office: S.viewed, dept: d.work }; return render(); }
@@ -4332,6 +4353,7 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
         return render();
       }
       case 'help': return openDialog('help');
+      case 'settings': return openDialog('settings');
       default:
     }
   });
@@ -4383,7 +4405,7 @@ window.__ICONS__ = {"logo": "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"2
 
   window.addEventListener('resize', () => render());
   window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => render());
-  window.__mock = { jump, state: () => S, render, Q };
+  window.__mock = { jump, state: () => S, render };
   render();
   document.fonts?.ready.then(() => render());
 })();
