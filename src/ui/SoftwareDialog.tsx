@@ -198,7 +198,7 @@ function ProductList({ ref, state, holdsClock, refusal, onClose, onStep, onRenew
       <div className="ribbon">
         <div className="ribbon-text">
           <h2 id={titleId}>{t('software.title')}</h2>
-          <p>{t(holdsClock ? 'software.held' : 'software.runs')}</p>
+          <p>{t(holdsClock ? 'dialog.clockHeld' : 'dialog.clockRuns')}</p>
         </div>
         <Tooltip text={t('software.close')} keys={['Esc']}>
           <button type="button" className="close" aria-label={t('software.close')} aria-keyshortcuts="Escape" onClick={onClose}>

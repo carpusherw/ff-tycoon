@@ -4,6 +4,7 @@ import { B } from '../rules/balance';
 import { createGame } from '../rules/newGame';
 import type { DeptKey, Employee, GameState, Task, TaskKind } from '../rules/types';
 import { DepartmentBoard, type DepartmentBoardProps } from './DepartmentBoard';
+import css from './styles.css?raw';
 
 const game = () => createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
 
@@ -295,8 +296,8 @@ describe('DepartmentBoard', () => {
       const hire = within(column(name)).getByRole('button', { name: 'Hire · $800' });
       expect(hire).toHaveClass('btn', 'btn-small');
       expect(hire.closest('.tip')).toHaveClass('dept-hire');
-      // The last thing in the tools row, so the row's left side can change without moving it.
-      expect(hire.closest('.dept-tools')?.lastElementChild).toBe(hire.closest('.tip'));
+      // Last in the group at the tools row's end, so the row's left side can change without moving it.
+      expect(hire.closest('.dept-tools')?.lastElementChild?.lastElementChild).toBe(hire.closest('.tip'));
     }
     fireEvent.click(within(column('Accounting')).getByRole('button', { name: 'Hire · $800' }));
     expect(onHire).toHaveBeenCalledWith('accounting');
@@ -573,6 +574,81 @@ describe('DepartmentBoard', () => {
 
     fireEvent.click(chip);
     expect(chip).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+describe('DepartmentBoard: header upgrades', () => {
+  const upgradesButton = (dept: string) => within(column(dept)).queryByRole('button', { name: `${dept} upgrades` });
+
+  it('the Accounting header offers the printer and reminder letters, the Ops header the wall calendar', () => {
+    const s = game();
+    s.cash = 100_000;
+    const onBuyUpgrade = vi.fn(() => ({ ok: true }) as const);
+    mount(s, vi.fn(), { onBuyUpgrade });
+    // Sales has no header items, so no button.
+    expect(upgradesButton('Sales')).not.toBeInTheDocument();
+
+    fireEvent.click(upgradesButton('Accounting')!);
+    expect(upgradesButton('Accounting')).toHaveAttribute('aria-expanded', 'true');
+    const pop = screen.getByRole('dialog', { name: 'Accounting upgrades' });
+    const names = [...pop.querySelectorAll('.up-title')].map((n) => n.textContent);
+    expect(names).toEqual(['Printer that never jams', 'Payment reminder letters']);
+    expect(pop).toHaveTextContent('Accounting +8% faster');
+    expect(pop).toHaveTextContent('Late-invoice fee $150 → $100');
+    fireEvent.click(within(pop).getAllByRole('button', { name: 'Buy' })[1]);
+    expect(onBuyUpgrade).toHaveBeenCalledWith('reminderLetters', 'o1');
+    // Escape closes it, back on its button.
+    fireEvent.keyDown(pop, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(upgradesButton('Accounting'));
+
+    fireEvent.click(upgradesButton('Operations')!);
+    const ops = screen.getByRole('dialog', { name: 'Operations upgrades' });
+    expect([...ops.querySelectorAll('.up-title')].map((n) => n.textContent)).toEqual(['Cut-off wall calendar']);
+    expect(ops).toHaveTextContent('Late-booking fee $600 → $400');
+    // A click elsewhere closes it.
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('a header item bought in this office shows "Bought ✓" in the same place as its Buy', () => {
+    const s = game();
+    s.upgrades.push({ upgradeId: 'printer', officeId: 'o1', level: 1, startDay: 0, endDay: null });
+    mount(s, vi.fn(), { onBuyUpgrade: vi.fn() });
+    fireEvent.click(upgradesButton('Accounting')!);
+    const printer = screen.getByText('Printer that never jams').closest('li')!;
+    expect(within(printer).queryByRole('button', { name: 'Buy' })).not.toBeInTheDocument();
+    const bought = within(printer).getByText('Bought ✓');
+    // The stand-in takes the Buy button's classes, so it has its size.
+    expect(bought).toHaveClass('btn', 'btn-small', 'is-bought');
+  });
+
+  it('the Hire button keeps its x position with header upgrades shown', () => {
+    const s = game();
+    mount(s, vi.fn(), { onBuyUpgrade: vi.fn() });
+    for (const dept of ['Sales', 'Operations', 'Accounting']) {
+      const tools = column(dept).querySelector('.dept-tools')!;
+      const group = tools.lastElementChild!;
+      // Upgrades and Hire are one group at the row's right end, Hire last, so Hire sits at the same spot
+      // in every column, with or without an Upgrades button on its left.
+      expect(group).toHaveClass('dept-act');
+      expect(group.lastElementChild).toHaveClass('dept-hire');
+      expect(group.children).toHaveLength(dept === 'Sales' ? 1 : 2);
+    }
+    // The popover floats over the board, so opening it moves nothing.
+    fireEvent.click(upgradesButton('Operations')!);
+    expect(column('Operations').querySelector('.dept-act')!.lastElementChild).toHaveClass('dept-hire');
+    expect(css).toMatch(/\.dept-act \{[^}]*margin-left: auto;/);
+    expect(css).toMatch(/\.ups-pop \{[^}]*position: absolute;/);
+  });
+
+  it("the Hire tooltip counts the recruiter's extra candidate", () => {
+    const s = game();
+    s.upgrades.push({ upgradeId: 'recruiter', officeId: null, level: 1, startDay: 0, endDay: null });
+    mount(s);
+    const hire = within(column('Sales')).getByRole('button', { name: /^Hire/ });
+    const tip = document.getElementById(hire.getAttribute('aria-describedby')!.split(' ').at(-1)!)!;
+    expect(tip).toHaveTextContent('Post a job ad for Sales: 4 candidates');
   });
 });
 

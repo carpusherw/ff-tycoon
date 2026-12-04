@@ -46,6 +46,9 @@ export const en = {
   'pause.runEnded': 'Your ten years are up.',
   'pause.news': 'News for your company. Have a look, then play on.',
   'pause.resume': 'Resume',
+  // A dialog's second line: whether the clock is held while it is open ("Pause for big moments").
+  'dialog.clockHeld': 'The clock is paused while this is open.',
+  'dialog.clockRuns': 'The clock keeps running.',
   'save.failed': "Couldn't save your progress — storage is full or blocked.",
 
   'dept.sales': 'Sales',
@@ -355,9 +358,6 @@ export const en = {
   // is a list of department names joined with listOf(). Effect numbers come from productParams().
   'hotkey.software': 'Software',
   'software.title': 'Software',
-  'software.held': 'The clock is paused while this is open.',
-  // Same wording as Task 11's `upgrades.runs`; the two can share one key.
-  'software.runs': 'The clock keeps running.',
   'software.close': 'Close',
   'software.cat.fms': 'FMS · one at a time',
   'software.cat.rms': 'RMS · one at a time',
@@ -437,6 +437,37 @@ export const en = {
   'card.running': '“Pause for big moments” is off, so the game keeps running.',
   'card.see': 'See software',
   'card.later': 'Later',
+  // M3 buying upgrades (Task 11).
+  'upgrades.button': 'Upgrades',
+  'upgrades.buttonTip': 'Company upgrades and policies',
+  'upgrades.companyTitle': 'Company upgrades and policies',
+  'upgrades.items': 'Company items',
+  'upgrades.policies': 'Policies',
+  'upgrades.officeButton': 'Office upgrades',
+  'upgrades.officeTitle': '{city} office upgrades',
+  'upgrades.deptTitle': '{dept} upgrades',
+  'upgrades.close': 'Close',
+  'upgrades.levelOf': 'Level {level} of {levels}',
+  'upgrades.timed.one': 'Timed · {n} month',
+  'upgrades.timed.other': 'Timed · {n} months',
+  'upgrades.oneTime': 'One-time',
+  'upgrades.monthly': 'Monthly',
+  'upgrades.policy': 'Policy',
+  'upgrades.nowLevel': 'Now level {level}: {effect}',
+  'upgrades.left.one': '{n} month left (ends day {day})',
+  'upgrades.left.other': '{n} months left (ends day {day})',
+  'upgrades.locked': 'Unlocks once you have {n} offices',
+  'upgrades.bought': 'Bought ✓',
+  'upgrades.maxed': 'All levels ✓',
+  'upgrades.running': 'Running',
+  'upgrades.buy': 'Buy',
+  'upgrades.on': 'On',
+  'upgrades.off': 'Off',
+  'upgrades.priceMonthly': '{price} + {monthly} / mo',
+  'upgrades.monthlyOnly': '+ {monthly} / mo',
+  'upgrades.policyCost': 'costs: {cost}',
+  'upgrades.cantAfford': 'Not enough cash: you have {cash}.',
+  'hotkey.upgrades': 'Company upgrades and policies',
 } as const;
 
 export type MsgKey = keyof typeof en;

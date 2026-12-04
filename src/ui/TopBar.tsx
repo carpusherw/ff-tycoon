@@ -10,6 +10,7 @@ import type { GameState } from '../rules/types';
 import { fixedOne, signedMoney, yearOfDay } from './format';
 import { BoatIcon, GearIcon, KeyboardIcon } from './Icons';
 import { Tooltip } from './Tooltip';
+import { UpgradesButton } from './Upgrades';
 
 export interface TopBarProps {
   state: GameState;
@@ -25,6 +26,8 @@ export interface TopBarProps {
   onHelp?: () => void;
   /** Opens the software screen; its button is left out without it. */
   onSoftware?: () => void;
+  /** Opens the company upgrades and policies; the Upgrades button is left out without it. */
+  onUpgrades?: () => void;
 }
 
 /** `hotkey` is the key's ARIA name; Space's shown name is translated. */
@@ -43,7 +46,17 @@ function shipmentsPerOperator(s: GameState): number {
   return delivered / Math.max(1, operators);
 }
 
-export function TopBar({ state, speed, onSpeed, locked = false, onSettings, gearRef, onHelp, onSoftware }: TopBarProps) {
+export function TopBar({
+  state,
+  speed,
+  onSpeed,
+  locked = false,
+  onSettings,
+  gearRef,
+  onHelp,
+  onSoftware,
+  onUpgrades,
+}: TopBarProps) {
   const { t, tx, money, lang } = useT();
   const net = cashFlowPerMonth(state, nextDayEffects(state)).net;
   const year = yearOfDay(state.day);
@@ -106,14 +119,17 @@ export function TopBar({ state, speed, onSpeed, locked = false, onSettings, gear
         <b className="num num-staff">{state.employees.length}</b>
         <small>{t('top.staff')}</small>
       </div>
-      {/* The screens the player opens from the top bar, side by side. */}
-      {onSoftware && (
+      {/* The screens the player opens from the top bar, side by side: Software, then Upgrades. */}
+      {(onSoftware || onUpgrades) && (
         <div className="top-btns">
-          <Tooltip text={t('software.title')} keys={['W']}>
-            <button type="button" className="btn btn-soft btn-small sw-btn" aria-keyshortcuts="W" onClick={onSoftware}>
-              {t('software.title')}
-            </button>
-          </Tooltip>
+          {onSoftware && (
+            <Tooltip text={t('software.title')} keys={['W']}>
+              <button type="button" className="btn btn-soft btn-small sw-btn" aria-keyshortcuts="W" onClick={onSoftware}>
+                {t('software.title')}
+              </button>
+            </Tooltip>
+          )}
+          {onUpgrades && <UpgradesButton onClick={onUpgrades} />}
         </div>
       )}
       {onHelp && (

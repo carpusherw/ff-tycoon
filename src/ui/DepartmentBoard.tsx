@@ -4,6 +4,7 @@ import type { MsgKey } from '../i18n';
 import { B } from '../rules/balance';
 import { customerName } from '../rules/chain';
 import { isDueSoon } from '../rules/deadlines';
+import { nextDayEffects, rollSizeOf } from '../rules/effects';
 import { byUrgency } from '../rules/work';
 import { DEPTS, type DeptKey, type GameState, type Task } from '../rules/types';
 import { PORTS, type PortId } from '../rules/world';
@@ -12,6 +13,7 @@ import { DeptIcon, PersonIcon } from './Icons';
 import { Combo, Kbd } from './Kbd';
 import { StaffRow } from './StaffRow';
 import { Tooltip } from './Tooltip';
+import { DeptUpgrades, type BuyUpgrade } from './Upgrades';
 import { useDoubleActivate } from './useDoubleActivate';
 import { DEPT_HOTKEYS, hireKeys } from './useHotkeys';
 
@@ -40,6 +42,10 @@ export interface DepartmentBoardProps {
   onWorkHere: (dept: DeptKey) => void;
   /** Posts a job ad for that department of the office on screen. */
   onHire: (dept: DeptKey) => void;
+  /** Buys a department header item for the office on screen; without it the headers offer no upgrades. */
+  onBuyUpgrade?: BuyUpgrade;
+  /** On the phone: opens a department's upgrades as the screen's bottom sheet, instead of a popover. */
+  onOpenDeptUpgrades?: (dept: DeptKey) => void;
   hireError?: HireError | null;
   /** Each task list scrolls inside its column; otherwise the page around it scrolls. Tabs always scroll. */
   scrollTasks?: boolean;
@@ -58,6 +64,12 @@ interface TaskText {
 }
 /** Each task's card text, worked out once per render with lookup maps, so hundreds of tasks stay cheap. */
 type TaskLabel = (task: Task) => TaskText;
+/** What every column shares, worked out once per render. */
+interface BoardShared {
+  labelOf: TaskLabel;
+  /** Candidates a job ad rolls now (the recruiter adds one). */
+  rollSize: number;
+}
 
 /** The office's staff and tasks in one department, and whether the owner works there. */
 function deptOf(state: GameState, officeId: string, dept: DeptKey) {
@@ -85,11 +97,12 @@ export function DepartmentBoard(props: DepartmentBoardProps) {
       return { label, tag: null, agentTag: false };
     };
   }, [state, t, money]);
-  if (layout === 'tabs') return <DeptTabs {...props} labelOf={labelOf} />;
+  const rollSize = rollSizeOf(nextDayEffects(state));
+  if (layout === 'tabs') return <DeptTabs {...props} labelOf={labelOf} rollSize={rollSize} />;
   return (
     <div className="depts">
       {DEPTS.map((dept) => (
-        <DeptColumn key={dept} dept={dept} {...props} labelOf={labelOf} />
+        <DeptColumn key={dept} dept={dept} {...props} labelOf={labelOf} rollSize={rollSize} />
       ))}
     </div>
   );
@@ -100,7 +113,7 @@ export function DepartmentBoard(props: DepartmentBoardProps) {
  * the chosen department's column below. It opens on the owner's department and then stays where the
  * player put it, even when the owner moves.
  */
-function DeptTabs({ labelOf, ...props }: { labelOf: TaskLabel } & DepartmentBoardProps) {
+function DeptTabs({ labelOf, rollSize, ...props }: BoardShared & DepartmentBoardProps) {
   const { state, officeId, onWorkHere, deptTab, onDeptTab } = props;
   const { t } = useT();
   const [ownSelected, setOwnSelected] = useState<DeptKey>(
@@ -144,7 +157,7 @@ function DeptTabs({ labelOf, ...props }: { labelOf: TaskLabel } & DepartmentBoar
         ))}
       </div>
       <div className="depts dept-tab-panel" role="tabpanel" id={panelId} aria-labelledby={tabId(selected)}>
-        <DeptColumn {...props} dept={selected} scrollTasks labelOf={labelOf} />
+        <DeptColumn {...props} dept={selected} scrollTasks labelOf={labelOf} rollSize={rollSize} />
       </div>
     </>
   );
@@ -216,10 +229,14 @@ function DeptColumn({
   officeId,
   onWorkHere,
   onHire,
+  onBuyUpgrade,
+  onOpenDeptUpgrades,
   hireError,
   scrollTasks,
+  layout = 'columns',
   labelOf,
-}: { dept: DeptKey; labelOf: TaskLabel } & DepartmentBoardProps) {
+  rollSize,
+}: { dept: DeptKey } & BoardShared & DepartmentBoardProps) {
   const { t, tn, tx, money } = useT();
   const { staff, tasks, late, ownerHere } = deptOf(state, officeId, dept);
   // Every task is shown; the list scrolls inside the column.
@@ -281,26 +298,37 @@ function DeptColumn({
             </Tooltip>
           )}
           {late > 0 && <span className="dept-late num">{tn('dept.late', late)}</span>}
-          {/* Last in the row and pushed to its right end, so it stays put whatever is on its left. Shift and the
-              department's letter post for it; H (where the owner works) is told in the text, so the tooltip stays
-              the same when the owner moves. */}
-          <Tooltip
-            text={tn('hire.tip', B.hiring.candidatesPerRoll, { dept: t(DEPT_KEYS[dept]) })}
-            keysLabel={tx('side.hireKeys', { shift: <Combo keys={shift} />, h: <Kbd k="H" /> })}
-            className="dept-hire"
-          >
-            <button
-              type="button"
-              className="btn btn-small"
-              // An open session would be charged again and replaced, so no second job ad while one is open.
-              disabled={state.hiring !== null}
-              data-hire-dept={dept}
-              aria-keyshortcuts={shift.join('+')}
-              onClick={() => onHire(dept)}
+          {/* Upgrades and Hire, one group pushed to the row's right end with Hire last, so Hire stays put whatever is
+              on its left. Shift and the department's letter post for it; H (where the owner works) is told in the
+              text, so the tooltip stays the same when the owner moves. */}
+          <span className="dept-act">
+            {onBuyUpgrade && (
+              <DeptUpgrades
+                state={state}
+                officeId={officeId}
+                dept={dept}
+                onOpenSheet={layout === 'tabs' ? onOpenDeptUpgrades : undefined}
+                onBuy={onBuyUpgrade}
+              />
+            )}
+            <Tooltip
+              text={tn('hire.tip', rollSize, { dept: t(DEPT_KEYS[dept]) })}
+              keysLabel={tx('side.hireKeys', { shift: <Combo keys={shift} />, h: <Kbd k="H" /> })}
+              className="dept-hire"
             >
-              {t('hire.button', { cost: money(B.hiring.jobAdCost) })}
-            </button>
-          </Tooltip>
+              <button
+                type="button"
+                className="btn btn-small"
+                // An open session would be charged again and replaced, so no second job ad while one is open.
+                disabled={state.hiring !== null}
+                data-hire-dept={dept}
+                aria-keyshortcuts={shift.join('+')}
+                onClick={() => onHire(dept)}
+              >
+                {t('hire.button', { cost: money(B.hiring.jobAdCost) })}
+              </button>
+            </Tooltip>
+          </span>
         </div>
         {hireError?.officeId === officeId && hireError.dept === dept && (
           <p className="error dept-error" role="alert">

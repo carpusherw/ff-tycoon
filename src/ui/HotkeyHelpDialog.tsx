@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef } from 'react';
 import { useT } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
+import { HIRE_KEYS } from './HiringDialog';
 import { DEPT_HOTKEYS, hireKeys, OFFICE_HOTKEYS } from './useHotkeys';
 import { Combo, type KeyCombo } from './Kbd';
 import { Tooltip } from './Tooltip';
+import { UPGRADES_HOTKEY } from './Upgrades';
 import { useBackdropDismiss } from './useBackdropDismiss';
 import { useModalKeys } from './useModalKeys';
 
@@ -28,13 +30,14 @@ const GROUPS: { title?: MsgKey; rows: Row[] }[] = [
       { keys: [hireKeys('sales'), hireKeys('ops'), hireKeys('accounting')], what: 'hotkey.hireDept' },
       { keys: [OFFICE_HOTKEYS.prev, OFFICE_HOTKEYS.next], what: 'hotkey.office' },
       { keys: ['W'], what: 'hotkey.software' },
+      { keys: [UPGRADES_HOTKEY], what: 'hotkey.upgrades' },
       { keys: ['?', '/'], what: 'hotkey.help' },
     ],
   },
   {
     title: 'hotkey.inHiring',
     rows: [
-      { keys: ['1', '2', '3'], what: 'hotkey.hireCandidate' },
+      { keys: HIRE_KEYS, what: 'hotkey.hireCandidate' },
       { keys: ['R'], what: 'hotkey.reroll' },
     ],
   },

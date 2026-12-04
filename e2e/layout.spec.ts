@@ -559,6 +559,13 @@ test.describe('the Hire button stays put', () => {
         await page.keyboard.press('o');
         await expect(here).toBeVisible();
         await record();
+        // Its header upgrades open beside it (a popover on the laptop) without moving it.
+        if (viewport === LAPTOP) {
+          await ops.getByRole('button', { name: 'Operations upgrades' }).click();
+          await expect(page.getByRole('dialog', { name: 'Operations upgrades' })).toBeVisible();
+          await record();
+          await page.keyboard.press('Escape');
+        }
 
         for (const x of xs) expect(Math.abs(x - xs[0]), `x positions ${xs.join(', ')}`).toBeLessThanOrEqual(0.5);
       });

@@ -1357,9 +1357,12 @@ body {
   font: 800 11px/1.5 var(--font-body);
   white-space: nowrap;
 }
-/* The job ad sits at the right end of the tools row, so it never moves when the owner comes or goes or a
-   late badge appears on its left. */
-.dept-tools .dept-hire {
+/* Upgrades and the job ad, one group at the right end of the tools row with Hire last, so Hire never moves when
+   the owner comes or goes, a late badge appears on its left, or a department has no Upgrades button. */
+.dept-act {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin-left: auto;
 }
 .dept-error {
@@ -1863,7 +1866,7 @@ body {
 }
 .cands {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--cands, 3), minmax(0, 1fr));
   gap: 14px;
   margin: 0;
   padding: 0;
@@ -2264,7 +2267,7 @@ kbd.kbd-combo,
   margin-top: var(--space-3);
 }
 
-/* An on/off switch (the renewal switch). */
+/* An on/off switch (the renewal switch, policies). */
 .switch {
   display: inline-flex;
   align-items: center;
@@ -2825,4 +2828,177 @@ kbd.kbd-combo,
   .fx-spark {
     animation: none;
   }
+}
+
+/* ===== M3 upgrades (Task 11): the top bar's Upgrades, office and company dialogs, department popover / sheet ===== */
+
+.top-btn {
+  flex: none;
+}
+
+/* The office row's right end: Office upgrades, whatever the offices on its left do. */
+.office-ups {
+  flex: none;
+  margin-left: auto;
+}
+
+.up-dialog {
+  width: 100%;
+  max-width: 640px;
+  min-width: 0;
+  padding: 0 18px 18px;
+  border-color: var(--brand);
+  outline: none;
+}
+
+.up-group {
+  margin: var(--space-4) 0 var(--space-2);
+  font: 700 13px/1.3 var(--font-round);
+  color: var(--muted);
+}
+.up-dialog .ribbon + .up-group {
+  margin-top: 0;
+}
+.up-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.up-item {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--space-4);
+  padding: 10px 12px;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-inner);
+  background: var(--panel-2);
+  overflow-wrap: anywhere;
+}
+.up-item.is-locked {
+  border-style: dashed;
+  background: var(--panel);
+}
+.up-main {
+  min-width: 0;
+}
+.up-name {
+  margin: 0;
+  font: 600 14px/1.25 var(--font-round);
+}
+.up-shape {
+  margin-left: 6px;
+  font: 800 10.5px/1.6 var(--font-body);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.up-effect,
+.up-note {
+  margin: 1px 0 0;
+  font-size: 12px;
+}
+.up-note {
+  color: var(--muted);
+  font-weight: 700;
+}
+.up-note.is-placeholder {
+  visibility: hidden;
+}
+.up-error {
+  margin: 4px 0 0;
+}
+.up-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  text-align: right;
+}
+.up-cost {
+  font: 600 12.5px/1.25 var(--font-round);
+  white-space: nowrap;
+}
+/* Buy and its "Bought ✓" stand-in share one size, so buying never rewraps or resizes the row. */
+.up-side .btn-small {
+  min-width: 100px;
+}
+.btn.is-bought {
+  border-style: dashed;
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--good);
+  box-shadow: 0 3px 0 transparent;
+  cursor: default;
+  white-space: nowrap;
+}
+.btn.is-bought:active {
+  transform: none;
+}
+
+/* A department's upgrades: a popover under its button on the laptop. It floats, so opening it moves nothing. */
+.dept-ups {
+  position: relative;
+}
+.ups-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 7;
+  width: min(300px, 80vw);
+  padding: 10px 12px;
+  border: var(--border) solid var(--brand);
+  border-radius: var(--radius-inner);
+  background: var(--panel);
+  box-shadow: var(--lift);
+  text-align: left;
+  outline: none;
+}
+.ups-pop h3 {
+  margin: 0 0 8px;
+  font: 700 15px/1.2 var(--font-round);
+}
+.ups-pop .up-item {
+  padding: 8px 10px;
+}
+
+/* On the phone: a bottom sheet. */
+.dialog-backdrop.sheet-backdrop {
+  place-items: end stretch;
+  padding: 0;
+}
+.dialog-backdrop.sheet-backdrop > .sheet {
+  margin-block: auto 0;
+}
+.sheet {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 14px 14px 20px;
+  border-color: var(--brand);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  outline: none;
+  text-align: left;
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: 10px;
+}
+.sheet-head h2 {
+  margin: 0;
+  font: 700 17px/1.2 var(--font-round);
+}
+.sheet .close {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+/* The hiring dialog's recruiter and job board, under the candidates. */
+.hire > .up-group {
+  margin-top: 14px;
 }
