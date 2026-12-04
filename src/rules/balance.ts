@@ -79,7 +79,7 @@ export const B = {
     migrationFeePerOffice: 3000,
     /** On the new product's departments, for `switchDays` after a switch or `firstDays` after a first purchase. */
     cutover: { speedMul: 0.8, switchDays: 21, firstDays: 14 },
-    /** LegacyFreight's daily outage chance is chancePerYear × (year − 3) from `fromDay`; that day Ops speed × speedMul. */
+    /** Kludgeport 2003's (legacyFms) daily outage chance is chancePerYear × (year − 3) from `fromDay`; that day Ops speed × speedMul. */
     outage: { fromDay: 1081, chancePerYear: 0.01, speedMul: 0 },
   },
 
