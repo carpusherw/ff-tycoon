@@ -3,19 +3,23 @@ import { useGameState, type GameStore } from '../app/store';
 import { useT } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
 import { B } from '../rules/balance';
-import { nextDayEffects } from '../rules/effects';
+import { nextDayEffects, rerollCostOf } from '../rules/effects';
+import type { UpgradeId } from '../rules/catalog';
 import { cancelHiring, hireCandidate, hiringSlots, rerollCandidates } from '../rules/staff';
+import { buyUpgrade } from '../rules/upgrades';
 import type { Candidate, DeptKey, Employee, GameState, Result } from '../rules/types';
 import { COUNTRIES } from '../rules/world';
 import { runAction } from './actions';
 import { DEPT_KEYS, oneDecimal } from './format';
 import { DiceIcon } from './Icons';
 import { Tooltip } from './Tooltip';
+import { HIRING_UPGRADES, UpgradeList } from './Upgrades';
 import type { HotkeyMap } from './useHotkeys';
 import { useBackdropDismiss } from './useBackdropDismiss';
 import { useModalKeys } from './useModalKeys';
 
-const HIRE_KEYS = ['1', '2', '3'];
+/** The keys that hire the candidate in each slot; a recruiter's roll has a fourth. */
+export const HIRE_KEYS = ['1', '2', '3', '4'];
 
 const MAX_SKILL = Math.max(...Object.values(COUNTRIES).map((c) => c.pool.skillMult));
 const PIP_MAX = {
@@ -104,7 +108,10 @@ export function HiringDialog({ store, onClosed }: HiringDialogProps) {
 
   if (!session) return null;
 
-  const canReroll = state.cash >= B.hiring.rerollCost;
+  // What a re-roll charges today: the job board lowers it.
+  const rerollCost = rerollCostOf(nextDayEffects(state));
+  const canReroll = state.cash >= rerollCost;
+  const buy = (id: UpgradeId, officeId: string | null) => runAction(store, (s) => buyUpgrade(s, id, officeId));
   const focused = session.candidates.find((c) => c.candidateId === focusId) ?? session.candidates[0];
 
   return (
@@ -116,7 +123,7 @@ export function HiringDialog({ store, onClosed }: HiringDialogProps) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        style={{ '--dept': `var(--${session.dept})` } as CSSProperties}
+        style={{ '--dept': `var(--${session.dept})`, '--cands': session.rollSize } as CSSProperties}
       >
         <div className="ribbon">
           <div className="ribbon-text">
@@ -167,7 +174,7 @@ export function HiringDialog({ store, onClosed }: HiringDialogProps) {
               aria-keyshortcuts="R"
               onClick={reroll}
             >
-              <DiceIcon /> {t('hire.reroll', { cost: money(B.hiring.rerollCost) })}
+              <DiceIcon /> {t('hire.reroll', { cost: money(rerollCost) })}
             </button>
           </Tooltip>
           {canReroll ? (
@@ -183,6 +190,8 @@ export function HiringDialog({ store, onClosed }: HiringDialogProps) {
             {t(error)}
           </p>
         )}
+        <h3 className="up-group">{t('upgrades.button')}</h3>
+        <UpgradeList state={state} ids={HIRING_UPGRADES} officeId={null} onBuy={buy} />
       </div>
     </div>
   );

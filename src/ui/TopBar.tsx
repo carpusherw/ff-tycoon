@@ -10,6 +10,7 @@ import type { GameState } from '../rules/types';
 import { fixedOne, signedMoney, yearOfDay } from './format';
 import { BoatIcon, GearIcon, KeyboardIcon } from './Icons';
 import { Tooltip } from './Tooltip';
+import { UpgradesButton } from './Upgrades';
 
 export interface TopBarProps {
   state: GameState;
@@ -23,6 +24,8 @@ export interface TopBarProps {
   gearRef?: Ref<HTMLButtonElement>;
   /** Opens the keyboard-shortcuts help; the keyboard button is left out without it. */
   onHelp?: () => void;
+  /** Opens the company upgrades and policies; the Upgrades button is left out without it. */
+  onUpgrades?: () => void;
 }
 
 /** `hotkey` is the key's ARIA name; Space's shown name is translated. */
@@ -41,7 +44,7 @@ function shipmentsPerOperator(s: GameState): number {
   return delivered / Math.max(1, operators);
 }
 
-export function TopBar({ state, speed, onSpeed, locked = false, onSettings, gearRef, onHelp }: TopBarProps) {
+export function TopBar({ state, speed, onSpeed, locked = false, onSettings, gearRef, onHelp, onUpgrades }: TopBarProps) {
   const { t, tx, money, lang } = useT();
   const net = cashFlowPerMonth(state, nextDayEffects(state)).net;
   const year = yearOfDay(state.day);
@@ -104,6 +107,7 @@ export function TopBar({ state, speed, onSpeed, locked = false, onSettings, gear
         <b className="num num-staff">{state.employees.length}</b>
         <small>{t('top.staff')}</small>
       </div>
+      {onUpgrades && <UpgradesButton onClick={onUpgrades} />}
       {onHelp && (
         <Tooltip text={t('hotkey.title')} keys={['?', '/']} className="tip-gear tip-help">
           <button type="button" className="gear help-btn" aria-label={t('hotkey.title')} aria-keyshortcuts="? /" onClick={onHelp}>

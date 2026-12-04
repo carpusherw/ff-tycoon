@@ -6,8 +6,11 @@ import { useGameClock } from '../app/useGameClock';
 import { useT } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
 import { nextDayEffects } from '../rules/effects';
+import type { UpgradeId } from '../rules/catalog';
 import { moveOwner, startHiring } from '../rules/staff';
 import type { DeptKey } from '../rules/types';
+import { buyUpgrade, setPolicy } from '../rules/upgrades';
+import { PORTS, type PortId } from '../rules/world';
 import { runAction } from './actions';
 import { DepartmentBoard, type HireError } from './DepartmentBoard';
 import { HiringDialog } from './HiringDialog';
@@ -17,8 +20,10 @@ import { WorldMap } from './map/WorldMap';
 import { OfficeSwitcher, stepOffice } from './OfficeSwitcher';
 import { PauseBanner } from './PauseBanner';
 import { SettingsDialog } from './SettingsDialog';
+import { Tooltip } from './Tooltip';
 import { LogSection, MoneySection, SidePanel } from './SidePanel';
 import { TopBar } from './TopBar';
+import { CompanyUpgrades, OFFICE_UPGRADES, UpgradeList, UpgradesDialog } from './Upgrades';
 import { useMediaQuery } from './useMediaQuery';
 import { YearReportDialog } from './YearReportDialog';
 
@@ -68,6 +73,9 @@ export function GameScreen({
   const touchOnly = useTouchOnly();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  // The company's upgrades and policies (top bar, U), and the office on screen's.
+  const [upgradesOpen, setUpgradesOpen] = useState(false);
+  const [officeUpgradesOpen, setOfficeUpgradesOpen] = useState(false);
   const [hireError, setHireError] = useState<HireError | null>(null);
   // The office on screen: the owner's at first, and theirs again if the chosen one is gone.
   const ownerOfficeId = state.employees.find((e) => e.isOwner)?.officeId ?? state.offices[0]?.id ?? '';
@@ -98,8 +106,9 @@ export function GameScreen({
   // It waits for any other open dialog, so only one dialog listens for Escape at a time.
   const lastReport = state.yearReports.at(-1) ?? null;
   const yearEnded = settings.autoPause && state.pauseReasons.includes('yearEnd');
-  const report = yearEnded && !frozen && !hiringOpen && !settingsOpen && !helpOpen ? lastReport : null;
-  const modalOpen = hiringOpen || report !== null || settingsOpen || helpOpen;
+  const upgradesShown = (upgradesOpen || officeUpgradesOpen) && !frozen;
+  const report = yearEnded && !frozen && !hiringOpen && !settingsOpen && !helpOpen && !upgradesShown ? lastReport : null;
+  const modalOpen = hiringOpen || report !== null || settingsOpen || helpOpen || upgradesShown;
   const bannerReasons = report ? state.pauseReasons.filter((r) => r !== 'yearEnd') : state.pauseReasons;
   const { pauseFor } = clock;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -156,6 +165,16 @@ export function GameScreen({
     if (!helpOpen) return;
     return pauseFor('help');
   }, [helpOpen, pauseFor]);
+  // The upgrade dialogs hold the clock too, as they say.
+  useEffect(() => {
+    if (!upgradesShown) return;
+    return pauseFor('upgrades');
+  }, [upgradesShown, pauseFor]);
+  const buy = useCallback(
+    (id: UpgradeId, officeId: string | null) => runAction(store, (s) => buyUpgrade(s, id, officeId)),
+    [store],
+  );
+  const policy = useCallback((id: UpgradeId, on: boolean) => runAction(store, (s) => setPolicy(s, id, on)), [store]);
 
   const play = (v: Speed) => () => {
     if (!clock.locked) clock.setSpeed(v);
@@ -193,15 +212,33 @@ export function GameScreen({
     '[': stepTo(-1),
     ']': stepTo(1),
     '?': () => setHelpOpen(true),
+    u: () => setUpgradesOpen(true),
   });
 
-  const switcher = <OfficeSwitcher state={state} officeId={viewedOfficeId} onSelect={setViewedOfficeId} />;
+  const viewedPort = state.offices.find((o) => o.id === viewedOfficeId)?.portId;
+  const viewedCity = viewedPort && viewedPort in PORTS ? t(PORTS[viewedPort as PortId].cityKey) : '';
+  const officeUpgradesTitle = t('upgrades.officeTitle', { city: viewedCity });
+  const switcher = (
+    <OfficeSwitcher
+      state={state}
+      officeId={viewedOfficeId}
+      onSelect={setViewedOfficeId}
+      actions={
+        <Tooltip text={officeUpgradesTitle} className="office-ups">
+          <button type="button" className="btn btn-soft btn-small" onClick={() => setOfficeUpgradesOpen(true)}>
+            {t('upgrades.officeButton')}
+          </button>
+        </Tooltip>
+      }
+    />
+  );
   const board = (
     <DepartmentBoard
       state={state}
       officeId={viewedOfficeId}
       onWorkHere={workHere}
       onHire={hireHere}
+      onBuyUpgrade={buy}
       hireError={hireError}
       scrollTasks={!narrow}
       layout={narrow ? 'tabs' : 'columns'}
@@ -241,6 +278,7 @@ export function GameScreen({
             onSettings={() => setSettingsOpen(true)}
             gearRef={gearRef}
             onHelp={touchOnly ? undefined : () => setHelpOpen(true)}
+            onUpgrades={() => setUpgradesOpen(true)}
           />
           {/* The end-of-run overlay carries the message, so the banner steps aside. */}
           {!frozen && <PauseBanner reasons={bannerReasons} onResume={clock.resume} />}
@@ -282,6 +320,22 @@ export function GameScreen({
             <HiringDialog store={store} onClosed={returnFocus} />
             <YearReportDialog report={report} onContinue={clock.resume} onClosed={focusRoot} />
             <HotkeyHelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} onClosed={focusRoot} />
+            <UpgradesDialog
+              open={upgradesOpen}
+              title={t('upgrades.companyTitle')}
+              onClose={() => setUpgradesOpen(false)}
+              onClosed={focusRoot}
+            >
+              <CompanyUpgrades state={state} onBuy={buy} onPolicy={policy} />
+            </UpgradesDialog>
+            <UpgradesDialog
+              open={officeUpgradesOpen}
+              title={officeUpgradesTitle}
+              onClose={() => setOfficeUpgradesOpen(false)}
+              onClosed={focusRoot}
+            >
+              <UpgradeList state={state} ids={OFFICE_UPGRADES} officeId={viewedOfficeId} onBuy={buy} />
+            </UpgradesDialog>
             <SettingsDialog
               open={settingsOpen}
               onClose={() => setSettingsOpen(false)}
