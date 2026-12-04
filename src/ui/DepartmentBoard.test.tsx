@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
+import { nextDayEffects } from '../rules/effects';
 import { createGame } from '../rules/newGame';
+import { winChance } from '../rules/sales';
 import type { DeptKey, Employee, GameState, Task, TaskKind } from '../rules/types';
 import { DepartmentBoard, type DepartmentBoardProps } from './DepartmentBoard';
 import css from './styles.css?raw';
@@ -521,7 +523,8 @@ describe('DepartmentBoard', () => {
     fireEvent.click(more);
     const list = screen.getByRole('dialog', { name: 'Sales staff' });
     expect(list.contains(document.activeElement)).toBe(true);
-    const items = within(list).getAllByRole('listitem');
+    // One entry per person (each card's win-chance breakdown is a list of its own inside it).
+    const items = [...list.querySelectorAll<HTMLElement>(':scope > ul > li')];
     expect(items).toHaveLength(13);
     expect(within(items[0]).getByRole('heading', { name: 'You' })).toBeInTheDocument();
     expect(within(items[12]).getByRole('heading', { name: 'Seller 12' })).toBeInTheDocument();
@@ -895,10 +898,41 @@ describe('DepartmentBoard: effects on the board', () => {
       '+10% Overtime',
       '+3% Office equipment I',
     ]);
-    expect(value(owner, 'Win rate')).toHaveTextContent('50%');
-    expect(sources(owner, 'Win rate')).toEqual(['45% on their own', '+5 points GoFreight RMS']);
+    // The owner's own win rate stays as hired; the win chance is what a quote of theirs wins at, by the game's rule:
+    // 45% × 0.6 at rough rates = 27%, + 5 points from GoFreight RMS = 32%.
+    expect(value(owner, 'Win rate')).toHaveTextContent('45%');
+    expect(value(owner, 'Win rate').nextElementSibling).toHaveTextContent('Win chance');
+    expect(value(owner, 'Win chance')).toHaveTextContent('32%');
+    expect(sources(owner, 'Win chance')).toEqual(['27% base (rough rates)', '+5 points GoFreight RMS']);
+    expect(winChance(s.employees[0], nextDayEffects(s), 'o1')).toBeCloseTo(0.32, 12);
     // Nothing changes the owner's capacity, so it has no list.
     expect(value(owner, 'Capacity').nextElementSibling).toHaveTextContent('Win rate');
+  });
+
+  it("the card's win chance is clamped the way quotes are", () => {
+    const s = game();
+    // A weak seller: 5% × 0.6 = 3% at rough rates, raised to the 5% floor.
+    const weak = addStaff(s, 'sales', 'Wren', { winRate: 0.05 });
+    // A made-up star (no hire rolls this high): 170% × 0.6 = 102%, held to the 95% cap.
+    const star = addStaff(s, 'sales', 'Stella', { winRate: 1.7 });
+    mount(s);
+    const card = (name: RegExp) => {
+      fireEvent.click(within(staffRow(column('Sales'))).getByRole('button', { name }));
+      return document.querySelector<HTMLElement>('.staff-pop')!;
+    };
+    const value = (el: HTMLElement, label: string) => within(el).getByText(label, { selector: 'dt' }).nextElementSibling!;
+    const sources = (el: HTMLElement) => [...value(el, 'Win chance').nextElementSibling!.querySelectorAll('li')].map((li) => li.textContent);
+    const fx = nextDayEffects(s);
+
+    const low = card(/^Wren,/);
+    expect(value(low, 'Win chance')).toHaveTextContent('5%');
+    expect(sources(low)).toEqual(['3% base (rough rates)', 'raised to the 5% floor']);
+    expect(winChance(weak, fx, 'o1')).toBe(0.05);
+
+    const high = card(/^Stella,/);
+    expect(value(high, 'Win chance')).toHaveTextContent('95%');
+    expect(sources(high)).toEqual(['102% base (rough rates)', 'held to the 95% cap']);
+    expect(winChance(star, fx, 'o1')).toBe(0.95);
   });
 
   it('the overhead tag shows the percentage and goes away with an FMS', () => {

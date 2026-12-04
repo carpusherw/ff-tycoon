@@ -33,8 +33,8 @@ describe('renderMsg', () => {
 
     const noticed = { key: 'log.overheadNoticed', params: { city: 'TPE', pct: 5 } } as const;
     expect(renderMsg(i18n('en'), noticed))
-      .toBe('Taipei is outgrowing its spreadsheets: every task there needs 5% more work. An FMS would fix it.');
-    expect(renderMsg(i18n('zh-Hant'), noticed)).toBe('台北的試算表快撐不住了：每項任務的工作量多 5%。導入 FMS 就能解決。');
-    expect(renderMsg(i18n('zh-Hans'), noticed)).toBe('台北的电子表格快撑不住了：每项任务的工作量多 5%。用上 FMS 就能解决。');
+      .toBe('Taipei is outgrowing its spreadsheets: spreadsheet overhead makes every task there 5% more work. An FMS would fix it.');
+    expect(renderMsg(i18n('zh-Hant'), noticed)).toBe('台北的試算表快撐不住了：維護試算表的隱形成本讓每項任務的工作量多 5%。導入 FMS 就能解決。');
+    expect(renderMsg(i18n('zh-Hans'), noticed)).toBe('台北的电子表格快撑不住了：维护电子表格的隐性成本让每项任务的工作量多 5%。用上 FMS 就能解决。');
   });
 });

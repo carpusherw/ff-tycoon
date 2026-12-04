@@ -247,7 +247,7 @@ export const en = {
   'log.handlingRequest': '{agent} sent you a shipment to handle: {from} → {to}.',
 
   // M3: growing without an FMS. `{task}` is a task kind, shown as its taskName.* noun.
-  'log.overheadNoticed': '{city} is outgrowing its spreadsheets: every task there needs {pct}% more work. An FMS would fix it.',
+  'log.overheadNoticed': '{city} is outgrowing its spreadsheets: spreadsheet overhead makes every task there {pct}% more work. An FMS would fix it.',
   'log.paperworkLost': 'The {customer} {task} got lost in a spreadsheet. It goes back to the queue.',
   'taskName.quote': 'quote',
   'taskName.booking': 'booking',
@@ -475,6 +475,10 @@ export const en = {
   'staff.base': '{v} on their own',
   'staff.source': '{amount} {source}',
   'staff.sourcePoints': '{amount} points {source}',
+  'staff.winChance': 'Win chance',
+  'staff.winBase': '{pct}% base (rough rates)',
+  'staff.winFloor': 'raised to the {pct}% floor',
+  'staff.winCap': 'held to the {pct}% cap',
   'fx.cutover': 'cut-over',
   'fx.overhead': 'spreadsheet overhead',
   'fx.combo': 'GoFreight FMS + RMS',

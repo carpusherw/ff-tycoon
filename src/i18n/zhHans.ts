@@ -248,7 +248,7 @@ export const zhHans: Record<MsgKey, string> = {
   'log.handlingRequest': '国外代理 {agent} 交给你一票指定货：{from} → {to}。',
 
   // M3: growing without an FMS.
-  'log.overheadNoticed': '{city}的电子表格快撑不住了：每项任务的工作量多 {pct}%。用上 FMS 就能解决。',
+  'log.overheadNoticed': '{city}的电子表格快撑不住了：维护电子表格的隐性成本让每项任务的工作量多 {pct}%。用上 FMS 就能解决。',
   'log.paperworkLost': '电子表格里的文件丢失了：{customer} 的{task}回到队列重做。',
   'taskName.quote': '报价',
   'taskName.booking': '订舱',
@@ -472,6 +472,10 @@ export const zhHans: Record<MsgKey, string> = {
   'staff.base': '本身 {v}',
   'staff.source': '{amount} {source}',
   'staff.sourcePoints': '{amount} 个百分点 {source}',
+  'staff.winChance': '成单概率',
+  'staff.winBase': '基准 {pct}%（粗估运价）',
+  'staff.winFloor': '最低 {pct}%',
+  'staff.winCap': '最高 {pct}%',
   'fx.cutover': '系统切换期',
   'fx.overhead': '维护电子表格的隐性成本',
   'fx.combo': 'GoFreight FMS + RMS',

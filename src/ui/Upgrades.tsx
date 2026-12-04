@@ -32,7 +32,7 @@ export const deptUpgrades = (dept: DeptKey) =>
   UPGRADE_IDS.filter((id) => where(id) === 'dept' && UPGRADES[id].dept === dept);
 
 /** Track levels are shown as Roman numerals (第 I / II / III 級). */
-const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
+export const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const MONEY_PARAMS = new Set(['from', 'to']);
 
 /** An upgrade's effect (or a policy's cost) text at a level, its numbers from balance and money formatted. */

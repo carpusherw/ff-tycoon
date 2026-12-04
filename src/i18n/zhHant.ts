@@ -248,7 +248,7 @@ export const zhHant: Record<MsgKey, string> = {
   'log.handlingRequest': '國外代理 {agent} 交給你一票指定貨：{from} → {to}。',
 
   // M3: growing without an FMS.
-  'log.overheadNoticed': '{city}的試算表快撐不住了：每項任務的工作量多 {pct}%。導入 FMS 就能解決。',
+  'log.overheadNoticed': '{city}的試算表快撐不住了：維護試算表的隱形成本讓每項任務的工作量多 {pct}%。導入 FMS 就能解決。',
   'log.paperworkLost': '試算表裡的文件遺失了：{customer} 的{task}回到佇列重做。',
   'taskName.quote': '報價',
   'taskName.booking': '訂艙',
@@ -472,6 +472,10 @@ export const zhHant: Record<MsgKey, string> = {
   'staff.base': '本身 {v}',
   'staff.source': '{amount} {source}',
   'staff.sourcePoints': '{amount} 個百分點 {source}',
+  'staff.winChance': '成交機率',
+  'staff.winBase': '基準 {pct}%（粗估運價）',
+  'staff.winFloor': '最低 {pct}%',
+  'staff.winCap': '最高 {pct}%',
   'fx.cutover': '系統切換期',
   'fx.overhead': '維護試算表的隱形成本',
   'fx.combo': 'GoFreight FMS + RMS',

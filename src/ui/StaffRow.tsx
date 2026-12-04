@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { useT, type I18n } from '../i18n/I18nProvider';
+import { B } from '../rules/balance';
 import { PRODUCTS, UPGRADES } from '../rules/catalog';
 import {
   capacityOf,
@@ -13,9 +14,11 @@ import {
   type EffectTable,
   type Lever,
 } from '../rules/effects';
+import { winChance } from '../rules/sales';
 import type { DeptKey, Employee, GameState } from '../rules/types';
-import { oneDecimal } from './format';
+import { oneDecimal, upgradeNameKey } from './format';
 import { Tooltip } from './Tooltip';
+import { ROMAN } from './Upgrades';
 import { DEPT_HOTKEYS, useHoldHotkeys } from './useHotkeys';
 
 /** Chip widths in px, set on the row as CSS variables so the fit below matches what is drawn. */
@@ -296,8 +299,6 @@ function StaffCard({ id, employee, fx, style }: { id: string; employee: Employee
   );
 }
 
-const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
-
 /** Where an effect comes from, in plain words: a product, an upgrade (with its level on a track) or a state. */
 export function sourceName(t: I18n['t'], source: EffectSource): string {
   switch (source.kind) {
@@ -313,7 +314,7 @@ export function sourceName(t: I18n['t'], source: EffectSource): string {
     case 'outage':
       return t('fx.outage', { product: PRODUCTS.legacyFms.name });
     case 'upgrade': {
-      const name = t(`upgrade.${source.upgradeId}.name`);
+      const name = t(upgradeNameKey(source.upgradeId));
       return UPGRADES[source.upgradeId].shape === 'track' ? `${name} ${ROMAN[source.level - 1]}` : name;
     }
   }
@@ -338,14 +339,40 @@ function sourceLines({ t, lang }: I18n, effects: readonly ActiveEffect[], lever:
   });
 }
 
-/** Under a stat: the person's own figure, then each source that changes it; nothing when none does. */
-function Sources({ base, lines }: { base: string; lines: string[] }) {
-  const { t } = useT();
+/** Under a stat: where it starts from, then each source that changes it; nothing when none does. */
+function Sources({ first, lines }: { first: string; lines: string[] }) {
   if (lines.length === 0) return null;
   return (
     <dd className="src-list">
       <ul>
-        <li>{t('staff.base', { v: base })}</li>
+        <li>{first}</li>
+        {lines.map((line, i) => (
+          <li key={i}>{line}</li>
+        ))}
+      </ul>
+    </dd>
+  );
+}
+
+/**
+ * How a quote's win chance comes about, always shown: the person's rate at rough rates, each source that adds points,
+ * and the floor or cap when the clamp holds it there. Quotes are answered at the office's Sales desk, so that's where
+ * the effects are read.
+ */
+function WinChanceSources({ employee: e, fx }: { employee: Employee; fx: EffectTable }) {
+  const i18n = useT();
+  const { t } = i18n;
+  const pct = (v: number) => Math.round(v * 100);
+  const base = e.winRate * B.roughRateFactor;
+  const raw = winChanceAt(fx, e.officeId, base);
+  const chance = winChance(e, fx, e.officeId);
+  const lines = sourceLines(i18n, effectsOn(fx, 'winChance', { officeId: e.officeId, dept: 'sales' }), 'winChance');
+  if (chance > raw) lines.push(t('staff.winFloor', { pct: pct(chance) }));
+  if (chance < raw) lines.push(t('staff.winCap', { pct: pct(chance) }));
+  return (
+    <dd className="src-list">
+      <ul>
+        <li>{t('staff.winBase', { pct: pct(base) })}</li>
         {lines.map((line, i) => (
           <li key={i}>{line}</li>
         ))}
@@ -361,26 +388,33 @@ function StaffStats({ employee: e, fx }: { employee: Employee; fx: EffectTable }
   const name = e.isOwner ? t('staff.owner') : e.name;
   const ctx: EffectContext = { officeId: e.officeId, dept: e.dept, isOwner: e.isOwner };
   const capacity = capacityOf(fx, e);
-  // Win rate only matters for whoever answers quotes: Sales staff, and the owner wherever they sit. Quotes are
-  // answered at the office's Sales desk, so that's where its effects are read.
+  // Win rate only matters for whoever answers quotes: Sales staff, and the owner wherever they sit.
   const showWin = e.isOwner || e.dept === 'sales';
-  const winRate = (v: number) => t('hire.winRateValue', { pct: Math.round(v * 100) });
-  const winFx = effectsOn(fx, 'winChance', { officeId: e.officeId, dept: 'sales' });
+  const pct = (v: number) => t('hire.winRateValue', { pct: Math.round(v * 100) });
   return (
     <>
       <h3>{name}</h3>
       <dl className="staff-stats">
         <dt>{t('hire.speed')}</dt>
         <dd>{t('hire.speedValue', { v: oneDecimal(lang, speedOf(fx, e)) })}</dd>
-        <Sources base={oneDecimal(lang, e.speed)} lines={sourceLines(i18n, effectsOn(fx, 'speed', ctx), 'speed')} />
+        <Sources
+          first={t('staff.base', { v: oneDecimal(lang, e.speed) })}
+          lines={sourceLines(i18n, effectsOn(fx, 'speed', ctx), 'speed')}
+        />
         <dt>{t('hire.capacity')}</dt>
         <dd>{tn('hire.capacityValue', capacity)}</dd>
-        <Sources base={String(e.capacity)} lines={sourceLines(i18n, effectsOn(fx, 'capacity', ctx), 'capacity')} />
+        <Sources
+          first={t('staff.base', { v: String(e.capacity) })}
+          lines={sourceLines(i18n, effectsOn(fx, 'capacity', ctx), 'capacity')}
+        />
         {showWin && (
           <>
+            {/* Their own skill, as hired; then the chance a quote of theirs is won, by the game's own rule. */}
             <dt>{t('hire.winRate')}</dt>
-            <dd>{winRate(winChanceAt(fx, e.officeId, e.winRate))}</dd>
-            <Sources base={winRate(e.winRate)} lines={sourceLines(i18n, winFx, 'winChance')} />
+            <dd>{pct(e.winRate)}</dd>
+            <dt>{t('staff.winChance')}</dt>
+            <dd>{pct(winChance(e, fx, e.officeId))}</dd>
+            <WinChanceSources employee={e} fx={fx} />
           </>
         )}
         <dt>{t('staff.salary')}</dt>

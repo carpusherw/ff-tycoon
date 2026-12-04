@@ -247,7 +247,7 @@ describe('growing without an FMS', () => {
     ]);
 
     const en = t('en', 'log.overheadNoticed', { city: 'Taipei', pct: 5 });
-    expect(en).toBe('Taipei is outgrowing its spreadsheets: every task there needs 5% more work. An FMS would fix it.');
+    expect(en).toBe('Taipei is outgrowing its spreadsheets: spreadsheet overhead makes every task there 5% more work. An FMS would fix it.');
     for (const lang of ['en', 'zh-Hant', 'zh-Hans'] as const) {
       const text = t(lang, 'log.overheadNoticed', { city: 'Taipei', pct: 5 });
       expect(text).toContain('FMS');
