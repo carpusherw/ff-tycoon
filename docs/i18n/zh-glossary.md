@@ -150,7 +150,7 @@ These use plain business Chinese rather than forwarder jargon, and no market sou
 | Job board account | 人力銀行帳號 | 招聘网站账号 | M3 upgrade, in the hiring dialog. 人力銀行 is Taiwan's generic word for a job board. |
 | Agent gala dinner | 代理答謝晚宴 | 代理答谢晚宴 | M3 upgrade (timed). 代理 as in the Overseas agent row. |
 | Inter-office video calls | 跨辦公室視訊會議 | 跨办公室视频会议 | M3 upgrade, unlocks at two offices. Taiwan says 視訊, the mainland 视频. |
-| Pause for big moments (setting; hint: "Year-end reports and news cards pause the game.") | 重大時刻暫停（年度報告和新聞卡會暫停遊戲。） | 重大时刻暂停（年度报告和新闻卡会暂停游戏。） | M3: the Settings toggle, replacing "Pause at each year end" (每年結束時暫停 / 每年结束时暂停). The concept is the **owner's choice** (M3 mockup review); the Chinese wording is the builder's proposal. |
+| Pause for big moments (setting; hint: "Year-end reports, news cards, hiring and the software and upgrade screens pause the game.") | 重大時刻暫停（年度報告、新聞卡、招募，以及軟體和升級畫面會暫停遊戲。） | 重大时刻暂停（年度报告、新闻卡、招聘，以及软件和升级画面会暂停游戏。） | M3: the Settings toggle, replacing "Pause at each year end" (每年結束時暫停 / 每年结束时暂停). The concept is the **owner's choice** (M3 mockup review); the Chinese wording is the builder's proposal. |
 
 ## Source caveat
 

@@ -94,6 +94,8 @@ type Step = { kind: 'subscribe' | 'cancel' | 'renewal'; id: ProductId };
 export interface SoftwareDialogProps {
   store: GameStore;
   open: boolean;
+  /** Whether the clock is held while the dialog is open ("Pause for big moments" on), which its ribbon says. */
+  holdsClock?: boolean;
   onClose: () => void;
   /** Called after the dialog closes when the element focused before it is gone. */
   onClosed?: () => void;
@@ -103,7 +105,7 @@ export interface SoftwareDialogProps {
  * The software screen (§11): the products by category with what each does, and Subscribe, Switch, Cancel and the
  * renewal switch, each through a confirm step that shows what the rules will charge. Renders nothing while closed.
  */
-export function SoftwareDialog({ store, open, onClose, onClosed }: SoftwareDialogProps) {
+export function SoftwareDialog({ store, open, holdsClock = true, onClose, onClosed }: SoftwareDialogProps) {
   const state = useGameState(store, (s) => s);
   const [step, setStep] = useState<Step | null>(null);
   const [refusal, setRefusal] = useState<MsgKey | null>(null);
@@ -163,6 +165,7 @@ export function SoftwareDialog({ store, open, onClose, onClosed }: SoftwareDialo
         <ProductList
           ref={dialogRef}
           state={state}
+          holdsClock={holdsClock}
           refusal={refusal}
           onClose={onClose}
           onStep={start}
@@ -179,13 +182,14 @@ export function SoftwareDialog({ store, open, onClose, onClosed }: SoftwareDialo
 interface ListProps {
   ref: Ref<HTMLDivElement>;
   state: GameState;
+  holdsClock: boolean;
   refusal: MsgKey | null;
   onClose: () => void;
   onStep: (step: Step) => void;
   onRenewalOn: (id: ProductId) => void;
 }
 
-function ProductList({ ref, state, refusal, onClose, onStep, onRenewalOn }: ListProps) {
+function ProductList({ ref, state, holdsClock, refusal, onClose, onStep, onRenewalOn }: ListProps) {
   const { t, tn, money } = useT();
   const titleId = useId();
   const owned = PRODUCT_IDS.some((id) => mine(state, id));
@@ -194,7 +198,7 @@ function ProductList({ ref, state, refusal, onClose, onStep, onRenewalOn }: List
       <div className="ribbon">
         <div className="ribbon-text">
           <h2 id={titleId}>{t('software.title')}</h2>
-          <p>{t('software.held')}</p>
+          <p>{t(holdsClock ? 'software.held' : 'software.runs')}</p>
         </div>
         <Tooltip text={t('software.close')} keys={['Esc']}>
           <button type="button" className="close" aria-label={t('software.close')} aria-keyshortcuts="Escape" onClick={onClose}>

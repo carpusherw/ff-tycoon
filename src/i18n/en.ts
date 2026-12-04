@@ -110,7 +110,7 @@ export const en = {
   'settings.themeLight': 'Light',
   'settings.themeDark': 'Dark',
   'settings.bigMoments': 'Pause for big moments',
-  'settings.bigMomentsHint': 'Year-end reports and news cards pause the game.',
+  'settings.bigMomentsHint': 'Year-end reports, news cards, hiring and the software and upgrade screens pause the game.',
   'settings.newGame': 'New game',
   'settings.confirmNewGame': 'Start a new game? Your current company will be lost.',
 
@@ -356,6 +356,8 @@ export const en = {
   'hotkey.software': 'Software',
   'software.title': 'Software',
   'software.held': 'The clock is paused while this is open.',
+  // Same wording as Task 11's `upgrades.runs`; the two can share one key.
+  'software.runs': 'The clock keeps running.',
   'software.close': 'Close',
   'software.cat.fms': 'FMS · one at a time',
   'software.cat.rms': 'RMS · one at a time',

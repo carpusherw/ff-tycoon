@@ -112,7 +112,7 @@ export const zhHans: Record<MsgKey, string> = {
   'settings.themeLight': '浅色',
   'settings.themeDark': '深色',
   'settings.bigMoments': '重大时刻暂停',
-  'settings.bigMomentsHint': '年度报告和新闻卡会暂停游戏。',
+  'settings.bigMomentsHint': '年度报告、新闻卡、招聘，以及软件和升级画面会暂停游戏。',
   'settings.newGame': '新游戏',
   'settings.confirmNewGame': '要开始新游戏吗？当前的公司会消失。',
 
@@ -355,6 +355,7 @@ export const zhHans: Record<MsgKey, string> = {
   'hotkey.software': '软件',
   'software.title': '软件',
   'software.held': '打开这个画面时，时间暂停。',
+  'software.runs': '时间照常走。',
   'software.close': '关闭',
   'software.cat.fms': 'FMS（货代系统）· 一次一套',
   'software.cat.rms': 'RMS（运价管理系统）· 一次一套',

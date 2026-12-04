@@ -164,10 +164,11 @@ export function GameScreen({
     if (!helpOpen) return;
     return pauseFor('help');
   }, [helpOpen, pauseFor]);
+  // The software screen holds the clock like hiring: only with "Pause for big moments" on.
   useEffect(() => {
-    if (!softwareOpen) return;
+    if (!softwareOpen || !settings.autoPause) return;
     return pauseFor('software');
-  }, [softwareOpen, pauseFor]);
+  }, [softwareOpen, settings.autoPause, pauseFor]);
 
   // Puts the front card away, and with See software opens the software screen. A card that stopped the clock lets
   // it play again once nothing else holds it; a year end still waiting brings its report up instead.
@@ -307,7 +308,13 @@ export function GameScreen({
         {!frozen && (
           <>
             <HiringDialog store={store} onClosed={returnFocus} />
-            <SoftwareDialog store={store} open={softwareOpen} onClose={() => setSoftwareOpen(false)} onClosed={focusRoot} />
+            <SoftwareDialog
+              store={store}
+              open={softwareOpen}
+              holdsClock={settings.autoPause}
+              onClose={() => setSoftwareOpen(false)}
+              onClosed={focusRoot}
+            />
             <NewsCardDialog
               state={state}
               card={card}

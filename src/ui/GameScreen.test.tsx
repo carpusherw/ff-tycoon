@@ -1044,7 +1044,7 @@ describe('GameScreen', () => {
     expect(within(dialog).getByLabelText('Language')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Theme')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Pause for big moments')).toHaveAccessibleDescription(
-      'Year-end reports and news cards pause the game.',
+      'Year-end reports, news cards, hiring and the software and upgrade screens pause the game.',
     );
 
     fireEvent.keyDown(document.body, { key: 'Escape' });
@@ -1191,10 +1191,10 @@ describe('GameScreen: software and launch cards', () => {
   }
   const dialogs = () => screen.queryAllByRole('dialog').map((d) => d.querySelector('h2')?.textContent);
 
-  it.each([true, false])('W and the Software button open the software dialog, which holds the clock (auto-pause %s)', (autoPause) => {
+  it('W and the Software button open the software dialog, which holds the clock with "Pause for big moments" on', () => {
     vi.useFakeTimers();
     const store = createGameStore(gameOnDay(1));
-    mount(store, { ...baseSettings, autoPause });
+    mount(store);
     fireEvent.click(screen.getByRole('button', { name: '3×' }));
     fireEvent.keyDown(document.body, { key: 'w', code: 'KeyW' });
     const dialog = screen.getByRole('dialog', { name: 'Software' });
@@ -1213,6 +1213,24 @@ describe('GameScreen: software and launch cards', () => {
     expect(button).toHaveAttribute('aria-keyshortcuts', 'W');
     fireEvent.click(button);
     expect(screen.getByRole('dialog', { name: 'Software' })).toBeInTheDocument();
+  });
+
+  it('with "Pause for big moments" off the software dialog leaves the clock running, and says so', () => {
+    vi.useFakeTimers();
+    const store = createGameStore(gameOnDay(1));
+    mount(store, { ...baseSettings, autoPause: false });
+    fireEvent.click(screen.getByRole('button', { name: '3×' }));
+    fireEvent.keyDown(document.body, { key: 'w', code: 'KeyW' });
+    const dialog = screen.getByRole('dialog', { name: 'Software' });
+    expect(dialog).toHaveTextContent('The clock keeps running.');
+    expect(dialog).not.toHaveTextContent('The clock is paused while this is open.');
+    expect(pressed('3×')).toBe('true');
+    act(() => {
+      vi.advanceTimersByTime(B.dayMs * 3);
+    });
+    expect(store.getState().day).toBeGreaterThan(1);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(pressed('3×')).toBe('true');
   });
 
   it('the shortcut list has W for the software', () => {

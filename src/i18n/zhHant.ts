@@ -112,7 +112,7 @@ export const zhHant: Record<MsgKey, string> = {
   'settings.themeLight': '淺色',
   'settings.themeDark': '深色',
   'settings.bigMoments': '重大時刻暫停',
-  'settings.bigMomentsHint': '年度報告和新聞卡會暫停遊戲。',
+  'settings.bigMomentsHint': '年度報告、新聞卡、招募，以及軟體和升級畫面會暫停遊戲。',
   'settings.newGame': '新遊戲',
   'settings.confirmNewGame': '要開始新遊戲嗎？目前的公司會消失。',
 
@@ -355,6 +355,7 @@ export const zhHant: Record<MsgKey, string> = {
   'hotkey.software': '軟體',
   'software.title': '軟體',
   'software.held': '開著這個畫面時，時間暫停。',
+  'software.runs': '時間照常走。',
   'software.close': '關閉',
   'software.cat.fms': 'FMS（貨代管理系統）· 一次一套',
   'software.cat.rms': 'RMS（運價管理系統）· 一次一套',
