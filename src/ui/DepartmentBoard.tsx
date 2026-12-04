@@ -44,6 +44,8 @@ export interface DepartmentBoardProps {
   onHire: (dept: DeptKey) => void;
   /** Buys a department header item for the office on screen; without it the headers offer no upgrades. */
   onBuyUpgrade?: BuyUpgrade;
+  /** On the phone: opens a department's upgrades as the screen's bottom sheet, instead of a popover. */
+  onOpenDeptUpgrades?: (dept: DeptKey) => void;
   hireError?: HireError | null;
   /** Each task list scrolls inside its column; otherwise the page around it scrolls. Tabs always scroll. */
   scrollTasks?: boolean;
@@ -228,6 +230,7 @@ function DeptColumn({
   onWorkHere,
   onHire,
   onBuyUpgrade,
+  onOpenDeptUpgrades,
   hireError,
   scrollTasks,
   layout = 'columns',
@@ -304,7 +307,7 @@ function DeptColumn({
                 state={state}
                 officeId={officeId}
                 dept={dept}
-                variant={layout === 'tabs' ? 'sheet' : 'popover'}
+                onOpenSheet={layout === 'tabs' ? onOpenDeptUpgrades : undefined}
                 onBuy={onBuyUpgrade}
               />
             )}

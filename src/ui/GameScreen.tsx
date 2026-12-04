@@ -23,7 +23,7 @@ import { SettingsDialog } from './SettingsDialog';
 import { Tooltip } from './Tooltip';
 import { LogSection, MoneySection, SidePanel } from './SidePanel';
 import { TopBar } from './TopBar';
-import { CompanyUpgrades, OFFICE_UPGRADES, UpgradeList, UpgradesDialog } from './Upgrades';
+import { CompanyUpgrades, DeptUpgradesSheet, OFFICE_UPGRADES, UpgradeList, UpgradesDialog } from './Upgrades';
 import { useMediaQuery } from './useMediaQuery';
 import { YearReportDialog } from './YearReportDialog';
 
@@ -76,6 +76,12 @@ export function GameScreen({
   // The company's upgrades and policies (top bar, U), and the office on screen's.
   const [upgradesOpen, setUpgradesOpen] = useState(false);
   const [officeUpgradesOpen, setOfficeUpgradesOpen] = useState(false);
+  // The phone's bottom sheet with a department's header items; a modal, so the board goes inert behind it.
+  const [sheetDept, setSheetDept] = useState<DeptKey | null>(null);
+  // Leaving the phone layout closes it, so it doesn't come back on its own later.
+  useEffect(() => {
+    if (!narrow) setSheetDept(null);
+  }, [narrow]);
   const [hireError, setHireError] = useState<HireError | null>(null);
   // The office on screen: the owner's at first, and theirs again if the chosen one is gone.
   const ownerOfficeId = state.employees.find((e) => e.isOwner)?.officeId ?? state.offices[0]?.id ?? '';
@@ -107,8 +113,10 @@ export function GameScreen({
   const lastReport = state.yearReports.at(-1) ?? null;
   const yearEnded = settings.autoPause && state.pauseReasons.includes('yearEnd');
   const upgradesShown = (upgradesOpen || officeUpgradesOpen) && !frozen;
-  const report = yearEnded && !frozen && !hiringOpen && !settingsOpen && !helpOpen && !upgradesShown ? lastReport : null;
-  const modalOpen = hiringOpen || report !== null || settingsOpen || helpOpen || upgradesShown;
+  const shownSheet = narrow && !frozen ? sheetDept : null;
+  const report =
+    yearEnded && !frozen && !hiringOpen && !settingsOpen && !helpOpen && !upgradesShown && !shownSheet ? lastReport : null;
+  const modalOpen = hiringOpen || report !== null || settingsOpen || helpOpen || upgradesShown || shownSheet !== null;
   const bannerReasons = report ? state.pauseReasons.filter((r) => r !== 'yearEnd') : state.pauseReasons;
   const { pauseFor } = clock;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -165,11 +173,11 @@ export function GameScreen({
     if (!helpOpen) return;
     return pauseFor('help');
   }, [helpOpen, pauseFor]);
-  // The upgrade dialogs hold the clock too, as they say.
+  // The upgrade dialogs hold the clock like the hiring dialog: only with "Pause for big moments" on.
   useEffect(() => {
-    if (!upgradesShown) return;
+    if (!upgradesShown || !settings.autoPause) return;
     return pauseFor('upgrades');
-  }, [upgradesShown, pauseFor]);
+  }, [upgradesShown, settings.autoPause, pauseFor]);
   const buy = useCallback(
     (id: UpgradeId, officeId: string | null) => runAction(store, (s) => buyUpgrade(s, id, officeId)),
     [store],
@@ -239,6 +247,7 @@ export function GameScreen({
       onWorkHere={workHere}
       onHire={hireHere}
       onBuyUpgrade={buy}
+      onOpenDeptUpgrades={setSheetDept}
       hireError={hireError}
       scrollTasks={!narrow}
       layout={narrow ? 'tabs' : 'columns'}
@@ -325,6 +334,7 @@ export function GameScreen({
               title={t('upgrades.companyTitle')}
               onClose={() => setUpgradesOpen(false)}
               onClosed={focusRoot}
+              held={settings.autoPause}
             >
               <CompanyUpgrades state={state} onBuy={buy} onPolicy={policy} />
             </UpgradesDialog>
@@ -333,9 +343,17 @@ export function GameScreen({
               title={officeUpgradesTitle}
               onClose={() => setOfficeUpgradesOpen(false)}
               onClosed={focusRoot}
+              held={settings.autoPause}
             >
               <UpgradeList state={state} ids={OFFICE_UPGRADES} officeId={viewedOfficeId} onBuy={buy} />
             </UpgradesDialog>
+            <DeptUpgradesSheet
+              dept={shownSheet}
+              state={state}
+              officeId={viewedOfficeId}
+              onBuy={buy}
+              onClose={() => setSheetDept(null)}
+            />
             <SettingsDialog
               open={settingsOpen}
               onClose={() => setSettingsOpen(false)}

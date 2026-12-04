@@ -355,6 +355,7 @@ export const zhHans: Record<MsgKey, string> = {
   'upgrades.buttonTip': '全公司升级与政策',
   'upgrades.companyTitle': '全公司升级与政策',
   'upgrades.held': '打开这个画面时，时间暂停。',
+  'upgrades.runs': '时间照常走。',
   'upgrades.items': '全公司项目',
   'upgrades.policies': '政策',
   'upgrades.officeButton': '办公室升级',

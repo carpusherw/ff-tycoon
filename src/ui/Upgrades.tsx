@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { useT } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
+import { B } from '../rules/balance';
 import { UPGRADE_IDS, UPGRADES, type UpgradeId } from '../rules/catalog';
 import type { DeptKey, GameState, Result } from '../rules/types';
 import { canBuyUpgrade, nextLevel, upgradeCost, upgradeParams } from '../rules/upgrades';
@@ -33,7 +34,6 @@ export const deptUpgrades = (dept: DeptKey) =>
 /** Track levels are shown as Roman numerals (第 I / II / III 級). */
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const MONEY_PARAMS = new Set(['from', 'to']);
-const DAYS_PER_MONTH = 30;
 
 /** An upgrade's effect (or a policy's cost) text at a level, its numbers from balance and money formatted. */
 function useUpgradeText() {
@@ -141,11 +141,11 @@ function UpgradeRow({ id, state, officeId, onBuy, onPolicy }: Omit<UpgradeListPr
     });
   } else if (upgrade.shape === 'timed') {
     const days = upgrade.days!;
-    shape = tn('upgrades.timed', Math.round(days / DAYS_PER_MONTH));
+    shape = tn('upgrades.timed', Math.round(days / B.daysPerMonth));
     done = 'upgrades.running';
     const running = owned.find((u) => state.day < u.startDay + days);
     const end = (running?.startDay ?? state.day) + days;
-    notes.push({ text: tn('upgrades.left', Math.ceil((end - state.day) / DAYS_PER_MONTH), { day: end }), shown: !!running });
+    notes.push({ text: tn('upgrades.left', Math.ceil((end - state.day) / B.daysPerMonth), { day: end }), shown: !!running });
   } else {
     shape = price > 0 ? t('upgrades.oneTime') : t('upgrades.monthly');
   }
@@ -212,14 +212,16 @@ export interface UpgradesDialogProps {
   onClose: () => void;
   /** Called after the dialog closes when the element focused before it is gone. */
   onClosed?: () => void;
+  /** Whether the screen holds the clock while it is open ("Pause for big moments" on); the ribbon says which. */
+  held: boolean;
   children: ReactNode;
 }
 
 /**
- * A modal list of upgrades with the M1 dialog's ribbon (the company's, or an office's). It says the clock is
- * held; the screen holds it while the dialog is open. Renders nothing while closed.
+ * A modal list of upgrades with the M1 dialog's ribbon (the company's, or an office's). It says whether the screen
+ * holds the clock while it is open. Renders nothing while closed.
  */
-export function UpgradesDialog({ open, title, onClose, onClosed, children }: UpgradesDialogProps) {
+export function UpgradesDialog({ open, title, onClose, onClosed, held, children }: UpgradesDialogProps) {
   const { t } = useT();
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -253,7 +255,7 @@ export function UpgradesDialog({ open, title, onClose, onClosed, children }: Upg
         <div className="ribbon">
           <div className="ribbon-text">
             <h2 id={titleId}>{title}</h2>
-            <p>{t('upgrades.held')}</p>
+            <p>{held ? t('upgrades.held') : t('upgrades.runs')}</p>
           </div>
           <Tooltip text={t('upgrades.close')} keys={['Esc']}>
             <button type="button" className="close" aria-label={t('upgrades.close')} aria-keyshortcuts="Escape" onClick={onClose}>
@@ -296,16 +298,25 @@ export interface DeptUpgradesProps {
   state: GameState;
   officeId: string;
   dept: DeptKey;
-  /** A popover under the button (the laptop), or a bottom sheet (the phone). */
-  variant: 'popover' | 'sheet';
   onBuy: BuyUpgrade;
+  /**
+   * On the phone: the button asks the screen to open this department's bottom sheet (`DeptUpgradesSheet`), which
+   * the screen shows as a modal outside the board. Without it the button opens a popover under itself.
+   */
+  onOpenSheet?: (dept: DeptKey) => void;
 }
 
+/** The button a department's Upgrades sheet gives focus back to. */
+export const deptUpgradesButton = (dept: DeptKey) => `[data-dept-ups="${dept}"]`;
+
+const deptStyle = (dept: DeptKey) =>
+  ({ '--dept': `var(--${dept})`, '--dept-soft': `var(--${dept}-soft)` }) as CSSProperties;
+
 /**
- * A department header's Upgrades button and its list: a popover on the laptop, a bottom sheet on the phone.
- * Renders nothing for a department with no header items.
+ * A department header's Upgrades button: a popover with its items on the laptop, or (with `onOpenSheet`) the
+ * phone's bottom sheet. Renders nothing for a department with no header items.
  */
-export function DeptUpgrades({ state, officeId, dept, variant, onBuy }: DeptUpgradesProps) {
+export function DeptUpgrades({ state, officeId, dept, onBuy, onOpenSheet }: DeptUpgradesProps) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLSpanElement>(null);
@@ -314,37 +325,33 @@ export function DeptUpgrades({ state, officeId, dept, variant, onBuy }: DeptUpgr
   const titleId = useId();
   const ids = deptUpgrades(dept);
   const title = t('upgrades.deptTitle', { dept: t(DEPT_KEYS[dept]) });
+  const popover = open && !onOpenSheet;
   const close = () => {
     setOpen(false);
     buttonRef.current?.focus();
   };
-  // The list holds the game's keys while it's open, as the "+N" staff list does.
-  useHoldHotkeys(open);
-  const sheet = variant === 'sheet';
-  useModalKeys(open && sheet, popRef, close);
-  const backdrop = useBackdropDismiss(close);
+  // The popover isn't modal; it holds the game's keys while it's open, as the "+N" staff list does.
+  useHoldHotkeys(popover);
 
   useEffect(() => {
-    if (open) popRef.current?.focus({ preventScroll: true });
-  }, [open]);
+    if (popover) popRef.current?.focus({ preventScroll: true });
+  }, [popover]);
   // A click anywhere else closes the popover.
   useEffect(() => {
-    if (!open || sheet) return;
+    if (!popover) return;
     const onDown = (e: PointerEvent) => {
       if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener('pointerdown', onDown);
     return () => document.removeEventListener('pointerdown', onDown);
-  }, [open, sheet]);
+  }, [popover]);
 
   if (ids.length === 0) return null;
-  const list = <UpgradeList state={state} ids={ids} officeId={officeId} onBuy={onBuy} />;
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return;
     e.preventDefault();
     close();
   };
-  const deptStyle = { '--dept': `var(--${dept})`, '--dept-soft': `var(--${dept}-soft)` } as CSSProperties;
 
   return (
     <span ref={wrapRef} className="dept-ups">
@@ -353,52 +360,91 @@ export function DeptUpgrades({ state, officeId, dept, variant, onBuy }: DeptUpgr
           ref={buttonRef}
           type="button"
           className="btn btn-soft btn-small"
+          data-dept-ups={dept}
           aria-label={title}
-          aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
+          aria-expanded={onOpenSheet ? undefined : popover}
+          aria-haspopup="dialog"
+          onClick={() => (onOpenSheet ? onOpenSheet(dept) : setOpen((v) => !v))}
         >
           {t('upgrades.button')}
         </button>
       </Tooltip>
-      {open &&
-        (sheet ? (
-          <div className="dialog-backdrop sheet-backdrop" {...backdrop}>
-            <div
-              ref={popRef}
-              className="card sheet"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby={titleId}
-              tabIndex={-1}
-              style={deptStyle}
-            >
-              <div className="sheet-head">
-                <h2 id={titleId}>{title}</h2>
-                <Tooltip text={t('upgrades.close')} keys={['Esc']}>
-                  <button type="button" className="close" aria-label={t('upgrades.close')} aria-keyshortcuts="Escape" onClick={close}>
-                    <span aria-hidden="true">✕</span>
-                  </button>
-                </Tooltip>
-              </div>
-              {list}
-            </div>
-          </div>
-        ) : (
-          // Clicks inside stay here: a double-click on the popover is no double-click on the column under it.
-          <div
-            ref={popRef}
-            className="ups-pop"
-            role="dialog"
-            aria-labelledby={titleId}
-            tabIndex={-1}
-            onKeyDown={onKeyDown}
-            onMouseDown={(e) => e.stopPropagation()}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 id={titleId}>{title}</h3>
-            {list}
-          </div>
-        ))}
+      {popover && (
+        // Clicks inside stay here: a double-click on the popover is no double-click on the column under it.
+        <div
+          ref={popRef}
+          className="ups-pop"
+          role="dialog"
+          aria-labelledby={titleId}
+          tabIndex={-1}
+          style={deptStyle(dept)}
+          onKeyDown={onKeyDown}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <h3 id={titleId}>{title}</h3>
+          <UpgradeList state={state} ids={ids} officeId={officeId} onBuy={onBuy} />
+        </div>
+      )}
     </span>
+  );
+}
+
+export interface DeptUpgradesSheetProps {
+  /** The department whose sheet is open, or null. */
+  dept: DeptKey | null;
+  state: GameState;
+  officeId: string;
+  onBuy: BuyUpgrade;
+  onClose: () => void;
+}
+
+/**
+ * The phone's bottom sheet with a department's header items: a modal the screen renders outside the board, which
+ * goes inert behind it. Focus goes back to that department's Upgrades button. Renders nothing while closed.
+ */
+export function DeptUpgradesSheet({ dept, state, officeId, onBuy, onClose }: DeptUpgradesSheetProps) {
+  const { t } = useT();
+  const ref = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const last = useRef<DeptKey | null>(null);
+  useModalKeys(dept !== null, ref, onClose);
+  const backdrop = useBackdropDismiss(onClose);
+
+  useEffect(() => {
+    if (dept) {
+      last.current = dept;
+      ref.current?.focus({ preventScroll: true });
+    } else if (last.current) {
+      const back = document.querySelector<HTMLElement>(deptUpgradesButton(last.current));
+      last.current = null;
+      back?.focus();
+    }
+  }, [dept]);
+
+  if (!dept) return null;
+  const title = t('upgrades.deptTitle', { dept: t(DEPT_KEYS[dept]) });
+  return (
+    <div className="dialog-backdrop sheet-backdrop" {...backdrop}>
+      <div
+        ref={ref}
+        className="card sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        style={deptStyle(dept)}
+      >
+        <div className="sheet-head">
+          <h2 id={titleId}>{title}</h2>
+          <Tooltip text={t('upgrades.close')} keys={['Esc']}>
+            <button type="button" className="close" aria-label={t('upgrades.close')} aria-keyshortcuts="Escape" onClick={onClose}>
+              <span aria-hidden="true">✕</span>
+            </button>
+          </Tooltip>
+        </div>
+        <UpgradeList state={state} ids={deptUpgrades(dept)} officeId={officeId} onBuy={onBuy} />
+      </div>
+    </div>
   );
 }

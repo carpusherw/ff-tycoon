@@ -1215,11 +1215,14 @@ describe('GameScreen: buying upgrades', () => {
     expect(within(espresso).queryByRole('button', { name: 'Buy' })).not.toBeInTheDocument();
     expect(espresso).toHaveTextContent('Bought ✓');
     const booth = row(dialog, 'Trade-show booth');
-    expect(booth).toHaveTextContent('Timed · 3 months');
-    expect(within(booth).getByText('3 months left (ends day 100)')).toHaveClass('is-placeholder');
+    // The booth runs B.upgrades.tradeShow.days from day 10: its months and last day come from balance.
+    const months = B.upgrades.tradeShow.days / B.daysPerMonth;
+    const left = `${months} months left (ends day ${10 + B.upgrades.tradeShow.days})`;
+    expect(booth).toHaveTextContent(`Timed · ${months} months`);
+    expect(within(booth).getByText(left)).toHaveClass('is-placeholder');
     fireEvent.click(within(booth).getByRole('button', { name: 'Buy' }));
     expect(booth).toHaveTextContent('Running');
-    expect(within(booth).getByText('3 months left (ends day 100)')).not.toHaveClass('is-placeholder');
+    expect(within(booth).getByText(left)).not.toHaveClass('is-placeholder');
 
     // Taipei's own list is untouched.
     fireEvent.keyDown(dialog, { key: 'Escape' });
@@ -1298,20 +1301,61 @@ describe('GameScreen: buying upgrades', () => {
     expect(within(dialog).getByText('Hire that candidate').closest('.hotkey-row')).toHaveTextContent('1234');
   });
 
-  it('on the phone the department Upgrades open as a bottom sheet', () => {
+  it('on the phone the department Upgrades open as a modal bottom sheet: the game body goes inert behind it', () => {
     stubWidth(true);
     const store = createGameStore(threeOffices());
     mount(store);
     fireEvent.click(screen.getByRole('tab', { name: /^Accounting/ }));
-    fireEvent.click(within(screen.getByRole('region', { name: 'Accounting' })).getByRole('button', { name: 'Accounting upgrades' }));
+    const button = within(screen.getByRole('region', { name: 'Accounting' })).getByRole('button', { name: 'Accounting upgrades' });
+    expect(document.querySelector('.game-body')).not.toHaveAttribute('inert');
+    fireEvent.click(button);
     const sheet = screen.getByRole('dialog', { name: 'Accounting upgrades' });
     expect(sheet).toHaveClass('sheet');
+    expect(sheet).toHaveAttribute('aria-modal', 'true');
+    expect(document.querySelector('.game-body')).toHaveAttribute('inert');
+    expect(sheet.closest('[inert]')).toBeNull();
+    // The game's own keys are off meanwhile.
+    fireEvent.keyDown(document.body, { key: 'u', code: 'KeyU' });
+    expect(screen.queryByRole('dialog', { name: 'Company upgrades and policies' })).not.toBeInTheDocument();
     fireEvent.click(within(row(sheet, 'Printer that never jams')).getByRole('button', { name: 'Buy' }));
     expect(store.getState().upgrades).toEqual([
       { upgradeId: 'printer', officeId: 'o1', level: 1, startDay: 10, endDay: null },
     ]);
     fireEvent.keyDown(sheet, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.querySelector('.game-body')).not.toHaveAttribute('inert');
+    expect(document.activeElement).toBe(button);
+  });
+
+  it.each([
+    ['company upgrades', true],
+    ['company upgrades', false],
+    ['office upgrades', true],
+    ['office upgrades', false],
+  ] as const)('the %s dialog follows "Pause for big moments" (on: %s), as the hiring dialog does', (which, autoPause) => {
+    vi.useFakeTimers();
+    stubWidth(false);
+    const store = createGameStore(gameOnDay(1));
+    mount(store, { ...baseSettings, autoPause });
+    fireEvent.click(screen.getByRole('button', { name: '3×' }));
+    if (which === 'company upgrades') fireEvent.click(screen.getByRole('button', { name: 'Upgrades' }));
+    else fireEvent.click(within(switcher()).getByRole('button', { name: 'Office upgrades' }));
+    const dialog = screen.getByRole('dialog');
+    const day = store.getState().day;
+    act(() => {
+      vi.advanceTimersByTime(B.dayMs * 3);
+    });
+    if (autoPause) {
+      expect(dialog).toHaveTextContent('The clock is paused while this is open.');
+      expect(pressed('Pause')).toBe('true');
+      expect(store.getState().day).toBe(day);
+    } else {
+      expect(dialog).toHaveTextContent('The clock keeps running.');
+      expect(pressed('3×')).toBe('true');
+      expect(store.getState().day).toBeGreaterThan(day);
+    }
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(pressed('3×')).toBe('true');
   });
 });
 

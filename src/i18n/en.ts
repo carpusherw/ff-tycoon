@@ -355,6 +355,7 @@ export const en = {
   'upgrades.buttonTip': 'Company upgrades and policies',
   'upgrades.companyTitle': 'Company upgrades and policies',
   'upgrades.held': 'The clock is paused while this is open.',
+  'upgrades.runs': 'The clock keeps running.',
   'upgrades.items': 'Company items',
   'upgrades.policies': 'Policies',
   'upgrades.officeButton': 'Office upgrades',
