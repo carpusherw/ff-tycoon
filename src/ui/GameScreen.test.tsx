@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import type { Settings } from '../app/persistence';
 import { createGameStore, type GameStore } from '../app/store';
@@ -8,8 +8,9 @@ import { B } from '../rules/balance';
 import { nextDayEffects } from '../rules/effects';
 import { addAgent } from '../rules/network';
 import { createGame } from '../rules/newGame';
+import { launchDays } from '../rules/software';
 import { startHiring } from '../rules/staff';
-import type { DeptKey, GameState, TaskKind, YearReport } from '../rules/types';
+import type { DeptKey, GameState, NewsCard, TaskKind, YearReport } from '../rules/types';
 import { PORTS, type PortId } from '../rules/world';
 import css from './styles.css?raw';
 import { GameScreen } from './GameScreen';
@@ -1014,7 +1015,7 @@ describe('GameScreen', () => {
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...baseSettings, lang: 'zh-Hans' });
     fireEvent.change(screen.getByLabelText('Theme'), { target: { value: 'dark' } });
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...baseSettings, theme: 'dark' });
-    fireEvent.click(screen.getByLabelText('Pause at each year end'));
+    fireEvent.click(screen.getByLabelText('Pause for big moments'));
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...baseSettings, autoPause: false });
   });
 
@@ -1042,7 +1043,9 @@ describe('GameScreen', () => {
     expect(gear.closest('[inert]')).not.toBeNull();
     expect(within(dialog).getByLabelText('Language')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Theme')).toBeInTheDocument();
-    expect(within(dialog).getByLabelText('Pause at each year end')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Pause for big moments')).toHaveAccessibleDescription(
+      'Year-end reports and news cards pause the game.',
+    );
 
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -1168,6 +1171,201 @@ describe('GameScreen', () => {
       tapBackdrop(screen.getByRole('dialog', { name: 'Keyboard shortcuts' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
+  });
+});
+
+describe('GameScreen: software and launch cards', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  const LAUNCH: NewsCard = { kind: 'launch', productId: 'gofreightFms', form: 'news', params: {} };
+  /** Seed 1's GoFreight FMS launch day, with its card waiting. */
+  function launchWaiting(cards: NewsCard[] = [LAUNCH]) {
+    const s = gameOnDay(735);
+    s.cards = cards;
+    s.pauseReasons = ['news'];
+    return s;
+  }
+  const dialogs = () => screen.queryAllByRole('dialog').map((d) => d.querySelector('h2')?.textContent);
+
+  it.each([true, false])('W and the Software button open the software dialog, which holds the clock (auto-pause %s)', (autoPause) => {
+    vi.useFakeTimers();
+    const store = createGameStore(gameOnDay(1));
+    mount(store, { ...baseSettings, autoPause });
+    fireEvent.click(screen.getByRole('button', { name: '3×' }));
+    fireEvent.keyDown(document.body, { key: 'w', code: 'KeyW' });
+    const dialog = screen.getByRole('dialog', { name: 'Software' });
+    expect(dialog).toHaveTextContent('The clock is paused while this is open.');
+    expect(pressed('Pause')).toBe('true');
+    act(() => {
+      vi.advanceTimersByTime(B.dayMs * 3);
+    });
+    expect(store.getState().day).toBe(1);
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(pressed('3×')).toBe('true');
+
+    const button = screen.getByRole('button', { name: 'Software' });
+    expect(button).toHaveAttribute('aria-keyshortcuts', 'W');
+    fireEvent.click(button);
+    expect(screen.getByRole('dialog', { name: 'Software' })).toBeInTheDocument();
+  });
+
+  it('the shortcut list has W for the software', () => {
+    mount(createGameStore(gameOnDay(1)));
+    fireEvent.keyDown(document.body, { key: '?' });
+    const row = within(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).getByText('Software').closest('.hotkey-row')!;
+    expect(row).toHaveTextContent('W');
+  });
+
+  it('a launch day stops the clock with its card instead of the banner', () => {
+    vi.useFakeTimers();
+    const store = createGameStore(gameOnDay(733));
+    mount(store);
+    act(() => {
+      vi.advanceTimersByTime(B.dayMs * 4);
+    });
+    expect(store.getState().day).toBe(735);
+    const card = screen.getByRole('dialog', { name: 'New software: GoFreight FMS' });
+    expect(card).toHaveTextContent('Startup GoFreight launches a cloud FMS.');
+    expect(card).toHaveTextContent('$600 / office / mo');
+    expect(card).toHaveTextContent('The clock is paused.');
+    expect(card.contains(document.activeElement)).toBe(true);
+    expect(pressed('Pause')).toBe('true');
+    expect(screen.queryByText('News for your company. Have a look, then play on.')).not.toBeInTheDocument();
+  });
+
+  it('See software dismisses the card and opens the software screen; Later only dismisses', () => {
+    vi.useFakeTimers();
+    const store = createGameStore(launchWaiting());
+    mount(store);
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'New software: GoFreight FMS' })).getByRole('button', { name: 'See software' }));
+    expect(store.getState().cards).toEqual([]);
+    expect(store.getState().pauseReasons).toEqual([]);
+    const software = screen.getByRole('dialog', { name: 'Software' });
+    expect(within(software).getByRole('listitem', { name: 'GoFreight FMS' })).toBeInTheDocument();
+    expect(dialogs()).toEqual(['Software']);
+    expect(pressed('Pause')).toBe('true');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(pressed('1×')).toBe('true');
+    act(() => {
+      vi.advanceTimersByTime(B.dayMs * 2);
+    });
+    expect(store.getState().day).toBeGreaterThan(735);
+
+    const later = createGameStore(launchWaiting());
+    cleanup();
+    mount(later);
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }));
+    expect(later.getState().cards).toEqual([]);
+    expect(later.getState().pauseReasons).toEqual([]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(pressed('1×')).toBe('true');
+  });
+
+  it('a second card waits its turn, and the clock stays paused until the last one', () => {
+    const rms: NewsCard = { kind: 'launch', productId: 'gofreightRms', form: 'agent', params: { agent: 'Quaybristle Cargo', city: 'HAM' } };
+    const store = createGameStore(launchWaiting([LAUNCH, rms]));
+    mount(store);
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }));
+    const card = screen.getByRole('dialog', { name: 'New software: GoFreight RMS' });
+    expect(card).toHaveTextContent('From your agent');
+    expect(card).toHaveTextContent('Your Hamburg agent, Quaybristle Cargo, now quotes with GoFreight RMS and recommends it.');
+    expect(pressed('Pause')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(pressed('1×')).toBe('true');
+  });
+
+  it('the While-you-were-away card lists what launched', () => {
+    const s = gameOnDay(1500);
+    s.cards = [{ kind: 'away', productIds: ['gofreightFms', 'gofreightRms'] }];
+    s.pauseReasons = ['news'];
+    mount(createGameStore(s));
+    const card = screen.getByRole('dialog', { name: 'While you were away' });
+    expect(card).toHaveTextContent('GoFreight launched FMS and RMS.');
+    expect(card).toHaveTextContent('GoFreight FMS: Ops and Accounting: +3 open tasks per person');
+    expect(card).toHaveTextContent('GoFreight RMS: Sales 25% faster and win chance +5 points · $500 / office / mo');
+    expect(card).toHaveTextContent('Spreadsheet overhead comes in gently over the next 90 days.');
+  });
+
+  it('the card and the year report never show at once', () => {
+    const s = gameOnDay(720);
+    s.pauseReasons = ['yearEnd', 'news'];
+    s.yearReports = [{ ...REPORT, year: 2 }];
+    s.cards = [LAUNCH];
+    const store = createGameStore(s);
+    mount(store);
+    expect(dialogs()).toEqual(['New software: GoFreight FMS']);
+    fireEvent.click(screen.getByRole('button', { name: 'See software' }));
+    expect(dialogs()).toEqual(['Software']);
+    // The report waits for the software screen too, and the clock stays stopped for it.
+    expect(store.getState().pauseReasons).toEqual(['yearEnd']);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(dialogs()).toEqual(['Year 2 report']);
+    expect(pressed('Pause')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(dialogs()).toEqual([]);
+    expect(store.getState().pauseReasons).toEqual([]);
+    expect(pressed('1×')).toBe('true');
+  });
+
+  it('a launch on a year-end day shows the card, then the report', () => {
+    vi.useFakeTimers();
+    let seed = 1;
+    while (launchDays(seed, 'normal').gofreightFms !== 720) seed += 1;
+    const s = createGame({ seed, homePortId: 'TPE', mode: 'normal' });
+    s.day = 719;
+    const store = createGameStore(s);
+    mount(store);
+    act(() => {
+      vi.advanceTimersByTime(B.dayMs * 3);
+    });
+    expect(store.getState().day).toBe(720);
+    expect([...store.getState().pauseReasons].sort()).toEqual(['news', 'yearEnd']);
+    expect(dialogs()).toEqual(['New software: GoFreight FMS']);
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }));
+    expect(dialogs()).toEqual(['Year 2 report']);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(dialogs()).toEqual([]);
+  });
+
+  it('with "Pause for big moments" off a launch card still pops up and the game keeps running', () => {
+    vi.useFakeTimers();
+    const store = createGameStore(gameOnDay(733));
+    mount(store, { ...baseSettings, autoPause: false });
+    act(() => {
+      vi.advanceTimersByTime(B.dayMs * 3);
+    });
+    const card = screen.getByRole('dialog', { name: 'New software: GoFreight FMS' });
+    expect(card).toHaveTextContent('“Pause for big moments” is off, so the game keeps running.');
+    const day = store.getState().day;
+    expect(day).toBeGreaterThanOrEqual(735);
+    act(() => {
+      vi.advanceTimersByTime(B.dayMs * 2);
+    });
+    expect(store.getState().day).toBeGreaterThan(day);
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(store.getState().cards).toEqual([]);
+    expect(store.getState().pauseReasons).not.toContain('news');
+    expect(pressed('1×')).toBe('true');
+  });
+
+  it('the card waits for an open dialog, like the year report', () => {
+    const store = createGameStore(launchWaiting());
+    store.update((s) => {
+      startHiring(s, nextDayEffects(s), 'o1', 'sales');
+    });
+    mount(store);
+    expect(dialogs()).toEqual(['Hiring · Sales']);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(dialogs()).toEqual(['New software: GoFreight FMS']);
   });
 });
 

@@ -6,17 +6,20 @@ import { useGameClock } from '../app/useGameClock';
 import { useT } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
 import { nextDayEffects } from '../rules/effects';
+import { dismissCard } from '../rules/software';
 import { moveOwner, startHiring } from '../rules/staff';
 import type { DeptKey } from '../rules/types';
 import { runAction } from './actions';
 import { DepartmentBoard, type HireError } from './DepartmentBoard';
 import { HiringDialog } from './HiringDialog';
 import { HotkeyHelpDialog } from './HotkeyHelpDialog';
+import { NewsCardDialog } from './NewsCardDialog';
 import { HotkeyHoldContext, useHotkeys } from './useHotkeys';
 import { WorldMap } from './map/WorldMap';
 import { OfficeSwitcher, stepOffice } from './OfficeSwitcher';
 import { PauseBanner } from './PauseBanner';
 import { SettingsDialog } from './SettingsDialog';
+import { SoftwareDialog } from './SoftwareDialog';
 import { LogSection, MoneySection, SidePanel } from './SidePanel';
 import { TopBar } from './TopBar';
 import { useMediaQuery } from './useMediaQuery';
@@ -68,6 +71,7 @@ export function GameScreen({
   const touchOnly = useTouchOnly();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [softwareOpen, setSoftwareOpen] = useState(false);
   const [hireError, setHireError] = useState<HireError | null>(null);
   // The office on screen: the owner's at first, and theirs again if the chosen one is gone.
   const ownerOfficeId = state.employees.find((e) => e.isOwner)?.officeId ?? state.offices[0]?.id ?? '';
@@ -94,13 +98,17 @@ export function GameScreen({
   // Once the run has ended the board is frozen under the end-of-run celebration: no dialogs, no keys, no clicks.
   const frozen = state.ended !== null;
   const hiringOpen = state.hiring !== null && !frozen;
-  // A year end with auto-pause on gets the year's report as a modal; old saves without a report keep the banner.
-  // It waits for any other open dialog, so only one dialog listens for Escape at a time.
+  // A waiting news card (a GoFreight launch) pops up whatever the setting; with "Pause for big moments" on it has
+  // stopped the clock. A year end with that setting on gets the year's report as a modal; old saves without a report
+  // keep the banner. Each waits for any other open dialog, and the report also for the cards, so only one dialog
+  // shows and listens for Escape at a time.
+  const otherOpen = hiringOpen || settingsOpen || helpOpen || softwareOpen;
+  const card = !frozen && !otherOpen ? (state.cards[0] ?? null) : null;
   const lastReport = state.yearReports.at(-1) ?? null;
   const yearEnded = settings.autoPause && state.pauseReasons.includes('yearEnd');
-  const report = yearEnded && !frozen && !hiringOpen && !settingsOpen && !helpOpen ? lastReport : null;
-  const modalOpen = hiringOpen || report !== null || settingsOpen || helpOpen;
-  const bannerReasons = report ? state.pauseReasons.filter((r) => r !== 'yearEnd') : state.pauseReasons;
+  const report = yearEnded && !frozen && !otherOpen && card === null ? lastReport : null;
+  const modalOpen = otherOpen || report !== null || card !== null;
+  const bannerReasons = state.pauseReasons.filter((r) => !(report && r === 'yearEnd') && !(card && r === 'news'));
   const { pauseFor } = clock;
   const rootRef = useRef<HTMLDivElement>(null);
   // The office and department of the open (or last) hiring session, which may have come from a save.
@@ -156,6 +164,23 @@ export function GameScreen({
     if (!helpOpen) return;
     return pauseFor('help');
   }, [helpOpen, pauseFor]);
+  useEffect(() => {
+    if (!softwareOpen) return;
+    return pauseFor('software');
+  }, [softwareOpen, pauseFor]);
+
+  // Puts the front card away, and with See software opens the software screen. A card that stopped the clock lets
+  // it play again once nothing else holds it; a year end still waiting brings its report up instead.
+  const { autoPause } = settings;
+  const { resume } = clock;
+  const putCardAway = useCallback(
+    (see: boolean) => {
+      store.update(dismissCard);
+      if (see) setSoftwareOpen(true);
+      if (autoPause && store.getState().pauseReasons.length === 0) resume();
+    },
+    [store, autoPause, resume],
+  );
 
   const play = (v: Speed) => () => {
     if (!clock.locked) clock.setSpeed(v);
@@ -192,6 +217,7 @@ export function GameScreen({
     'shift+a': () => hireHere('accounting'),
     '[': stepTo(-1),
     ']': stepTo(1),
+    w: () => setSoftwareOpen(true),
     '?': () => setHelpOpen(true),
   });
 
@@ -241,6 +267,7 @@ export function GameScreen({
             onSettings={() => setSettingsOpen(true)}
             gearRef={gearRef}
             onHelp={touchOnly ? undefined : () => setHelpOpen(true)}
+            onSoftware={() => setSoftwareOpen(true)}
           />
           {/* The end-of-run overlay carries the message, so the banner steps aside. */}
           {!frozen && <PauseBanner reasons={bannerReasons} onResume={clock.resume} />}
@@ -280,6 +307,15 @@ export function GameScreen({
         {!frozen && (
           <>
             <HiringDialog store={store} onClosed={returnFocus} />
+            <SoftwareDialog store={store} open={softwareOpen} onClose={() => setSoftwareOpen(false)} onClosed={focusRoot} />
+            <NewsCardDialog
+              state={state}
+              card={card}
+              autoPause={settings.autoPause}
+              onSee={() => putCardAway(true)}
+              onLater={() => putCardAway(false)}
+              onClosed={focusRoot}
+            />
             <YearReportDialog report={report} onContinue={clock.resume} onClosed={focusRoot} />
             <HotkeyHelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} onClosed={focusRoot} />
             <SettingsDialog

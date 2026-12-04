@@ -23,6 +23,8 @@ export interface TopBarProps {
   gearRef?: Ref<HTMLButtonElement>;
   /** Opens the keyboard-shortcuts help; the keyboard button is left out without it. */
   onHelp?: () => void;
+  /** Opens the software screen; its button is left out without it. */
+  onSoftware?: () => void;
 }
 
 /** `hotkey` is the key's ARIA name; Space's shown name is translated. */
@@ -41,7 +43,7 @@ function shipmentsPerOperator(s: GameState): number {
   return delivered / Math.max(1, operators);
 }
 
-export function TopBar({ state, speed, onSpeed, locked = false, onSettings, gearRef, onHelp }: TopBarProps) {
+export function TopBar({ state, speed, onSpeed, locked = false, onSettings, gearRef, onHelp, onSoftware }: TopBarProps) {
   const { t, tx, money, lang } = useT();
   const net = cashFlowPerMonth(state, nextDayEffects(state)).net;
   const year = yearOfDay(state.day);
@@ -104,6 +106,16 @@ export function TopBar({ state, speed, onSpeed, locked = false, onSettings, gear
         <b className="num num-staff">{state.employees.length}</b>
         <small>{t('top.staff')}</small>
       </div>
+      {/* The screens the player opens from the top bar, side by side. */}
+      {onSoftware && (
+        <div className="top-btns">
+          <Tooltip text={t('software.title')} keys={['W']}>
+            <button type="button" className="btn btn-soft btn-small sw-btn" aria-keyshortcuts="W" onClick={onSoftware}>
+              {t('software.title')}
+            </button>
+          </Tooltip>
+        </div>
+      )}
       {onHelp && (
         <Tooltip text={t('hotkey.title')} keys={['?', '/']} className="tip-gear tip-help">
           <button type="button" className="gear help-btn" aria-label={t('hotkey.title')} aria-keyshortcuts="? /" onClick={onHelp}>

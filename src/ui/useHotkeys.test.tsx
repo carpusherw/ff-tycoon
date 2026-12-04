@@ -446,6 +446,7 @@ describe('keyboard hotkeys', () => {
         ],
       },
       { what: 'Previous / next office', keys: ['[', ']'], caps: [] },
+      { what: 'Software', keys: ['W'], caps: [] },
       { what: 'Show this list', keys: ['?', '/'], caps: [] },
       { what: 'Hire that candidate', keys: ['1', '2', '3'], caps: [] },
       { what: 'Re-roll the candidates', keys: ['R'], caps: [] },

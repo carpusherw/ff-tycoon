@@ -27,6 +27,7 @@ const GROUPS: { title?: MsgKey; rows: Row[] }[] = [
       { keys: ['H'], what: 'hotkey.hire' },
       { keys: [hireKeys('sales'), hireKeys('ops'), hireKeys('accounting')], what: 'hotkey.hireDept' },
       { keys: [OFFICE_HOTKEYS.prev, OFFICE_HOTKEYS.next], what: 'hotkey.office' },
+      { keys: ['W'], what: 'hotkey.software' },
       { keys: ['?', '/'], what: 'hotkey.help' },
     ],
   },

@@ -39,12 +39,12 @@ describe('i18n', () => {
   it('the While-you-were-away card lists the launched products the way each language joins a list', () => {
     const away = (lang: 'en' | 'zh-Hant' | 'zh-Hans', items: string[]) =>
       t(lang, 'card.away', { products: listOf(lang, items) });
-    expect(away('en', ['FMS'])).toBe('While you were away: GoFreight launched FMS.');
-    expect(away('en', ['FMS', 'RMS'])).toBe('While you were away: GoFreight launched FMS and RMS.');
-    expect(away('en', ['FMS', 'RMS', 'AI'])).toBe('While you were away: GoFreight launched FMS, RMS, and AI.');
-    expect(away('zh-Hant', ['FMS', 'RMS'])).toBe('你不在的時候，GoFreight 推出了 FMS 和 RMS。');
-    expect(away('zh-Hant', ['FMS', 'RMS', 'AI'])).toBe('你不在的時候，GoFreight 推出了 FMS、RMS 和 AI。');
-    expect(away('zh-Hans', ['FMS', 'RMS'])).toBe('你不在的时候，GoFreight 推出了 FMS 和 RMS。');
+    expect(away('en', ['FMS'])).toBe('GoFreight launched FMS.');
+    expect(away('en', ['FMS', 'RMS'])).toBe('GoFreight launched FMS and RMS.');
+    expect(away('en', ['FMS', 'RMS', 'AI'])).toBe('GoFreight launched FMS, RMS, and AI.');
+    expect(away('zh-Hant', ['FMS', 'RMS'])).toBe('GoFreight 推出了 FMS 和 RMS。');
+    expect(away('zh-Hant', ['FMS', 'RMS', 'AI'])).toBe('GoFreight 推出了 FMS、RMS 和 AI。');
+    expect(away('zh-Hans', ['FMS', 'RMS'])).toBe('GoFreight 推出了 FMS 和 RMS。');
   });
 
   it('a launch card names the agent and its city', () => {

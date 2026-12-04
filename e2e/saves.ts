@@ -10,6 +10,7 @@ import { nextDayEffects } from '../src/rules/effects';
 import { coveredRegions, openOffice, signAgent } from '../src/rules/network';
 import { createGame } from '../src/rules/newGame';
 import { pruneState } from '../src/rules/prune';
+import { dismissCard } from '../src/rules/software';
 import { cancelHiring, hireCandidate, startHiring } from '../src/rules/staff';
 import { stepDay } from '../src/rules/step';
 import { DEPTS, type Candidate, type DeptKey, type GameState } from '../src/rules/types';
@@ -92,14 +93,16 @@ function manage(s: GameState): void {
 }
 
 /**
- * A Shanghai company (seed 1) played to `day`, resuming after every year end on the way. Shanghai, because this
- * player keeps it solvent for all ten years, so the last day can be seeded without adding cash.
+ * A Shanghai company (seed 1) played to `day`, resuming after every year end and putting away every launch card on the
+ * way. Shanghai, because this player keeps it solvent for all ten years, so the last day can be seeded without adding
+ * cash.
  */
 export function savedGame(day: number): GameState {
   const s = createGame({ seed: 1, homePortId: 'SHA', mode: 'normal' });
   while (s.day < day && !s.ended) {
     stepDay(s);
     s.pauseReasons = s.pauseReasons.filter((r) => r !== 'yearEnd');
+    while (s.cards.length > 0) dismissCard(s);
     manage(s);
   }
   if (s.day !== day) throw new Error(`the run ended on day ${s.day}, before day ${day}`);

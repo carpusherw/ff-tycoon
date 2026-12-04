@@ -104,7 +104,7 @@ export function billSoftware(s: GameState): number {
 }
 
 /** The first contract anniversary after day `day`: `startDay + 360k` for some k ≥ 1. */
-function nextAnniversary(sub: Subscription, day: number): number {
+export function nextAnniversary(sub: Subscription, day: number): number {
   const years = Math.max(1, Math.floor((day - sub.startDay) / SW.contractDays) + 1);
   return sub.startDay + years * SW.contractDays;
 }
@@ -121,7 +121,7 @@ export function exitFee(s: GameState, sub: Subscription): number {
 }
 
 /** Days of cut-over: longer when the product replaces another (old data to move). */
-function cutoverDays(replaces: ProductId | null): number {
+export function cutoverDays(replaces: ProductId | null): number {
   return replaces ? SW.cutover.switchDays : SW.cutover.firstDays;
 }
 
