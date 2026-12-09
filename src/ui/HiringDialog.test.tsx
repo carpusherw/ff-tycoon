@@ -195,7 +195,7 @@ describe('HiringDialog', () => {
     expect(screen.getAllByText(`${money(b.salary)} / mo`).length).toBeGreaterThanOrEqual(1);
   });
 
-  it('with Overtime on, a $3,200 candidate previews as $3,520, what payroll charges', () => {
+  it("with Overtime on, a $3,200 candidate's card and preview both read $3,520, what payroll charges", () => {
     const store = storeHiring('ops');
     store.update((s) => {
       expect(setPolicy(s, 'overtime', true)).toEqual({ ok: true });
@@ -204,6 +204,15 @@ describe('HiringDialog', () => {
     const a = store.getState().hiring!.candidates[0];
     mount(store);
     expect(screen.getByText(`Hiring ${a.name}: −$3,520 / mo`)).toBeInTheDocument();
+    // The candidate's own card says the same.
+    expect(candSlots()[0].querySelector('.salary')).toHaveTextContent('$3,520 / mo');
+    // So does every other card: each reads its base salary through Overtime.
+    const rest = store.getState().hiring!.candidates.slice(1);
+    rest.forEach((c, i) => {
+      expect(candSlots()[i + 1].querySelector('.salary')).toHaveTextContent(
+        `$${Math.round(c.salary * 1.1).toLocaleString('en-US')} / mo`,
+      );
+    });
 
     // Payroll for the hire, with Overtime on all month, charges the same.
     const s = structuredClone(store.getState());
