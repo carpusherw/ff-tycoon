@@ -721,8 +721,12 @@ Plan: [`2026-11-27-m3-software.md`](../plans/2026-11-27-m3-software.md). Scope i
 - A Kludgeport outage shows only in the log, with no tag on the department header (§11).
 - The yearly report's salaries row is a plain "Salaries", without "(+10% overtime)" (§14).
 - On a phone, the software screen's total ("Software: $39,100 / mo for 23 offices ($1,700 per office)") wraps to two lines with 23 offices in English. Every price and money row stays on one line.
+- Policies cost what they trade:
+  - Discount pricing and the FMS + RMS combo change a shipment's profit at the moment its quote is decided, together with the win chance, so switching Discount pricing on just before a quote can't give the bonus without the cut.
+  - Overtime's extra salary is charged for the days it was on that month, so switching it off before month end doesn't avoid it.
+  - The Money panel's salaries line shows exactly what the next payroll takes, and hiring shows each candidate's salary as payroll charges it (§11, §14).
 
-**How it was built:** the rules were built in two lanes side by side, while a third lane checked the rival names and made the mockup. After the owner's mockup review, the screens were built in three parts split by screen area. Each step had its own code review; nothing changed for the player.
+**How it was built:** the rules were built in two lanes side by side, while a third lane checked the rival names and made the mockup. After the owner's mockup review, the screens were built in three parts split by screen area. Each step had its own code review, and a final review of the whole milestone found the three policy loopholes fixed above.
 
 ### Later milestones
 
