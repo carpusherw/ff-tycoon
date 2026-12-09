@@ -161,7 +161,7 @@ export function upgradeMonthlyCost(s: GameState): number {
 
 /**
  * Whether pruning may drop a purchase on `day`: a policy switched off or a timed item run out more than a month
- * ago. A policy's record bills its last days at the next month end (`salaryWindow`), so it stays until then.
+ * ago. A policy's record bills its last days at the next month end (`payrollSalaries`), so it stays until then.
  */
 export function upgradeIsGone(owned: OwnedUpgrade, day: number): boolean {
   const upgrade = UPGRADES[owned.upgradeId];

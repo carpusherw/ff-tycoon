@@ -38,7 +38,15 @@ test('a launch card, a switch to GoFreight FMS, an office upgrade and Overtime, 
   const clerk = game.employees.find((e) => e.officeId === here && e.dept === 'ops' && !e.isOwner)!;
   const chipLoad = (capacity: number) => new RegExp(`^\\d+/${capacity}$`);
   const salaries = game.employees.reduce((sum, e) => sum + e.salary, 0);
-  const overtimeSalaries = game.employees.reduce((sum, e) => sum + Math.round(e.salary * 1.1), 0);
+  // The next month end's payroll with Overtime switched on on `day`: base salary on the days already played, and the
+  // 10% surcharge on the days left until that month end (whole numbers of the 30-day month).
+  // The days are added in order, as payroll adds them, so a half-dollar rounds the same way.
+  const overtimeSalaries = (day: number) => {
+    const left = (Math.floor(day / 30) + 1) * 30 - day;
+    const month = (salary: number) =>
+      Array.from({ length: 30 }, (_, i) => (i < 30 - left ? salary : salary * 1.1)).reduce((a, b) => a + b, 0);
+    return game.employees.reduce((sum, e) => sum + Math.round(month(e.salary) / 30), 0);
+  };
 
   await seedSave(page, game);
   await page.goto('./');
@@ -112,8 +120,11 @@ test('a launch card, a switch to GoFreight FMS, an office upgrade and Overtime, 
   expect(await cash(page)).toBe(beforeEquipment - 2000);
   await officeUps.getByRole('button', { name: 'Close' }).click();
 
-  // Overtime on: every salary in the Money panel rises by 10%.
+  // Overtime on: the Money panel shows the coming month end's payroll, 10% more for each day left until it.
   await expect(moneyRow(page, 'Salaries')).toHaveText(`−${usd(salaries)}`);
+  const overtimeDay = await dayShown(page);
+  const withOvertime = overtimeSalaries(overtimeDay);
+  expect(withOvertime).toBeGreaterThan(salaries);
   await page.getByRole('button', { name: 'Upgrades', exact: true }).click();
   const companyUps = page.getByRole('dialog', { name: 'Company upgrades and policies' });
   const overtime = companyUps.getByRole('switch', { name: 'Overtime' });
@@ -121,7 +132,7 @@ test('a launch card, a switch to GoFreight FMS, an office upgrade and Overtime, 
   await overtime.click();
   await expect(overtime).toHaveAttribute('aria-checked', 'true');
   await companyUps.getByRole('button', { name: 'Close' }).click();
-  await expect(moneyRow(page, 'Salaries (+10% overtime)')).toHaveText(`−${usd(overtimeSalaries)}`);
+  await expect(moneyRow(page, 'Salaries (+10% overtime)')).toHaveText(`−${usd(withOvertime)}`);
 
   // Reloading loads what the game saved: the subscription and its cut-over, the upgrade and the policy.
   await page.reload();
@@ -130,7 +141,7 @@ test('a launch card, a switch to GoFreight FMS, an office upgrade and Overtime, 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(ops.locator('.fx-tag.is-cutover')).toHaveText(/^Cut-over −20% · \d+ d left$/);
   await expect(chip).toHaveText(chipLoad(clerk.capacity + 3));
-  await expect(moneyRow(page, 'Salaries (+10% overtime)')).toHaveText(`−${usd(overtimeSalaries)}`);
+  await expect(moneyRow(page, 'Salaries (+10% overtime)')).toHaveText(`−${usd(withOvertime)}`);
   await page.getByRole('button', { name: 'Software', exact: true }).click();
   await expect(fms.locator('.sw-badge')).toHaveText(/^Cut-over · \d+ d left$/);
   await expect(software.locator('[data-product="legacyFms"] .sw-badge')).toHaveText('Available');

@@ -266,11 +266,15 @@ export function salaryOf(fx: EffectTable, e: Staff & Pick<Employee, 'salary'>): 
 }
 
 /**
- * The salary effects of each played day of the month ending on `day` (days `day − 29` … `day`), which that month
- * end bills. A policy's days come from its own records, so switching it off before the month end still pays them.
+ * One table per day of the month ending on `payday` (days `payday − 29` … `payday`), which that month end bills.
+ * A day already played (up to `s.day`) folds what acted then from the records, so a policy switched off before the
+ * month end still pays its days; a day still to come reads `ahead`, the next played day's effects.
  */
-export function salaryWindow(s: GameState, day: number): EffectTable[] {
-  return Array.from({ length: B.daysPerMonth }, (_, i) => foldEffects(s, day - B.daysPerMonth + 1 + i, {}, 'salary'));
+export function salaryWindow(s: GameState, payday: number, ahead: EffectTable): EffectTable[] {
+  return Array.from({ length: B.daysPerMonth }, (_, i) => {
+    const day = payday - B.daysPerMonth + 1 + i;
+    return day <= s.day ? foldEffects(s, day, {}, 'salary') : ahead;
+  });
 }
 
 /**
