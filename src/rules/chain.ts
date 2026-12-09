@@ -1,5 +1,5 @@
 import { B } from './balance';
-import { deadlineDaysOf, type EffectTable } from './effects';
+import { deadlineDaysOf, marginOf, type EffectTable } from './effects';
 import { newId } from './ids';
 import { addLog } from './log';
 import { addRevenue } from './money';
@@ -99,12 +99,23 @@ function maybeFinish(s: GameState, shipment: Shipment): void {
   }
 }
 
+/**
+ * A won quote's margin: the request's base margin through the margin effects acting the day it's decided, read
+ * together with its win chance. A far end at an agent takes its profit share of that; an own office takes none.
+ */
+function priceWonQuote(fx: EffectTable, officeId: string, shipment: Shipment): void {
+  const far = shipment.direction === 'export' ? shipment.destination : shipment.origin;
+  shipment.margin = Math.round(marginOf(fx, officeId, shipment.margin));
+  shipment.agentShare = far.kind === 'office' ? 0 : Math.round(shipment.margin * B.agents.profitShare);
+}
+
 function completeQuote(s: GameState, fx: EffectTable, task: Task, shipment: Shipment): void {
   const customer = s.customers.find((c) => c.id === shipment.customerId);
   const assignee = s.employees.find((e) => e.id === task.assigneeId);
   const won = assignee !== undefined && chance(s, winChance(assignee, fx, task.officeId));
   const params = { customer: customer?.name ?? '' };
   if (won) {
+    priceWonQuote(fx, task.officeId, shipment);
     if (customer) customer.status = 'active';
     s.stats.quotesWon += 1;
     addLog(s, 'good', { key: 'log.quoteWon', params });

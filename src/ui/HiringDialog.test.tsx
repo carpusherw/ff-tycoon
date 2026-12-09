@@ -2,10 +2,11 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { getStorage, loadGame, saveGame } from '../app/persistence';
 import { createGameStore, type GameStore } from '../app/store';
 import { I18nProvider } from '../i18n/I18nProvider';
-import { nextDayEffects } from '../rules/effects';
+import { nextDayEffects, salaryOf } from '../rules/effects';
 import { createGame } from '../rules/newGame';
 import { hireCandidate, startHiring } from '../rules/staff';
 import type { DeptKey } from '../rules/types';
+import { setPolicy } from '../rules/upgrades';
 import { HiringDialog } from './HiringDialog';
 
 function storeHiring(dept: DeptKey, cash?: number): GameStore {
@@ -192,6 +193,22 @@ describe('HiringDialog', () => {
     fireEvent.focus(screen.getAllByRole('button', { name: 'Hire' })[1]);
     expect(screen.getByText(`Hiring ${b.name}: −${money(b.salary)} / mo`)).toBeInTheDocument();
     expect(screen.getAllByText(`${money(b.salary)} / mo`).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('with Overtime on, a $3,200 candidate previews as $3,520, what payroll charges', () => {
+    const store = storeHiring('ops');
+    store.update((s) => {
+      expect(setPolicy(s, 'overtime', true)).toEqual({ ok: true });
+      s.hiring!.candidates[0].salary = 3200;
+    });
+    const a = store.getState().hiring!.candidates[0];
+    mount(store);
+    expect(screen.getByText(`Hiring ${a.name}: −$3,520 / mo`)).toBeInTheDocument();
+
+    // Payroll for the hire, with Overtime on all month, charges the same.
+    const s = structuredClone(store.getState());
+    expect(hireCandidate(s, a.candidateId)).toEqual({ ok: true });
+    expect(salaryOf(nextDayEffects(s), s.employees.at(-1)!)).toBe(3520);
   });
 
   it('Tab wraps around inside the dialog, and Escape closes it wherever focus is', () => {

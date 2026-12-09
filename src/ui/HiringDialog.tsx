@@ -3,7 +3,7 @@ import { useGameState, type GameStore } from '../app/store';
 import { useT } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
 import { B } from '../rules/balance';
-import { nextDayEffects, rerollCostOf } from '../rules/effects';
+import { nextDayEffects, rerollCostOf, salaryOf } from '../rules/effects';
 import type { UpgradeId } from '../rules/catalog';
 import { cancelHiring, hireCandidate, hiringSlots, rerollCandidates } from '../rules/staff';
 import { buyUpgrade } from '../rules/upgrades';
@@ -108,8 +108,11 @@ export function HiringDialog({ store, onClosed }: HiringDialogProps) {
 
   if (!session) return null;
 
+  const fx = nextDayEffects(state);
   // What a re-roll charges today: the job board lowers it.
-  const rerollCost = rerollCostOf(nextDayEffects(state));
+  const rerollCost = rerollCostOf(fx);
+  // The preview reads the salary the way payroll does, for the office and department the candidate would join.
+  const hireAs = { officeId: session.officeId, dept: session.dept, isOwner: false };
   const canReroll = state.cash >= rerollCost;
   const buy = (id: UpgradeId, officeId: string | null) => runAction(store, (s) => buyUpgrade(s, id, officeId));
   const focused = session.candidates.find((c) => c.candidateId === focusId) ?? session.candidates[0];
@@ -161,7 +164,9 @@ export function HiringDialog({ store, onClosed }: HiringDialogProps) {
         </ul>
 
         {focused && (
-          <p className="hire-preview">{t('hire.preview', { name: focused.name, amount: money(focused.salary) })}</p>
+          <p className="hire-preview">
+            {t('hire.preview', { name: focused.name, amount: money(salaryOf(fx, { ...focused, ...hireAs })) })}
+          </p>
         )}
 
         <div className="hire-foot">

@@ -123,9 +123,9 @@ function earlier(a: number | null, b: number | null): number | null {
 
 /**
  * Collects every effect acting on played day `day`: software, the GoFreight combo, cut-overs, spreadsheet overhead,
- * an outage (`today.outage`) and upgrades. Folding draws no random numbers.
+ * an outage (`today.outage`) and upgrades. `only` keeps one lever's effects. Folding draws no random numbers.
  */
-export function foldEffects(s: GameState, day: number, today: { outage?: boolean } = {}): EffectTable {
+export function foldEffects(s: GameState, day: number, today: { outage?: boolean } = {}, only?: Lever): EffectTable {
   const out: ActiveEffect[] = [];
   const acting = s.subscriptions.filter((sub) => actsOn(sub.startDay, sub.endDay, day));
   const actingId = new Map(acting.map((sub) => [sub.productId, sub]));
@@ -134,7 +134,7 @@ export function foldEffects(s: GameState, day: number, today: { outage?: boolean
     depts === undefined ? DEPTS : depts === 'covered' ? covered : depts;
   const add = (effect: Effect, source: EffectSource, officeId: string | null, untilDay: number | null,
     depts: readonly DeptKey[] = resolve(effect.depts)) => {
-    out.push({ ...effect, depts, source, officeId, untilDay });
+    if (only === undefined || effect.lever === only) out.push({ ...effect, depts, source, officeId, untilDay });
   };
 
   for (const sub of acting) {
@@ -155,7 +155,8 @@ export function foldEffects(s: GameState, day: number, today: { outage?: boolean
     for (const effect of COMBO_EFFECTS) add(effect, { kind: 'combo' }, null, earlier(fms.endDay, rms.endDay));
   }
 
-  if (!acting.some((sub) => CATEGORY_OF[sub.productId] === 'fms')) {
+  // Overhead is a workload effect: a fold of another lever skips counting each office's shipments.
+  if ((only === undefined || only === 'workload') && !acting.some((sub) => CATEGORY_OF[sub.productId] === 'fms')) {
     for (const office of s.offices) {
       // Spreadsheet overhead's share of extra work (0.3 is +30%) becomes a workload multiplier of 1 + share.
       const extra = overheadAdd(s, office.id, day);
@@ -194,7 +195,10 @@ const apply = (base: number, m: { add: number; mul: number }) => (base + m.add) 
 /** A company-wide lever: only effects for the whole company count. */
 const companyMod = (fx: EffectTable, lever: Lever) => net(fx.effects, lever, (e) => e.officeId === null);
 
-const staffCtx = (e: Employee): EffectContext => ({ officeId: e.officeId, dept: e.dept, isOwner: e.isOwner });
+/** Who a staff lever is read for: an employee, or a candidate placed in the office and department they'd join. */
+type Staff = Pick<Employee, 'officeId' | 'dept' | 'isOwner'>;
+
+const staffCtx = (e: Staff): EffectContext => ({ officeId: e.officeId, dept: e.dept, isOwner: e.isOwner });
 
 /** An employee's effective speed: work they get through a day. */
 export function speedOf(fx: EffectTable, e: Employee): number {
@@ -241,7 +245,7 @@ export function requestRate(fx: EffectTable, officeId: string, lever: 'newReques
   return Math.max(0, apply(base, fx.mod(lever, { officeId, dept: 'sales' })));
 }
 
-/** A new shipment's margin at `officeId` from its jittered `base`, before rounding. */
+/** A won quote's margin at `officeId` from the request's base margin, before rounding. */
 export function marginOf(fx: EffectTable, officeId: string, base: number): number {
   return apply(base, fx.mod('margin', { officeId, dept: 'sales' }));
 }
@@ -256,9 +260,26 @@ export function rentOf(fx: EffectTable, office: Office): number {
   return Math.round(apply(office.rent, net(fx.effects, 'rent', (e) => e.officeId === null || e.officeId === office.id)));
 }
 
-/** An employee's monthly salary; the owner's 0 stays 0. */
-export function salaryOf(fx: EffectTable, e: Employee): number {
+/** An employee's monthly salary at one day's rate, as previews show it; the owner's 0 stays 0. */
+export function salaryOf(fx: EffectTable, e: Staff & Pick<Employee, 'salary'>): number {
   return Math.round(apply(e.salary, fx.mod('salary', staffCtx(e))));
+}
+
+/**
+ * The salary effects of each played day of the month ending on `day` (days `day − 29` … `day`), which that month
+ * end bills. A policy's days come from its own records, so switching it off before the month end still pays them.
+ */
+export function salaryWindow(s: GameState, day: number): EffectTable[] {
+  return Array.from({ length: B.daysPerMonth }, (_, i) => foldEffects(s, day - B.daysPerMonth + 1 + i, {}, 'salary'));
+}
+
+/**
+ * What a month end pays an employee: the average of the window's daily salaries. A multiplier `mul` acting `n` of
+ * the 30 days charges `salary × (1 + (mul − 1) × n ÷ 30)`; the owner's 0 stays 0.
+ */
+export function billedSalaryOf(window: readonly EffectTable[], e: Employee): number {
+  const sum = window.reduce((total, fx) => total + apply(e.salary, fx.mod('salary', staffCtx(e))), 0);
+  return Math.round(sum / window.length);
 }
 
 /** How many candidates a hiring roll has. */

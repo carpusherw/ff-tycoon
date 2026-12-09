@@ -159,10 +159,13 @@ export function upgradeMonthlyCost(s: GameState): number {
   return actingUpgrades(s, s.day + 1).reduce((sum, a) => sum + upgradeCost(a.upgradeId, a.level).monthly, 0);
 }
 
-/** Whether pruning may drop a purchase on `day`: a policy switched off before today, a timed item over a month gone. */
+/**
+ * Whether pruning may drop a purchase on `day`: a policy switched off or a timed item run out more than a month
+ * ago. A policy's record bills its last days at the next month end (`salaryWindow`), so it stays until then.
+ */
 export function upgradeIsGone(owned: OwnedUpgrade, day: number): boolean {
   const upgrade = UPGRADES[owned.upgradeId];
-  if (upgrade.shape === 'policy') return owned.endDay !== null && owned.endDay < day;
+  if (upgrade.shape === 'policy') return owned.endDay !== null && owned.endDay < day - B.daysPerMonth;
   if (upgrade.shape === 'timed') return owned.startDay + upgrade.days! < day - B.daysPerMonth;
   return false;
 }

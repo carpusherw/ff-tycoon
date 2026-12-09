@@ -1,6 +1,6 @@
 import { B } from './balance';
 import { createTask } from './chain';
-import { marginOf, requestRate, type EffectTable } from './effects';
+import { requestRate, type EffectTable } from './effects';
 import { newId } from './ids';
 import { COMPANY_NAMES } from './names';
 import { farEndFor, lanesFor } from './network';
@@ -18,7 +18,8 @@ function createRequest(s: GameState, fx: EffectTable, customer: Customer, office
   const toPortId = isExport ? far.portId : office.portId;
   const days = transitDays(fromPortId as PortId, toPortId as PortId);
   const jitter = randRange(s, B.margin.jitter[0], B.margin.jitter[1]);
-  const margin = Math.round(marginOf(fx, office.id, (B.margin.base + B.margin.perTransitDay * days) * jitter));
+  // The base margin: its effects (discount pricing, the GoFreight combo) apply when the quote is decided.
+  const margin = Math.round((B.margin.base + B.margin.perTransitDay * days) * jitter);
   // An own office at the far end takes no profit share; it bills local charges instead.
   const farIsOffice = far.end.kind === 'office';
   const shipment: Shipment = {

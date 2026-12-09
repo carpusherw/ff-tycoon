@@ -1,13 +1,14 @@
 import { B } from './balance';
-import { rentOf, salaryOf, type EffectTable } from './effects';
+import { billedSalaryOf, rentOf, salaryOf, salaryWindow, type EffectTable } from './effects';
 import { addLog } from './log';
 import { billSoftware, softwareMonthlyCost } from './software';
 import type { DayRevenue, GameState } from './types';
 import { upgradeMonthlyCost } from './upgrades';
 
 /**
- * This month's salaries and rent, read through `fx` (the day's effects at a month end, `nextDayEffects` on screen),
- * the open subscriptions' monthly bill and the acting upgrades' monthly costs.
+ * A month's salaries and rent at the rate `fx` shows (the day's effects at a month end, `nextDayEffects` on screen),
+ * the open subscriptions' monthly bill and the acting upgrades' monthly costs. It looks forward: the month end pays
+ * salaries for the days each salary effect actually acted (`monthEnd`).
  */
 export function fixedMonthlyCosts(s: GameState, fx: EffectTable): { salaries: number; rent: number; software: number;
   upgrades: number; total: number } {
@@ -51,11 +52,14 @@ export function cashFlowPerMonth(
 }
 
 /**
- * Pays salaries, rent, the month's software bill (`billSoftware`) and the upgrades' monthly costs. A month that ends
- * with cash below zero bankrupts the company, once.
+ * Pays salaries for the month's 30 days (`billedSalaryOf`: a policy such as Overtime for the days it acted), rent,
+ * the month's software bill (`billSoftware`) and the upgrades' monthly costs. A month that ends with cash below zero
+ * bankrupts the company, once.
  */
 export function monthEnd(s: GameState, fx: EffectTable): void {
-  const { salaries, rent, upgrades } = fixedMonthlyCosts(s, fx);
+  const { rent, upgrades } = fixedMonthlyCosts(s, fx);
+  const window = salaryWindow(s, s.day);
+  const salaries = s.employees.reduce((sum, e) => sum + billedSalaryOf(window, e), 0);
   const software = billSoftware(s);
   s.cash -= salaries + rent + software + upgrades;
   s.yearTotals.salaries += salaries;

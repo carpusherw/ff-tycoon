@@ -114,7 +114,12 @@ describe('pruneState', () => {
     const ids = () => s.upgrades.map((u) => `${u.upgradeId}:${u.startDay}`);
     s.day = 60;
     pruneState(s);
-    // Switched off today: kept. The booth ran out less than a month ago.
+    // Switched off on day 40 and today: kept, as the month end may still bill their days. The booth ran out less than
+    // a month ago.
+    expect(ids()).toEqual(['overtime:5', 'overtime:50', 'discountPricing:5', 'tradeShow:10', 'espresso:0',
+      'officeEquipment:0']);
+    s.day = 71;
+    pruneState(s);
     expect(ids()).toEqual(['overtime:50', 'discountPricing:5', 'tradeShow:10', 'espresso:0', 'officeEquipment:0']);
     s.day = 130;
     pruneState(s);

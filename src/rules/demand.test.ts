@@ -180,14 +180,18 @@ describe('generateRequests', () => {
     }
   });
 
-  it('discount pricing lowers new margins by 10% and draws the same random numbers', () => {
+  it('a request keeps its base margin under discount pricing and the GoFreight combo, and draws the same numbers', () => {
     const full = bareGame(5);
     addAgent(full, 'LAX');
     addAgent(full, 'RTM');
     const discounted = structuredClone(full);
     discounted.upgrades.push({ upgradeId: 'discountPricing', officeId: null, level: 1, startDay: 0, endDay: null });
-    const mul = B.upgrades.discountPricing.marginMul;
-    expect(mul).toBe(0.9);
+    discounted.subscriptions.push(
+      { productId: 'gofreightFms', startDay: 0, endDay: null, replaces: null },
+      { productId: 'gofreightRms', startDay: 0, endDay: null, replaces: null },
+    );
+    // Margin effects act on the day's table, but a request doesn't read them: the quote does (chain.test.ts).
+    expect(foldEffects(discounted, 1).mod('margin', { officeId: 'o1', dept: 'sales' }).mul).toBeCloseTo(0.9 * 1.06, 10);
     for (let day = 1; day <= 200; day++) {
       for (const s of [full, discounted]) {
         s.day = day;
@@ -195,16 +199,8 @@ describe('generateRequests', () => {
       }
     }
     expect(discounted.rngState).toBe(full.rngState);
-    expect(discounted.shipments.length).toBe(full.shipments.length);
     expect(full.shipments.length).toBeGreaterThan(20);
-    full.shipments.forEach((sh, i) => {
-      const cut = discounted.shipments[i];
-      expect(cut.fromPortId + cut.toPortId).toBe(sh.fromPortId + sh.toPortId);
-      // Both are rounded from the same unrounded margin.
-      expect(Math.abs(cut.margin - sh.margin * mul)).toBeLessThanOrEqual(1);
-      expect(cut.margin).toBeLessThan(sh.margin);
-      expect(cut.agentShare).toBe(Math.round(cut.margin * B.agents.profitShare));
-    });
+    expect(discounted.shipments).toEqual(full.shipments);
   });
 
   it('a far end with an own office uses it', () => {

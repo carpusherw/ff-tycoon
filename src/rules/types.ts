@@ -34,7 +34,8 @@ export interface Customer { id: string; name: string; officeId: string; status: 
 /**
  * A `'sale'` is sold by one of the player's offices to its customer; a `'handling'` shipment is an agent's, worked by
  * a player office for its local charges. `customerId` and `sellingOfficeId` are null exactly for a handling shipment.
- * `localCharges` is what the charges task bills (0 when there is none).
+ * `localCharges` is what the charges task bills (0 when there is none). `margin` and `agentShare` are the request's base
+ * until its quote is won, then what the invoice bills: the margin effects apply when the quote is decided.
  */
 export interface Shipment { id: string; kind: 'sale' | 'handling'; customerId: string | null;
   sellingOfficeId: string | null; direction: 'export' | 'import';

@@ -6,6 +6,7 @@ import { newId } from './ids';
 import { openOffice } from './network';
 import { createGame } from './newGame';
 import type { Agent, Customer, Employee, GameState, Shipment, Task, TaskKind } from './types';
+import { setPolicy } from './upgrades';
 import { transitDays, type PortId } from './world';
 
 /** Today's effects, as the daily loop folds them. */
@@ -110,6 +111,14 @@ function quote(s: GameState, shipment: Shipment, owner: Employee, winRate: numbe
   complete(s, task, owner.id);
 }
 
+/** Works an export's booking, then its invoice: what the invoice paid. */
+function invoicePaid(s: GameState, shipment: Shipment, owner: Employee): number {
+  complete(s, openTask(s, shipment, 'booking')!, owner.id);
+  const cash = s.cash;
+  complete(s, openTask(s, shipment, 'invoice')!, owner.id);
+  return s.cash - cash;
+}
+
 describe('task chain', () => {
   it('export: booking → sails → invoice at departure → done on arrival and payment', () => {
     const { s, owner, agent } = setup();
@@ -207,6 +216,76 @@ describe('task chain', () => {
     expect(s.customers).not.toContain(customer);
     expect(s.tasks).toEqual([]);
     expect(s.log[0].msg).toEqual({ key: 'log.quoteLost', params: { customer: 'Test Co' } });
+  });
+
+  it('switching discount pricing on between request and quote cuts profit and raises win chance together', () => {
+    const { s, owner, agent } = setup();
+    // The request came in with nothing active: base margin 2000, agent share 500.
+    const shipment = addShipment(s, addCustomer(s, 'prospect'), 'export', agent);
+    s.day = 1;
+    expect(setPolicy(s, 'discountPricing', true)).toEqual({ ok: true });
+    const without = structuredClone(s);
+    without.upgrades = [];
+
+    // winRate 1 is a 60% chance: the roll of 0.627 loses it, and the policy's +5 points win it.
+    s.day = 2;
+    quote(s, shipment, owner, 1);
+    expect(shipment.status).toBe('origin');
+    expect(shipment.margin).toBe(1800);
+    expect(shipment.agentShare).toBe(450);
+    expect(invoicePaid(s, shipment, owner)).toBe(1800 - 450);
+
+    without.day = 2;
+    const plain = without.shipments.find((sh) => sh.id === shipment.id)!;
+    quote(without, plain, without.employees.find((e) => e.isOwner)!, 1);
+    expect(plain.status).toBe('lost');
+  });
+
+  it('switching discount pricing off before the quote keeps the full margin and drops the win bonus', () => {
+    const { s, owner, agent } = setup();
+    // On while the requests come in on day 1, off (it acts through day 1) before the quotes on day 2.
+    expect(setPolicy(s, 'discountPricing', true)).toEqual({ ok: true });
+    const lost = addShipment(s, addCustomer(s, 'prospect'), 'export', agent);
+    const won = addShipment(s, addCustomer(s, 'prospect'), 'export', agent);
+    s.day = 1;
+    expect(fx(s).mod('margin', { officeId: 'o1', dept: 'sales' }).mul).toBe(0.9);
+    expect(setPolicy(s, 'discountPricing', false)).toEqual({ ok: true });
+
+    s.day = 2;
+    quote(s, lost, owner, 1);
+    expect(lost.status).toBe('lost');
+    quote(s, won, owner, 2);
+    expect(won.status).toBe('origin');
+    expect(won.margin).toBe(2000);
+    expect(won.agentShare).toBe(500);
+    expect(invoicePaid(s, won, owner)).toBe(2000 - 500);
+  });
+
+  it("the GoFreight combo's margin is read at the quote: on between request and quote, off once a product ends", () => {
+    const { s, owner } = setup();
+    // Sales to an own office: no agent share, whatever the margin.
+    const combo = addOfficeShipment(s, addCustomer(s, 'active'), 'export');
+    const after = { ...structuredClone(combo), id: newId(s, 'sh') };
+    s.shipments.push(after);
+    s.subscriptions.push(
+      { productId: 'gofreightFms', startDay: 1, endDay: null, replaces: null },
+      { productId: 'gofreightRms', startDay: 1, endDay: null, replaces: null },
+    );
+
+    s.day = 2;
+    quote(s, combo, owner, 2);
+    expect(combo.margin).toBe(2120);
+    expect(combo.agentShare).toBe(0);
+    expect(invoicePaid(s, combo, owner)).toBe(2120);
+
+    // GoFreight RMS ends on day 2, so from day 3 the combo is gone and the next quote keeps the base margin.
+    s.subscriptions[1].endDay = 2;
+    s.day = 3;
+    quote(s, after, owner, 2);
+    expect(after.status).toBe('origin');
+    expect(after.margin).toBe(2000);
+    expect(after.agentShare).toBe(0);
+    expect(invoicePaid(s, after, owner)).toBe(2000);
   });
 
   it('a quote with no assignee is lost', () => {

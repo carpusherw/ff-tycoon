@@ -3,7 +3,10 @@ import { foldEffects, nextDayEffects, rentOf, type EffectTable } from './effects
 import { newId } from './ids';
 import { addRevenue, cashFlowPerMonth, fixedMonthlyCosts, monthEnd, revenueSince } from './money';
 import { createGame } from './newGame';
+import { pruneState } from './prune';
 import type { GameState } from './types';
+import { setPolicy } from './upgrades';
+import { recordYearReport } from './yearReport';
 
 /** Today's effects, as the daily loop folds them. */
 const fx = (s: GameState): EffectTable => foldEffects(s, s.day);
@@ -97,9 +100,9 @@ describe('money', () => {
 
   it('overtime raises salaries 10% at the month end and in cash flow', () => {
     const s = gameWithHire(3000);
-    s.day = 10;
-    s.upgrades.push({ upgradeId: 'overtime', officeId: null, level: 1, startDay: 10, endDay: null });
+    s.upgrades.push({ upgradeId: 'overtime', officeId: null, level: 1, startDay: 0, endDay: null });
     expect(B.upgrades.overtime.salaryMul).toBe(1.1);
+    s.day = 10;
     // The owner's salary of 0 stays 0.
     expect(cashFlowPerMonth(s, nextDayEffects(s))).toMatchObject({ salaries: 3300, rent: 2000 });
 
@@ -109,6 +112,71 @@ describe('money', () => {
     monthEnd(s, fx(s));
     expect(s.cash).toBe(cash - 5300);
     expect(s.yearTotals.salaries).toBe(3300);
+  });
+
+  it('overtime switched off the day before month end still pays its surcharge for the days it was on', () => {
+    const s = gameWithHire(3000);
+    expect(setPolicy(s, 'overtime', true)).toEqual({ ok: true });
+    // Switched off on day 29, it acted on days 1 to 29 of the month.
+    s.day = 29;
+    expect(setPolicy(s, 'overtime', false)).toEqual({ ok: true });
+    s.day = 30;
+    // The cash-flow preview looks forward: overtime is off from here.
+    expect(fixedMonthlyCosts(s, fx(s)).salaries).toBe(3000);
+    const cash = s.cash;
+    monthEnd(s, fx(s));
+    // 3000 × (1 + 0.1 × 29 ÷ 30).
+    expect(s.yearTotals.salaries).toBe(3290);
+    expect(s.cash).toBe(cash - 3290 - 2000);
+    expect(s.log[0].msg).toEqual({ key: 'log.payroll', params: { amount: 3290 + 2000 } });
+
+    // A save reloaded before the month end still has the record to bill it from.
+    const reloaded = gameWithHire(3000);
+    expect(setPolicy(reloaded, 'overtime', true)).toEqual({ ok: true });
+    reloaded.day = 1;
+    expect(setPolicy(reloaded, 'overtime', false)).toEqual({ ok: true });
+    reloaded.day = 29;
+    pruneState(reloaded);
+    reloaded.day = 30;
+    monthEnd(reloaded, fx(reloaded));
+    expect(reloaded.yearTotals.salaries).toBe(3010);
+  });
+
+  it("switched on the day before month end pays one day's surcharge", () => {
+    const s = gameWithHire(3000);
+    s.day = 29;
+    expect(setPolicy(s, 'overtime', true)).toEqual({ ok: true });
+    s.day = 30;
+    expect(fixedMonthlyCosts(s, fx(s)).salaries).toBe(3300);
+    monthEnd(s, fx(s));
+    // 3000 × (1 + 0.1 × 1 ÷ 30).
+    expect(s.yearTotals.salaries).toBe(3010);
+    // The next month it acts every day.
+    s.day = 60;
+    monthEnd(s, fx(s));
+    expect(s.yearTotals.salaries).toBe(3010 + 3300);
+  });
+
+  it('profit still equals the change in cash with overtime switched on and off mid-month', () => {
+    const s = gameWithHire(3000);
+    s.cash += 100000;
+    s.stats.revenue.push({ day: 5, invoices: 100000, charges: 0 });
+    const switches = new Map([[12, true], [47, false], [75, true], [90, false], [91, true], [200, false]]);
+    for (let day = 1; day <= B.daysPerYear; day++) {
+      s.day = day;
+      if (day % B.daysPerMonth === 0) {
+        monthEnd(s, fx(s));
+        pruneState(s);
+      }
+      const on = switches.get(day);
+      if (on !== undefined) expect(setPolicy(s, 'overtime', on)).toEqual({ ok: true });
+    }
+    recordYearReport(s);
+    const [r] = s.yearReports;
+    // Acting days: 13-47 (35), 76-90 (15), 92-200 (109); each pays a tenth of a day's salary of 100.
+    expect(r.salaries).toBe(12 * 3000 + Math.round((35 + 15 + 109) * 10));
+    expect(r.profit).toBe(r.revenue - r.salaries - r.rent - r.software - r.fees - r.hiring - r.expansion - r.upgrades);
+    expect(r.profit).toBe(r.cashEnd - r.cashStart);
   });
 
   it("a cheaper building cuts that office's rent by 25%", () => {

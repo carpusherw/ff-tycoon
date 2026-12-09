@@ -131,7 +131,7 @@ describe('upgrades', () => {
     expect(booth(191)).toBe(false);
   });
 
-  it('overtime can be switched off at any time and salaries drop the next month end', () => {
+  it('overtime can be switched off at any time and salaries pay its surcharge only for the days it acted', () => {
     const s = newGame();
     const e = hire(s, 'ops', 3000);
     s.day = 5;
@@ -142,16 +142,20 @@ describe('upgrades', () => {
     expect(setPolicy(s, 'overtime', true)).toEqual({ ok: false, reason: 'error.alreadyBought' });
     expect(salaryOf(nextDayEffects(s), e)).toBe(3300);
 
+    // It acted on days 6 to 30: 25 days of the 10% surcharge.
     monthEndOn(s, 30);
-    expect(s.yearTotals.salaries).toBe(3300);
+    expect(s.yearTotals.salaries).toBe(3250);
 
     s.day = 40;
     expect(setPolicy(s, 'overtime', false)).toEqual({ ok: true });
     expect(s.upgrades).toEqual([{ upgradeId: 'overtime', officeId: null, level: 1, startDay: 5, endDay: 40 }]);
     expect(setPolicy(s, 'overtime', false)).toEqual({ ok: false, reason: 'error.policyOff' });
     expect(salaryOf(nextDayEffects(s), e)).toBe(3000);
+    // Days 31 to 40 still pay it; the month after pays none.
     monthEndOn(s, 60);
-    expect(s.yearTotals.salaries).toBe(3300 + 3000);
+    expect(s.yearTotals.salaries).toBe(3250 + 3100);
+    monthEndOn(s, 90);
+    expect(s.yearTotals.salaries).toBe(3250 + 3100 + 3000);
 
     // It can be switched on again.
     expect(setPolicy(s, 'overtime', true)).toEqual({ ok: true });

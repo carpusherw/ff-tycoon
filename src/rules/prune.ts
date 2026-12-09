@@ -11,7 +11,8 @@ import { upgradeIsGone } from './upgrades';
  *   30 days.
  * - prospects no shipment points at.
  * - subscriptions that ended before the last month: their last month is already billed.
- * - policies switched off before today, and timed upgrades that ran out more than a month ago.
+ * - policies switched off and timed upgrades that ran out more than a month ago: a policy's last days are billed at
+ *   the month end after it's switched off.
  * The quote counters, year reports and log are kept as they are.
  */
 export function pruneState(s: GameState): void {
