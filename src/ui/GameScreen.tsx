@@ -6,6 +6,7 @@ import { useGameClock } from '../app/useGameClock';
 import { useT } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
 import { nextDayEffects } from '../rules/effects';
+import { endGuidance } from '../rules/guidance';
 import type { UpgradeId } from '../rules/catalog';
 import { dismissCard } from '../rules/software';
 import { moveOwner, startHiring } from '../rules/staff';
@@ -405,7 +406,11 @@ export function GameScreen({
               onClose={() => setSettingsOpen(false)}
               returnFocus={gearRef}
               settings={settings}
-              onSettingsChange={onSettingsChange}
+              onSettingsChange={(next) => {
+                // Switching the tutorial off mid-run shows every hidden part at once, without notes or dots.
+                if (settings.tutorial && !next.tutorial) store.update(endGuidance);
+                onSettingsChange(next);
+              }}
               onNewGame={onNewGame}
             />
           </>

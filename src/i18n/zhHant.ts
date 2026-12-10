@@ -114,7 +114,7 @@ export const zhHant: Record<MsgKey, string> = {
   'settings.themeLight': '淺色',
   'settings.themeDark': '深色',
   'settings.bigMoments': '重大時刻暫停',
-  'settings.bigMomentsHint': '年度報告、新聞卡、招募，以及軟體和升級畫面會暫停遊戲。',
+  'settings.bigMomentsHint': '年度報告、新聞卡、新功能提示、招募，以及軟體和升級畫面會暫停遊戲。',
   'settings.newGame': '新遊戲',
   'settings.confirmNewGame': '要開始新遊戲嗎？目前的公司會消失。',
 
@@ -503,4 +503,8 @@ export const zhHant: Record<MsgKey, string> = {
   'guide.note.companyUpgrades': '新功能：全公司升級與政策。政策不用花錢，但會用一樣東西換另一樣。',
   'guide.note.software': '新功能：軟體。有了貨代管理系統，公司變大時文書作業也不會拖慢你。',
   'error.notYet': '這項還沒開放。',
+  // M3.5 the Tutorial setting (Task 4).
+  'setup.tutorial': '帶我認識一下（新手教學）',
+  'settings.tutorial': '新手教學',
+  'settings.tutorialHint': '下一場新遊戲會先帶你認識畫面，升級和軟體也會一步步出現。關掉的話，所有功能馬上全部出現。',
 };

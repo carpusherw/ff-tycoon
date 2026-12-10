@@ -114,7 +114,7 @@ export const zhHans: Record<MsgKey, string> = {
   'settings.themeLight': '浅色',
   'settings.themeDark': '深色',
   'settings.bigMoments': '重大时刻暂停',
-  'settings.bigMomentsHint': '年度报告、新闻卡、招聘，以及软件和升级画面会暂停游戏。',
+  'settings.bigMomentsHint': '年度报告、新闻卡、新功能提示、招聘，以及软件和升级画面会暂停游戏。',
   'settings.newGame': '新游戏',
   'settings.confirmNewGame': '要开始新游戏吗？当前的公司会消失。',
 
@@ -503,4 +503,8 @@ export const zhHans: Record<MsgKey, string> = {
   'guide.note.companyUpgrades': '新功能：全公司升级与政策。政策不用花钱，但会用一样东西换另一样。',
   'guide.note.software': '新功能：软件。有了货代系统，公司变大时文书工作也不会拖慢你。',
   'error.notYet': '这项还没开放。',
+  // M3.5 the Tutorial setting (Task 4).
+  'setup.tutorial': '带我熟悉一下（新手教程）',
+  'settings.tutorial': '新手教程',
+  'settings.tutorialHint': '下一局新游戏会先带你熟悉画面，升级和软件也会一步步出现。关掉的话，所有功能马上全部出现。',
 };

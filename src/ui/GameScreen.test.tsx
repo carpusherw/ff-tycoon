@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
 import { nextDayEffects } from '../rules/effects';
+import { endTour, GUIDE_PARTS, isFresh, isRevealed, revealPart } from '../rules/guidance';
 import { addAgent } from '../rules/network';
 import { createGame } from '../rules/newGame';
 import { launchDays } from '../rules/software';
@@ -18,7 +19,7 @@ import { focusVisibleLikeChromium } from './focusVisibleLikeChromium';
 import { GameScreen } from './GameScreen';
 
 const NARROW = '(max-width: 768px)';
-const baseSettings: Settings = { lang: 'en', theme: 'system', autoPause: true };
+const baseSettings: Settings = { lang: 'en', theme: 'system', autoPause: true, tutorial: false };
 
 function gameOnDay(day: number) {
   const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
@@ -1067,6 +1068,41 @@ describe('GameScreen', () => {
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...baseSettings, autoPause: false });
   });
 
+  it('switching the tutorial off in settings shows every part at once, without notes or dots', () => {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+    endTour(s);
+    s.day = 60;
+    revealPart(s, 'deptUpgrades', { note: true });
+    const launch: NewsCard = { kind: 'launch', productId: 'gofreightFms', form: 'news', params: {} };
+    s.cards.push(launch);
+    const store = createGameStore(s);
+    const { onSettingsChange } = mount(store, { ...baseSettings, tutorial: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const box = screen.getByRole('checkbox', { name: 'Tutorial' });
+    expect(box).toBeChecked();
+    fireEvent.click(box);
+
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ ...baseSettings, tutorial: false });
+    const after = store.getState();
+    expect(after.guidance).toBeNull();
+    expect(GUIDE_PARTS.every((p) => isRevealed(after, p) && !isFresh(after, p))).toBe(true);
+    // The queued note goes; the launch card stays, and the news pause with it.
+    expect(after.cards).toEqual([launch]);
+    expect(after.pauseReasons).toContain('news');
+  });
+
+  it('switching the tutorial on in settings changes only the setting', () => {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
+    s.day = 60;
+    const store = createGameStore(s);
+    const { onSettingsChange } = mount(store);
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tutorial' }));
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ ...baseSettings, tutorial: true });
+    expect(store.getState().guidance).toBeNull();
+  });
+
   it('New game asks first', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     const { onNewGame } = mount(createGameStore(gameOnDay(1)));
@@ -1092,7 +1128,10 @@ describe('GameScreen', () => {
     expect(within(dialog).getByLabelText('Language')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Theme')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Pause for big moments')).toHaveAccessibleDescription(
-      'Year-end reports, news cards, hiring and the software and upgrade screens pause the game.',
+      'Year-end reports, news cards, new-feature notes, hiring and the software and upgrade screens pause the game.',
+    );
+    expect(within(dialog).getByRole('checkbox', { name: 'Tutorial' })).toHaveAccessibleDescription(
+      'Shows the next new game around and brings in upgrades and software step by step. Turning it off shows everything now.',
     );
 
     fireEvent.keyDown(document.body, { key: 'Escape' });

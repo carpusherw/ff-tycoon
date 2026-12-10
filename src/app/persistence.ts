@@ -10,6 +10,8 @@ export interface Settings {
   theme: ThemePref;
   /** "Pause for big moments": year ends and news cards stop the clock. The stored name is kept from M1. */
   autoPause: boolean;
+  /** Whether the next new game starts with the tour and the parts that appear one by one. */
+  tutorial: boolean;
 }
 
 /**
@@ -60,11 +62,6 @@ function parse(raw: string): unknown {
   } catch {
     return undefined;
   }
-}
-
-function readJson(storage: Storage | null, key: string): unknown {
-  const raw = readRaw(storage, key);
-  return raw === null ? null : parse(raw);
 }
 
 function writeRaw(storage: Storage | null, key: string, raw: string): boolean {
@@ -138,15 +135,39 @@ export function clearGame(storage: Storage | null): void {
   }
 }
 
-export function loadSettings(storage: Storage | null, languages: readonly string[]): Settings {
-  const settings: Settings = { lang: detectLang(languages), theme: 'system', autoPause: true };
-  const stored = readJson(storage, SETTINGS_KEY);
-  if (!isRecord(stored)) return settings;
-  if (typeof stored.lang === 'string' && Object.hasOwn(LANGS, stored.lang)) settings.lang = stored.lang as Lang;
-  if (typeof stored.theme === 'string' && Object.hasOwn(THEME_PREFS, stored.theme)) {
-    settings.theme = stored.theme as ThemePref;
+/** Whether `key` is known to hold nothing: false when storage can't be read. */
+function isAbsent(storage: Storage | null, key: string): boolean {
+  if (!storage) return false;
+  try {
+    return storage.getItem(key) === null;
+  } catch {
+    return false;
   }
-  if (typeof stored.autoPause === 'boolean') settings.autoPause = stored.autoPause;
+}
+
+/**
+ * The stored settings, each falling back to its default. The tutorial is on for a browser that never played, one
+ * known to hold nothing from the game (no settings, save or backup; storage that can't be read may hold a run); the
+ * first load stores that choice, so a save made later can't turn it off. Only the choice is added to what's stored,
+ * so the language still follows the browser until the player picks one.
+ */
+export function loadSettings(storage: Storage | null, languages: readonly string[]): Settings {
+  const settings: Settings = { lang: detectLang(languages), theme: 'system', autoPause: true, tutorial: false };
+  const raw = readRaw(storage, SETTINGS_KEY);
+  const stored = raw === null ? null : parse(raw);
+  if (isRecord(stored)) {
+    if (typeof stored.lang === 'string' && Object.hasOwn(LANGS, stored.lang)) settings.lang = stored.lang as Lang;
+    if (typeof stored.theme === 'string' && Object.hasOwn(THEME_PREFS, stored.theme)) {
+      settings.theme = stored.theme as ThemePref;
+    }
+    if (typeof stored.autoPause === 'boolean') settings.autoPause = stored.autoPause;
+    if (typeof stored.tutorial === 'boolean') {
+      settings.tutorial = stored.tutorial;
+      return settings;
+    }
+  }
+  settings.tutorial = [SETTINGS_KEY, SAVE_KEY, BACKUP_KEY].every((key) => isAbsent(storage, key));
+  writeJson(storage, SETTINGS_KEY, { ...(isRecord(stored) ? stored : {}), tutorial: settings.tutorial });
   return settings;
 }
 

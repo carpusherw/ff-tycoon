@@ -464,18 +464,70 @@ describe('persistence', () => {
   it('save reports false when setItem throws (quota)', () => {
     const storage = fakeStorage({ setItemThrows: true });
     expect(saveGame(storage, newGame())).toBe(false);
-    expect(saveSettings(storage, { lang: 'en', theme: 'dark', autoPause: false })).toBe(false);
+    expect(saveSettings(storage, { lang: 'en', theme: 'dark', autoPause: false, tutorial: false })).toBe(false);
   });
 
   it('settings default from browser language', () => {
     const expected = { lang: 'zh-Hant', theme: 'system', autoPause: true };
-    expect(loadSettings(null, ['zh-TW'])).toEqual(expected);
-    expect(loadSettings(fakeStorage(), ['zh-TW'])).toEqual(expected);
+    expect(loadSettings(null, ['zh-TW'])).toEqual({ ...expected, tutorial: false });
+    expect(loadSettings(fakeStorage(), ['zh-TW'])).toEqual({ ...expected, tutorial: true });
+  });
+
+  describe('the tutorial setting', () => {
+    it('a browser with nothing stored starts with the tutorial on', () => {
+      expect(loadSettings(fakeStorage(), ['en']).tutorial).toBe(true);
+    });
+
+    it("storage that can't be read may hold a run, so it starts with the tutorial off", () => {
+      expect(loadSettings(null, ['en']).tutorial).toBe(false);
+      const storage = fakeStorage();
+      vi.spyOn(storage, 'getItem').mockImplementation(() => {
+        throw new DOMException('The operation is insecure.', 'SecurityError');
+      });
+      expect(loadSettings(storage, ['en']).tutorial).toBe(false);
+    });
+
+    it.each<[string, string, string]>([
+      ['a save', SAVE_KEY, JSON.stringify(newGame())],
+      ['a backup', BACKUP_KEY, '{"version":1,"day":'],
+      ['settings without the field', SETTINGS_KEY, JSON.stringify({ lang: 'en', theme: 'dark', autoPause: false })],
+    ])('a browser holding %s starts with it off', (_name, key, raw) => {
+      const storage = fakeStorage();
+      storage.setItem(key, raw);
+      expect(loadSettings(storage, ['en']).tutorial).toBe(false);
+    });
+
+    it('a stored choice is kept', () => {
+      for (const tutorial of [true, false]) {
+        const storage = fakeStorage();
+        storage.setItem(SAVE_KEY, JSON.stringify(newGame()));
+        storage.setItem(SETTINGS_KEY, JSON.stringify({ lang: 'en', theme: 'dark', autoPause: false, tutorial }));
+        expect(loadSettings(storage, ['en'])).toEqual({ lang: 'en', theme: 'dark', autoPause: false, tutorial });
+      }
+    });
+
+    it("the first load stores its choice, so a save made later doesn't turn it off", () => {
+      const storage = fakeStorage();
+      expect(loadSettings(storage, ['en']).tutorial).toBe(true);
+      expect(saveGame(storage, newGame())).toBe(true);
+      expect(loadSettings(storage, ['en']).tutorial).toBe(true);
+      // Only the choice is stored: the language still follows the browser until the player picks one.
+      expect(JSON.parse(storage.getItem(SETTINGS_KEY)!)).toEqual({ tutorial: true });
+      expect(loadSettings(storage, ['zh-TW']).lang).toBe('zh-Hant');
+    });
+
+    it('settings stored without the field gain the resolved choice and keep the rest', () => {
+      const storage = fakeStorage();
+      storage.setItem(SETTINGS_KEY, JSON.stringify({ lang: 'en', theme: 'dark' }));
+      expect(loadSettings(storage, ['zh-TW'])).toEqual({ lang: 'en', theme: 'dark', autoPause: true, tutorial: false });
+      expect(JSON.parse(storage.getItem(SETTINGS_KEY)!)).toEqual({ lang: 'en', theme: 'dark', tutorial: false });
+    });
   });
 
   it('invalid stored settings fall back to defaults', () => {
     const storage = fakeStorage();
-    const defaults = { lang: 'zh-Hant', theme: 'system', autoPause: true };
+    // Anything stored, even unreadable settings, means the browser has played before.
+    const defaults = { lang: 'zh-Hant', theme: 'system', autoPause: true, tutorial: false };
 
     storage.setItem(SETTINGS_KEY, '{not json');
     expect(loadSettings(storage, ['zh-TW'])).toEqual(defaults);
@@ -486,8 +538,8 @@ describe('persistence', () => {
     storage.setItem(SETTINGS_KEY, JSON.stringify({ lang: 'zh-Hans', theme: 42 }));
     expect(loadSettings(storage, ['zh-TW'])).toEqual({ ...defaults, lang: 'zh-Hans' });
 
-    expect(saveSettings(storage, { lang: 'en', theme: 'dark', autoPause: false })).toBe(true);
-    expect(loadSettings(storage, ['zh-TW'])).toEqual({ lang: 'en', theme: 'dark', autoPause: false });
+    expect(saveSettings(storage, { lang: 'en', theme: 'dark', autoPause: false, tutorial: true })).toBe(true);
+    expect(loadSettings(storage, ['zh-TW'])).toEqual({ lang: 'en', theme: 'dark', autoPause: false, tutorial: true });
   });
 
   describe('getStorage', () => {

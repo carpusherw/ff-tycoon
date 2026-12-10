@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { t as translate } from '../i18n';
 import { I18nProvider } from '../i18n/I18nProvider';
+import { B } from '../rules/balance';
 import { createGame } from '../rules/newGame';
 import type { GameState } from '../rules/types';
 import type { HomePortId } from '../rules/world';
@@ -80,11 +81,11 @@ export function App() {
 
   const startNewGame = useCallback(
     (homePortId: HomePortId) => {
-      const s = createGame({ seed: Date.now() >>> 0, homePortId, mode: 'normal' });
+      const s = createGame({ seed: Date.now() >>> 0, homePortId, mode: 'normal', tutorial: settings.tutorial });
       onSaved(saveGame(getStorage(), s));
       setScreen({ kind: 'game', store: createGameStore(s) });
     },
-    [onSaved],
+    [onSaved, settings.tutorial],
   );
 
   const changeSettings = useCallback(
@@ -119,6 +120,8 @@ export function App() {
       <SetupScreen
         hasSave={save !== null}
         savedDay={save?.day}
+        tutorial={settings.tutorial}
+        onTutorialChange={(tutorial) => changeSettings({ ...settings, tutorial })}
         loadFailed={screen.loadFailed}
         onContinue={() => save && setScreen({ kind: 'game', store: createGameStore(save) })}
         onNewGame={(homePortId) => {
@@ -161,6 +164,17 @@ function RunningGame(props: {
   onRetrySave: () => boolean;
 }) {
   const state = useGameState(props.store, (s) => s);
+  const { settings, onSettingsChange } = props;
+  // A player who finished year 1 with guidance has seen every part appear, so the next new game starts without it.
+  // Only the setting changes: the running game keeps its guidance. Loading a save already past year 1 does nothing.
+  const lastDay = useRef(state.day);
+  useEffect(() => {
+    const before = lastDay.current;
+    lastDay.current = state.day;
+    if (before < B.daysPerYear && state.day >= B.daysPerYear && state.guidance !== null && settings.tutorial) {
+      onSettingsChange({ ...settings, tutorial: false });
+    }
+  }, [state.day, state.guidance, settings, onSettingsChange]);
   return (
     <EndTransition
       ended={state.ended}

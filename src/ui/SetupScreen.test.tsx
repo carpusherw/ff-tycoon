@@ -4,15 +4,22 @@ import type { Lang } from '../i18n';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { SetupScreen, type SetupScreenProps } from './SetupScreen';
 
-function mount(opts: { hasSave?: boolean; lang?: Lang } = {}) {
+function mount(opts: { hasSave?: boolean; lang?: Lang; tutorial?: boolean } = {}) {
   const onContinue = vi.fn();
   const onNewGame = vi.fn();
+  const onTutorialChange = vi.fn();
   render(
     <I18nProvider lang={opts.lang ?? 'en'}>
-      <SetupScreen hasSave={opts.hasSave ?? false} onContinue={onContinue} onNewGame={onNewGame} />
+      <SetupScreen
+        hasSave={opts.hasSave ?? false}
+        tutorial={opts.tutorial ?? false}
+        onTutorialChange={onTutorialChange}
+        onContinue={onContinue}
+        onNewGame={onNewGame}
+      />
     </I18nProvider>,
   );
-  return { onContinue, onNewGame };
+  return { onContinue, onNewGame, onTutorialChange };
 }
 
 /** jsdom lets content inside `inert` take focus; a browser doesn't. Makes `focus()` a no-op there, as in a browser. */
@@ -22,6 +29,9 @@ function enforceInert() {
     if (!this.closest('[inert]')) focus.call(this, options);
   });
 }
+
+/** The tutorial checkbox's props, for tests about something else. */
+const noTutorial = { tutorial: false, onTutorialChange: () => {} };
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -37,10 +47,31 @@ describe('SetupScreen', () => {
     expect(onNewGame).toHaveBeenCalledExactlyOnceWith('TPE');
   });
 
+  it('the tutorial checkbox sits above the cities and reports changes', async () => {
+    const { onTutorialChange } = mount({ tutorial: true });
+    const box = screen.getByRole('checkbox', { name: 'Show me around (tutorial)' });
+    expect(box).toBeChecked();
+    const cities = screen.getByRole('heading', { level: 2, name: 'Pick the city for your first office.' });
+    expect(box.compareDocumentPosition(cities) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(box.compareDocumentPosition(screen.getByRole('button', { name: 'Taipei' })) & Node.DOCUMENT_POSITION_FOLLOWING)
+      .toBeTruthy();
+
+    await userEvent.click(box);
+    expect(onTutorialChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it.each<[Lang, string]>([
+    ['zh-Hant', '帶我認識一下（新手教學）'],
+    ['zh-Hans', '带我熟悉一下（新手教程）'],
+  ])('the tutorial checkbox in %s', (lang, label) => {
+    mount({ lang, tutorial: false });
+    expect(screen.getByRole('checkbox', { name: label })).not.toBeChecked();
+  });
+
   it('Continue only shows with a save', async () => {
     const { unmount } = render(
       <I18nProvider lang="en">
-        <SetupScreen hasSave={false} onContinue={() => {}} onNewGame={() => {}} />
+        <SetupScreen hasSave={false} tutorial={false} onTutorialChange={() => {}} onContinue={() => {}} onNewGame={() => {}} />
       </I18nProvider>,
     );
     expect(screen.queryByRole('button', { name: /continue/i })).not.toBeInTheDocument();
@@ -62,7 +93,7 @@ describe('SetupScreen', () => {
   ])('a save that could not be loaded shows a one-line notice (%s, %s)', (lang, loadFailed, text) => {
     render(
       <I18nProvider lang={lang}>
-        <SetupScreen hasSave={false} loadFailed={loadFailed} onContinue={() => {}} onNewGame={() => {}} />
+        <SetupScreen hasSave={false} loadFailed={loadFailed} {...noTutorial} onContinue={() => {}} onNewGame={() => {}} />
       </I18nProvider>,
     );
     expect(screen.getByRole('alert')).toHaveTextContent(text);
@@ -77,7 +108,7 @@ describe('SetupScreen', () => {
     const onNewGame = vi.fn();
     render(
       <I18nProvider lang={lang}>
-        <SetupScreen hasSave={false} loadFailed="notBackedUp" onContinue={() => {}} onNewGame={onNewGame} />
+        <SetupScreen hasSave={false} loadFailed="notBackedUp" {...noTutorial} onContinue={() => {}} onNewGame={onNewGame} />
       </I18nProvider>,
     );
     const city = screen.getAllByRole('button')[1];
@@ -109,7 +140,7 @@ describe('SetupScreen', () => {
     const onNewGame = vi.fn();
     render(
       <I18nProvider lang={lang}>
-        <SetupScreen hasSave savedDay={400} onContinue={() => {}} onNewGame={onNewGame} />
+        <SetupScreen hasSave savedDay={400} {...noTutorial} onContinue={() => {}} onNewGame={onNewGame} />
       </I18nProvider>,
     );
     const city = screen.getAllByRole('button')[2];
@@ -136,7 +167,7 @@ describe('SetupScreen', () => {
   it('day 0 of a save counts as year 1', async () => {
     render(
       <I18nProvider lang="en">
-        <SetupScreen hasSave savedDay={0} onContinue={() => {}} onNewGame={() => {}} />
+        <SetupScreen hasSave savedDay={0} {...noTutorial} onContinue={() => {}} onNewGame={() => {}} />
       </I18nProvider>,
     );
     await userEvent.click(screen.getByRole('button', { name: 'Taipei' }));

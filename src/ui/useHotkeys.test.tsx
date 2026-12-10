@@ -10,7 +10,7 @@ import type { YearReport } from '../rules/types';
 import { GameScreen } from './GameScreen';
 import { hotkeyOf } from './useHotkeys';
 
-const baseSettings: Settings = { lang: 'en', theme: 'system', autoPause: true };
+const baseSettings: Settings = { lang: 'en', theme: 'system', autoPause: true, tutorial: false };
 
 function gameOnDay(day: number) {
   const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });

@@ -79,6 +79,8 @@ function SettingsForm({ settings, onSettingsChange, onNewGame }: SettingsProps) 
   const themeId = useId();
   const autoId = useId();
   const autoHintId = useId();
+  const tutorialId = useId();
+  const tutorialHintId = useId();
   return (
     <div className="settings">
       <label htmlFor={langId}>{t('settings.language')}</label>
@@ -115,6 +117,20 @@ function SettingsForm({ settings, onSettingsChange, onNewGame }: SettingsProps) 
       </div>
       <p id={autoHintId} className="settings-hint">
         {t('settings.bigMomentsHint')}
+      </p>
+
+      <div className="settings-check">
+        <input
+          id={tutorialId}
+          type="checkbox"
+          checked={settings.tutorial}
+          aria-describedby={tutorialHintId}
+          onChange={(e) => onSettingsChange({ ...settings, tutorial: e.target.checked })}
+        />
+        <label htmlFor={tutorialId}>{t('settings.tutorial')}</label>
+      </div>
+      <p id={tutorialHintId} className="settings-hint">
+        {t('settings.tutorialHint')}
       </p>
 
       <button

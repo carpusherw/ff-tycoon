@@ -1806,6 +1806,12 @@ body {
 .settings-check label {
   color: var(--text);
 }
+/* The setup screen's "Show me around (tutorial)": the Settings checkbox, centered above the city list. */
+.setup-check {
+  justify-content: center;
+  margin: 0;
+  font-weight: 700;
+}
 
 /* Hiring dialog */
 

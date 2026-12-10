@@ -35,7 +35,11 @@ const monthOf = (day: number) => Math.floor(day / B.daysPerMonth);
  * when the clock pauses, and when the page is hidden or closed, and tells `onSaved` whether each save worked.
  */
 export function useGameClock(store: GameStore, settings: Settings, onSaved?: (ok: boolean) => void): GameClock {
-  const [speed, setSpeedState] = useState<Speed>(() => (mustPause(store.getState(), settings.autoPause) ? 0 : 1));
+  // A game whose tour is pending opens paused: the tour holds the clock until it ends.
+  const [speed, setSpeedState] = useState<Speed>(() => {
+    const s = store.getState();
+    return mustPause(s, settings.autoPause) || s.guidance?.tourPending ? 0 : 1;
+  });
   const speedRef = useRef(speed);
   // The last speed actually played (never 0), which Resume comes back to; a fresh load starts at 1×.
   const lastPlayedRef = useRef<Exclude<Speed, 0>>(speed || 1);

@@ -113,7 +113,8 @@ export const en = {
   'settings.themeLight': 'Light',
   'settings.themeDark': 'Dark',
   'settings.bigMoments': 'Pause for big moments',
-  'settings.bigMomentsHint': 'Year-end reports, news cards, hiring and the software and upgrade screens pause the game.',
+  'settings.bigMomentsHint':
+    'Year-end reports, news cards, new-feature notes, hiring and the software and upgrade screens pause the game.',
   'settings.newGame': 'New game',
   'settings.confirmNewGame': 'Start a new game? Your current company will be lost.',
 
@@ -509,6 +510,11 @@ export const en = {
   'guide.note.software':
     'New: Software. A freight management system keeps paperwork from slowing you down as you grow.',
   'error.notYet': "That isn't available yet.",
+  // M3.5 the Tutorial setting (Task 4): the setup checkbox and the Settings checkbox with its hint.
+  'setup.tutorial': 'Show me around (tutorial)',
+  'settings.tutorial': 'Tutorial',
+  'settings.tutorialHint':
+    'Shows the next new game around and brings in upgrades and software step by step. Turning it off shows everything now.',
 } as const;
 
 export type MsgKey = keyof typeof en;
