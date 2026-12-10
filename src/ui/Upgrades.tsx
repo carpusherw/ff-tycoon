@@ -386,21 +386,26 @@ export interface PopoverPlace {
 const UNDER: PopoverPlace = { start: false, up: false };
 /** The room a popover keeps from the window's top and bottom edges. */
 const POPOVER_EDGE = 8;
+/** The space between the popover and its button (`.ups-pop`'s `calc(100% + 6px)`). */
+const POPOVER_GAP = 6;
 
 /**
- * Where a department's popover goes, from its button's box and its own box as first drawn: under the button's right
- * end. In the leftmost column that would start past the screen's left edge, so there it opens under the button's left
- * end. The screen has a fixed height and clips at the window's bottom, so a list taller than the room under the button
- * opens above it where there is more room there; one that fits on neither side takes the roomier one and scrolls.
+ * Where a department's popover goes, from the box it hangs from (its button) and its own full size: under the
+ * button's right end. In the leftmost column that would start past the screen's left edge, so there it opens under
+ * the button's left end. The screen has a fixed height and clips at the window's bottom, so a list taller than the
+ * room under the button opens above it where there is more room there; one that fits on neither side takes the
+ * roomier one and scrolls.
  */
-export function popoverPlace(button: DOMRect, pop: DOMRect, windowHeight: number): PopoverPlace {
-  const gap = pop.top - button.bottom;
-  const below = windowHeight - POPOVER_EDGE - pop.top;
-  const above = button.top - gap - POPOVER_EDGE;
-  const up = pop.height > below && above > below;
+export function popoverPlace(anchor: DOMRect, size: { width: number; height: number }, windowHeight: number): PopoverPlace {
+  const below = windowHeight - POPOVER_EDGE - (anchor.bottom + POPOVER_GAP);
+  const above = anchor.top - POPOVER_GAP - POPOVER_EDGE;
+  const up = size.height > below && above > below;
   const room = Math.floor(up ? above : below);
-  return { start: pop.left < 0, up, maxHeight: pop.height > room ? room : undefined };
+  return { start: anchor.right - size.width < 0, up, maxHeight: size.height > room ? room : undefined };
 }
+
+const samePlace = (a: PopoverPlace, b: PopoverPlace) =>
+  a.start === b.start && a.up === b.up && a.maxHeight === b.maxHeight;
 
 /** The button a department's Upgrades sheet gives focus back to. */
 export const deptUpgradesButton = (dept: DeptKey) => `[data-dept-ups="${dept}"]`;
@@ -428,14 +433,33 @@ export function DeptUpgrades({ state, officeId, dept, onBuy, onOpenSheet }: Dept
   };
   // The popover isn't modal; it holds the game's keys while it's open, as the "+N" staff list does.
   useHoldHotkeys(popover);
-  // Measured before it's drawn, so it never shows misplaced or cut off (see `popoverPlace`).
+  // Measured before it's drawn, so it never shows misplaced or cut off (see `popoverPlace`), and again while it's
+  // open whenever the window is resized, something scrolls the button, or the button or the list changes size (the
+  // web font arriving, say). Its full height counts the rows a capped list scrolls past, so a measure that changes
+  // nothing sets nothing, and placing it never sets off another measure.
   const [place, setPlace] = useState<PopoverPlace>(UNDER);
   useLayoutEffect(() => {
     const pop = popRef.current;
+    const anchor = wrapRef.current;
     const button = buttonRef.current;
-    if (!popover || !pop || !button) return;
-    setPlace(popoverPlace(button.getBoundingClientRect(), pop.getBoundingClientRect(), window.innerHeight));
-    return () => setPlace(UNDER);
+    if (!popover || !pop || !anchor || !button) return;
+    const measure = () => {
+      const box = pop.getBoundingClientRect();
+      const size = { width: box.width, height: pop.scrollHeight + box.height - pop.clientHeight };
+      const next = popoverPlace(anchor.getBoundingClientRect(), size, window.innerHeight);
+      setPlace((prev) => (samePlace(prev, next) ? prev : next));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true);
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    for (const el of [button, pop, ...pop.children]) ro?.observe(el);
+    return () => {
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measure, true);
+      ro?.disconnect();
+      setPlace(UNDER);
+    };
   }, [popover]);
 
   useEffect(() => {

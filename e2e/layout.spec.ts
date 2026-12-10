@@ -790,22 +790,40 @@ test.describe('a huge fortune keeps every Money line on one line', () => {
 });
 
 /**
- * Every row's Buy (or its "Bought ✓" stand-in) in a popover as the player meets it: the point at its middle is inside
- * the window and is that button, not a clipped-off spot or something drawn over it.
+ * Every row's Buy (or its "Bought ✓" stand-in) in a popover as the player meets it: scrolled into view (a capped list
+ * scrolls inside itself), the point at its middle is inside the window and is that button or something in it, not a
+ * clipped-off spot or something drawn over it. Returns the rows that fail.
  */
 function unreachableRows(pop: Locator): Promise<string[]> {
   return pop.evaluate((el) =>
     [...el.querySelectorAll('.up-item')].flatMap((row) => {
       const side = row.querySelector('.up-side > :last-child')!;
+      side.scrollIntoView({ block: 'nearest' });
       const r = side.getBoundingClientRect();
       const x = r.left + r.width / 2;
       const y = r.top + r.height / 2;
       const hit = x >= 0 && x < innerWidth && y >= 0 && y < innerHeight ? document.elementFromPoint(x, y) : null;
-      return hit && (side === hit || side.contains(hit) || hit.contains(side))
-        ? []
-        : [row.querySelector('.up-title')!.textContent!];
+      return hit && side.contains(hit) ? [] : [row.querySelector('.up-title')!.textContent!];
     }),
   );
+}
+
+/** The popover's box lies inside the window. */
+async function expectInWindow(pop: Locator, page: Page, what: string): Promise<void> {
+  const box = (await pop.boundingBox())!;
+  const { width, height } = page.viewportSize()!;
+  expect(box.x, `${what} left`).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, `${what} right`).toBeLessThanOrEqual(width);
+  expect(box.y, `${what} top`).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height, `${what} bottom`).toBeLessThanOrEqual(height);
+}
+
+/** A new game with money for everything, continued and paused. */
+async function richGame(page: Page): Promise<void> {
+  const game = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
+  game.cash = 1_000_000;
+  await seedSave(page, game);
+  await continuePaused(page);
 }
 
 test.describe("every department's upgrades popover opens on screen, whole", () => {
@@ -815,10 +833,7 @@ test.describe("every department's upgrades popover opens on screen, whole", () =
       test.use({ viewport });
 
       test('Sales, Operations and Accounting, without moving Hire, before and after buying', async ({ page }) => {
-        const game = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
-        game.cash = 1_000_000;
-        await seedSave(page, game);
-        await continuePaused(page);
+        await richGame(page);
         for (const dept of ['Sales', 'Operations', 'Accounting']) {
           const column = page.getByRole('region', { name: dept, exact: true });
           const hire = column.locator('[data-hire-dept]');
@@ -828,10 +843,7 @@ test.describe("every department's upgrades popover opens on screen, whole", () =
           await expect(pop).toBeVisible();
           await settle(page);
           const box = (await pop.boundingBox())!;
-          expect(box.x, `${dept} popover left`).toBeGreaterThanOrEqual(0);
-          expect(box.x + box.width, `${dept} popover right`).toBeLessThanOrEqual(viewport.width);
-          expect(box.y, `${dept} popover top`).toBeGreaterThanOrEqual(0);
-          expect(box.y + box.height, `${dept} popover bottom`).toBeLessThanOrEqual(viewport.height);
+          await expectInWindow(pop, page, `${dept} popover`);
           expect(await unreachableRows(pop), `${dept} rows cut off`).toEqual([]);
           expect(Math.abs((await hire.boundingBox())!.x - before), `${dept} Hire`).toBeLessThanOrEqual(0.5);
 
@@ -848,6 +860,66 @@ test.describe("every department's upgrades popover opens on screen, whole", () =
       });
     });
   }
+
+  test.describe('1280×400, too short for the Sales list on either side of its button', () => {
+    test.use({ viewport: { width: 1280, height: 400 } });
+
+    test('the list stops at the window and scrolls inside itself to every row', async ({ page }) => {
+      await richGame(page);
+      await page.getByRole('button', { name: 'Sales upgrades' }).click();
+      const pop = page.getByRole('dialog', { name: 'Sales upgrades' });
+      await expect(pop).toBeVisible();
+      await settle(page);
+      await expectInWindow(pop, page, 'Sales popover');
+      expect(await pop.evaluate((el) => el.scrollHeight > el.clientHeight), 'Sales popover scrolls').toBe(true);
+      expect(await unreachableRows(pop), 'Sales rows out of reach').toEqual([]);
+      await expectInWindow(pop, page, 'Sales popover after scrolling it');
+    });
+  });
+
+  test.describe('1280×1080 made 1280×720 while it is open', () => {
+    test.use({ viewport: { width: 1280, height: 1080 } });
+
+    test('the open Sales list moves above its button and stays whole', async ({ page }) => {
+      await richGame(page);
+      await page.getByRole('button', { name: 'Sales upgrades' }).click();
+      const pop = page.getByRole('dialog', { name: 'Sales upgrades' });
+      await expect(pop).toBeVisible();
+      await settle(page);
+      await expectInWindow(pop, page, 'Sales popover at 1080');
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await settle(page);
+      await expectInWindow(pop, page, 'Sales popover at 720');
+      expect(await unreachableRows(pop), 'Sales rows cut off at 720').toEqual([]);
+    });
+  });
+
+  test.describe('1280×480, where the page scrolls', () => {
+    test.use({ viewport: { width: 1280, height: 480 } });
+
+    test('scrolling the page with the Sales list open keeps the list in the window', async ({ page }) => {
+      await richGame(page);
+      const button = page.getByRole('button', { name: 'Sales upgrades' });
+      // The button near the window's bottom: the list opens above it.
+      const scrollBy = async (to: number) => {
+        const { y } = (await button.boundingBox())!;
+        await page.evaluate((dy) => window.scrollBy(0, dy), y - to);
+      };
+      await scrollBy(420);
+      await button.click();
+      const pop = page.getByRole('dialog', { name: 'Sales upgrades' });
+      await expect(pop).toBeVisible();
+      await settle(page);
+      await expectInWindow(pop, page, 'Sales popover, button low');
+      // Scrolled as far down as the page goes, the button moves up the window.
+      const before = (await button.boundingBox())!.y;
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await settle(page);
+      expect((await button.boundingBox())!.y, 'the page scrolled').toBeLessThan(before - 50);
+      await expectInWindow(pop, page, 'Sales popover after scrolling the page');
+      expect(await unreachableRows(pop), 'Sales rows out of reach after scrolling the page').toEqual([]);
+    });
+  });
 });
 
 test.describe("buying in the Office upgrades dialog never changes its height, and a track's levels stay one line", () => {
