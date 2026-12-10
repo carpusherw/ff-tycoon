@@ -120,6 +120,38 @@ describe('GuideBubble', () => {
     expect(bubble.querySelector('.guide-arrow')).not.toBeNull();
   });
 
+  it('a pin scrolled out of its strip, even partly, gets no ring; the map it sits in keeps its own', () => {
+    bubbleSize();
+    render(
+      <>
+        <div className="strip" style={{ overflowX: 'auto' }}>
+          <div className="map" {...guideAttr('map')}>
+            <svg>
+              <g {...guideAttr('agentPin')} />
+              <g {...guideAttr('agentPin')} />
+              <g {...guideAttr('agentPin')} />
+            </svg>
+          </div>
+        </div>
+        <Bubble targets={['map', 'agentPin']} />
+      </>,
+    );
+    const strip = document.querySelector('.strip')!;
+    const [map, inside, cut, gone] = document.querySelectorAll('[data-guide]');
+    // A 340 px strip onto a 600 px map scrolled 75 px.
+    place(strip, 17, 190, 340, 216);
+    place(map, -58, 190, 600, 216);
+    place(inside, 100, 250, 28, 28);
+    place(cut, 345, 250, 28, 28);
+    place(gone, 400, 250, 28, 28);
+    fireEvent(window, new Event('resize'));
+
+    // The map (cut by the strip too) keeps its ring; only the pin wholly inside the strip gets one.
+    const rings = [...document.querySelectorAll<HTMLElement>('.guide-ring')];
+    expect(rings).toHaveLength(2);
+    expect(rings.filter((r) => r.classList.contains('is-round')).map((r) => r.style.left)).toEqual(['97px']);
+  });
+
   it('with no target on screen it shows centered without an arrow', () => {
     const onEscape = vi.fn();
     render(<Bubble targets={['officeUpgrades']} onEscape={onEscape} />);

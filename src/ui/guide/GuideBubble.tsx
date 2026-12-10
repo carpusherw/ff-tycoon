@@ -105,6 +105,25 @@ function edgeDistance(r: Box, p: Box & { side: Side }): number {
   return p.x - (r.x + r.w);
 }
 
+/**
+ * How `r`, an element's box, sits within every ancestor that clips its overflow (the phone's map strip, a list that
+ * scrolls): `none` when it's scrolled wholly out of sight, `part` when it's cut, else `whole`.
+ */
+function shown(el: Element, r: DOMRect): 'whole' | 'part' | 'none' {
+  let { left, top, right, bottom } = r;
+  for (let a = el.parentElement; a; a = a.parentElement) {
+    const style = getComputedStyle(a);
+    const clipsX = style.overflowX !== 'visible';
+    const clipsY = style.overflowY !== 'visible';
+    if (!clipsX && !clipsY) continue;
+    const c = a.getBoundingClientRect();
+    if (clipsX) [left, right] = [Math.max(left, c.left), Math.min(right, c.right)];
+    if (clipsY) [top, bottom] = [Math.max(top, c.top), Math.min(bottom, c.bottom)];
+  }
+  if (right < left || bottom < top) return 'none';
+  return left > r.left || right < r.right || top > r.top || bottom < r.bottom ? 'part' : 'whole';
+}
+
 /** Finds the targets on screen and works out the outline, the dimming and the bubble's place. */
 function measure(targets: readonly GuideTargetId[], bubble: HTMLElement, width: number, height: number, pass: boolean): Layout {
   const found: { id: GuideTargetId; box: Box; radius: number; pin: boolean }[] = [];
@@ -112,6 +131,10 @@ function measure(targets: readonly GuideTargetId[], bubble: HTMLElement, width: 
     for (const el of document.querySelectorAll(`[data-guide="${id}"]`)) {
       const r = el.getBoundingClientRect();
       const pin = id === 'agentPin';
+      // A target scrolled out of sight gets no outline; nor does a pin cut at its strip's edge, whose round ring
+      // would hang outside the strip.
+      const seen = shown(el, r);
+      if (seen === 'none' || (pin && seen === 'part')) continue;
       const pad = pin ? PIN_PAD : PAD;
       const corner = parseFloat(getComputedStyle(el).borderTopLeftRadius);
       const radius = pin ? 999 : Math.min(26, (Number.isFinite(corner) ? corner : 12) + pad);
