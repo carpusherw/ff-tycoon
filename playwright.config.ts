@@ -18,7 +18,7 @@ export default defineConfig({
     storageState: {
       cookies: [],
       origins: [
-        { origin: 'http://localhost:4173', localStorage: [{ name: 'ff-tycoon/settings/v1', value: '{"tutorial":false}' }] },
+        { origin: new URL(BASE_URL).origin, localStorage: [{ name: 'ff-tycoon/settings/v1', value: '{"tutorial":false}' }] },
       ],
     },
   },
