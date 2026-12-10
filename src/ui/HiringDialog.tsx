@@ -3,18 +3,23 @@ import { useGameState, type GameStore } from '../app/store';
 import { useT } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
 import { B } from '../rules/balance';
+import { nextDayEffects, rerollCostOf, salaryOf, type EffectTable } from '../rules/effects';
+import type { UpgradeId } from '../rules/catalog';
 import { cancelHiring, hireCandidate, hiringSlots, rerollCandidates } from '../rules/staff';
+import { buyUpgrade } from '../rules/upgrades';
 import type { Candidate, DeptKey, Employee, GameState, Result } from '../rules/types';
 import { COUNTRIES } from '../rules/world';
 import { runAction } from './actions';
 import { DEPT_KEYS, oneDecimal } from './format';
 import { DiceIcon } from './Icons';
 import { Tooltip } from './Tooltip';
+import { HIRING_UPGRADES, UpgradeList } from './Upgrades';
 import type { HotkeyMap } from './useHotkeys';
 import { useBackdropDismiss } from './useBackdropDismiss';
 import { useModalKeys } from './useModalKeys';
 
-const HIRE_KEYS = ['1', '2', '3'];
+/** The keys that hire the candidate in each slot; a recruiter's roll has a fourth. */
+export const HIRE_KEYS = ['1', '2', '3', '4'];
 
 const MAX_SKILL = Math.max(...Object.values(COUNTRIES).map((c) => c.pool.skillMult));
 const PIP_MAX = {
@@ -69,7 +74,7 @@ export function HiringDialog({ store, onClosed }: HiringDialogProps) {
     if (act((s) => hireCandidate(s, c.candidateId))) setHired({ name: c.name });
   };
   const reroll = () => {
-    if (act(rerollCandidates)) setHired(null);
+    if (act((s) => rerollCandidates(s, nextDayEffects(s)))) setHired(null);
   };
   const close = () => store.update(cancelHiring);
 
@@ -103,7 +108,14 @@ export function HiringDialog({ store, onClosed }: HiringDialogProps) {
 
   if (!session) return null;
 
-  const canReroll = state.cash >= B.hiring.rerollCost;
+  const fx = nextDayEffects(state);
+  // What a re-roll charges today: the job board lowers it.
+  const rerollCost = rerollCostOf(fx);
+  // Cards and the preview read a salary the way payroll does, for the office and department the candidate would join.
+  const pay = (salary: number) =>
+    salaryOf(fx, { salary, officeId: session.officeId, dept: session.dept, isOwner: false });
+  const canReroll = state.cash >= rerollCost;
+  const buy = (id: UpgradeId, officeId: string | null) => runAction(store, (s) => buyUpgrade(s, id, officeId));
   const focused = session.candidates.find((c) => c.candidateId === focusId) ?? session.candidates[0];
 
   return (
@@ -115,7 +127,7 @@ export function HiringDialog({ store, onClosed }: HiringDialogProps) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        style={{ '--dept': `var(--${session.dept})` } as CSSProperties}
+        style={{ '--dept': `var(--${session.dept})`, '--cands': session.rollSize } as CSSProperties}
       >
         <div className="ribbon">
           <div className="ribbon-text">
@@ -141,19 +153,22 @@ export function HiringDialog({ store, onClosed }: HiringDialogProps) {
               <CandidateCard
                 key={slot.candidate.candidateId}
                 candidate={slot.candidate}
+                salary={pay(slot.candidate.salary)}
                 hotkey={HIRE_KEYS[i]}
                 dept={session.dept}
                 onFocus={() => setFocusId(slot.candidate.candidateId)}
                 onHire={() => hire(slot.candidate)}
               />
             ) : (
-              <HiredCard key={slot.employeeId} name={slot.name} employee={state.employees.find((e) => e.id === slot.employeeId)} dept={session.dept} />
+              <HiredCard key={slot.employeeId} name={slot.name} employee={state.employees.find((e) => e.id === slot.employeeId)} dept={session.dept} fx={fx} />
             ),
           )}
         </ul>
 
         {focused && (
-          <p className="hire-preview">{t('hire.preview', { name: focused.name, amount: money(focused.salary) })}</p>
+          <p className="hire-preview">
+            {t('hire.preview', { name: focused.name, amount: money(pay(focused.salary)) })}
+          </p>
         )}
 
         <div className="hire-foot">
@@ -166,7 +181,7 @@ export function HiringDialog({ store, onClosed }: HiringDialogProps) {
               aria-keyshortcuts="R"
               onClick={reroll}
             >
-              <DiceIcon /> {t('hire.reroll', { cost: money(B.hiring.rerollCost) })}
+              <DiceIcon /> {t('hire.reroll', { cost: money(rerollCost) })}
             </button>
           </Tooltip>
           {canReroll ? (
@@ -182,6 +197,8 @@ export function HiringDialog({ store, onClosed }: HiringDialogProps) {
             {t(error)}
           </p>
         )}
+        <h3 className="up-group">{t('upgrades.button')}</h3>
+        <UpgradeList state={state} ids={HIRING_UPGRADES} officeId={null} onBuy={buy} />
       </div>
     </div>
   );
@@ -189,6 +206,8 @@ export function HiringDialog({ store, onClosed }: HiringDialogProps) {
 
 interface CandidateCardProps {
   candidate: Candidate;
+  /** The monthly salary payroll would charge for this candidate (`salaryOf`), not their base salary. */
+  salary: number;
   /** The key that hires this candidate, if any. */
   hotkey?: string;
   dept: DeptKey;
@@ -200,7 +219,8 @@ interface CandidateCardProps {
  * A hired candidate's slot: the card stays laid out but invisible, inert and hidden from screen readers,
  * so the slot keeps its exact size, with the "Hired" note on top.
  */
-function HiredCard({ name, employee: e, dept }: { name: string; employee: Employee | undefined; dept: DeptKey }) {
+function HiredCard({ name, employee: e, dept, fx }: { name: string; employee: Employee | undefined; dept: DeptKey;
+  fx: EffectTable }) {
   const { t } = useT();
   // The new employee has the candidate's stats, which lay the hidden card out exactly as it was.
   const ghost: Candidate | null = e
@@ -208,9 +228,9 @@ function HiredCard({ name, employee: e, dept }: { name: string; employee: Employ
     : null;
   return (
     <li className="cand is-hired">
-      {ghost && (
+      {e && ghost && (
         <div className="cand-ghost" aria-hidden="true" inert>
-          <CandidateBody candidate={ghost} dept={dept} onHire={() => {}} />
+          <CandidateBody candidate={ghost} salary={salaryOf(fx, e)} dept={dept} onHire={() => {}} />
         </div>
       )}
       <div className="cand-hired">
@@ -231,7 +251,7 @@ function CandidateCard({ onFocus, ...props }: CandidateCardProps) {
   );
 }
 
-function CandidateBody({ candidate: c, hotkey, dept, onHire }: Omit<CandidateCardProps, 'onFocus'>) {
+function CandidateBody({ candidate: c, salary, hotkey, dept, onHire }: Omit<CandidateCardProps, 'onFocus'>) {
   const { t, tn, money, lang } = useT();
   return (
     <>
@@ -254,7 +274,7 @@ function CandidateBody({ candidate: c, hotkey, dept, onHire }: Omit<CandidateCar
           />
         )}
       </dl>
-      <span className="salary">{t('money.perMonth', { amount: money(c.salary) })}</span>
+      <span className="salary">{t('money.perMonth', { amount: money(salary) })}</span>
       <Tooltip text={hotkey ? t('hire.hire') : null} keys={hotkey ? [hotkey] : undefined} className="tip-block">
         <button type="button" className="btn" aria-keyshortcuts={hotkey} onClick={onHire}>
           {t('hire.hire')}

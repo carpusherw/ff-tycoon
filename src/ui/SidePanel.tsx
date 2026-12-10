@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { useT } from '../i18n/I18nProvider';
-import { cashFlowPerMonth } from '../rules/money';
+import { nextDayEffects, type EffectTable } from '../rules/effects';
+import { cashFlowPerMonth, fixedMonthlyCosts } from '../rules/money';
 import type { GameState } from '../rules/types';
 import { renderMsg, signedMoney } from './format';
 
@@ -16,31 +17,54 @@ function Card({ title, className, children }: { title: string; className?: strin
   );
 }
 
-export function MoneySection({ state }: { state: GameState }) {
-  const { t, money } = useT();
-  const flow = cashFlowPerMonth(state);
+/**
+ * This month's money: payments received, then each monthly cost as it will be charged (salaries with Overtime, rent
+ * after a cheaper building, the software bill and the upgrades' monthly costs), and the net that adds them up.
+ * `fx` is the next played day's effects; without it the panel works them out.
+ */
+export function MoneySection({ state, fx }: { state: GameState; fx?: EffectTable }) {
+  const { t, tn, money } = useT();
+  const table = fx ?? nextDayEffects(state);
+  const flow = cashFlowPerMonth(state, table);
+  const costs = fixedMonthlyCosts(state, table);
+  const offices = state.offices.length;
+  const overtime = table.effects.find((e) => e.lever === 'salary' && e.source.kind === 'upgrade');
+  // A cost of nothing (no software yet) reads "$0", not "−$0".
+  const cost = (n: number) => (n === 0 ? money(0) : `−${money(n)}`);
   return (
-    <Card title={t('side.money')}>
+    <Card title={t('side.money')} className="money-panel">
       <dl className="money-rows">
         <div className="money-row">
           <dt>{t('money.revenue')}</dt>
-          <dd className="is-good">{signedMoney(money, flow.revenue)}</dd>
+          <dd className="num is-good">{signedMoney(money, flow.revenue)}</dd>
         </div>
         <div className="money-row">
-          <dt>{t('money.salaries')}</dt>
-          <dd>−{money(flow.salaries)}</dd>
+          <dt>
+            {overtime
+              ? t('money.salariesOvertime', { pct: Math.round((overtime.amount - 1) * 100) })
+              : t('money.salaries')}
+          </dt>
+          <dd className="num">{cost(costs.salaries)}</dd>
         </div>
         <div className="money-row">
-          <dt>{t('money.rent')}</dt>
-          <dd>−{money(flow.rent)}</dd>
+          <dt>{tn('money.rentOffices', offices)}</dt>
+          <dd className="num">{cost(costs.rent)}</dd>
+        </div>
+        <div className="money-row">
+          <dt>{tn('money.software', offices)}</dt>
+          <dd className="num">{cost(costs.software)}</dd>
+        </div>
+        <div className="money-row">
+          <dt>{t('money.upgrades')}</dt>
+          <dd className="num">{cost(costs.upgrades)}</dd>
         </div>
         <div className={flow.net < 0 ? 'money-row money-net is-bad' : 'money-row money-net is-good'}>
           <dt>{t('money.net')}</dt>
-          <dd>{t('money.perMonth', { amount: signedMoney(money, flow.net) })}</dd>
+          <dd className="num">{t('money.perMonth', { amount: signedMoney(money, flow.net) })}</dd>
         </div>
         <div className="money-row money-sub">
           <dt>{t('money.cash')}</dt>
-          <dd>{money(state.cash)}</dd>
+          <dd className="num">{money(state.cash)}</dd>
         </div>
       </dl>
     </Card>
@@ -74,10 +98,10 @@ export function LogSection({ state, scroll = false }: { state: GameState; scroll
 }
 
 /** The laptop side column: money, then what happened. */
-export function SidePanel({ state }: { state: GameState }) {
+export function SidePanel({ state, fx }: { state: GameState; fx?: EffectTable }) {
   return (
     <aside className="side">
-      <MoneySection state={state} />
+      <MoneySection state={state} fx={fx} />
       <LogSection state={state} scroll />
     </aside>
   );

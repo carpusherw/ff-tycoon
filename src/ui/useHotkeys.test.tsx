@@ -33,9 +33,11 @@ const REPORT: YearReport = {
   revenue: 52000,
   salaries: 18000,
   rent: 12000,
+  software: 0,
   fees: 1500,
   hiring: 1200,
   expansion: 0,
+  upgrades: 0,
   profit: 19300,
   cashStart: 20000,
   cashEnd: 39300,
@@ -85,6 +87,12 @@ const viewedOffice = () =>
   within(screen.getByRole('group', { name: 'Offices' }))
     .getAllByRole('button', { pressed: true })
     .map((b) => b.textContent);
+
+/** Whether the owner's own chip is the first slot of that department's staff row (where Work here would be). */
+function ownerChipLeads(dept: string): boolean {
+  const row = within(screen.getByRole('region', { name: dept })).getByRole('list', { name: 'Staff' });
+  return within(row).getAllByRole('listitem')[0].querySelector('.chip.is-owner') !== null;
+}
 
 describe('keyboard hotkeys', () => {
   afterEach(() => {
@@ -161,7 +169,7 @@ describe('keyboard hotkeys', () => {
     const user = mount(store);
     await user.keyboard('o');
     expect(ownerDept(store)).toBe('ops');
-    expect(within(screen.getByRole('region', { name: 'Operations' })).getByText('You work here')).toBeInTheDocument();
+    expect(ownerChipLeads('Operations')).toBe(true);
     await user.keyboard('a');
     expect(ownerDept(store)).toBe('accounting');
     await user.keyboard('s');
@@ -444,8 +452,10 @@ describe('keyboard hotkeys', () => {
         ],
       },
       { what: 'Previous / next office', keys: ['[', ']'], caps: [] },
+      { what: 'Software', keys: ['W'], caps: [] },
+      { what: 'Company upgrades and policies', keys: ['U'], caps: [] },
       { what: 'Show this list', keys: ['?', '/'], caps: [] },
-      { what: 'Hire that candidate', keys: ['1', '2', '3'], caps: [] },
+      { what: 'Hire that candidate', keys: ['1', '2', '3', '4'], caps: [] },
       { what: 'Re-roll the candidates', keys: ['R'], caps: [] },
       { what: 'Continue after a year report', keys: ['Enter', 'Space'], caps: [] },
       { what: 'Close', keys: ['Esc'], caps: [] },

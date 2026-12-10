@@ -1,3 +1,4 @@
+import { nextDayEffects } from '../rules/effects';
 import { AGENT_NAMES } from '../rules/names';
 import { createGame } from '../rules/newGame';
 import { pruneState } from '../rules/prune';
@@ -39,7 +40,7 @@ function fakeStorage(opts: { setItemThrows?: boolean } = {}): Storage {
 
 const newGame = () => createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
 
-/** `s` as version 1 saved it: no agent names, local charges or expansion figures. */
+/** `s` as version 1 saved it: no agent names, local charges or expansion figures, and none of version 3's parts. */
 function asVersion1(s: GameState): Record<string, any> {
   const old = structuredClone(s) as unknown as Record<string, any>;
   old.version = 1;
@@ -60,6 +61,12 @@ function asVersion1(s: GameState): Record<string, any> {
   if (s.stats.revenue.some((r) => r.charges !== 0)) throw new Error('version 1 had no local charges');
   old.stats.revenue = s.stats.revenue.map((r) => ({ day: r.day, amount: r.invoices }));
   for (const c of old.customers) c.payments = [];
+  for (const key of ['subscriptions', 'upgrades', 'cards', 'overheadNoticed', 'overheadRampFrom']) delete old[key];
+  if (old.hiring) delete old.hiring.rollSize;
+  for (const totals of [old.yearTotals, ...old.yearReports]) {
+    delete totals.software;
+    delete totals.upgrades;
+  }
   return old;
 }
 
@@ -71,7 +78,7 @@ const namedAsMigrated = (s: GameState) =>
 function steppedGame() {
   const s = newGame();
   for (let i = 0; i < 120; i++) stepDay(s);
-  expect(startHiring(s, s.offices[0].id, 'ops')).toEqual({ ok: true });
+  expect(startHiring(s, nextDayEffects(s), s.offices[0].id, 'ops')).toEqual({ ok: true });
   expect(s.tasks.length).toBeGreaterThan(0);
   expect(s.shipments.length).toBeGreaterThan(0);
   return s;
@@ -218,7 +225,9 @@ describe('persistence', () => {
       const loaded = loadGame(storage);
       expect(loaded).not.toBeNull();
       expect(loaded!.hiring).toBeNull();
-      expect(loaded).toEqual({ ...s, hiring: null, agents: namedAsMigrated(s) });
+      // The v2 → v3 step starts the M3 fields afresh: the overhead ramps in from the save's day, not yet noticed.
+      expect(loaded).toEqual({ ...s, hiring: null, agents: namedAsMigrated(s), overheadNoticed: false,
+        overheadRampFrom: s.day });
     });
 
     it('still rejects a pre-fix session that is itself corrupt', () => {
@@ -392,7 +401,7 @@ describe('persistence', () => {
       const s = newGame();
       s.cash = 1_000_000;
       for (const dept of ['sales', 'ops', 'accounting'] as const) {
-        startHiring(s, s.offices[0].id, dept);
+        startHiring(s, nextDayEffects(s), s.offices[0].id, dept);
         hireCandidate(s, s.hiring!.candidates[0].candidateId);
         s.hiring = null;
       }

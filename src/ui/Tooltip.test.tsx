@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { focusVisibleLikeChromium } from './focusVisibleLikeChromium';
 import { Tooltip, TOOLTIP_DELAY_MS } from './Tooltip';
 
 const tipOf = (button: HTMLElement) => {
@@ -58,6 +59,36 @@ describe('Tooltip', () => {
     expect(tipOf(screen.getByRole('button', { name: '3×' }))).toBe(screen.getByRole('tooltip'));
     await user.tab();
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+
+  it('focus moved by the page, not by Tab, does not show it', async () => {
+    focusVisibleLikeChromium();
+    const user = userEvent.setup();
+    render(
+      <>
+        <Tooltip text="Hire" keys={['Shift', 'O']}>
+          <button type="button">Hire</button>
+        </Tooltip>
+        <button type="button">other</button>
+      </>,
+    );
+    const hire = screen.getByRole('button', { name: 'Hire' });
+    // A dialog closed with Escape gives focus back to its opener.
+    screen.getByRole('button', { name: 'other' }).focus();
+    await user.keyboard('{Escape}');
+    act(() => hire.focus());
+    expect(document.activeElement).toBe(hire);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    // A Tab earlier doesn't count for a later focus the page makes.
+    await user.tab();
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    act(() => hire.focus());
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    // Shift+Tab is a Tab too.
+    act(() => screen.getByRole('button', { name: 'other' }).focus());
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(hire);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Hire');
   });
 
   it('Escape dismisses it while the button keeps focus', async () => {

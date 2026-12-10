@@ -1,14 +1,19 @@
 import { B } from './balance';
 import { createTask, onTaskCompleted } from './chain';
 import { handleMissedDeadlines } from './deadlines';
+import { foldEffects, nextDayEffects, type EffectTable } from './effects';
 import { newId } from './ids';
 import { monthEnd } from './money';
 import { canSign, openOffice, signAgent } from './network';
 import { createGame } from './newGame';
+import { cancelSubscription, subscribe, subscribeCost } from './software';
 import { hireCandidate, rerollCandidates, startHiring } from './staff';
 import type { GameState, Task, TaskKind } from './types';
 import { PORTS, type PortId } from './world';
 import { recordYearReport } from './yearReport';
+
+/** Today's effects, as the daily loop folds them. */
+const fx = (s: GameState): EffectTable => foldEffects(s, s.day);
 
 function gameWithHire(salary: number): GameState {
   const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
@@ -55,7 +60,7 @@ function collect(s: GameState, day: number, amount: number): void {
 function payYear(s: GameState, year: number): void {
   for (let m = 1; m <= 12; m++) {
     s.day = (year - 1) * B.daysPerYear + m * B.daysPerMonth;
-    monthEnd(s);
+    monthEnd(s, fx(s));
   }
 }
 
@@ -64,7 +69,7 @@ describe('year reports', () => {
     const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
     expect(s.yearReports).toEqual([]);
     expect(s.yearStart).toEqual({ cash: B.startCash, quotesWon: 0, quotesLost: 0 });
-    expect(s.yearTotals).toEqual({ salaries: 0, rent: 0, fees: 0, hiring: 0, expansion: 0 });
+    expect(s.yearTotals).toEqual({ salaries: 0, rent: 0, software: 0, fees: 0, hiring: 0, expansion: 0, upgrades: 0 });
   });
 
   it('a scripted year yields the exact numbers', () => {
@@ -77,7 +82,7 @@ describe('year reports', () => {
     payYear(s, 1);
     lateTask(s, 'booking');
     lateTask(s, 'invoice');
-    handleMissedDeadlines(s);
+    handleMissedDeadlines(s, fx(s));
 
     recordYearReport(s);
 
@@ -87,9 +92,11 @@ describe('year reports', () => {
         revenue: 7000,
         salaries: 36000,
         rent: 24000,
+        software: 0,
         fees: 750,
         hiring: 0,
         expansion: 0,
+        upgrades: 0,
         profit: 7000 - 36000 - 24000 - 750,
         cashStart: B.startCash,
         cashEnd: B.startCash + 7000 - 60000 - 750,
@@ -109,7 +116,7 @@ describe('year reports', () => {
     s.stats.delivered.push({ day: 300, count: 1 });
     payYear(s, 1);
     lateTask(s, 'invoice');
-    handleMissedDeadlines(s);
+    handleMissedDeadlines(s, fx(s));
     recordYearReport(s);
     const year1 = s.yearReports[0];
     expect(year1).toMatchObject({ revenue: 8000, fees: 150, quotesWon: 3, quotesLost: 1, shipmentsDelivered: 1 });
@@ -127,9 +134,11 @@ describe('year reports', () => {
       revenue: 70000,
       salaries: 36000,
       rent: 24000,
+      software: 0,
       fees: 0,
       hiring: 0,
       expansion: 0,
+      upgrades: 0,
       profit: 70000 - 60000,
       cashStart: year1.cashEnd,
       cashEnd: year1.cashEnd + 70000 - 60000,
@@ -139,15 +148,15 @@ describe('year reports', () => {
       staffEnd: 2,
     });
     expect(s.yearStart).toEqual({ cash: s.cash, quotesWon: 4, quotesLost: 1 });
-    expect(s.yearTotals).toEqual({ salaries: 0, rent: 0, fees: 0, hiring: 0, expansion: 0 });
+    expect(s.yearTotals).toEqual({ salaries: 0, rent: 0, software: 0, fees: 0, hiring: 0, expansion: 0, upgrades: 0 });
   });
 
   it("a year's hiring costs count against profit, so profit equals the cash change", () => {
     const s = gameWithHire(3000);
     collect(s, 90, 80000);
     s.day = 100;
-    expect(startHiring(s, 'o1', 'sales')).toEqual({ ok: true });
-    expect(rerollCandidates(s)).toEqual({ ok: true });
+    expect(startHiring(s, nextDayEffects(s), 'o1', 'sales')).toEqual({ ok: true });
+    expect(rerollCandidates(s, nextDayEffects(s))).toEqual({ ok: true });
     expect(hireCandidate(s, s.hiring!.candidates[0].candidateId)).toEqual({ ok: true });
     payYear(s, 1);
 
@@ -196,9 +205,9 @@ describe('year reports', () => {
       arrivalDone: true,
     });
     s.day = 40;
-    const charges = createTask(s, 'charges', s.shipments[0], lax.id);
+    const charges = createTask(s, fx(s), 'charges', s.shipments[0], lax.id);
     s.tasks = s.tasks.filter((t) => t !== charges);
-    onTaskCompleted(s, charges);
+    onTaskCompleted(s, fx(s), charges);
     payYear(s, 1);
 
     recordYearReport(s);
@@ -211,5 +220,40 @@ describe('year reports', () => {
     expect(r.profit).toBe(r.revenue - r.salaries - r.rent - r.fees - r.hiring - r.expansion);
     expect(r.profit).toBe(r.cashEnd - r.cashStart);
     expect(s.yearTotals.expansion).toBe(0);
+  });
+
+  it('profit equals the change in cash with subscriptions, a switch and an exit fee', () => {
+    const s = gameWithHire(3000);
+    collect(s, 5, 100000);
+    const at = (day: number, act: () => void) => {
+      s.day = day;
+      act();
+    };
+    const monthEndOf = (m: number) => {
+      s.day = m * B.daysPerMonth;
+      monthEnd(s, fx(s));
+    };
+    at(10, () => expect(subscribe(s, 'legacyFms')).toEqual({ ok: true }));
+    at(10, () => expect(subscribe(s, 'rateBinderRms')).toEqual({ ok: true }));
+    for (let m = 1; m <= 3; m++) monthEndOf(m);
+    at(100, () => {
+      // 270 days left in Kludgeport's year: 9 months at half of 300, plus the 3000 migration fee.
+      expect(subscribeCost(s, 'monolithFms')).toMatchObject({ migrationFee: 3000, exitFee: 1350, upfront: 4350 });
+      expect(subscribe(s, 'monolithFms')).toEqual({ ok: true });
+    });
+    for (let m = 4; m <= 6; m++) monthEndOf(m);
+    // 170 days left in Mothbinder's year: 6 months at half of 300.
+    at(200, () => expect(cancelSubscription(s, 'rateBinderRms')).toEqual({ ok: true }));
+    for (let m = 7; m <= 12; m++) monthEndOf(m);
+
+    recordYearReport(s);
+
+    const [r] = s.yearReports;
+    // Kludgeport months 1-4, Gravalith 4-12, Mothbinder 1-7.
+    expect(r.software).toBe(4 * 300 + 9 * 900 + 7 * 300);
+    expect(r.upgrades).toBe(4350 + 900);
+    expect(r.profit).toBe(r.revenue - r.salaries - r.rent - r.software - r.fees - r.hiring - r.expansion - r.upgrades);
+    expect(r.profit).toBe(r.cashEnd - r.cashStart);
+    expect(s.ended).toBeNull();
   });
 });

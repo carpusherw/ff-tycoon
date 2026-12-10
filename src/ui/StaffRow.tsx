@@ -1,20 +1,38 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { useT } from '../i18n/I18nProvider';
-import type { Employee, GameState } from '../rules/types';
-import { oneDecimal } from './format';
-import { useHoldHotkeys } from './useHotkeys';
+import { useT, type I18n } from '../i18n/I18nProvider';
+import { B } from '../rules/balance';
+import { PRODUCTS, UPGRADES } from '../rules/catalog';
+import {
+  capacityOf,
+  effectsOn,
+  salaryOf,
+  speedOf,
+  winChanceAt,
+  type ActiveEffect,
+  type EffectContext,
+  type EffectSource,
+  type EffectTable,
+  type Lever,
+} from '../rules/effects';
+import { winChance } from '../rules/sales';
+import type { DeptKey, Employee, GameState } from '../rules/types';
+import { oneDecimal, upgradeNameKey } from './format';
+import { Tooltip } from './Tooltip';
+import { ROMAN } from './Upgrades';
+import { DEPT_HOTKEYS, useHoldHotkeys } from './useHotkeys';
 
 /** Chip widths in px, set on the row as CSS variables so the fit below matches what is drawn. */
 const CHIP_W = 64;
 const OWNER_CHIP_W = 76; // the owner's chip also has a star
+const WORK_CHIP_W = 84; // Work here, the first slot wherever the owner doesn't work
 const MORE_CHIP_W = 40;
 const GAP = 6;
 /** The line width assumed until the row has been measured (a laptop column's staff row). */
 const DEFAULT_LINE_W = 272;
 const LINES = 2;
 /** A person's stats card: its width, and about its height, for choosing whether it opens above or below. */
-const CARD_W = 220;
-const CARD_H = 140;
+const CARD_W = 280;
+const CARD_H = 180;
 
 function linesUsed(widths: number[], lineWidth: number, gap: number): number {
   let lines = 0;
@@ -65,11 +83,24 @@ function useLineWidth(ref: React.RefObject<HTMLElement | null>): number {
 
 const ALL = 'all';
 
+export interface StaffRowProps {
+  staff: Employee[];
+  state: GameState;
+  /** The effects acting on the next played day: chips and cards show what they make of each person. */
+  fx: EffectTable;
+  /** The department's name, for the full list's title. */
+  title: string;
+  dept: DeptKey;
+  /** Moves the owner here; offered as the row's first slot wherever the owner doesn't work. */
+  onWorkHere: (dept: DeptKey) => void;
+}
+
 /**
- * Up to two lines of staff chips (as many as fit) and a "+N" chip for the rest; it never scrolls.
- * A chip opens that person's stats; "+N" opens the whole department's list.
+ * Up to two lines of staff chips (as many as fit) and a "+N" chip for the rest; it never scrolls. The first slot is
+ * the owner's own chip where the owner works, and Work here everywhere else. A chip opens that person's stats; "+N"
+ * opens the whole department's list.
  */
-export function StaffRow({ staff, state, title }: { staff: Employee[]; state: GameState; title: string }) {
+export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere }: StaffRowProps) {
   const { t, tn } = useT();
   const [openId, setOpenId] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -78,19 +109,31 @@ export function StaffRow({ staff, state, title }: { staff: Employee[]; state: Ga
   const moreRef = useRef<HTMLButtonElement>(null);
   const popId = useId();
   const lineWidth = useLineWidth(rowRef);
+  // The owner leads the row; everyone else keeps their order.
+  const staff = [...people.filter((e) => e.isOwner), ...people.filter((e) => !e.isOwner)];
+  const ownerId = staff[0]?.isOwner ? staff[0].id : null;
   const listOpen = openId === ALL;
   const open = staff.find((e) => e.id === openId) ?? null;
   // The list is a dialog of its own: the game's keys wait until it closes.
   useHoldHotkeys(listOpen);
 
-  const shownCount = fitChips(
-    staff.map((e) => (e.isOwner ? OWNER_CHIP_W : CHIP_W)),
+  // Work here takes the first slot where the owner isn't, so it counts toward the two lines too.
+  const fit = fitChips(
+    [...(ownerId ? [] : [WORK_CHIP_W]), ...staff.map((e) => (e.isOwner ? OWNER_CHIP_W : CHIP_W))],
     lineWidth,
     GAP,
     MORE_CHIP_W,
   );
+  const shownCount = Math.max(0, fit - (ownerId ? 0 : 1));
   const shown = staff.slice(0, shownCount);
   const hidden = staff.length - shownCount;
+
+  // Work here disappears once pressed and the owner's chip takes its place, so focus follows to that chip.
+  const moved = useRef(false);
+  useEffect(() => {
+    if (ownerId && moved.current) wrapRef.current?.querySelector<HTMLElement>(`[data-chip="${ownerId}"]`)?.focus();
+    moved.current = false;
+  }, [ownerId]);
 
   // A click anywhere else closes the card or the list.
   useEffect(() => {
@@ -148,18 +191,38 @@ export function StaffRow({ staff, state, title }: { staff: Employee[]; state: Ga
   const vars = {
     '--chip-w': `${CHIP_W}px`,
     '--chip-owner-w': `${OWNER_CHIP_W}px`,
+    '--chip-work-w': `${WORK_CHIP_W}px`,
     '--chip-more-w': `${MORE_CHIP_W}px`,
     '--chip-gap': `${GAP}px`,
   } as CSSProperties;
 
   return (
-    <div className="staff-wrap" ref={wrapRef} onKeyDown={onKeyDown} data-own-clicks>
-      <ul className="staff" aria-label={t('staff.row')} ref={rowRef} style={vars}>
+    <div className="staff-wrap" ref={wrapRef} onKeyDown={onKeyDown}>
+      <ul className="staff" aria-label={t('staff.row')} ref={rowRef} style={vars} data-own-clicks>
+        {!ownerId && (
+          <li>
+            <Tooltip text={t('dept.workHere')} keys={[DEPT_HOTKEYS[dept]]} hint={t('dept.workHereHint')}>
+              <button
+                type="button"
+                className="btn btn-soft btn-small chip-work"
+                aria-keyshortcuts={DEPT_HOTKEYS[dept]}
+                onClick={() => {
+                  moved.current = true;
+                  onWorkHere(dept);
+                }}
+              >
+                {t('dept.workHere')}
+              </button>
+            </Tooltip>
+          </li>
+        )}
         {shown.map((e) => {
           const name = e.isOwner ? t('staff.owner') : e.name;
           const busy = state.tasks.filter((x) => x.assigneeId === e.id).length;
+          // What they can hold now, after software and upgrades: cut below what they hold, they're full.
+          const capacity = capacityOf(fx, e);
           const isOpen = e.id === open?.id;
-          const classes = ['chip', e.isOwner && 'is-owner', busy >= e.capacity && 'is-full'].filter(Boolean).join(' ');
+          const classes = ['chip', e.isOwner && 'is-owner', busy >= capacity && 'is-full'].filter(Boolean).join(' ');
           return (
             <li key={e.id}>
               <button
@@ -167,7 +230,7 @@ export function StaffRow({ staff, state, title }: { staff: Employee[]; state: Ga
                 className={classes}
                 data-chip={e.id}
                 title={name}
-                aria-label={tn('staff.chip', e.capacity, { name, open: busy, capacity: e.capacity })}
+                aria-label={tn('staff.chip', capacity, { name, open: busy, capacity })}
                 aria-expanded={isOpen}
                 aria-controls={isOpen ? popId : undefined}
                 onClick={() => setOpenId(isOpen ? null : e.id)}
@@ -180,7 +243,7 @@ export function StaffRow({ staff, state, title }: { staff: Employee[]; state: Ga
                     ★
                   </span>
                 )}
-                <span className="chip-load num">{t('staff.load', { open: busy, capacity: e.capacity })}</span>
+                <span className="chip-load num">{t('staff.load', { open: busy, capacity })}</span>
               </button>
             </li>
           );
@@ -203,7 +266,8 @@ export function StaffRow({ staff, state, title }: { staff: Employee[]; state: Ga
           </li>
         )}
       </ul>
-      {open && <StaffCard id={popId} employee={open} style={place} />}
+      {staff.length === 0 && <p className="dept-empty">{t('dept.empty')}</p>}
+      {open && <StaffCard id={popId} employee={open} fx={fx} style={place} />}
       {listOpen && (
         <div
           ref={listRef}
@@ -217,7 +281,7 @@ export function StaffRow({ staff, state, title }: { staff: Employee[]; state: Ga
           <ul>
             {staff.map((e) => (
               <li key={e.id}>
-                <StaffStats employee={e} />
+                <StaffStats employee={e} fx={fx} />
               </li>
             ))}
           </ul>
@@ -227,36 +291,134 @@ export function StaffRow({ staff, state, title }: { staff: Employee[]; state: Ga
   );
 }
 
-function StaffCard({ id, employee, style }: { id: string; employee: Employee; style: CSSProperties }) {
+function StaffCard({ id, employee, fx, style }: { id: string; employee: Employee; fx: EffectTable; style: CSSProperties }) {
   return (
-    <div id={id} className="staff-pop" style={style}>
-      <StaffStats employee={employee} />
+    <div id={id} className="staff-pop" style={style} data-own-clicks>
+      <StaffStats employee={employee} fx={fx} />
     </div>
   );
 }
 
-/** One person's name and stats, for the chip's card and the department's list. */
-function StaffStats({ employee: e }: { employee: Employee }) {
-  const { t, tn, money, lang } = useT();
+/** Where an effect comes from, in plain words: a product, an upgrade (with its level on a track) or a state. */
+export function sourceName(t: I18n['t'], source: EffectSource): string {
+  switch (source.kind) {
+    case 'software':
+      return PRODUCTS[source.productId].name;
+    case 'combo':
+      return t('fx.combo');
+    case 'cutover':
+      return t('fx.cutover');
+    case 'overhead':
+    case 'ramp':
+      return t('fx.overhead');
+    case 'outage':
+      return t('fx.outage', { product: PRODUCTS.legacyFms.name });
+    case 'upgrade': {
+      const name = t(upgradeNameKey(source.upgradeId));
+      return UPGRADES[source.upgradeId].shape === 'track' ? `${name} ${ROMAN[source.level - 1]}` : name;
+    }
+  }
+}
+
+/** A multiplier as a signed percentage: 1.1 is "+10%", 0.8 is "−20%". */
+export function signedPct(mul: number): string {
+  const pct = Math.round((mul - 1) * 100);
+  return pct < 0 ? `−${-pct}%` : `+${pct}%`;
+}
+
+/** One line per effect on a lever, in plain words: "+1 Kludgeport 2003", "−20% cut-over", "+5 points GoFreight RMS". */
+function sourceLines({ t, lang }: I18n, effects: readonly ActiveEffect[], lever: Lever): string[] {
+  const signed = (n: string, negative: boolean) => (negative ? `−${n}` : `+${n}`);
+  return effects.map((e) => {
+    const source = sourceName(t, e.source);
+    if (e.op === 'mul') return t('staff.source', { amount: signedPct(e.amount), source });
+    if (lever === 'winChance') {
+      return t('staff.sourcePoints', { amount: signed(String(Math.abs(Math.round(e.amount * 100))), e.amount < 0), source });
+    }
+    return t('staff.source', { amount: signed(oneDecimal(lang, Math.abs(e.amount)), e.amount < 0), source });
+  });
+}
+
+/** Under a stat: where it starts from, then each source that changes it; nothing when none does. */
+function Sources({ first, lines }: { first: string; lines: string[] }) {
+  if (lines.length === 0) return null;
+  return (
+    <dd className="src-list">
+      <ul>
+        <li>{first}</li>
+        {lines.map((line, i) => (
+          <li key={i}>{line}</li>
+        ))}
+      </ul>
+    </dd>
+  );
+}
+
+/**
+ * How a quote's win chance comes about, always shown: the person's rate at rough rates, each source that adds points,
+ * and the floor or cap when the clamp holds it there. Quotes are answered at the office's Sales desk, so that's where
+ * the effects are read.
+ */
+function WinChanceSources({ employee: e, fx }: { employee: Employee; fx: EffectTable }) {
+  const i18n = useT();
+  const { t } = i18n;
+  const pct = (v: number) => Math.round(v * 100);
+  const base = e.winRate * B.roughRateFactor;
+  const raw = winChanceAt(fx, e.officeId, base);
+  const chance = winChance(e, fx, e.officeId);
+  const lines = sourceLines(i18n, effectsOn(fx, 'winChance', { officeId: e.officeId, dept: 'sales' }), 'winChance');
+  if (chance > raw) lines.push(t('staff.winFloor', { pct: pct(chance) }));
+  if (chance < raw) lines.push(t('staff.winCap', { pct: pct(chance) }));
+  return (
+    <dd className="src-list">
+      <ul>
+        <li>{t('staff.winBase', { pct: pct(base) })}</li>
+        {lines.map((line, i) => (
+          <li key={i}>{line}</li>
+        ))}
+      </ul>
+    </dd>
+  );
+}
+
+/** One person's name and stats as they work now, each with its sources, for the chip's card and the department's list. */
+function StaffStats({ employee: e, fx }: { employee: Employee; fx: EffectTable }) {
+  const i18n = useT();
+  const { t, tn, money, lang } = i18n;
   const name = e.isOwner ? t('staff.owner') : e.name;
+  const ctx: EffectContext = { officeId: e.officeId, dept: e.dept, isOwner: e.isOwner };
+  const capacity = capacityOf(fx, e);
   // Win rate only matters for whoever answers quotes: Sales staff, and the owner wherever they sit.
   const showWin = e.isOwner || e.dept === 'sales';
+  const pct = (v: number) => t('hire.winRateValue', { pct: Math.round(v * 100) });
   return (
     <>
       <h3>{name}</h3>
       <dl className="staff-stats">
         <dt>{t('hire.speed')}</dt>
-        <dd>{t('hire.speedValue', { v: oneDecimal(lang, e.speed) })}</dd>
+        <dd>{t('hire.speedValue', { v: oneDecimal(lang, speedOf(fx, e)) })}</dd>
+        <Sources
+          first={t('staff.base', { v: oneDecimal(lang, e.speed) })}
+          lines={sourceLines(i18n, effectsOn(fx, 'speed', ctx), 'speed')}
+        />
         <dt>{t('hire.capacity')}</dt>
-        <dd>{tn('hire.capacityValue', e.capacity)}</dd>
+        <dd>{tn('hire.capacityValue', capacity)}</dd>
+        <Sources
+          first={t('staff.base', { v: String(e.capacity) })}
+          lines={sourceLines(i18n, effectsOn(fx, 'capacity', ctx), 'capacity')}
+        />
         {showWin && (
           <>
+            {/* Their own skill, as hired; then the chance a quote of theirs is won, by the game's own rule. */}
             <dt>{t('hire.winRate')}</dt>
-            <dd>{t('hire.winRateValue', { pct: Math.round(e.winRate * 100) })}</dd>
+            <dd>{pct(e.winRate)}</dd>
+            <dt>{t('staff.winChance')}</dt>
+            <dd>{pct(winChance(e, fx, e.officeId))}</dd>
+            <WinChanceSources employee={e} fx={fx} />
           </>
         )}
         <dt>{t('staff.salary')}</dt>
-        <dd>{e.isOwner ? t('staff.noSalary') : t('money.perMonth', { amount: money(e.salary) })}</dd>
+        <dd>{e.isOwner ? t('staff.noSalary') : t('money.perMonth', { amount: money(salaryOf(fx, e)) })}</dd>
       </dl>
     </>
   );

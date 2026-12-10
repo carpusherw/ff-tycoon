@@ -85,3 +85,43 @@ test('survives broken storage', async ({ page }) => {
   await expect(page.getByRole('group', { name: 'Game speed' })).toBeVisible();
   await expect.poll(() => dayShown(page), { timeout: 5_000 }).toBeGreaterThanOrEqual(1);
 });
+
+test('a dialog opened by a key gives focus back without opening a tooltip; Tab and hover still do', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Taipei' }).click();
+  const tip = page.locator('.tooltip:not([hidden])');
+  const opsHire = page.locator('[data-hire-dept="ops"]');
+
+  // Shift+O opens hiring for Operations; Escape gives focus back to its Hire button, with no tooltip over it.
+  await page.keyboard.press('Shift+O');
+  await expect(page.getByRole('dialog', { name: 'Hiring · Operations' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(opsHire).toBeFocused();
+  await expect(tip).toHaveCount(0);
+
+  // W and U from there: the software screen and the company upgrades give focus back the same way.
+  for (const [key, name] of [
+    ['w', 'Software'],
+    ['u', 'Company upgrades and policies'],
+  ]) {
+    await page.keyboard.press(key);
+    await expect(page.getByRole('dialog', { name, exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(opsHire).toBeFocused();
+    await expect(tip).toHaveCount(0);
+  }
+
+  // Tab onto the button still shows its tooltip.
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(opsHire).toBeFocused();
+  await expect(tip).toContainText('Post a job ad for Operations');
+
+  // And so does hover.
+  await page.keyboard.press('Escape');
+  await expect(tip).toHaveCount(0);
+  await page.locator('[data-hire-dept="sales"]').hover();
+  await expect(tip).toContainText('Post a job ad for Sales');
+});

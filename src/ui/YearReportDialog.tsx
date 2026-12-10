@@ -77,6 +77,13 @@ export function YearReportDialog({ report, onContinue, onClosed }: YearReportDia
           <ReportRow label={t('report.fees')}>−{money(report.fees)}</ReportRow>
           <ReportRow label={t('report.hiring')}>−{money(report.hiring)}</ReportRow>
           <ReportRow label={t('report.expansion')}>−{money(report.expansion)}</ReportRow>
+          {/* The long Upgrades label leaves its figure little room, so the figures never break after the minus. */}
+          <ReportRow label={t('report.software')}>
+            <span className="amt">−{money(report.software)}</span>
+          </ReportRow>
+          <ReportRow label={t('report.upgrades')}>
+            <span className="amt">−{money(report.upgrades)}</span>
+          </ReportRow>
           <ReportRow label={t('report.profit')} className={good ? 'money-net is-good' : 'money-net is-bad'}>
             {signedMoney(money, report.profit)}
           </ReportRow>

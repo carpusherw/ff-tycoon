@@ -12,9 +12,11 @@ const REPORT: YearReport = {
   revenue: 52_000,
   salaries: 18_000,
   rent: 12_000,
+  software: 0,
   fees: 1_500,
   hiring: 1_200,
   expansion: 0,
+  upgrades: 0,
   profit: 19_300,
   cashStart: 190_700,
   cashEnd: 210_000,
@@ -129,6 +131,26 @@ describe('EndScreen', () => {
     expect(row('Expansion (agents and offices)')).toBe('−$55,000');
     expect(row('Costs')).toBe('−$32,700');
     expect(row('Profit')).toBe('−$35,700');
+  });
+
+  it("the final year's report shows Software and Upgrades, and its money rows still add up to the profit", () => {
+    const s = endedGame('completed', 3600, 210_000);
+    s.yearReports.push({ ...REPORT, software: 7_200, upgrades: 4_800, profit: 7_300 });
+    mount(s);
+    const section = screen.getByRole('region', { name: 'Your final year (year 10)' });
+    const rows = [...section.querySelectorAll('.money-row')].map((r) => [r.querySelector('dt')!.textContent, r.querySelector('dd')!.textContent]);
+    const money = rows.slice(0, rows.findIndex(([label]) => label === 'Profit') + 1);
+    expect(money).toEqual([
+      ['Payments received', '+$52,000'],
+      ['Costs', '−$32,700'],
+      ['Expansion (agents and offices)', '−$0'],
+      ['Software (subscriptions)', '−$7,200'],
+      ['Upgrades (purchases, monthly costs, migration and early-exit fees)', '−$4,800'],
+      ['Profit', '+$7,300'],
+    ]);
+    const figure = (v: string | null) => (v!.startsWith('−') ? -1 : 1) * Number(v!.replace(/[^\d]/g, ''));
+    const figures = money.map(([, v]) => figure(v));
+    expect(figures.slice(0, -1).reduce((a, b) => a + b, 0)).toBe(figures.at(-1));
   });
 
   it('a loss in the final year is marked bad', () => {

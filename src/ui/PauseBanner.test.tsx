@@ -33,6 +33,21 @@ describe('PauseBanner', () => {
     expect(screen.getByRole('button', { name: zhHant['pause.resume'] })).toBeInTheDocument();
   });
 
+  it.each([
+    ['en', 'News for your company. Have a look, then play on.'],
+    ['zh-Hant', '你的公司有新消息。看一看，再繼續經營。'],
+    ['zh-Hans', '你的公司有新消息。看一看，再继续经营。'],
+  ] as const)('a news card held with a year end shows the news line under it (%s)', (lang, news) => {
+    render(
+      <I18nProvider lang={lang}>
+        <PauseBanner reasons={['yearEnd', 'news']} onResume={vi.fn()} />
+      </I18nProvider>,
+    );
+    const lines = screen.getAllByRole('listitem').map((li) => li.textContent);
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toBe(news);
+  });
+
   it('is hidden when there are no reasons', () => {
     render(<PauseBanner reasons={[]} onResume={vi.fn()} />);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();

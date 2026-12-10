@@ -1,9 +1,12 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
+import { nextDayEffects } from '../rules/effects';
 import { createGame } from '../rules/newGame';
+import { winChance } from '../rules/sales';
 import type { DeptKey, Employee, GameState, Task, TaskKind } from '../rules/types';
 import { DepartmentBoard, type DepartmentBoardProps } from './DepartmentBoard';
+import css from './styles.css?raw';
 
 const game = () => createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
 
@@ -210,17 +213,44 @@ describe('DepartmentBoard', () => {
     expect(within(ops).getAllByText('Booking · Glimfrondle Crafts — Taipei → Los Angeles')).toHaveLength(400);
   });
 
-  it('"Work here" sits in every column but the owner\'s, which says "You work here" instead', () => {
-    const { onWorkHere } = mount(game());
-    const sales = column('Sales');
-    expect(within(sales).getByText('You work here')).toBeInTheDocument();
-    expect(within(sales).queryByRole('button', { name: 'Work here' })).not.toBeInTheDocument();
+  it("Work here leads the staff row; where the owner works, that first spot is the owner's own chip", () => {
+    const s = game();
+    addStaff(s, 'sales', 'Tilda Quenby');
+    addStaff(s, 'ops', 'Orrin Vale');
+    // The owner moved into Sales after Tilda was hired there, and still leads the row.
+    const owner = s.employees.shift()!;
+    s.employees.push(owner);
+    const { onWorkHere } = mount(s);
+    const first = (name: string) => within(staffRow(column(name))).getAllByRole('listitem')[0];
 
+    expect(within(first('Sales')).getByRole('button', { name: /^You,/ }).querySelector('.star')).not.toBeNull();
+    expect(within(column('Sales')).queryByRole('button', { name: 'Work here' })).not.toBeInTheDocument();
     for (const name of ['Operations', 'Accounting']) {
-      expect(within(column(name)).queryByText('You work here')).not.toBeInTheDocument();
+      const work = within(first(name)).getByRole('button', { name: 'Work here' });
+      expect(work).toHaveClass('chip-work');
+      // Not in the header's tools row any more.
+      expect(work.closest('.dept-tools')).toBeNull();
     }
+    // The old "You work here" text is gone everywhere.
+    expect(screen.queryByText(/You work here/)).not.toBeInTheDocument();
+    // An empty department keeps its row for Work here, with the hint under it.
+    const accounting = staffRow(column('Accounting'));
+    expect(within(accounting).getAllByRole('listitem')).toHaveLength(1);
+    expect(accounting.nextElementSibling).toHaveTextContent('Nobody works here yet. Hire someone, or move yourself here.');
+
     fireEvent.click(within(column('Operations')).getByRole('button', { name: 'Work here' }));
     expect(onWorkHere).toHaveBeenCalledWith('ops');
+  });
+
+  it("the staff row's two-line cap counts Work here as its first slot", () => {
+    const s = game();
+    for (let i = 0; i < 12; i++) addStaff(s, 'ops', `Op ${i + 1}`);
+    mount(s);
+    const row = staffRow(column('Operations'));
+    // A 272 px line holds Work here (84 px) and two chips, then three chips and the "+N": one chip fewer than
+    // the same row would show without Work here.
+    expect(within(row).getAllByRole('button', { name: /^Op / })).toHaveLength(5);
+    expect(within(row).getByRole('button', { name: 'Show all 12 staff' })).toHaveTextContent('+7');
   });
 
   it("a handling task is labelled with the agent's name and an Agent job tag", () => {
@@ -283,8 +313,7 @@ describe('DepartmentBoard', () => {
     expect(within(staffRow(ops)).queryByRole('button', { name: /^Mei/ })).not.toBeInTheDocument();
     // The owner works in the home office, so every column here offers Work here, and Sales is empty.
     for (const name of ['Sales', 'Operations', 'Accounting']) {
-      expect(within(column(name)).getByRole('button', { name: 'Work here' })).toBeInTheDocument();
-      expect(within(column(name)).queryByText('You work here')).not.toBeInTheDocument();
+      expect(within(staffRow(column(name))).getByRole('button', { name: 'Work here' })).toBeInTheDocument();
     }
     expect(within(column('Sales')).getByText('Nobody works here yet. Hire someone, or move yourself here.')).toBeInTheDocument();
   });
@@ -295,8 +324,8 @@ describe('DepartmentBoard', () => {
       const hire = within(column(name)).getByRole('button', { name: 'Hire · $800' });
       expect(hire).toHaveClass('btn', 'btn-small');
       expect(hire.closest('.tip')).toHaveClass('dept-hire');
-      // The last thing in the tools row, so the row's left side can change without moving it.
-      expect(hire.closest('.dept-tools')?.lastElementChild).toBe(hire.closest('.tip'));
+      // Last in the group at the tools row's end, so the row's left side can change without moving it.
+      expect(hire.closest('.dept-tools')?.lastElementChild?.lastElementChild).toBe(hire.closest('.tip'));
     }
     fireEvent.click(within(column('Accounting')).getByRole('button', { name: 'Hire · $800' }));
     expect(onHire).toHaveBeenCalledWith('accounting');
@@ -330,7 +359,7 @@ describe('DepartmentBoard', () => {
 
   it('the Hire buttons are off while a hiring session is open', () => {
     const s = game();
-    s.hiring = { officeId: 'o1', dept: 'sales', candidates: [], hired: [] };
+    s.hiring = { officeId: 'o1', dept: 'sales', candidates: [], hired: [], rollSize: 3 };
     mount(s);
     for (const name of ['Sales', 'Operations', 'Accounting']) {
       expect(within(column(name)).getByRole('button', { name: 'Hire · $800' })).toBeDisabled();
@@ -471,8 +500,9 @@ describe('DepartmentBoard', () => {
     mount(s);
 
     expect(within(staffRow(column('Sales'))).getAllByRole('button')).toHaveLength(3);
-    expect(within(staffRow(column('Operations'))).getAllByRole('button')).toHaveLength(1);
-    expect(within(column('Accounting')).queryByRole('list', { name: 'Staff' })).not.toBeInTheDocument();
+    // Work here, then Orrin; an empty department's row holds only Work here.
+    expect(within(staffRow(column('Operations'))).getAllByRole('button')).toHaveLength(2);
+    expect(within(staffRow(column('Accounting'))).getAllByRole('button')).toHaveLength(1);
     // Names live in the tooltip and the stats card, not on the chip itself.
     const chip = within(staffRow(column('Operations'))).getByRole('button', { name: /^Orrin Vale/ });
     expect(chip).toHaveAttribute('title', 'Orrin Vale');
@@ -493,7 +523,8 @@ describe('DepartmentBoard', () => {
     fireEvent.click(more);
     const list = screen.getByRole('dialog', { name: 'Sales staff' });
     expect(list.contains(document.activeElement)).toBe(true);
-    const items = within(list).getAllByRole('listitem');
+    // One entry per person (each card's win-chance breakdown is a list of its own inside it).
+    const items = [...list.querySelectorAll<HTMLElement>(':scope > ul > li')];
     expect(items).toHaveLength(13);
     expect(within(items[0]).getByRole('heading', { name: 'You' })).toBeInTheDocument();
     expect(within(items[12]).getByRole('heading', { name: 'Seller 12' })).toBeInTheDocument();
@@ -520,7 +551,8 @@ describe('DepartmentBoard', () => {
       expect(card).toHaveTextContent('Speed');
       expect(card.style.position).toBe('fixed');
       expect(card.style.left).toBe('30px');
-      expect(card.style.width).toBe('220px');
+      // As wide as the row lets it be, up to 280 px for the stats' sources.
+      expect(card.style.width).toBe('272px');
       expect({ top: card.style.top, bottom: card.style.bottom }).toEqual(vertical);
     } finally {
       rect.mockRestore();
@@ -532,7 +564,7 @@ describe('DepartmentBoard', () => {
     for (let i = 0; i < 5; i++) addStaff(s, 'ops', `Op ${i + 1}`);
     mount(s);
     const row = staffRow(column('Operations'));
-    expect(within(row).getAllByRole('button')).toHaveLength(5);
+    expect(within(row).getAllByRole('button', { name: /^Op / })).toHaveLength(5);
     expect(within(row).queryByRole('button', { name: /^Show all/ })).not.toBeInTheDocument();
   });
 
@@ -573,6 +605,119 @@ describe('DepartmentBoard', () => {
 
     fireEvent.click(chip);
     expect(chip).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+describe('DepartmentBoard: header upgrades', () => {
+  const upgradesButton = (dept: string) => within(column(dept)).queryByRole('button', { name: `${dept} upgrades` });
+
+  it('the Accounting header offers the printer and reminder letters, the Ops header the wall calendar', () => {
+    const s = game();
+    s.cash = 100_000;
+    const onBuyUpgrade = vi.fn(() => ({ ok: true }) as const);
+    mount(s, vi.fn(), { onBuyUpgrade });
+
+    fireEvent.click(upgradesButton('Accounting')!);
+    expect(upgradesButton('Accounting')).toHaveAttribute('aria-expanded', 'true');
+    const pop = screen.getByRole('dialog', { name: 'Accounting upgrades' });
+    const names = [...pop.querySelectorAll('.up-title')].map((n) => n.textContent);
+    expect(names).toEqual(['Printer that never jams', 'Payment reminder letters']);
+    expect(pop).toHaveTextContent('Accounting +8% faster');
+    expect(pop).toHaveTextContent('Late-invoice fee $150 → $100');
+    fireEvent.click(within(pop).getAllByRole('button', { name: 'Buy' })[1]);
+    expect(onBuyUpgrade).toHaveBeenCalledWith('reminderLetters', 'o1');
+    // Escape closes it, back on its button.
+    fireEvent.keyDown(pop, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(upgradesButton('Accounting'));
+
+    fireEvent.click(upgradesButton('Operations')!);
+    const ops = screen.getByRole('dialog', { name: 'Operations upgrades' });
+    expect([...ops.querySelectorAll('.up-title')].map((n) => n.textContent)).toEqual(['Cut-off wall calendar']);
+    expect(ops).toHaveTextContent('Late-booking fee $600 → $400');
+    // A click elsewhere closes it.
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('a header item bought in this office shows "Bought ✓" in the same place as its Buy', () => {
+    const s = game();
+    s.upgrades.push({ upgradeId: 'printer', officeId: 'o1', level: 1, startDay: 0, endDay: null });
+    mount(s, vi.fn(), { onBuyUpgrade: vi.fn() });
+    fireEvent.click(upgradesButton('Accounting')!);
+    const printer = screen.getByText('Printer that never jams').closest('li')!;
+    expect(within(printer).queryByRole('button', { name: 'Buy' })).not.toBeInTheDocument();
+    const bought = within(printer).getByText('Bought ✓');
+    // The stand-in takes the Buy button's classes, so it has its size.
+    expect(bought).toHaveClass('btn', 'btn-small', 'is-bought');
+  });
+
+  it('the Sales header offers quote templates, headsets, the shared inbox and sales training', () => {
+    const s = game();
+    s.cash = 100_000;
+    const onBuyUpgrade = vi.fn(() => ({ ok: true }) as const);
+    mount(s, vi.fn(), { onBuyUpgrade });
+    fireEvent.click(upgradesButton('Sales')!);
+    const pop = screen.getByRole('dialog', { name: 'Sales upgrades' });
+    const rows = [...pop.querySelectorAll('li.up-item')].map((li) => [
+      li.querySelector('.up-title')!.textContent,
+      li.querySelector('.up-effect')!.textContent,
+      li.querySelector('.up-cost')!.textContent,
+    ]);
+    expect(rows).toEqual([
+      ['Quote templates', 'Each quote needs 20% less work', '$2,500'],
+      ['Headsets', 'Sales +8% faster', '$1,200'],
+      ['Shared sales inbox', 'Quote deadline +1 d', '$1,000 + $150 / mo'],
+      ['Sales training', 'Win chance +3 points', '$3,000 + $200 / mo'],
+    ]);
+    fireEvent.click(within(pop).getAllByRole('button', { name: 'Buy' })[3]);
+    expect(onBuyUpgrade).toHaveBeenCalledWith('salesTraining', 'o1');
+  });
+
+  it("a popover that would open past the screen's left edge opens to the right of its button instead", () => {
+    const s = game();
+    mount(s, vi.fn(), { onBuyUpgrade: vi.fn() });
+    // Under its button's right end, the leftmost column's popover would start 120 px off screen.
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const left = this.classList.contains('ups-pop') && !this.classList.contains('is-start') ? -120 : 40;
+      return { left, right: left + 300, top: 0, bottom: 300, width: 300, height: 300, x: left, y: 0 } as DOMRect;
+    });
+    fireEvent.click(upgradesButton('Sales')!);
+    expect(screen.getByRole('dialog', { name: 'Sales upgrades' })).toHaveClass('ups-pop', 'is-start');
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    rect.mockImplementation(() => ({ left: 400, right: 700, top: 0, bottom: 300, width: 300, height: 300 }) as DOMRect);
+    fireEvent.click(upgradesButton('Operations')!);
+    expect(screen.getByRole('dialog', { name: 'Operations upgrades' })).not.toHaveClass('is-start');
+    rect.mockRestore();
+    expect(css).toMatch(/\.ups-pop\.is-start \{[^}]*left: 0;[^}]*right: auto;/);
+  });
+
+  it('the Hire button keeps its x position with header upgrades shown', () => {
+    const s = game();
+    mount(s, vi.fn(), { onBuyUpgrade: vi.fn() });
+    for (const dept of ['Sales', 'Operations', 'Accounting']) {
+      const tools = column(dept).querySelector('.dept-tools')!;
+      const group = tools.lastElementChild!;
+      // Upgrades and Hire are one group at the row's right end, Hire last, so Hire sits at the same spot
+      // in every column, with or without an Upgrades button on its left.
+      expect(group).toHaveClass('dept-act');
+      expect(group.lastElementChild).toHaveClass('dept-hire');
+      expect(group.children).toHaveLength(2);
+    }
+    // The popover floats over the board, so opening it moves nothing.
+    fireEvent.click(upgradesButton('Operations')!);
+    expect(column('Operations').querySelector('.dept-act')!.lastElementChild).toHaveClass('dept-hire');
+    expect(css).toMatch(/\.dept-act \{[^}]*margin-left: auto;/);
+    expect(css).toMatch(/\.ups-pop \{[^}]*position: absolute;/);
+  });
+
+  it("the Hire tooltip counts the recruiter's extra candidate", () => {
+    const s = game();
+    s.upgrades.push({ upgradeId: 'recruiter', officeId: null, level: 1, startDay: 0, endDay: null });
+    mount(s);
+    const hire = within(column('Sales')).getByRole('button', { name: /^Hire/ });
+    const tip = document.getElementById(hire.getAttribute('aria-describedby')!.split(' ').at(-1)!)!;
+    expect(tip).toHaveTextContent('Post a job ad for Sales: 4 candidates');
   });
 });
 
@@ -707,5 +852,184 @@ describe('DepartmentBoard as tabs (phone)', () => {
     );
     expect(tabs()[2]).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('region', { name: 'Accounting' })).toBeInTheDocument();
+  });
+});
+
+describe('DepartmentBoard: effects on the board', () => {
+  /** `n` won shipments in Taipei, each with an unstarted booking: n active shipments for spreadsheet overhead. */
+  function busy(s: GameState, n: number): void {
+    for (let i = 0; i < n; i++) addTask(s, 'booking');
+    for (const sh of s.shipments) sh.status = 'atSea';
+  }
+
+  it('a chip shows the effective capacity and is full when cut below what the employee holds', () => {
+    const s = game();
+    const mei = addStaff(s, 'ops', 'Mei', { capacity: 3 });
+    for (let i = 0; i < 3; i++) addTask(s, 'booking', { assigneeId: mei.id });
+    // Kludgeport 2003 gives Ops one more open task: 3 of 4, room for one more.
+    s.subscriptions.push({ productId: 'legacyFms', startDay: 0, endDay: null, replaces: null });
+    const view = mount(s);
+    const chip = () => within(staffRow(column('Operations'))).getByRole('button', { name: /^Mei,/ });
+    expect(chip()).toHaveAccessibleName('Mei, 3 of 4 tasks open');
+    expect(chip()).toHaveTextContent('3/4');
+    expect(chip()).not.toHaveClass('is-full');
+    view.unmount();
+
+    // With no FMS and an open-plan office, Mei can keep 2 open, but she holds 3: shown as 3 of 2 and full, and
+    // none of her tasks is dropped.
+    s.subscriptions = [];
+    s.upgrades.push({ upgradeId: 'openPlan', officeId: 'o1', level: 1, startDay: 0, endDay: null });
+    mount(s);
+    expect(chip()).toHaveAccessibleName('Mei, 3 of 2 tasks open');
+    expect(chip()).toHaveTextContent('3/2');
+    expect(chip()).toHaveClass('is-full');
+    expect(s.tasks.filter((task) => task.assigneeId === mei.id)).toHaveLength(3);
+  });
+
+  it('the stats card lists each source of a changed speed', () => {
+    const s = game();
+    addStaff(s, 'ops', 'Mei', { speed: 1.2, capacity: 3, salary: 2600 });
+    // GoFreight FMS and RMS bought today: each starts a 14-day cut-over on the departments it covers.
+    s.subscriptions.push(
+      { productId: 'gofreightFms', startDay: 0, endDay: null, replaces: null },
+      { productId: 'gofreightRms', startDay: 0, endDay: null, replaces: null },
+    );
+    s.upgrades.push(
+      { upgradeId: 'espresso', officeId: 'o1', level: 1, startDay: 0, endDay: null },
+      { upgradeId: 'overtime', officeId: null, level: 1, startDay: 0, endDay: null },
+      { upgradeId: 'officeEquipment', officeId: 'o1', level: 1, startDay: 0, endDay: null },
+    );
+    mount(s);
+    const open = (dept: string, name: RegExp) => {
+      fireEvent.click(within(staffRow(column(dept))).getByRole('button', { name }));
+      return document.querySelector<HTMLElement>('.staff-pop')!;
+    };
+    const value = (card: HTMLElement, label: string) => within(card).getByText(label, { selector: 'dt' }).nextElementSibling!;
+    const sources = (card: HTMLElement, label: string) =>
+      [...value(card, label).nextElementSibling!.querySelectorAll('li')].map((li) => li.textContent);
+
+    const mei = open('Operations', /^Mei,/);
+    // 1.2 × 0.8 × 1.03 × 1.10 × 1.03 = 1.12
+    expect(value(mei, 'Speed')).toHaveTextContent('1.1 / day');
+    expect(sources(mei, 'Speed')).toEqual([
+      '1.2 on their own',
+      '−20% cut-over',
+      '+3% Espresso machine',
+      '+10% Overtime',
+      '+3% Office equipment I',
+    ]);
+    expect(value(mei, 'Capacity')).toHaveTextContent('6 tasks');
+    expect(sources(mei, 'Capacity')).toEqual(['3 on their own', '+3 GoFreight FMS']);
+    // Overtime's pay shows as charged; salary has no sources list.
+    expect(value(mei, 'Salary')).toHaveTextContent('$2,860 / mo');
+    expect(value(mei, 'Salary').nextElementSibling).toBeNull();
+    expect(within(staffRow(column('Operations'))).getByRole('button', { name: /^Mei,/ })).toHaveTextContent('0/6');
+
+    const owner = open('Sales', /^You,/);
+    // 1.2 × 1.25 × 0.8 × 1.03 × 1.10 × 1.03 = 1.40
+    expect(value(owner, 'Speed')).toHaveTextContent('1.4 / day');
+    expect(sources(owner, 'Speed')).toEqual([
+      '1.2 on their own',
+      '+25% GoFreight RMS',
+      '−20% cut-over',
+      '+3% Espresso machine',
+      '+10% Overtime',
+      '+3% Office equipment I',
+    ]);
+    // The owner's own win rate stays as hired; the win chance is what a quote of theirs wins at, by the game's rule:
+    // 45% × 0.6 at rough rates = 27%, + 5 points from GoFreight RMS = 32%.
+    expect(value(owner, 'Win rate')).toHaveTextContent('45%');
+    expect(value(owner, 'Win rate').nextElementSibling).toHaveTextContent('Win chance');
+    expect(value(owner, 'Win chance')).toHaveTextContent('32%');
+    expect(sources(owner, 'Win chance')).toEqual(['27% base (rough rates)', '+5 points GoFreight RMS']);
+    expect(winChance(s.employees[0], nextDayEffects(s), 'o1')).toBeCloseTo(0.32, 12);
+    // Nothing changes the owner's capacity, so it has no list.
+    expect(value(owner, 'Capacity').nextElementSibling).toHaveTextContent('Win rate');
+  });
+
+  it("the card's win chance is clamped the way quotes are", () => {
+    const s = game();
+    // A weak seller: 5% × 0.6 = 3% at rough rates, raised to the 5% floor.
+    const weak = addStaff(s, 'sales', 'Wren', { winRate: 0.05 });
+    // A made-up star (no hire rolls this high): 170% × 0.6 = 102%, held to the 95% cap.
+    const star = addStaff(s, 'sales', 'Stella', { winRate: 1.7 });
+    mount(s);
+    const card = (name: RegExp) => {
+      fireEvent.click(within(staffRow(column('Sales'))).getByRole('button', { name }));
+      return document.querySelector<HTMLElement>('.staff-pop')!;
+    };
+    const value = (el: HTMLElement, label: string) => within(el).getByText(label, { selector: 'dt' }).nextElementSibling!;
+    const sources = (el: HTMLElement) => [...value(el, 'Win chance').nextElementSibling!.querySelectorAll('li')].map((li) => li.textContent);
+    const fx = nextDayEffects(s);
+
+    const low = card(/^Wren,/);
+    expect(value(low, 'Win chance')).toHaveTextContent('5%');
+    expect(sources(low)).toEqual(['3% base (rough rates)', 'raised to the 5% floor']);
+    expect(winChance(weak, fx, 'o1')).toBe(0.05);
+
+    const high = card(/^Stella,/);
+    expect(value(high, 'Win chance')).toHaveTextContent('95%');
+    expect(sources(high)).toEqual(['102% base (rough rates)', 'held to the 95% cap']);
+    expect(winChance(star, fx, 'o1')).toBe(0.95);
+  });
+
+  it('the overhead tag shows the percentage and goes away with an FMS', () => {
+    const s = game();
+    busy(s, 75);
+    const view = mount(s);
+    // 75 active shipments: (75 − 30) / (120 − 30) × 30% = +15% work on every task in the office.
+    for (const name of ['Sales', 'Operations', 'Accounting']) {
+      expect(within(column(name)).getByText('Spreadsheet overhead +15%')).toHaveClass('fx-tag', 'is-overhead');
+    }
+    // Progress is measured against the effective workload, 2 × 1.15.
+    expect(within(column('Operations')).getAllByText('0.0 / 2.3')).toHaveLength(75);
+    view.unmount();
+
+    // Kludgeport 2003 bought today ends it from the next played day, with its cut-over on Ops only.
+    s.subscriptions.push({ productId: 'legacyFms', startDay: s.day, endDay: null, replaces: null });
+    mount(s);
+    expect(screen.queryByText(/Spreadsheet overhead/)).not.toBeInTheDocument();
+    expect(within(column('Operations')).getAllByText('0.0 / 2.0')).toHaveLength(75);
+    expect(within(column('Operations')).getByText('Cut-over −20% · 14 d left')).toHaveClass('fx-tag', 'is-cutover');
+    expect(within(column('Sales')).queryByText(/Cut-over/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['zh-Hant', '維護試算表的隱形成本 +15%'],
+    ['zh-Hans', '维护电子表格的隐性成本 +15%'],
+  ] as const)("the overhead tag uses the owner's term (%s)", (lang, text) => {
+    const s = game();
+    busy(s, 75);
+    render(
+      <I18nProvider lang={lang}>
+        <DepartmentBoard state={s} officeId="o1" onHire={vi.fn()} onWorkHere={vi.fn()} />
+      </I18nProvider>,
+    );
+    expect(screen.getAllByText(text)).toHaveLength(3);
+  });
+
+  it('the Hire button keeps its x position with an overhead tag shown', () => {
+    const s = game();
+    s.day = 20;
+    busy(s, 75);
+    addTask(s, 'booking', { deadline: 18 });
+    s.subscriptions.push({ productId: 'gofreightRms', startDay: s.day, endDay: null, replaces: null });
+    mount(s, vi.fn(), { onBuyUpgrade: vi.fn() });
+    for (const dept of ['Sales', 'Operations', 'Accounting']) {
+      const head = column(dept).querySelector('.dept-head')!;
+      const tools = head.querySelector('.dept-tools')!;
+      // The tools row: the late badge on the left, then Upgrades and Hire as one group at the right end, Hire last.
+      expect(tools.lastElementChild).toHaveClass('dept-act');
+      expect(tools.lastElementChild!.lastElementChild).toHaveClass('dept-hire');
+      // The tags take their own line under the tools row, never a place in it.
+      const extras = head.querySelector<HTMLElement>('.dept-extras')!;
+      expect(within(extras).getByText('Spreadsheet overhead +15%')).toBeInTheDocument();
+      expect(tools.contains(extras)).toBe(false);
+      expect(tools.compareDocumentPosition(extras) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    expect(within(column('Operations')).getByText('1 late').parentElement).toHaveClass('dept-tools');
+    expect(within(column('Sales')).getByText(/^Cut-over/).parentElement).toHaveClass('dept-extras');
+    expect(css).toMatch(/\.dept-extras \{[^}]*flex-basis: 100%;/);
+    expect(css).toMatch(/\.dept-act \{[^}]*margin-left: auto;/);
   });
 });

@@ -9,7 +9,7 @@ import { emptyYearTotals } from './yearReport';
 export function createGame(opts: { seed: number; homePortId: HomePortId; mode: Mode }): GameState {
   const { seed, homePortId, mode } = opts;
   const s: GameState = {
-    version: 2,
+    version: 3,
     seed,
     rngState: seed,
     mode,
@@ -30,6 +30,11 @@ export function createGame(opts: { seed: number; homePortId: HomePortId; mode: M
     yearReports: [],
     yearStart: { cash: B.startCash, quotesWon: 0, quotesLost: 0 },
     yearTotals: emptyYearTotals(),
+    subscriptions: [],
+    upgrades: [],
+    cards: [],
+    overheadNoticed: false,
+    overheadRampFrom: null,
   };
 
   // The office is created first so its id is always `o1`.

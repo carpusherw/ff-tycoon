@@ -1,5 +1,9 @@
+import staffHiredV2 from '../app/__fixtures__/saves/v2/day-0040-staff-hired.json?raw';
+import { migrateSave } from '../app/migrations';
 import { B } from './balance';
+import { nextDayEffects } from './effects';
 import { createGame } from './newGame';
+import { activeShipments } from './overhead';
 import { cancelHiring, hireCandidate, moveOwner, startHiring } from './staff';
 import { stepDay } from './step';
 import { DEPTS, type GameState } from './types';
@@ -78,7 +82,8 @@ describe('stepDay', () => {
     s.cash = 1_000_000;
     for (let year = 1; year <= 3; year++) {
       run(s, B.daysPerYear);
-      expect(s.pauseReasons).toEqual(['yearEnd']);
+      // Seed 1's GoFreight FMS launches on day 735, in year 3: its card waits too.
+      expect(s.pauseReasons).toEqual(year < 3 ? ['yearEnd'] : ['yearEnd', 'news']);
       expect(s.log).toContainEqual({ day: year * B.daysPerYear, tone: 'info', msg: { key: 'log.yearEnd', params: { year } } });
     }
   });
@@ -89,7 +94,8 @@ describe('stepDay', () => {
     run(s, B.runDays + 5);
     expect(s.day).toBe(B.runDays);
     expect(s.ended).toEqual({ reason: 'completed', day: B.runDays });
-    expect(s.pauseReasons.slice(-2)).toEqual(['yearEnd', 'runEnded']);
+    // Unanswered, the year ends and the three launch cards each hold their pause once.
+    expect(s.pauseReasons).toEqual(['yearEnd', 'news', 'runEnded']);
   });
 
   it('records a report at each year end, including year 10 on day 3600', () => {
@@ -170,9 +176,11 @@ describe('stepDay', () => {
       revenue: s.stats.revenue.filter((x) => x.day > first).reduce((a, x) => a + x.invoices + x.charges, 0),
       salaries: 0,
       rent: before.yearTotals.rent + spike,
+      software: 0,
       fees: before.yearTotals.fees + feesToday,
       hiring: 0,
       expansion: 0,
+      upgrades: 0,
       profit: s.cash - before.yearStart.cash,
       cashStart: before.yearStart.cash,
       cashEnd: s.cash,
@@ -182,8 +190,36 @@ describe('stepDay', () => {
       staffEnd: 1,
     });
     expect(r.cashEnd).toBeLessThan(0);
-    expect(s.yearTotals).toEqual({ salaries: 0, rent: 0, fees: 0, hiring: 0, expansion: 0 });
+    expect(s.yearTotals).toEqual({ salaries: 0, rent: 0, software: 0, fees: 0, hiring: 0, expansion: 0, upgrades: 0 });
     expect(s.yearStart).toEqual({ cash: s.cash, quotesWon: s.stats.quotesWon, quotesLost: s.stats.quotesLost });
+  });
+
+  it('with nothing active, a run plays exactly as Milestone 2 did', () => {
+    const loaded = migrateSave(JSON.parse(staffHiredV2));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    const s = loaded.state as GameState;
+    expect(s.day).toBe(40);
+    // Nothing may act: no office passes the free active-shipment count, so spreadsheet overhead stays 0 throughout.
+    let mostActive = 0;
+    while (s.day < 150) {
+      // The table the coming day folds.
+      expect(nextDayEffects(s).effects).toEqual([]);
+      stepDay(s);
+      s.pauseReasons = [];
+      for (const office of s.offices) mostActive = Math.max(mostActive, activeShipments(s, office.id));
+    }
+    expect(mostActive).toBeLessThanOrEqual(B.overhead.free);
+    expect(s.overheadNoticed).toBe(false);
+    // Literals from a run of the same save on the rules before the effects fold (commit 7250fa2).
+    expect(s.ended).toBeNull();
+    expect(s.cash).toBe(55910);
+    expect(s.stats.quotesWon).toBe(22);
+    expect(s.stats.quotesLost).toBe(96);
+    expect(s.rngState).toBe(433937166);
+    expect(s.tasks.map((t) => t.id)).toEqual([
+      't452', 't454', 't458', 't460', 't462', 't464', 't467', 't469', 't471', 't472', 't475', 't477', 't479', 't481',
+      't482',
+    ]);
   });
 
   it('step is fast', () => {
@@ -193,7 +229,7 @@ describe('stepDay', () => {
     const officeId = s.offices[0].id;
     for (const dept of DEPTS) {
       for (let i = 0; i < 2; i++) {
-        expect(startHiring(s, officeId, dept)).toEqual({ ok: true });
+        expect(startHiring(s, nextDayEffects(s), officeId, dept)).toEqual({ ok: true });
         expect(hireCandidate(s, s.hiring!.candidates[0].candidateId)).toEqual({ ok: true });
         cancelHiring(s);
       }

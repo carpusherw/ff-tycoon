@@ -1,5 +1,6 @@
 import { B } from './balance';
 import { customerName, loseQuote } from './chain';
+import { lateFeeOf, type EffectTable } from './effects';
 import { addLog } from './log';
 import type { GameState, Task } from './types';
 
@@ -7,7 +8,7 @@ import type { GameState, Task } from './types';
  * Applies the penalty for every task past its deadline that hasn't been penalised yet:
  * an expired quote is lost, a late Ops, invoice or local charges task is charged a fee once and stays.
  */
-export function handleMissedDeadlines(s: GameState): void {
+export function handleMissedDeadlines(s: GameState, fx: EffectTable): void {
   const missed = s.tasks.filter((t) => t.deadline < s.day && !t.late);
   for (const task of missed) {
     const shipment = s.shipments.find((sh) => sh.id === task.shipmentId);
@@ -18,8 +19,7 @@ export function handleMissedDeadlines(s: GameState): void {
       addLog(s, 'bad', { key: 'log.quoteExpired', params: { customer } });
       continue;
     }
-    const billing = task.kind === 'invoice' || task.kind === 'charges';
-    const fee = billing ? B.penalties.invoiceLateFee : B.penalties.opsMissFee;
+    const fee = lateFeeOf(fx, task);
     s.cash -= fee;
     s.yearTotals.fees += fee;
     task.late = true;

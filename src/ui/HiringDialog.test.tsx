@@ -1,15 +1,17 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { getStorage, loadGame, saveGame } from '../app/persistence';
 import { createGameStore, type GameStore } from '../app/store';
 import { I18nProvider } from '../i18n/I18nProvider';
+import { nextDayEffects, salaryOf } from '../rules/effects';
 import { createGame } from '../rules/newGame';
 import { hireCandidate, startHiring } from '../rules/staff';
 import type { DeptKey } from '../rules/types';
+import { setPolicy } from '../rules/upgrades';
 import { HiringDialog } from './HiringDialog';
 
 function storeHiring(dept: DeptKey, cash?: number): GameStore {
   const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
-  startHiring(s, 'o1', dept);
+  startHiring(s, nextDayEffects(s), 'o1', dept);
   if (cash !== undefined) s.cash = cash;
   return createGameStore(s);
 }
@@ -22,7 +24,59 @@ function mount(store: GameStore) {
   );
 }
 
+/** The candidate slots, in roll order (the upgrade rows under them are list items too). */
+const candSlots = () => [...screen.getByRole('dialog').querySelectorAll<HTMLElement>('.cands > li')];
+
 describe('HiringDialog', () => {
+  it('the hiring dialog offers the recruiter and job board, and a recruiter roll shows four slots with key 4', () => {
+    const store = storeHiring('ops');
+    mount(store);
+    const dialog = screen.getByRole('dialog', { name: 'Hiring · Operations' });
+    const row = (name: string) => within(dialog).getByText(name).closest('li')!;
+    expect(candSlots()).toHaveLength(3);
+    expect(row('Recruiter partnership')).toHaveTextContent('4 candidates per job ad instead of 3');
+    expect(row('Recruiter partnership')).toHaveTextContent('+ $300 / mo');
+    expect(row('Job board account')).toHaveTextContent('Re-rolls $200 instead of $400');
+    expect(row('Job board account')).toHaveTextContent('$1,500');
+
+    const cash = store.getState().cash;
+    fireEvent.click(within(row('Recruiter partnership')).getByRole('button', { name: 'Buy' }));
+    expect(row('Recruiter partnership')).toHaveTextContent('Bought ✓');
+    fireEvent.click(within(row('Job board account')).getByRole('button', { name: 'Buy' }));
+    expect(row('Job board account')).toHaveTextContent('Bought ✓');
+    expect(store.getState().cash).toBe(cash - 1500);
+    expect(store.getState().upgrades.map((u) => [u.upgradeId, u.officeId])).toEqual([
+      ['recruiter', null],
+      ['jobBoard', null],
+    ]);
+
+    // The open roll keeps its three; the next roll has four, and costs the job board's price.
+    expect(candSlots()).toHaveLength(3);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Re-roll · $200' }));
+    expect(store.getState().cash).toBe(cash - 1500 - 200);
+    expect(store.getState().hiring!.rollSize).toBe(4);
+    expect(candSlots()).toHaveLength(4);
+    expect(dialog).toHaveTextContent('4 people answered your job ad!');
+    const fourth = store.getState().hiring!.candidates[3];
+    const hire4 = within(candSlots()[3]).getByRole('button', { name: 'Hire' });
+    expect(hire4).toHaveAttribute('aria-keyshortcuts', '4');
+    fireEvent.keyDown(document.body, { key: '4', code: 'Digit4' });
+    expect(store.getState().employees.at(-1)!.name).toBe(fourth.name);
+    expect(candSlots()).toHaveLength(4);
+  });
+
+  it('a short re-roll shows the job board price it would charge', () => {
+    const store = storeHiring('sales');
+    store.update((s) => {
+      s.upgrades.push({ upgradeId: 'jobBoard', officeId: null, level: 1, startDay: 0, endDay: null });
+      s.cash = 199;
+    });
+    mount(store);
+    expect(screen.getByRole('button', { name: /Re-roll · \$200/ })).toBeDisabled();
+    act(() => store.update((s) => void (s.cash = 200)));
+    expect(screen.getByRole('button', { name: /Re-roll · \$200/ })).toBeEnabled();
+  });
+
   it('re-roll disabled with a reason when cash is short', () => {
     mount(storeHiring('sales', 100));
     const dialog = screen.getByRole('dialog', { name: 'Hiring · Sales' });
@@ -82,7 +136,7 @@ describe('HiringDialog', () => {
   it("hiring all three with no cash left for a re-roll keeps focus inside the dialog, on Close", () => {
     const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
     s.cash = 800; // exactly the job ad: nothing left for a re-roll
-    startHiring(s, 'o1', 'ops');
+    startHiring(s, nextDayEffects(s), 'o1', 'ops');
     const store = createGameStore(s);
     mount(store);
     const dialog = screen.getByRole('dialog');
@@ -141,18 +195,44 @@ describe('HiringDialog', () => {
     expect(screen.getAllByText(`${money(b.salary)} / mo`).length).toBeGreaterThanOrEqual(1);
   });
 
+  it("with Overtime on, a $3,200 candidate's card and preview both read $3,520, what payroll charges", () => {
+    const store = storeHiring('ops');
+    store.update((s) => {
+      expect(setPolicy(s, 'overtime', true)).toEqual({ ok: true });
+      s.hiring!.candidates[0].salary = 3200;
+    });
+    const a = store.getState().hiring!.candidates[0];
+    mount(store);
+    expect(screen.getByText(`Hiring ${a.name}: −$3,520 / mo`)).toBeInTheDocument();
+    // The candidate's own card says the same.
+    expect(candSlots()[0].querySelector('.salary')).toHaveTextContent('$3,520 / mo');
+    // So does every other card: each reads its base salary through Overtime.
+    const rest = store.getState().hiring!.candidates.slice(1);
+    rest.forEach((c, i) => {
+      expect(candSlots()[i + 1].querySelector('.salary')).toHaveTextContent(
+        `$${Math.round(c.salary * 1.1).toLocaleString('en-US')} / mo`,
+      );
+    });
+
+    // Payroll for the hire, with Overtime on all month, charges the same.
+    const s = structuredClone(store.getState());
+    expect(hireCandidate(s, a.candidateId)).toEqual({ ok: true });
+    expect(salaryOf(nextDayEffects(s), s.employees.at(-1)!)).toBe(3520);
+  });
+
   it('Tab wraps around inside the dialog, and Escape closes it wherever focus is', () => {
     const store = storeHiring('sales');
     mount(store);
     const dialog = screen.getByRole('dialog');
     const close = within(dialog).getByRole('button', { name: 'Close' });
-    const reroll = within(dialog).getByRole('button', { name: /Re-roll/ });
+    // The last stop is the job board's Buy, under the candidates.
+    const last = within(dialog).getAllByRole('button', { name: 'Buy' }).at(-1)!;
 
-    reroll.focus();
-    fireEvent.keyDown(reroll, { key: 'Tab' });
+    last.focus();
+    fireEvent.keyDown(last, { key: 'Tab' });
     expect(document.activeElement).toBe(close);
     fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
-    expect(document.activeElement).toBe(reroll);
+    expect(document.activeElement).toBe(last);
 
     // Focus can still end up on the page body (a click on the backdrop); Tab brings it back in.
     (document.activeElement as HTMLElement).blur();
@@ -169,7 +249,7 @@ describe('HiringDialog', () => {
     const store = storeHiring('ops');
     const [a, b, c] = store.getState().hiring!.candidates;
     mount(store);
-    const slots = () => within(screen.getByRole('dialog')).getAllByRole('listitem');
+    const slots = () => candSlots();
     const cardName = (li: HTMLElement) => within(li).queryByRole('heading')?.textContent;
 
     fireEvent.click(within(slots()[0]).getByRole('button', { name: 'Hire' }));
@@ -202,7 +282,7 @@ describe('HiringDialog', () => {
     expect(loaded).not.toBeNull();
     const store = createGameStore(loaded!);
     mount(store);
-    const slots = () => within(screen.getByRole('dialog')).getAllByRole('listitem');
+    const slots = () => candSlots();
     const cardName = (li: HTMLElement) => within(li).queryByRole('heading')?.textContent;
     expect(slots().map(cardName)).toEqual([a.name, undefined, c.name]);
     expect(slots()[1]).toHaveTextContent(`Hired ✓ ${b.name}`);
@@ -228,7 +308,7 @@ describe('HiringDialog', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Hire' })[0]);
     fireEvent.click(screen.getByRole('button', { name: /Re-roll/ }));
     const names = store.getState().hiring!.candidates.map((c) => c.name);
-    const slots = within(screen.getByRole('dialog')).getAllByRole('listitem');
+    const slots = candSlots();
     expect(slots.map((li) => within(li).getByRole('heading').textContent)).toEqual(names);
     expect(screen.queryByText(/Hired ✓/)).not.toBeInTheDocument();
   });

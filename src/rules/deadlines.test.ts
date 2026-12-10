@@ -1,10 +1,14 @@
 import { B } from './balance';
 import { createTask } from './chain';
 import { dueSoonDays, handleMissedDeadlines, isDueSoon } from './deadlines';
+import { foldEffects, type EffectTable } from './effects';
 import { newId } from './ids';
 import { openOffice } from './network';
 import { createGame } from './newGame';
 import type { Customer, GameState, Shipment } from './types';
+
+/** Today's effects, as the daily loop folds them. */
+const fx = (s: GameState): EffectTable => foldEffects(s, s.day);
 
 function setup(): { s: GameState; customer: Customer; shipment: Shipment } {
   const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
@@ -41,15 +45,15 @@ function setup(): { s: GameState; customer: Customer; shipment: Shipment } {
 describe('missed deadlines', () => {
   it('an expired quote is lost', () => {
     const { s, customer, shipment } = setup();
-    const task = createTask(s, 'quote', shipment, shipment.sellingOfficeId!);
+    const task = createTask(s, fx(s), 'quote', shipment, shipment.sellingOfficeId!);
     const cash = s.cash;
 
     s.day = task.deadline;
-    handleMissedDeadlines(s);
+    handleMissedDeadlines(s, fx(s));
     expect(s.tasks).toContain(task);
 
     s.day = task.deadline + 1;
-    handleMissedDeadlines(s);
+    handleMissedDeadlines(s, fx(s));
     expect(s.tasks).not.toContain(task);
     expect(shipment.status).toBe('lost');
     expect(s.stats.quotesLost).toBe(1);
@@ -62,11 +66,11 @@ describe('missed deadlines', () => {
     const { s, customer, shipment } = setup();
     customer.status = 'active';
     shipment.status = 'origin';
-    const task = createTask(s, 'booking', shipment, shipment.sellingOfficeId!);
+    const task = createTask(s, fx(s), 'booking', shipment, shipment.sellingOfficeId!);
     const cash = s.cash;
 
     s.day = task.deadline + 1;
-    handleMissedDeadlines(s);
+    handleMissedDeadlines(s, fx(s));
     expect(s.cash).toBe(cash - 600);
     expect(B.penalties.opsMissFee).toBe(600);
     expect(task.late).toBe(true);
@@ -74,7 +78,7 @@ describe('missed deadlines', () => {
     expect(s.log[0].msg).toEqual({ key: 'log.opsLate', params: { customer: 'Test Co', fee: 600 } });
 
     s.day += 1;
-    handleMissedDeadlines(s);
+    handleMissedDeadlines(s, fx(s));
     expect(s.cash).toBe(cash - 600);
     expect(s.log.filter((e) => e.msg.key === 'log.opsLate')).toHaveLength(1);
   });
@@ -83,11 +87,11 @@ describe('missed deadlines', () => {
     const { s, customer, shipment } = setup();
     customer.status = 'active';
     shipment.status = 'atSea';
-    const task = createTask(s, 'invoice', shipment, shipment.sellingOfficeId!);
+    const task = createTask(s, fx(s), 'invoice', shipment, shipment.sellingOfficeId!);
     const cash = s.cash;
 
     s.day = task.deadline + 1;
-    handleMissedDeadlines(s);
+    handleMissedDeadlines(s, fx(s));
     expect(s.cash).toBe(cash - 150);
     expect(task.late).toBe(true);
     expect(s.tasks).toContain(task);
@@ -109,15 +113,15 @@ describe('missed deadlines', () => {
       agentShare: 0,
       localCharges: 300,
     });
-    const task = createTask(s, 'charges', shipment, lax.id);
+    const task = createTask(s, fx(s), 'charges', shipment, lax.id);
     const cash = s.cash;
 
     s.day = task.deadline;
-    handleMissedDeadlines(s);
+    handleMissedDeadlines(s, fx(s));
     expect(s.cash).toBe(cash);
 
     s.day = task.deadline + 1;
-    handleMissedDeadlines(s);
+    handleMissedDeadlines(s, fx(s));
     expect(s.cash).toBe(cash - B.penalties.invoiceLateFee);
     expect(s.yearTotals.fees).toBe(B.penalties.invoiceLateFee);
     expect(task.late).toBe(true);
@@ -125,9 +129,45 @@ describe('missed deadlines', () => {
     expect(s.log[0].msg).toEqual({ key: 'log.chargesLate', params: { city: 'LAX', fee: 150 } });
 
     s.day += 1;
-    handleMissedDeadlines(s);
+    handleMissedDeadlines(s, fx(s));
     expect(s.cash).toBe(cash - B.penalties.invoiceLateFee);
     expect(s.log.filter((e) => e.msg.key === 'log.chargesLate')).toHaveLength(1);
+  });
+});
+
+describe('late fees under effects', () => {
+  it('the wall calendar makes a late booking cost 400 in that office only', () => {
+    const { s, customer, shipment } = setup();
+    customer.status = 'active';
+    shipment.status = 'origin';
+    expect(openOffice(s, 'LAX')).toEqual({ ok: true });
+    const lax = s.offices[1];
+    s.upgrades.push({ upgradeId: 'wallCalendar', officeId: 'o1', level: 1, startDay: 0, endDay: null });
+    const home = createTask(s, fx(s), 'booking', shipment, 'o1');
+    const far = createTask(s, fx(s), 'arrival', shipment, lax.id);
+    const cash = s.cash;
+
+    s.day = Math.max(home.deadline, far.deadline) + 1;
+    handleMissedDeadlines(s, fx(s));
+    expect(home.late && far.late).toBe(true);
+    expect(s.cash).toBe(cash - 400 - B.penalties.opsMissFee);
+    expect(s.yearTotals.fees).toBe(400 + B.penalties.opsMissFee);
+    const fees = s.log.filter((e) => e.msg.key === 'log.opsLate').map((e) => e.msg.params?.fee);
+    expect(fees.sort()).toEqual([400, B.penalties.opsMissFee]);
+  });
+
+  it('reminder letters make a late invoice cost 100', () => {
+    const { s, customer, shipment } = setup();
+    customer.status = 'active';
+    shipment.status = 'atSea';
+    s.upgrades.push({ upgradeId: 'reminderLetters', officeId: 'o1', level: 1, startDay: 0, endDay: null });
+    const task = createTask(s, fx(s), 'invoice', shipment, 'o1');
+    const cash = s.cash;
+
+    s.day = task.deadline + 1;
+    handleMissedDeadlines(s, fx(s));
+    expect(s.cash).toBe(cash - 100);
+    expect(s.log[0].msg).toEqual({ key: 'log.invoiceLate', params: { customer: 'Test Co', fee: 100 } });
   });
 });
 

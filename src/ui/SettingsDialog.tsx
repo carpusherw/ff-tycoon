@@ -78,6 +78,7 @@ function SettingsForm({ settings, onSettingsChange, onNewGame }: SettingsProps) 
   const langId = useId();
   const themeId = useId();
   const autoId = useId();
+  const autoHintId = useId();
   return (
     <div className="settings">
       <label htmlFor={langId}>{t('settings.language')}</label>
@@ -107,10 +108,14 @@ function SettingsForm({ settings, onSettingsChange, onNewGame }: SettingsProps) 
           id={autoId}
           type="checkbox"
           checked={settings.autoPause}
+          aria-describedby={autoHintId}
           onChange={(e) => onSettingsChange({ ...settings, autoPause: e.target.checked })}
         />
-        <label htmlFor={autoId}>{t('settings.autoPause')}</label>
+        <label htmlFor={autoId}>{t('settings.bigMoments')}</label>
       </div>
+      <p id={autoHintId} className="settings-hint">
+        {t('settings.bigMomentsHint')}
+      </p>
 
       <button
         type="button"

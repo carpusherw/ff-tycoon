@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { en } from './en';
-import { detectLang, formatMoney, t, tn } from './index';
+import { detectLang, formatMoney, listOf, t, tn } from './index';
 import { I18nProvider, useT } from './I18nProvider';
 import { zhHans } from './zhHans';
 import { zhHant } from './zhHant';
@@ -34,6 +34,24 @@ describe('i18n', () => {
     // Spaces already in the copy, punctuation and numbers are left as they are.
     expect(t('zh-Hant', 'log.hired', { name: 'Mei' })).toBe('已錄用 Mei。');
     expect(t('zh-Hant', 'hire.title', { dept: 'OP' })).toBe('招募 · OP');
+  });
+
+  it('the While-you-were-away card lists the launched products the way each language joins a list', () => {
+    const away = (lang: 'en' | 'zh-Hant' | 'zh-Hans', items: string[]) =>
+      t(lang, 'card.away', { products: listOf(lang, items) });
+    expect(away('en', ['FMS'])).toBe('GoFreight launched FMS.');
+    expect(away('en', ['FMS', 'RMS'])).toBe('GoFreight launched FMS and RMS.');
+    expect(away('en', ['FMS', 'RMS', 'AI'])).toBe('GoFreight launched FMS, RMS, and AI.');
+    expect(away('zh-Hant', ['FMS', 'RMS'])).toBe('GoFreight 推出了 FMS 和 RMS。');
+    expect(away('zh-Hant', ['FMS', 'RMS', 'AI'])).toBe('GoFreight 推出了 FMS、RMS 和 AI。');
+    expect(away('zh-Hans', ['FMS', 'RMS'])).toBe('GoFreight 推出了 FMS 和 RMS。');
+  });
+
+  it('a launch card names the agent and its city', () => {
+    expect(t('en', 'card.agent.gofreightFms', { agent: 'Quaybristle Cargo', city: 'Hamburg' }))
+      .toBe('Your Hamburg agent, Quaybristle Cargo, switched to GoFreight FMS and recommends it.');
+    expect(t('zh-Hant', 'card.agent.gofreightFms', { agent: 'Quaybristle Cargo', city: '漢堡' }))
+      .toBe('你在漢堡的國外代理 Quaybristle Cargo 換成了 GoFreight FMS，推薦你也試試。');
   });
 
   it('the job-ad tooltip puts the hiring verb first and counts the candidates', () => {

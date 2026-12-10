@@ -1,4 +1,5 @@
 import { B } from './balance';
+import { rerollCostOf, rollSizeOf, type EffectTable } from './effects';
 import { newId } from './ids';
 import { addLog } from './log';
 import { PERSON_NAMES } from './names';
@@ -44,17 +45,18 @@ export function rollCandidate(s: GameState, officeId: string, dept: DeptKey): Ca
   return { candidateId: newId(s, 'k'), name: pick(s, PERSON_NAMES), speed, capacity, winRate, salary };
 }
 
-function rollAll(s: GameState, officeId: string, dept: DeptKey): Candidate[] {
-  return Array.from({ length: B.hiring.candidatesPerRoll }, () => rollCandidate(s, officeId, dept));
+function rollAll(s: GameState, officeId: string, dept: DeptKey, rollSize: number): Candidate[] {
+  return Array.from({ length: rollSize }, () => rollCandidate(s, officeId, dept));
 }
 
 /** Pays for a job ad and opens a hiring session with a fresh roll of candidates; one session at a time. */
-export function startHiring(s: GameState, officeId: string, dept: DeptKey): Result {
+export function startHiring(s: GameState, fx: EffectTable, officeId: string, dept: DeptKey): Result {
   if (s.hiring) return { ok: false, reason: 'error.hiringOpen' };
   if (s.cash < B.hiring.jobAdCost) return { ok: false, reason: 'error.cannotAfford' };
   s.cash -= B.hiring.jobAdCost;
   s.yearTotals.hiring += B.hiring.jobAdCost;
-  s.hiring = { officeId, dept, candidates: rollAll(s, officeId, dept), hired: [] };
+  const rollSize = rollSizeOf(fx);
+  s.hiring = { officeId, dept, candidates: rollAll(s, officeId, dept, rollSize), hired: [], rollSize };
   return { ok: true };
 }
 
@@ -81,13 +83,15 @@ export function hiringSlots(session: HiringSession): HiringSlot[] {
 }
 
 /** Pays to replace every candidate in the open session. */
-export function rerollCandidates(s: GameState): Result {
+export function rerollCandidates(s: GameState, fx: EffectTable): Result {
   const session = s.hiring;
   if (!session) return { ok: false, reason: 'error.noHiring' };
-  if (s.cash < B.hiring.rerollCost) return { ok: false, reason: 'error.cannotAfford' };
-  s.cash -= B.hiring.rerollCost;
-  s.yearTotals.hiring += B.hiring.rerollCost;
-  session.candidates = rollAll(s, session.officeId, session.dept);
+  const cost = rerollCostOf(fx);
+  if (s.cash < cost) return { ok: false, reason: 'error.cannotAfford' };
+  s.cash -= cost;
+  s.yearTotals.hiring += cost;
+  session.rollSize = rollSizeOf(fx);
+  session.candidates = rollAll(s, session.officeId, session.dept, session.rollSize);
   session.hired = [];
   return { ok: true };
 }

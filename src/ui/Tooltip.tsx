@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type FocusEvent,
   type PointerEvent,
   type ReactElement,
   type ReactNode,
@@ -15,7 +14,7 @@ import { createPortal } from 'react-dom';
 import { useT } from '../i18n/I18nProvider';
 import { Keys, type KeyCombo } from './Kbd';
 
-/** How long the pointer rests on a button before its tooltip shows; keyboard focus shows it at once. */
+/** How long the pointer rests on a button before its tooltip shows; tabbing onto it shows it at once. */
 export const TOOLTIP_DELAY_MS = 300;
 /** The smallest gap kept between a tooltip and the window's edge, and between it and its button. */
 const EDGE = 8;
@@ -46,17 +45,42 @@ export function HotkeyHint({ action, keys = [], keysLabel }: { action: string; k
   return tx('hotkey.hint', { action, keys: keysLabel ?? <Keys keys={keys} /> });
 }
 
-const focusVisible = (el: Element) => {
-  try {
-    return el.matches(':focus-visible');
-  } catch {
-    return true;
-  }
-};
+/**
+ * Whether the latest focus change came from the user pressing Tab (or Shift+Tab). A Tab marks the focus that
+ * follows it; any other focus, like a dialog giving focus back to the button that opened it, clears the mark.
+ * The browser's `:focus-visible` can't tell these apart: after Escape it matches the focus the page gives back too.
+ */
+let tabPressed = false;
+let focusFromTab = false;
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      tabPressed = e.key === 'Tab';
+    },
+    true,
+  );
+  // A Tab that left the page doesn't count for the click that comes back to it.
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      tabPressed = false;
+    },
+    true,
+  );
+  document.addEventListener(
+    'focusin',
+    () => {
+      focusFromTab = tabPressed;
+      tabPressed = false;
+    },
+    true,
+  );
+}
 
 /**
  * A styled tooltip for a button: it shows after the pointer rests on the button for a moment, or at once
- * when the button gets keyboard focus, and hides on leave, blur or Escape. The button sits in a wrapper
+ * when the user tabs onto the button (not when the page moves focus there), and hides on leave, blur or Escape. The button sits in a wrapper
  * that takes the hover, so a disabled button (which some browsers give no pointer events) still shows it.
  * The tooltip floats over the page (no layout shift) and is kept inside the window.
  */
@@ -119,8 +143,8 @@ export function Tooltip({ text, keys, keysLabel, hint, children, className }: To
       }}
       onPointerLeave={hide}
       onPointerDown={hide}
-      onFocus={(e: FocusEvent) => {
-        if (focusVisible(e.target)) show();
+      onFocus={() => {
+        if (focusFromTab) show();
       }}
       onBlur={hide}
     >

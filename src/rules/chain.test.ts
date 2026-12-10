@@ -1,10 +1,16 @@
+import { B } from './balance';
 import { advanceShipments, createTask, customerName, deliveredSince, onTaskCompleted, recordDelivery } from './chain';
 import { generateRequests } from './demand';
+import { deadlineDaysOf, effectTable, foldEffects, type EffectTable } from './effects';
 import { newId } from './ids';
 import { openOffice } from './network';
 import { createGame } from './newGame';
 import type { Agent, Customer, Employee, GameState, Shipment, Task, TaskKind } from './types';
+import { setPolicy } from './upgrades';
 import { transitDays, type PortId } from './world';
+
+/** Today's effects, as the daily loop folds them. */
+const fx = (s: GameState): EffectTable => foldEffects(s, s.day);
 
 function setup(): { s: GameState; owner: Employee; agent: Agent } {
   const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
@@ -87,7 +93,7 @@ function addOfficeShipment(s: GameState, customer: Customer, direction: Shipment
 function complete(s: GameState, task: Task, assigneeId: string | null = task.assigneeId): void {
   task.assigneeId = assigneeId;
   s.tasks = s.tasks.filter((t) => t !== task);
-  onTaskCompleted(s, task);
+  onTaskCompleted(s, fx(s), task);
 }
 
 function openTask(s: GameState, shipment: Shipment, kind: TaskKind): Task | undefined {
@@ -100,9 +106,17 @@ function openTask(s: GameState, shipment: Shipment, kind: TaskKind): Task | unde
  */
 function quote(s: GameState, shipment: Shipment, owner: Employee, winRate: number): void {
   owner.winRate = winRate;
-  const task = createTask(s, 'quote', shipment, shipment.sellingOfficeId!);
+  const task = createTask(s, fx(s), 'quote', shipment, shipment.sellingOfficeId!);
   s.rngState = 1;
   complete(s, task, owner.id);
+}
+
+/** Works an export's booking, then its invoice: what the invoice paid. */
+function invoicePaid(s: GameState, shipment: Shipment, owner: Employee): number {
+  complete(s, openTask(s, shipment, 'booking')!, owner.id);
+  const cash = s.cash;
+  complete(s, openTask(s, shipment, 'invoice')!, owner.id);
+  return s.cash - cash;
 }
 
 describe('task chain', () => {
@@ -138,11 +152,11 @@ describe('task chain', () => {
     expect(shipment.status).toBe('atSea');
 
     s.day = 6 + days;
-    advanceShipments(s);
+    advanceShipments(s, fx(s));
     expect(shipment.status).toBe('atSea');
 
     s.day = 7 + days;
-    advanceShipments(s);
+    advanceShipments(s, fx(s));
     expect(shipment.arrived).toBe(true);
     expect(shipment.status).toBe('done');
     expect(s.stats.delivered).toEqual([{ day: 7 + days, count: 1 }]);
@@ -161,18 +175,18 @@ describe('task chain', () => {
     expect(s.tasks.filter((t) => t.shipmentId === shipment.id)).toEqual([]);
 
     s.day = 14;
-    advanceShipments(s);
+    advanceShipments(s, fx(s));
     expect(shipment.status).toBe('origin');
 
     s.day = 15;
-    advanceShipments(s);
+    advanceShipments(s, fx(s));
     expect(shipment.status).toBe('atSea');
     expect(shipment.departDay).toBe(15);
     expect(openTask(s, shipment, 'booking')).toBeUndefined();
     expect(openTask(s, shipment, 'invoice')).toBeUndefined();
 
     s.day = shipment.arriveDay!;
-    advanceShipments(s);
+    advanceShipments(s, fx(s));
     expect(shipment.status).toBe('destination');
     const arrival = openTask(s, shipment, 'arrival')!;
     const invoice = openTask(s, shipment, 'invoice')!;
@@ -204,12 +218,82 @@ describe('task chain', () => {
     expect(s.log[0].msg).toEqual({ key: 'log.quoteLost', params: { customer: 'Test Co' } });
   });
 
+  it('switching discount pricing on between request and quote cuts profit and raises win chance together', () => {
+    const { s, owner, agent } = setup();
+    // The request came in with nothing active: base margin 2000, agent share 500.
+    const shipment = addShipment(s, addCustomer(s, 'prospect'), 'export', agent);
+    s.day = 1;
+    expect(setPolicy(s, 'discountPricing', true)).toEqual({ ok: true });
+    const without = structuredClone(s);
+    without.upgrades = [];
+
+    // winRate 1 is a 60% chance: the roll of 0.627 loses it, and the policy's +5 points win it.
+    s.day = 2;
+    quote(s, shipment, owner, 1);
+    expect(shipment.status).toBe('origin');
+    expect(shipment.margin).toBe(1800);
+    expect(shipment.agentShare).toBe(450);
+    expect(invoicePaid(s, shipment, owner)).toBe(1800 - 450);
+
+    without.day = 2;
+    const plain = without.shipments.find((sh) => sh.id === shipment.id)!;
+    quote(without, plain, without.employees.find((e) => e.isOwner)!, 1);
+    expect(plain.status).toBe('lost');
+  });
+
+  it('switching discount pricing off before the quote keeps the full margin and drops the win bonus', () => {
+    const { s, owner, agent } = setup();
+    // On while the requests come in on day 1, off (it acts through day 1) before the quotes on day 2.
+    expect(setPolicy(s, 'discountPricing', true)).toEqual({ ok: true });
+    const lost = addShipment(s, addCustomer(s, 'prospect'), 'export', agent);
+    const won = addShipment(s, addCustomer(s, 'prospect'), 'export', agent);
+    s.day = 1;
+    expect(fx(s).mod('margin', { officeId: 'o1', dept: 'sales' }).mul).toBe(0.9);
+    expect(setPolicy(s, 'discountPricing', false)).toEqual({ ok: true });
+
+    s.day = 2;
+    quote(s, lost, owner, 1);
+    expect(lost.status).toBe('lost');
+    quote(s, won, owner, 2);
+    expect(won.status).toBe('origin');
+    expect(won.margin).toBe(2000);
+    expect(won.agentShare).toBe(500);
+    expect(invoicePaid(s, won, owner)).toBe(2000 - 500);
+  });
+
+  it("the GoFreight combo's margin is read at the quote: on between request and quote, off once a product ends", () => {
+    const { s, owner } = setup();
+    // Sales to an own office: no agent share, whatever the margin.
+    const combo = addOfficeShipment(s, addCustomer(s, 'active'), 'export');
+    const after = { ...structuredClone(combo), id: newId(s, 'sh') };
+    s.shipments.push(after);
+    s.subscriptions.push(
+      { productId: 'gofreightFms', startDay: 1, endDay: null, replaces: null },
+      { productId: 'gofreightRms', startDay: 1, endDay: null, replaces: null },
+    );
+
+    s.day = 2;
+    quote(s, combo, owner, 2);
+    expect(combo.margin).toBe(2120);
+    expect(combo.agentShare).toBe(0);
+    expect(invoicePaid(s, combo, owner)).toBe(2120);
+
+    // GoFreight RMS ends on day 2, so from day 3 the combo is gone and the next quote keeps the base margin.
+    s.subscriptions[1].endDay = 2;
+    s.day = 3;
+    quote(s, after, owner, 2);
+    expect(after.status).toBe('origin');
+    expect(after.margin).toBe(2000);
+    expect(after.agentShare).toBe(0);
+    expect(invoicePaid(s, after, owner)).toBe(2000);
+  });
+
   it('a quote with no assignee is lost', () => {
     const { s, agent } = setup();
     const customer = addCustomer(s, 'active');
     const shipment = addShipment(s, customer, 'export', agent);
 
-    complete(s, createTask(s, 'quote', shipment, 'o1'), null);
+    complete(s, createTask(s, fx(s), 'quote', shipment, 'o1'), null);
     expect(shipment.status).toBe('lost');
     expect(s.customers).toContain(customer);
   });
@@ -220,8 +304,8 @@ describe('task chain', () => {
     const seen: Task[] = [];
     for (let day = 1; day <= 2000 && seen.length < 200; day++) {
       s.day = day;
-      generateRequests(s);
-      advanceShipments(s);
+      generateRequests(s, fx(s));
+      advanceShipments(s, fx(s));
       const created = [...s.tasks];
       seen.push(...created);
       for (const task of created) complete(s, task, owner.id);
@@ -230,6 +314,48 @@ describe('task chain', () => {
     expect(seen.length).toBeGreaterThanOrEqual(200);
     expect(new Set(seen.map((t) => t.kind))).toEqual(new Set(['quote', 'booking', 'arrival', 'invoice']));
     for (const task of seen) expect(task.deadline - task.createdDay).toBeGreaterThanOrEqual(task.minDuration);
+  });
+
+  it('rush requests shorten quote and booking deadlines by 1 and 2 days, never below 2', () => {
+    const { s, agent } = setup();
+    const shipment = addShipment(s, addCustomer(s, 'active'), 'export', agent);
+    s.upgrades.push({ upgradeId: 'rushRequests', officeId: null, level: 1, startDay: 0, endDay: null });
+    s.day = 1;
+    const rush = foldEffects(s, s.day);
+    const deadlineOf = (kind: TaskKind) => createTask(s, rush, kind, shipment, 'o1').deadline - s.day;
+    expect(deadlineOf('quote')).toBe(4);
+    expect(deadlineOf('booking')).toBe(8);
+    expect(deadlineOf('arrival')).toBe(B.tasks.arrival.deadlineDays);
+    expect(deadlineOf('invoice')).toBe(B.tasks.invoice.deadlineDays);
+
+    // However many cuts pile up, a deadline keeps 2 days.
+    const deep = effectTable(rush.day, Array.from({ length: 5 }, () => rush.effects).flat());
+    expect(deadlineDaysOf(deep, 'o1', 'quote')).toBe(B.effects.minDeadlineDays);
+    expect(deadlineDaysOf(deep, 'o1', 'booking')).toBe(B.effects.minDeadlineDays);
+    expect(B.effects.minDeadlineDays).toBe(2);
+  });
+
+  it("the shared sales inbox gives quotes one more day, stacks with rush requests' one fewer and keeps the floor", () => {
+    const { s, agent } = setup();
+    const shipment = addShipment(s, addCustomer(s, 'active'), 'export', agent);
+    s.upgrades.push({ upgradeId: 'sharedInbox', officeId: 'o1', level: 1, startDay: 0, endDay: null });
+    s.day = 1;
+    const deadlineOf = (table: EffectTable, kind: TaskKind) => createTask(s, table, kind, shipment, 'o1').deadline - s.day;
+    const inbox = foldEffects(s, s.day);
+    expect(deadlineOf(inbox, 'quote')).toBe(B.tasks.quote.deadlineDays + 1);
+    expect(deadlineOf(inbox, 'booking')).toBe(B.tasks.booking.deadlineDays);
+
+    // With rush requests on too, the +1 and the −1 cancel out.
+    s.upgrades.push({ upgradeId: 'rushRequests', officeId: null, level: 1, startDay: 0, endDay: null });
+    const both = foldEffects(s, s.day);
+    expect(deadlineOf(both, 'quote')).toBe(B.tasks.quote.deadlineDays);
+    expect(deadlineOf(both, 'booking')).toBe(B.tasks.booking.deadlineDays - 2);
+
+    // However many rush cuts pile on top of the inbox, a quote keeps 2 days.
+    const rush = both.effects.filter((e) => e.source.kind === 'upgrade' && e.source.upgradeId === 'rushRequests');
+    const inboxOnly = both.effects.filter((e) => e.source.kind === 'upgrade' && e.source.upgradeId === 'sharedInbox');
+    const deep = effectTable(both.day, [...inboxOnly, ...Array.from({ length: 5 }, () => rush).flat()]);
+    expect(deadlineDaysOf(deep, 'o1', 'quote')).toBe(B.effects.minDeadlineDays);
   });
 
   it('export to an own far office: arrival there, then charges there, done after invoice and charges are paid', () => {
@@ -253,7 +379,7 @@ describe('task chain', () => {
     expect(invoice.officeId).toBe('o1');
 
     s.day = shipment.arriveDay!;
-    advanceShipments(s);
+    advanceShipments(s, fx(s));
     expect(shipment.status).toBe('destination');
     const arrival = openTask(s, shipment, 'arrival')!;
     expect(arrival).toMatchObject({ officeId: lax.id, dept: 'ops' });
@@ -317,7 +443,7 @@ describe('task chain', () => {
     expect(s.cash).toBe(cashStart + 300);
 
     s.day = shipment.arriveDay!;
-    advanceShipments(s);
+    advanceShipments(s, fx(s));
     const arrival = openTask(s, shipment, 'arrival')!;
     const invoice = openTask(s, shipment, 'invoice')!;
     expect(arrival.officeId).toBe('o1');
@@ -339,7 +465,7 @@ describe('task chain', () => {
     complete(s, openTask(s, shipment, 'booking')!);
     complete(s, openTask(s, shipment, 'invoice')!);
     s.day = shipment.arriveDay!;
-    advanceShipments(s);
+    advanceShipments(s, fx(s));
     complete(s, openTask(s, shipment, 'arrival')!);
     expect(shipment).toMatchObject({ arrived: true, paid: true, arrivalDone: true, chargesPaid: false });
     expect(shipment.status).toBe('destination');
@@ -375,7 +501,7 @@ describe('task chain', () => {
     expect(customerName(s, shipment)).toBe(agent.name);
 
     s.day = 5;
-    advanceShipments(s);
+    advanceShipments(s, fx(s));
     expect(openTask(s, shipment, 'invoice')).toBeUndefined();
     complete(s, openTask(s, shipment, 'arrival')!);
     const charges = openTask(s, shipment, 'charges')!;

@@ -1,8 +1,17 @@
 import type { MsgKey } from '../i18n/en';
+import type { GoFreightId, ProductId, UpgradeId } from './catalog';
 export type Mode = 'easy' | 'normal' | 'hardcore';
 export type DeptKey = 'sales' | 'ops' | 'accounting';
 export const DEPTS: readonly DeptKey[] = ['sales', 'ops', 'accounting'];
 export type TaskKind = 'quote' | 'booking' | 'arrival' | 'invoice' | 'charges';
+/** The department that works each kind of task. */
+export const DEPT_OF: Record<TaskKind, DeptKey> = {
+  quote: 'sales',
+  booking: 'ops',
+  arrival: 'ops',
+  invoice: 'accounting',
+  charges: 'accounting',
+};
 export type ShipmentStatus = 'quoting' | 'lost' | 'origin' | 'atSea' | 'destination' | 'done';
 export type EndRef = { kind: 'office'; officeId: string } | { kind: 'agent'; agentId: string };
 export type Msg = { key: MsgKey; params?: Record<string, string | number> };
@@ -13,15 +22,20 @@ export interface Employee extends Stats3 { id: string; name: string; officeId: s
 export interface Candidate extends Stats3 { candidateId: string; name: string; salary: number }
 /** A candidate of the roll already hired: `slot` is their place in the roll as it was rolled. */
 export interface HiredSlot { slot: number; name: string; employeeId: string }
-/** `candidates` are the ones still on offer, in roll order; `hired` remembers where the others stood. */
-export interface HiringSession { officeId: string; dept: DeptKey; candidates: Candidate[]; hired: HiredSlot[] }
+/**
+ * `candidates` are the ones still on offer, in roll order; `hired` remembers where the others stood. `rollSize` is
+ * how many candidates a roll had when this one was rolled (the recruiter changes it).
+ */
+export interface HiringSession { officeId: string; dept: DeptKey; candidates: Candidate[]; hired: HiredSlot[];
+  rollSize: number }
 export interface Office { id: string; portId: string; regionId: string; rent: number }
 export interface Agent { id: string; portId: string; regionId: string; name: string; signedDay: number }
 export interface Customer { id: string; name: string; officeId: string; status: 'prospect' | 'active' }
 /**
  * A `'sale'` is sold by one of the player's offices to its customer; a `'handling'` shipment is an agent's, worked by
  * a player office for its local charges. `customerId` and `sellingOfficeId` are null exactly for a handling shipment.
- * `localCharges` is what the charges task bills (0 when there is none).
+ * `localCharges` is what the charges task bills (0 when there is none). `margin` and `agentShare` are the request's base
+ * until its quote is won, then what the invoice bills: the margin effects apply when the quote is decided.
  */
 export interface Shipment { id: string; kind: 'sale' | 'handling'; customerId: string | null;
   sellingOfficeId: string | null; direction: 'export' | 'import';
@@ -39,20 +53,47 @@ export interface Task { id: string; kind: TaskKind; officeId: string; dept: Dept
 export interface DayRevenue { day: number; invoices: number; charges: number }
 /** Shipments delivered on one day. One entry per day with any, in day order. */
 export interface DayDeliveries { day: number; count: number }
-export type PauseReason = 'yearEnd' | 'bankrupt' | 'runEnded';
+/** `'news'` is held while `cards` isn't empty. */
+export type PauseReason = 'yearEnd' | 'bankrupt' | 'runEnded' | 'news';
 export interface LogEntry { day: number; tone: 'good' | 'bad' | 'info'; msg: Msg }
 /** One finished year's figures, covering days `(year - 1) * 360 + 1` to `year * 360`. */
-export interface YearReport { year: number; revenue: number; salaries: number; rent: number; fees: number;
+export interface YearReport { year: number; revenue: number; salaries: number; rent: number;
+  /** Subscriptions. */ software: number; fees: number;
   /** Job ads and re-rolls. */ hiring: number; /** Agent signings and office openings. */ expansion: number;
+  /** Upgrade prices and monthly costs, migration and early-exit fees. */ upgrades: number;
   profit: number; cashStart: number; cashEnd: number; quotesWon: number; quotesLost: number;
   shipmentsDelivered: number; staffEnd: number }
 /** Figures at the start of the current year, so its report can count only that year. */
 export interface YearStart { cash: number; quotesWon: number; quotesLost: number }
 /** Costs paid so far in the current year. */
-export interface YearTotals { salaries: number; rent: number; fees: number; hiring: number; expansion: number }
-export interface GameState { version: 2; seed: number; rngState: number; mode: Mode; day: number; cash: number;
+export interface YearTotals { salaries: number; rent: number; software: number; fees: number; hiring: number;
+  expansion: number; upgrades: number }
+/**
+ * A software subscription. Bought or ended while day N is on screen, `startDay` / `endDay` is N; it acts on played
+ * day `x` when `startDay < x && (endDay === null || x <= endDay)`. Renewal off sets `endDay` to the next anniversary
+ * (`startDay + 360k`) and renewal on clears it again. `replaces` is the product it replaced, else null.
+ */
+export interface Subscription { productId: ProductId; startDay: number; endDay: number | null;
+  replaces: ProductId | null }
+/**
+ * One purchase of an upgrade: a track's next level is a new record. `officeId` is null for company-wide and
+ * hiring-dialog items. A policy's `endDay` is set when it's switched off; a timed item's end comes from the catalog,
+ * so its `endDay` stays null.
+ */
+export interface OwnedUpgrade { upgradeId: UpgradeId; officeId: string | null; level: number; startDay: number;
+  endDay: number | null }
+/** A card waiting for the player: a GoFreight launch, or what launched while an older save was away. */
+export type NewsCard =
+  | { kind: 'launch'; productId: GoFreightId; form: 'news' | 'agent' | 'customer' | 'tradeShow';
+      params: Record<string, string> }
+  | { kind: 'away'; productIds: GoFreightId[] };
+export interface GameState { version: 3; seed: number; rngState: number; mode: Mode; day: number; cash: number;
   nextId: number; offices: Office[]; agents: Agent[]; employees: Employee[]; customers: Customer[];
   shipments: Shipment[]; tasks: Task[]; hiring: HiringSession | null; log: LogEntry[];
   pauseReasons: PauseReason[]; ended: null | { reason: 'completed' | 'bankrupt'; day: number };
   stats: { quotesWon: number; quotesLost: number; delivered: DayDeliveries[]; revenue: DayRevenue[] };
-  yearReports: YearReport[]; yearStart: YearStart; yearTotals: YearTotals }
+  yearReports: YearReport[]; yearStart: YearStart; yearTotals: YearTotals;
+  subscriptions: Subscription[]; upgrades: OwnedUpgrade[]; cards: NewsCard[];
+  /** Whether the first-time spreadsheet overhead log line has fired. */ overheadNoticed: boolean;
+  /** The day spreadsheet overhead starts ramping in for a save carried over from M2; null for a new game. */
+  overheadRampFrom: number | null }

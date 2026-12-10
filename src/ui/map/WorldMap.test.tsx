@@ -336,7 +336,8 @@ describe('WorldMap pins and ports', () => {
       }
       unmount();
     }
-  });
+    // 5 home ports × 22 taps runs in about 1 s alone but can pass Vitest's 5 s default when every worker runs at once.
+  }, 15_000);
 
   it.each([
     ['laptop', false],

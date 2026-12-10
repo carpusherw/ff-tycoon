@@ -15,14 +15,18 @@ const switcher = (page: Page) => page.getByRole('group', { name: 'Offices' });
 const column = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 
 test('expanding from the map: sign an agent, open an office there, and both survive a reload', async ({ page }) => {
-  // A Shanghai company on day 500 with ten agents, one office and over $150,000: Durban is not covered yet.
+  // A Shanghai company on day 500 with eleven agents, one office and over $150,000: Durban is not covered yet.
+  // Eleven since M3's spreadsheet overhead: from day 408 the office has more than 30 active shipments, the small
+  // extra work shifts every later task and sale, and on day 480 the careful player has the cash to sign Mumbai.
   await seedSave(page, savedGame(500));
   await page.goto('./');
   await page.getByRole('button', { name: 'Continue your company' }).click();
   await page.getByRole('button', { name: 'Pause' }).click();
   await expect(page.locator('.map-legend')).toContainText('Your offices · 1');
-  await expect(page.locator('.map-legend')).toContainText('Agents · 10');
-  await expect(switcher(page)).toHaveCount(0);
+  await expect(page.locator('.map-legend')).toContainText('Agents · 11');
+  // With one office the office row shows only that office, for the Office upgrades button at its end.
+  await expect(switcher(page).locator('.office-tab')).toHaveCount(1);
+  await expect(switcher(page).getByRole('button', { name: 'Previous office' })).toHaveCount(0);
 
   // An uncovered port opens its popup; Sign agent puts a named agent pin there.
   await clickMiddle(page, portDot(page, 'DUR'));
@@ -35,7 +39,7 @@ test('expanding from the map: sign an agent, open an office there, and both surv
   const agentPin = page.locator('.pin[data-testid="pin-agent"][data-port="DUR"]');
   await expect(agentPin).toHaveAttribute('aria-label', `Durban: agent ${name}`);
   await expect(agentPin.locator('.pin-sub')).toHaveText(name);
-  await expect(page.locator('.map-legend')).toContainText('Agents · 11');
+  await expect(page.locator('.map-legend')).toContainText('Agents · 12');
   await page.keyboard.press('Escape');
   await expect(popup).toBeHidden();
 
@@ -58,7 +62,9 @@ test('expanding from the map: sign an agent, open an office there, and both surv
   }
   const ops = column(page, 'Operations');
   await ops.getByRole('button', { name: 'Work here' }).click();
-  await expect(ops.getByText('You work here')).toBeVisible();
+  // The owner's own chip takes Work here's place at the front of the staff row.
+  await expect(ops.locator('.staff > li').first().locator('.chip.is-owner')).toBeVisible();
+  await expect(ops.getByRole('button', { name: 'Work here' })).toHaveCount(0);
   await expect(ops.locator('.dept-empty')).toHaveCount(0);
   await expect(switcher(page).getByRole('button', { name: /Durban/ }).locator('.star')).toBeVisible();
   await expect(switcher(page).getByRole('button', { name: /Shanghai/ }).locator('.star')).toHaveCount(0);
@@ -74,7 +80,7 @@ test('expanding from the map: sign an agent, open an office there, and both surv
   await page.getByRole('button', { name: 'Continue your company' }).click();
   await page.getByRole('button', { name: 'Pause' }).click();
   await expect(page.locator('.map-legend')).toContainText('Your offices · 2');
-  await expect(page.locator('.map-legend')).toContainText('Agents · 11');
+  await expect(page.locator('.map-legend')).toContainText('Agents · 12');
   await expect(page.locator('.pin[data-testid="pin-office"][data-port="DUR"]')).toBeVisible();
   await expect(switcher(page).getByRole('button', { name: /Durban/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(switcher(page).getByRole('button', { name: /Shanghai/ })).toHaveAttribute('aria-pressed', 'false');
@@ -83,5 +89,5 @@ test('expanding from the map: sign an agent, open an office there, and both surv
   const stored = await page.evaluate((key) => JSON.parse(window.localStorage.getItem(key)!) as GameState, SAVE_KEY);
   expect(stored.agents.filter((a) => a.portId === 'DUR').map((a) => a.name)).toEqual([name]);
   expect(stored.offices.filter((o) => o.portId === 'DUR')).toHaveLength(1);
-  expect(stored.agents).toHaveLength(11);
+  expect(stored.agents).toHaveLength(12);
 });

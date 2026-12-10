@@ -87,7 +87,7 @@ export function EndScreen({ state, onPlayAgain, saveFailed = false, onRetrySave 
   );
 }
 
-/** The last reported year, compact: money in and out, profit, cash, and the year's work. */
+/** The last reported year, compact: money in, costs, expansion, software and upgrades (adding up to the profit), cash and the year's work. */
 function LastYear({ report, final }: { report: YearReport; final: boolean }) {
   const { t, money } = useT();
   const titleId = useId();
@@ -103,6 +103,12 @@ function LastYear({ report, final }: { report: YearReport; final: boolean }) {
         </ReportRow>
         <ReportRow label={t('end.costs')}>−{money(costs)}</ReportRow>
         <ReportRow label={t('report.expansion')}>−{money(report.expansion)}</ReportRow>
+        <ReportRow label={t('report.software')}>
+          <span className="amt">−{money(report.software)}</span>
+        </ReportRow>
+        <ReportRow label={t('report.upgrades')}>
+          <span className="amt">−{money(report.upgrades)}</span>
+        </ReportRow>
         <ReportRow label={t('report.profit')} className={report.profit >= 0 ? 'money-net is-good' : 'money-net is-bad'}>
           {signedMoney(money, report.profit)}
         </ReportRow>

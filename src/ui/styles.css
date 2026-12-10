@@ -1220,7 +1220,6 @@ body {
 .speed-btn:focus-visible,
 .gear:focus-visible,
 .chip:focus-visible,
-.dept-here:focus-visible,
 .tab:focus-visible,
 .close:focus-visible {
   outline: 3px solid var(--brand);
@@ -1339,16 +1338,6 @@ body {
   padding: 3px 10px;
   font-size: 12px;
 }
-.dept-here {
-  padding: 3px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--dept-soft);
-  color: var(--text);
-  font: 700 12px/1.4 var(--font-body);
-}
-.dept-here .star {
-  font-size: 12px;
-}
 .dept-late {
   padding: 1px 8px;
   border-radius: var(--radius-pill);
@@ -1357,9 +1346,12 @@ body {
   font: 800 11px/1.5 var(--font-body);
   white-space: nowrap;
 }
-/* The job ad sits at the right end of the tools row, so it never moves when the owner comes or goes or a
-   late badge appears on its left. */
-.dept-tools .dept-hire {
+/* Upgrades and the job ad, one group at the right end of the tools row with Hire last, so Hire never moves when
+   the owner comes or goes, a late badge appears on its left, or a department has no Upgrades button. */
+.dept-act {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin-left: auto;
 }
 .dept-error {
@@ -1692,6 +1684,18 @@ body {
 .money-row dd.is-good {
   color: var(--good);
 }
+/* The Money panel's rows stay one line, however big the figures: a figure always shows whole, and its label gives
+   way, cut short with an ellipsis. The figures are `.num`, so their digits never jitter as they tick. */
+.money-panel .money-row dt {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.money-panel .money-row dd {
+  flex: none;
+}
 .money-net {
   margin: var(--space-2) 0;
   padding: var(--space-3) 10px;
@@ -1863,7 +1867,7 @@ body {
 }
 .cands {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--cands, 3), minmax(0, 1fr));
   gap: 14px;
   margin: 0;
   padding: 0;
@@ -2119,6 +2123,245 @@ kbd.kbd-combo,
   border: 0;
   background: none;
   box-shadow: none;
+}
+
+/* Software screen and news cards (M3) */
+
+/* The screens opened from the top bar, side by side. */
+.top-btns {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+.settings-hint {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3) 26px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sw-dialog {
+  max-width: 760px;
+}
+.sw-cat {
+  margin: var(--space-4) 0 var(--space-2);
+  font: 700 13px/1.3 var(--font-round);
+  color: var(--muted);
+}
+.sw-dialog section:first-of-type .sw-cat {
+  margin-top: 0;
+}
+.sw-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sw-item {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-inner);
+  background: var(--panel-2);
+  overflow-wrap: anywhere;
+}
+.sw-item.is-owned {
+  border-color: var(--brand);
+  background: var(--panel);
+}
+.sw-item.is-blocked {
+  border-style: dashed;
+}
+.sw-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  font: 600 15px/1.25 var(--font-round);
+}
+.sw-badge {
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  font: 800 10.5px/1.6 var(--font-body);
+  white-space: nowrap;
+}
+.sw-badge.is-owned {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.sw-badge.is-cutover {
+  background: var(--brand-soft);
+  border: 1px dashed var(--brand);
+  color: var(--text);
+}
+.sw-badge.is-avail {
+  background: var(--track);
+  color: var(--text);
+}
+.sw-badge.is-blocked {
+  background: var(--ops-soft);
+  border: 1px dashed var(--ops);
+  color: var(--text);
+}
+.sw-persona {
+  margin: 0;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 12.5px;
+}
+.sw-good,
+.sw-weak {
+  margin: 0;
+  font-size: 12.5px;
+}
+.sw-good::before,
+.sw-combo::before {
+  content: '▲ ';
+  color: var(--good);
+}
+.sw-weak::before {
+  content: '▼ ';
+  color: var(--bad);
+}
+.sw-price {
+  margin: 0;
+  font: 600 14px/1.3 var(--font-round);
+}
+.sw-contract {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 700;
+}
+/* The renewal switch (or nothing) on the left, the action button at the right end. */
+.sw-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: auto;
+  padding-top: 2px;
+}
+.sw-total,
+.sw-combo {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-btn);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.sw-total {
+  background: var(--panel-2);
+  border: var(--border) dotted var(--line);
+}
+.sw-combo {
+  margin: 0 0 var(--space-4);
+  background: var(--good-soft);
+  border: var(--border) solid var(--good);
+}
+.sw-dialog > .error {
+  margin-top: var(--space-3);
+}
+
+/* An on/off switch (the renewal switch, policies). */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 700 12px/1.2 var(--font-body);
+  cursor: pointer;
+}
+.switch-track {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  box-sizing: border-box;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+  border: var(--border) solid var(--line);
+}
+.switch-track::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.switch[aria-checked='true'] .switch-track {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.switch[aria-checked='true'] .switch-track::after {
+  left: 15px;
+  background: var(--on-accent);
+}
+.switch:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: var(--radius-small);
+}
+
+/* Confirm steps: the cost lines, then what changes. */
+.small-dialog .amt {
+  white-space: nowrap;
+}
+.small-dialog .money-row.is-total {
+  border-top: var(--border) dotted var(--line);
+  padding-top: 6px;
+  font-weight: 800;
+}
+.confirm-list {
+  margin: 0 0 var(--space-4);
+  padding-left: 18px;
+}
+.confirm-list li + li {
+  margin-top: 4px;
+}
+.confirm-note {
+  margin: 0 0 var(--space-4);
+  color: var(--muted);
+  font-weight: 700;
+}
+.small-dialog .error {
+  margin: 0 0 var(--space-3);
+}
+
+/* News cards: the form, what happened, the product's facts and whether the clock stopped. */
+.launch-form {
+  margin: 0 0 4px;
+  font: 800 11px/1.4 var(--font-body);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.launch-text {
+  margin: 0 0 var(--space-3);
+  font: 600 16px/1.35 var(--font-round);
+}
+.launch-facts {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-btn);
+  background: var(--panel-2);
+  font-weight: 700;
+}
+.launch-clock {
+  margin: 0 0 var(--space-4);
+  font-weight: 700;
+  color: var(--muted);
 }
 
 /* Phone */
@@ -2586,4 +2829,323 @@ kbd.kbd-combo,
   .fx-spark {
     animation: none;
   }
+}
+
+/* ===== M3 upgrades (Task 11): the top bar's Upgrades, office and company dialogs, department popover / sheet ===== */
+
+.top-btn {
+  flex: none;
+}
+
+/* The office row's right end: Office upgrades, whatever the offices on its left do. */
+.office-ups {
+  flex: none;
+  margin-left: auto;
+}
+
+.up-dialog {
+  width: 100%;
+  max-width: 640px;
+  min-width: 0;
+  padding: 0 18px 18px;
+  border-color: var(--brand);
+  outline: none;
+}
+
+.up-group {
+  margin: var(--space-4) 0 var(--space-2);
+  font: 700 13px/1.3 var(--font-round);
+  color: var(--muted);
+}
+.up-dialog .ribbon + .up-group {
+  margin-top: 0;
+}
+.up-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.up-item {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--space-4);
+  padding: 10px 12px;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-inner);
+  background: var(--panel-2);
+  overflow-wrap: anywhere;
+}
+.up-item.is-locked {
+  border-style: dashed;
+  background: var(--panel);
+}
+.up-main {
+  min-width: 0;
+}
+.up-name {
+  margin: 0;
+  font: 600 14px/1.25 var(--font-round);
+}
+.up-shape {
+  margin-left: 6px;
+  font: 800 10.5px/1.6 var(--font-body);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.up-effect,
+.up-note {
+  margin: 1px 0 0;
+  font-size: 12px;
+}
+.up-note {
+  color: var(--muted);
+  font-weight: 700;
+}
+.up-note.is-placeholder {
+  visibility: hidden;
+}
+.up-error {
+  margin: 4px 0 0;
+}
+/* A track: its row of levels beside the name ("I ● II ○ III ○"), then one line per level. */
+.up-pips {
+  display: inline-flex;
+  gap: 7px;
+  margin-left: 8px;
+  vertical-align: 1px;
+  font: 800 10.5px/1.6 var(--font-body);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.up-pip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.up-pip-dot {
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+}
+.up-pip.is-owned {
+  color: var(--good);
+}
+.up-pip.is-owned .up-pip-dot {
+  border-color: var(--good);
+  background: var(--good);
+}
+.up-levels {
+  display: grid;
+  gap: 1px;
+  margin: 3px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.up-level {
+  display: grid;
+  grid-template-columns: 2.2em minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: baseline;
+}
+.up-level-num {
+  font: 800 10.5px/1.6 var(--font-body);
+}
+.up-level.is-owned {
+  color: var(--good);
+}
+.up-level.is-next {
+  font-weight: 700;
+}
+.up-level.is-locked {
+  color: var(--muted);
+}
+/* Every tag a level can show sits in one cell, the inactive ones invisible, so the cell never changes width. */
+.up-level-tag {
+  display: grid;
+  justify-items: end;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.up-level-tag > * {
+  grid-area: 1 / 1;
+}
+.up-level-tag > .is-placeholder,
+.up-cost.is-placeholder {
+  visibility: hidden;
+}
+/* On a phone a track's levels take the row's whole width, with its price and Buy on a line under them. */
+@media (max-width: 480px) {
+  .up-item.is-track {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .up-item.is-track .up-side {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-4);
+    margin-top: 4px;
+  }
+}
+.up-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  text-align: right;
+}
+.up-cost {
+  font: 600 12.5px/1.25 var(--font-round);
+  white-space: nowrap;
+}
+/* Buy and its "Bought ✓" stand-in share one size, so buying never rewraps or resizes the row. */
+.up-side .btn-small {
+  min-width: 100px;
+}
+.btn.is-bought {
+  border-style: dashed;
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--good);
+  box-shadow: 0 3px 0 transparent;
+  cursor: default;
+  white-space: nowrap;
+}
+.btn.is-bought:active {
+  transform: none;
+}
+
+/* A department's upgrades: a popover under its button on the laptop. It floats, so opening it moves nothing. */
+.dept-ups {
+  position: relative;
+}
+.ups-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 7;
+  width: min(300px, 80vw);
+  padding: 10px 12px;
+  border: var(--border) solid var(--brand);
+  border-radius: var(--radius-inner);
+  background: var(--panel);
+  box-shadow: var(--lift);
+  text-align: left;
+  outline: none;
+}
+.ups-pop.is-start {
+  left: 0;
+  right: auto;
+}
+.ups-pop h3 {
+  margin: 0 0 8px;
+  font: 700 15px/1.2 var(--font-round);
+}
+.ups-pop .up-item {
+  padding: 8px 10px;
+}
+
+/* On the phone: a bottom sheet. */
+.dialog-backdrop.sheet-backdrop {
+  place-items: end stretch;
+  padding: 0;
+}
+.dialog-backdrop.sheet-backdrop > .sheet {
+  margin-block: auto 0;
+}
+.sheet {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 14px 14px 20px;
+  border-color: var(--brand);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  outline: none;
+  text-align: left;
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: 10px;
+}
+.sheet-head h2 {
+  margin: 0;
+  font: 700 17px/1.2 var(--font-round);
+}
+.sheet .close {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+/* The hiring dialog's recruiter and job board, under the candidates. */
+.hire > .up-group {
+  margin-top: 14px;
+}
+
+/* ===== M3 effects on the board (Task 12): tags under the tools row, Work here in the staff row, sources ===== */
+/* Spreadsheet overhead and a cut-over, on a line of their own under the tools row, so Hire never moves. */
+.dept-extras {
+  flex-basis: 100%;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.fx-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  font: 800 11px/1.5 var(--font-body);
+  color: var(--text);
+  white-space: nowrap;
+}
+.fx-tag.is-overhead {
+  background: var(--ops-soft);
+  border: 1px dashed var(--ops);
+}
+.fx-tag.is-cutover {
+  background: var(--brand-soft);
+  border: 1px dashed var(--brand);
+}
+/* Work here, the staff row's first slot wherever the owner doesn't work: a chip's height, a fixed width, so the
+   row's two-line fit (StaffRow) matches what is drawn. */
+.chip-work {
+  width: var(--chip-work-w, 84px);
+  height: var(--chip-h, 26px);
+  padding-block: 0;
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+.staff-wrap .dept-empty {
+  margin-top: var(--space-2);
+}
+/* A stat's sources under it: the person's own figure, then each product, upgrade or state that changes it. */
+.staff-stats .src-list {
+  grid-column: 1 / -1;
+  margin: 0 0 4px;
+  padding: 0 0 0 10px;
+  border-left: 2px solid var(--line);
+  text-align: left;
+  font: 700 11.5px/1.35 var(--font-body);
+  color: var(--muted);
+}
+.src-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The end screen's final year: a figure next to the long Upgrades label never breaks after its minus. */
+.final-year .amt {
+  white-space: nowrap;
 }

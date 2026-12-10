@@ -57,4 +57,78 @@ export const B = {
   ship: { kmPerDay: 750, minTransitDays: 3 },
 
   clock: { tickMs: 50, maxCatchUpDays: 3, maxElapsedMs: 1000 },
+
+  /** Software (§11). Prices are per office per month, billed at each month end on the offices open then. */
+  software: {
+    products: {
+      legacyFms: { price: 300, capacityAdd: 1, speedMul: 0.95 },
+      /** The price rises by `yearlyPriceMul` each year: round(price × mul ^ floor((day − 1) / 360)). */
+      monolithFms: { price: 900, capacityAdd: 1, yearlyPriceMul: 1.1 },
+      rateBinderRms: { price: 300, speedMul: 1.1 },
+      gofreightFms: { price: 600, capacityAdd: 3 },
+      gofreightRms: { price: 500, speedMul: 1.25, winBonus: 0.05 },
+      gofreightAi: { price: 600, speedMul: 1.3, minDurationMul: 0.75 },
+    },
+    /** The first days of years 3, 4 and 6, each moved by randInt(−jitterDays, jitterDays), never before day 1. */
+    launch: { gofreightFms: 721, gofreightRms: 1081, gofreightAi: 1801, jitterDays: 60 },
+    /** While GoFreight FMS and RMS both act. */
+    combo: { marginMul: 1.06, invoiceWorkloadMul: 0.7 },
+    contractDays: 360,
+    /** Of ceil(daysToAnniversary / 30) × monthly price × offices. */
+    earlyExitShare: 0.5,
+    migrationFeePerOffice: 3000,
+    /** On the new product's departments, for `switchDays` after a switch or `firstDays` after a first purchase. */
+    cutover: { speedMul: 0.8, switchDays: 21, firstDays: 14 },
+    /** Kludgeport 2003's (legacyFms) daily outage chance is chancePerYear × (year − 3) from `fromDay`; that day Ops speed × speedMul. */
+    outage: { fromDay: 1081, chancePerYear: 0.01, speedMul: 0 },
+  },
+
+  /**
+   * Spreadsheet overhead without an FMS, per office, from its n active shipments: a workload add of
+   * min(maxAdd, fullAdd × max(0, n − free) / (full − free)). Active shipments are won and not yet done.
+   */
+  overhead: {
+    free: 30,
+    full: 120,
+    fullAdd: 0.3,
+    maxAdd: 0.5,
+    /** From here (45 active shipments) the tag shows, the first-time log line fires and paperwork can get lost. */
+    noticeable: 0.05,
+    /** Daily chance per office: min(max, base + perShipment × (n − the count where overhead is noticeable)). */
+    lost: { base: 0.02, perShipment: 0.001, max: 0.15 },
+    /** For saves carried over from M2, overhead and the lost chance × min(1, (day − rampFrom) / rampDays). */
+    rampDays: 90,
+  },
+
+  /** Upgrades (§11): `price` and `monthly` per level; a track's amounts per level too. */
+  upgrades: {
+    officeEquipment: { price: [2000, 4000, 7000], monthly: [0, 0, 0], speedMul: [1.03, 1.06, 1.1] },
+    espresso: { price: [1500], monthly: [100], speedMul: 1.03 },
+    printer: { price: [1200], monthly: [0], speedMul: 1.08 },
+    standingDesk: { price: [800], monthly: [0], speedMul: 1.1 },
+    openPlan: { price: [5000], monthly: [0], speedMul: 1.08, capacityAdd: -1 },
+    overtime: { price: [0], monthly: [0], salaryMul: 1.1, speedMul: 1.1 },
+    website: { price: [3000, 6000], monthly: [150, 300], requestMul: [1.1, 1.2] },
+    tradeShow: { price: [4000], monthly: [0], days: 90, requestMul: 1.3 },
+    marketing: { price: [3000], monthly: [0], days: 60, newRequestMul: 1.5 },
+    giftBaskets: { price: [2500], monthly: [0], days: 360, repeatRequestMul: 1.2 },
+    discountPricing: { price: [0], monthly: [0], marginMul: 0.9, winBonus: 0.05 },
+    rushRequests: { price: [0], monthly: [0], requestMul: 1.2, quoteDeadlineAdd: -1, bookingDeadlineAdd: -2 },
+    cheaperBuilding: { price: [4000], monthly: [0], rentMul: 0.75, newRequestMul: 0.9 },
+    wallCalendar: { price: [600], monthly: [0], lateFeeAdd: -200 },
+    reminderLetters: { price: [400], monthly: [0], lateFeeAdd: -50 },
+    recruiter: { price: [0], monthly: [300], candidatesAdd: 1 },
+    jobBoard: { price: [1500], monthly: [0], rerollCostAdd: -200 },
+    agentGala: { price: [5000], monthly: [0], days: 360, handlingMul: 1.25 },
+    /** "+10% speed" on tasks whose shipment has both ends at the player's offices: their workload ÷ workloadDiv. */
+    videoCalls: { price: [0], monthly: [400], unlockOffices: 2, workloadDiv: 1.1 },
+    // Sales header items (play-test, 2026-12-10).
+    quoteTemplates: { price: [2500], monthly: [0], quoteWorkloadMul: 0.8 },
+    headsets: { price: [1200], monthly: [0], speedMul: 1.08 },
+    sharedInbox: { price: [1000], monthly: [150], quoteDeadlineAdd: 1 },
+    salesTraining: { price: [3000], monthly: [200], winBonus: 0.03 },
+  },
+
+  /** The lowest each lever goes, whatever the effects on it. */
+  effects: { minCapacity: 1, minDurationFloor: 1, minDeadlineDays: 2, minLateFee: 0 },
 } as const;

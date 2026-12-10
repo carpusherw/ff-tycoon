@@ -8,6 +8,7 @@ import { isRecord, isValidSave } from './validateSave';
 export interface Settings {
   lang: Lang;
   theme: ThemePref;
+  /** "Pause for big moments": year ends and news cards stop the clock. The stored name is kept from M1. */
   autoPause: boolean;
 }
 

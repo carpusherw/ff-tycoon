@@ -1,9 +1,19 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { t, type Lang } from '../src/i18n';
+import { formatMoney, t, type Lang } from '../src/i18n';
+import { B } from '../src/rules/balance';
 import { createGame } from '../src/rules/newGame';
-import { PORTS, type PortId } from '../src/rules/world';
+import { buyUpgrade } from '../src/rules/upgrades';
+import { COUNTRIES, PORTS, REGIONS, type PortId } from '../src/rules/world';
 import { project } from '../src/ui/map/projection';
-import { fullNetwork, lateOperations, savedGame, seedSave } from './saves';
+import {
+  fullNetwork,
+  lateOperations,
+  savedGame,
+  seedSave,
+  softwareGame,
+  wideCompany,
+  withOverhead,
+} from './saves';
 
 /** The map as drawn: its hit circles, the map's size, whether its phone strip scrolls, and the page's width. */
 function mapLayout(page: Page) {
@@ -532,19 +542,29 @@ test.describe('the Hire button stays put', () => {
     test.describe(`${viewport.width} px`, () => {
       test.use({ viewport });
 
-      test('with the owner in Operations or elsewhere, and with or without a late badge', async ({ page }) => {
-        // Taipei's Operations has a late task and nobody in it; Singapore is a second office with nobody at all.
-        await seedSave(page, lateOperations());
+      test('with the owner in Operations or elsewhere, with or without a late badge or an overhead tag', async ({ page }) => {
+        // Taipei's Operations has a late task and nobody in it, and Taipei has spreadsheet overhead; Singapore is a
+        // second office with nobody at all and no overhead.
+        await seedSave(page, withOverhead(lateOperations()));
         await continuePaused(page);
         if (viewport === PHONE) await page.getByRole('tab', { name: /^Operations/ }).click();
         const ops = page.getByRole('region', { name: 'Operations', exact: true });
         const hire = ops.locator('[data-hire-dept="ops"]');
+        const tools = ops.locator('.dept-tools');
         const late = ops.locator('.dept-late');
-        const here = ops.getByText('You work here');
+        const tag = ops.locator('.fx-tag.is-overhead');
+        // Where the owner works, the owner's own chip is the staff row's first slot.
+        const here = ops.locator('.staff > li').first().locator('.chip.is-owner');
         const xs: number[] = [];
-        const record = async () => xs.push((await hire.boundingBox())!.x);
+        const record = async () => {
+          xs.push((await hire.boundingBox())!.x);
+          // The late badge, Upgrades and Hire stay on one line.
+          const row = (await tools.boundingBox())!;
+          expect(row.height, 'tools row height').toBeLessThanOrEqual(32);
+        };
 
         await expect(late).toBeVisible();
+        await expect(tag).toHaveText(/^Spreadsheet overhead \+\d+%$/);
         await expect(here).toHaveCount(0);
         await record();
         await page.keyboard.press('o');
@@ -554,14 +574,295 @@ test.describe('the Hire button stays put', () => {
         await page.keyboard.press(']');
         await expect(page.locator('.office-tab[aria-pressed="true"]')).toContainText('Singapore');
         await expect(late).toHaveCount(0);
+        await expect(tag).toHaveCount(0);
         await expect(here).toHaveCount(0);
         await record();
         await page.keyboard.press('o');
         await expect(here).toBeVisible();
         await record();
+        // Its header upgrades open beside it (a popover on the laptop) without moving it.
+        if (viewport === LAPTOP) {
+          await ops.getByRole('button', { name: 'Operations upgrades' }).click();
+          await expect(page.getByRole('dialog', { name: 'Operations upgrades' })).toBeVisible();
+          await record();
+          await page.keyboard.press('Escape');
+        }
 
         for (const x of xs) expect(Math.abs(x - xs[0]), `x positions ${xs.join(', ')}`).toBeLessThanOrEqual(0.5);
       });
+    });
+  }
+});
+
+test.describe("a phone with the software screen, a launch card or the hiring dialog's four slots open", () => {
+  for (const [locale, lang] of LANGS) {
+    test.describe(locale, () => {
+      test.use({ locale, viewport: PHONE });
+
+      test('never scrolls sideways', async ({ page }) => {
+        // GoFreight FMS's launch day, with its card up; with the recruiter a job ad brings four candidates, not three.
+        const game = softwareGame();
+        expect(buyUpgrade(game, 'recruiter', null)).toEqual({ ok: true });
+        await seedSave(page, game);
+        await page.goto('./');
+        await page.locator('.screen-card > .btn-wide').click();
+        const card = page.getByRole('dialog', { name: t(lang, 'card.launchTitle', { product: 'GoFreight FMS' }) });
+        await expect(card).toBeVisible();
+        await settle(page);
+        await expectNoSidewaysOverflow(page, `${lang} launch card`);
+
+        await card.getByRole('button', { name: t(lang, 'card.see') }).click();
+        const software = page.locator('.sw-dialog');
+        await expect(software).toBeVisible();
+        await settle(page);
+        await expectNoSidewaysOverflow(page, `${lang} software screen`);
+        await page.keyboard.press('Escape');
+        await expect(software).toBeHidden();
+
+        await page.locator('[data-hire-dept]').first().click();
+        await expect(page.locator('.cands > li')).toHaveCount(4);
+        await settle(page);
+        await expectNoSidewaysOverflow(page, `${lang} hiring dialog`);
+      });
+    });
+  }
+});
+
+/** Each element's text is one line tall; at least one of them shows. */
+async function expectEachOneLine(items: Locator, what: string): Promise<void> {
+  const all = await items.all();
+  expect(all.length, what).toBeGreaterThan(0);
+  for (const item of all) await expectOneLine(item, `${what}: ${await item.textContent()}`);
+}
+
+test.describe('a wide company: an office at every port, the GoFreight set and upgrades', () => {
+  for (const [locale, lang] of LANGS) {
+    test.describe(locale, () => {
+      test.use({ locale });
+
+      for (const viewport of [LAPTOP, PHONE]) {
+        test.describe(`${viewport.width} px`, () => {
+          test.use({ viewport });
+          const phone = viewport === PHONE;
+
+          test('every price, preview line and money line is one line, and Hire stays put', async ({ page }) => {
+            await seedSave(page, wideCompany());
+            await continuePaused(page);
+            await expect(page.locator('.office-switch .office-tab')).toHaveCount(Object.keys(PORTS).length);
+
+            // The money, in the side panel or the phone's Money tab: each label and each figure on one line.
+            if (phone) await page.locator('[data-tab="money"]').click();
+            await expectEachOneLine(page.locator('.money-rows .money-row > *'), `${lang} money`);
+            if (phone) await page.locator('[data-tab="offices"]').click();
+
+            // The software screen's prices, and the figures in a switch's preview. (The company total under the list
+            // is a sentence, which may wrap on a phone.)
+            await page.locator('.sw-btn').click();
+            const software = page.locator('.sw-dialog');
+            await expect(software).toBeVisible();
+            await settle(page);
+            await expect(software.locator('.sw-price')).toHaveCount(6);
+            await expectEachOneLine(software.locator('.sw-price'), `${lang} software`);
+            await software.locator('[data-product="legacyFms"] .sw-actions button').click();
+            const preview = page.locator('.small-dialog[role="dialog"]');
+            await expect(preview).toBeVisible();
+            await settle(page);
+            await expectEachOneLine(preview.locator('.amt'), `${lang} switch preview`);
+            await page.keyboard.press('Escape');
+            await expect(preview).toBeHidden();
+            await page.keyboard.press('Escape');
+            await expect(software).toBeHidden();
+
+            // The upgrades' prices: the company's, then the office's.
+            for (const button of ['.top-btns .top-btn button', '.office-ups button']) {
+              await page.locator(button).click();
+              const dialog = page.locator('.up-dialog');
+              await expect(dialog).toBeVisible();
+              await settle(page);
+              await expectEachOneLine(dialog.locator('.up-cost:not(:empty)'), `${lang} upgrades`);
+              await page.keyboard.press('Escape');
+              await expect(dialog).toBeHidden();
+            }
+
+            // Only Sales is in a cut-over, so only its header has a tag; Hire sits in the same place in every header,
+            // and each tools row stays one line.
+            const places: number[] = [];
+            for (const [i, dept] of (['sales', 'ops', 'accounting'] as const).entries()) {
+              if (phone) await page.locator('.dept-tab').nth(i).click();
+              const column = page.locator('section.dept').filter({ has: page.locator(`[data-hire-dept="${dept}"]`) });
+              await expect(column.locator('.fx-tag.is-cutover'), dept).toHaveCount(dept === 'sales' ? 1 : 0);
+              const box = (await column.boundingBox())!;
+              const hire = (await column.locator(`[data-hire-dept="${dept}"]`).boundingBox())!;
+              places.push(box.x + box.width - hire.x);
+              const tools = (await column.locator('.dept-tools').boundingBox())!;
+              expect(tools.height, `${dept} tools row height`).toBeLessThanOrEqual(32);
+            }
+            for (const x of places) expect(Math.abs(x - places[0]), `Hire places ${places.join(', ')}`).toBeLessThanOrEqual(0.5);
+          });
+
+          test('the Open office line adds rent and software, on one line', async ({ page }) => {
+            // Every port but Durban has an office.
+            await seedSave(page, wideCompany('DUR'));
+            await continuePaused(page);
+            await clickMiddle(page, page.locator('.port-btn[data-port="DUR"] circle.port'));
+            const popup = page.locator('.pin-pop');
+            await expect(popup).toBeVisible();
+            await settle(page);
+            const rent = Math.round(B.offices.baseRent * COUNTRIES[REGIONS[PORTS.DUR.regionId].country].rentMult);
+            // GoFreight FMS, RMS and AI: $600 + $500 + $600 per office a month (the Numbers).
+            const software = 600 + 500 + 600;
+            const line = popup.locator('[data-row="open"] .pop-rent');
+            await expect(line).toHaveText(
+              t(lang, 'pop.rentSoftware', { rent: formatMoney(lang, rent), software: formatMoney(lang, software) }),
+            );
+            await expectOneLine(line, lang);
+            await expectButtonsOneLine(popup);
+          });
+        });
+      }
+    });
+  }
+});
+
+test.describe('a huge fortune keeps every Money line on one line', () => {
+  /** The wide company (every Money line has a figure) with $999,999,999 received in the last 30 days and as much cash. */
+  const rich = () => {
+    const s = wideCompany();
+    s.stats.revenue = s.stats.revenue.filter((r) => r.day <= s.day - B.daysPerMonth);
+    s.stats.revenue.push({ day: s.day, invoices: 999_999_999, charges: 0 });
+    s.cash = 999_999_999;
+    return s;
+  };
+  /** The same company with costs as big: the owner's salary and the home office's rent at $999,999,999 a month each. */
+  const costly = () => {
+    const s = rich();
+    s.employees[0].salary = 999_999_999;
+    s.offices[0].rent = 999_999_999;
+    return s;
+  };
+
+  for (const [locale, lang] of LANGS) {
+    test.describe(locale, () => {
+      test.use({ locale });
+
+      for (const viewport of [LAPTOP, PHONE]) {
+        test.describe(`${viewport.width} px`, () => {
+          test.use({ viewport });
+
+          for (const [name, state] of [
+            ['received and cash', rich],
+            ['costs', costly],
+          ] as const) {
+            test(`huge ${name}: every row one line, every figure whole`, async ({ page }) => {
+              await seedSave(page, state());
+              await continuePaused(page);
+              if (viewport === PHONE) await page.locator('[data-tab="money"]').click();
+              await settle(page);
+              const rows = page.locator('.money-rows .money-row');
+              await expect(rows).toHaveCount(7);
+              await expect(rows.first().locator('dd')).toHaveText(`+${formatMoney(lang, 999_999_999)}`);
+              await expect(rows.last().locator('dd')).toHaveText(formatMoney(lang, 999_999_999));
+              for (const row of await rows.all()) {
+                const what = `${lang} ${name}: ${await row.textContent()}`;
+                await expectOneLine(row.locator('dt'), what);
+                await expectOneLine(row.locator('dd'), what);
+                // Label and figure side by side, and the figure shows whole, inside its row.
+                const fit = await row.evaluate((el) => {
+                  const dd = el.querySelector('dd')!;
+                  const r = el.getBoundingClientRect();
+                  const l = el.querySelector('dt')!.getBoundingClientRect();
+                  const d = dd.getBoundingClientRect();
+                  return {
+                    sideBySide: d.left >= l.right - 0.5 && d.top < l.bottom && l.top < d.bottom,
+                    clipped: dd.scrollWidth > dd.clientWidth,
+                    inside: d.left >= r.left - 0.5 && d.right <= r.right + 0.5,
+                  };
+                });
+                expect(fit, what).toEqual({ sideBySide: true, clipped: false, inside: true });
+              }
+              await expectNoSidewaysOverflow(page, `${lang} ${name}`);
+            });
+          }
+        });
+      }
+    });
+  }
+});
+
+test.describe("every department's upgrades popover opens on screen", () => {
+  for (const viewport of LAPTOP_SIZES) {
+    test.describe(`${viewport.width}×${viewport.height}`, () => {
+      test.use({ viewport });
+
+      test('Sales, Operations and Accounting, without moving Hire', async ({ page }) => {
+        const game = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
+        game.cash = 1_000_000;
+        await seedSave(page, game);
+        await continuePaused(page);
+        for (const dept of ['Sales', 'Operations', 'Accounting']) {
+          const column = page.getByRole('region', { name: dept, exact: true });
+          const hire = column.locator('[data-hire-dept]');
+          const before = (await hire.boundingBox())!.x;
+          await column.getByRole('button', { name: `${dept} upgrades` }).click();
+          const pop = page.getByRole('dialog', { name: `${dept} upgrades` });
+          await expect(pop).toBeVisible();
+          await settle(page);
+          const box = (await pop.boundingBox())!;
+          expect(box.x, `${dept} popover left`).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width, `${dept} popover right`).toBeLessThanOrEqual(viewport.width);
+          expect(Math.abs((await hire.boundingBox())!.x - before), `${dept} Hire`).toBeLessThanOrEqual(0.5);
+          await page.keyboard.press('Escape');
+          await expect(pop).toBeHidden();
+        }
+        await expectNoSidewaysOverflow(page, 'popovers');
+      });
+    });
+  }
+});
+
+test.describe("buying in the Office upgrades dialog never changes its height, and a track's levels stay one line", () => {
+  for (const [locale, lang] of LANGS) {
+    test.describe(locale, () => {
+      test.use({ locale });
+
+      for (const viewport of [LAPTOP, PHONE]) {
+        test.describe(`${viewport.width} px`, () => {
+          test.use({ viewport });
+
+          test('office equipment I to III, the website I and II, and the espresso machine', async ({ page }) => {
+            const game = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
+            game.cash = 1_000_000;
+            await seedSave(page, game);
+            await continuePaused(page);
+            await page.locator('.office-ups button').click();
+            const dialog = page.locator('.up-dialog');
+            await expect(dialog).toBeVisible();
+            await settle(page);
+            const item = (id: 'officeEquipment' | 'website' | 'espresso') =>
+              dialog.locator('.up-item').filter({ has: page.getByText(t(lang, `upgrade.${id}.name`), { exact: true }) });
+            const height = async () => (await dialog.boundingBox())!.height;
+            const start = await height();
+            const heights: number[] = [];
+
+            for (const id of ['officeEquipment', 'officeEquipment', 'officeEquipment', 'website', 'website', 'espresso'] as const) {
+              await item(id).getByRole('button', { name: t(lang, 'upgrades.buy') }).click();
+              await settle(page);
+              heights.push(await height());
+            }
+            for (const h of heights) {
+              expect(Math.abs(h - start), `${lang} heights ${start}, ${heights.join(', ')}`).toBeLessThanOrEqual(0.5);
+            }
+
+            // Both tracks are whole: every level filled, "All levels ✓", and each level's effect and tag one line.
+            for (const id of ['officeEquipment', 'website'] as const) {
+              await expect(item(id).locator('.up-pip:not(.is-owned)')).toHaveCount(0);
+              await expect(item(id).locator('.is-bought')).toHaveText(t(lang, 'upgrades.maxed'));
+              await expectEachOneLine(item(id).locator('.up-level-effect, .up-level-tag'), `${lang} ${id}`);
+            }
+            await expectNoSidewaysOverflow(page, `${lang} office upgrades`);
+          });
+        });
+      }
     });
   }
 });

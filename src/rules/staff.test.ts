@@ -1,4 +1,5 @@
 import { B } from './balance';
+import { foldEffects, nextDayEffects, rerollCostOf, rollSizeOf } from './effects';
 import { createGame } from './newGame';
 import { cancelHiring, hireCandidate, hiringSlots, moveOwner, rerollCandidates, rollCandidate, startHiring } from './staff';
 import { DEPTS, type Candidate, type DeptKey, type GameState, type Task } from './types';
@@ -25,7 +26,7 @@ describe('gacha hiring', () => {
     const s = newGame();
     const before = s.cash;
 
-    expect(startHiring(s, 'o1', 'ops')).toEqual({ ok: true });
+    expect(startHiring(s, nextDayEffects(s), 'o1', 'ops')).toEqual({ ok: true });
 
     expect(s.cash).toBe(before - 800);
     expect(s.hiring).not.toBeNull();
@@ -39,7 +40,7 @@ describe('gacha hiring', () => {
     const s = newGame();
     s.cash = 500;
 
-    expect(startHiring(s, 'o1', 'ops')).toEqual({ ok: false, reason: 'error.cannotAfford' });
+    expect(startHiring(s, nextDayEffects(s), 'o1', 'ops')).toEqual({ ok: false, reason: 'error.cannotAfford' });
 
     expect(s.cash).toBe(500);
     expect(s.hiring).toBeNull();
@@ -47,11 +48,11 @@ describe('gacha hiring', () => {
 
   it('a second job ad while a session is open is refused and charges nothing', () => {
     const s = newGame();
-    expect(startHiring(s, 'o1', 'ops')).toEqual({ ok: true });
+    expect(startHiring(s, nextDayEffects(s), 'o1', 'ops')).toEqual({ ok: true });
     const cash = s.cash;
     const session = s.hiring;
 
-    expect(startHiring(s, 'o1', 'sales')).toEqual({ ok: false, reason: 'error.hiringOpen' });
+    expect(startHiring(s, nextDayEffects(s), 'o1', 'sales')).toEqual({ ok: false, reason: 'error.hiringOpen' });
 
     expect(s.cash).toBe(cash);
     expect(s.hiring).toBe(session);
@@ -59,17 +60,17 @@ describe('gacha hiring', () => {
 
   it("candidate ids have a prefix of their own, apart from customers' c", () => {
     const s = newGame();
-    startHiring(s, 'o1', 'ops');
+    startHiring(s, nextDayEffects(s), 'o1', 'ops');
     for (const c of s.hiring!.candidates) expect(c.candidateId).toMatch(/^k\d+$/);
   });
 
   it('re-roll costs 400 and replaces all candidates', () => {
     const s = newGame();
-    startHiring(s, 'o1', 'sales');
+    startHiring(s, nextDayEffects(s), 'o1', 'sales');
     const oldIds = s.hiring!.candidates.map((c) => c.candidateId);
     const before = s.cash;
 
-    expect(rerollCandidates(s)).toEqual({ ok: true });
+    expect(rerollCandidates(s, nextDayEffects(s))).toEqual({ ok: true });
 
     expect(s.cash).toBe(before - 400);
     expect(s.hiring!.dept).toBe('sales');
@@ -79,11 +80,11 @@ describe('gacha hiring', () => {
 
   it('re-roll is refused without the cash', () => {
     const s = newGame();
-    startHiring(s, 'o1', 'sales');
+    startHiring(s, nextDayEffects(s), 'o1', 'sales');
     const candidates = s.hiring!.candidates;
     s.cash = 300;
 
-    expect(rerollCandidates(s)).toEqual({ ok: false, reason: 'error.cannotAfford' });
+    expect(rerollCandidates(s, nextDayEffects(s))).toEqual({ ok: false, reason: 'error.cannotAfford' });
 
     expect(s.cash).toBe(300);
     expect(s.hiring!.candidates).toBe(candidates);
@@ -93,14 +94,14 @@ describe('gacha hiring', () => {
     const s = newGame();
     const before = s.cash;
 
-    expect(rerollCandidates(s)).toEqual({ ok: false, reason: 'error.noHiring' });
+    expect(rerollCandidates(s, nextDayEffects(s))).toEqual({ ok: false, reason: 'error.noHiring' });
     expect(s.cash).toBe(before);
   });
 
   it('hiring adds the employee and keeps the session open with the other candidates', () => {
     const s = newGame();
     s.day = 12;
-    startHiring(s, 'o1', 'sales');
+    startHiring(s, nextDayEffects(s), 'o1', 'sales');
     const [first, pick, third] = s.hiring!.candidates;
     const pickId = pick.candidateId;
 
@@ -128,7 +129,7 @@ describe('gacha hiring', () => {
 
   it('a hire marks its slot, so the roll keeps its order in the session', () => {
     const s = newGame();
-    startHiring(s, 'o1', 'sales');
+    startHiring(s, nextDayEffects(s), 'o1', 'sales');
     const [a, b, c] = s.hiring!.candidates;
     expect(s.hiring!.hired).toEqual([]);
     expect(hiringSlots(s.hiring!)).toEqual([
@@ -150,14 +151,14 @@ describe('gacha hiring', () => {
     expect(hiringSlots(s.hiring!).map((x) => x.kind)).toEqual(['hired', 'hired', 'open']);
     expect(s.hiring!.hired.map((h) => h.slot).sort()).toEqual([0, 1]);
 
-    rerollCandidates(s);
+    rerollCandidates(s, nextDayEffects(s));
     expect(s.hiring!.hired).toEqual([]);
     expect(hiringSlots(s.hiring!).map((x) => x.kind)).toEqual(['open', 'open', 'open']);
   });
 
   it('hiringSlots never hands out a missing candidate, even for an inconsistent session', () => {
     const s = newGame();
-    startHiring(s, 'o1', 'sales');
+    startHiring(s, nextDayEffects(s), 'o1', 'sales');
     const [a, b] = s.hiring!.candidates;
     const broken = [
       // More hired places than the roll leaves room for: the iterator would run out.
@@ -179,7 +180,7 @@ describe('gacha hiring', () => {
   it('two hires from one roll add two employees for a single job-ad fee', () => {
     const s = newGame();
     const before = s.cash;
-    startHiring(s, 'o1', 'ops');
+    startHiring(s, nextDayEffects(s), 'o1', 'ops');
     const [a, b] = s.hiring!.candidates;
 
     expect(hireCandidate(s, a.candidateId)).toEqual({ ok: true });
@@ -193,7 +194,7 @@ describe('gacha hiring', () => {
 
   it('hiring the last remaining candidate keeps the session open with every slot hired', () => {
     const s = newGame();
-    startHiring(s, 'o1', 'accounting');
+    startHiring(s, nextDayEffects(s), 'o1', 'accounting');
     for (const c of [...s.hiring!.candidates]) {
       expect(hireCandidate(s, c.candidateId)).toEqual({ ok: true });
     }
@@ -205,7 +206,7 @@ describe('gacha hiring', () => {
 
     // Re-roll still works at its usual cost and refills every slot; only cancelling ends the session.
     const cash = s.cash;
-    expect(rerollCandidates(s)).toEqual({ ok: true });
+    expect(rerollCandidates(s, nextDayEffects(s))).toEqual({ ok: true });
     expect(s.cash).toBe(cash - B.hiring.rerollCost);
     expect(hiringSlots(s.hiring!).map((x) => x.kind)).toEqual(['open', 'open', 'open']);
     cancelHiring(s);
@@ -214,7 +215,7 @@ describe('gacha hiring', () => {
 
   it("a hired candidate can't be hired twice", () => {
     const s = newGame();
-    startHiring(s, 'o1', 'sales');
+    startHiring(s, nextDayEffects(s), 'o1', 'sales');
     const id = s.hiring!.candidates[0].candidateId;
     hireCandidate(s, id);
 
@@ -224,12 +225,12 @@ describe('gacha hiring', () => {
 
   it('re-roll after a hire gives a full fresh set', () => {
     const s = newGame();
-    startHiring(s, 'o1', 'sales');
+    startHiring(s, nextDayEffects(s), 'o1', 'sales');
     hireCandidate(s, s.hiring!.candidates[0].candidateId);
     const leftIds = s.hiring!.candidates.map((c) => c.candidateId);
     const before = s.cash;
 
-    expect(rerollCandidates(s)).toEqual({ ok: true });
+    expect(rerollCandidates(s, nextDayEffects(s))).toEqual({ ok: true });
 
     expect(s.cash).toBe(before - B.hiring.rerollCost);
     expect(s.hiring!.candidates).toHaveLength(B.hiring.candidatesPerRoll);
@@ -240,7 +241,7 @@ describe('gacha hiring', () => {
     const s = newGame();
     expect(hireCandidate(s, 'c999')).toEqual({ ok: false, reason: 'error.noHiring' });
 
-    startHiring(s, 'o1', 'ops');
+    startHiring(s, nextDayEffects(s), 'o1', 'ops');
     expect(hireCandidate(s, 'c999')).toEqual({ ok: false, reason: 'error.noCandidate' });
     expect(s.employees).toHaveLength(1);
     expect(s.hiring).not.toBeNull();
@@ -248,7 +249,7 @@ describe('gacha hiring', () => {
 
   it('cancelling closes the session without a refund', () => {
     const s = newGame();
-    startHiring(s, 'o1', 'ops');
+    startHiring(s, nextDayEffects(s), 'o1', 'ops');
     const cash = s.cash;
 
     cancelHiring(s);
@@ -259,7 +260,7 @@ describe('gacha hiring', () => {
 
   it('cancelling after a hire closes the session and keeps the hire', () => {
     const s = newGame();
-    startHiring(s, 'o1', 'ops');
+    startHiring(s, nextDayEffects(s), 'o1', 'ops');
     hireCandidate(s, s.hiring!.candidates[0].candidateId);
 
     cancelHiring(s);
@@ -307,6 +308,39 @@ describe('gacha hiring', () => {
     const mean = (xs: { salary: number }[]) => xs.reduce((a, x) => a + x.salary, 0) / xs.length;
 
     expect(mean(rolls.slice(-50))).toBeGreaterThan(mean(rolls.slice(0, 50)));
+  });
+
+  it('the recruiter rolls 4 candidates and the session remembers it', () => {
+    const s = newGame();
+    s.upgrades.push({ upgradeId: 'recruiter', officeId: null, level: 1, startDay: 0, endDay: null });
+    expect(rollSizeOf(nextDayEffects(s))).toBe(4);
+    expect(startHiring(s, nextDayEffects(s), 'o1', 'ops')).toEqual({ ok: true });
+    expect(s.hiring!.candidates).toHaveLength(4);
+    expect(s.hiring!.rollSize).toBe(4);
+    expect(hireCandidate(s, s.hiring!.candidates[1].candidateId)).toEqual({ ok: true });
+    expect(hiringSlots(s.hiring!).map((x) => x.kind)).toEqual(['open', 'hired', 'open', 'open']);
+
+    // Without the recruiter, the next roll is back to 3.
+    s.upgrades = [];
+    expect(rerollCandidates(s, nextDayEffects(s))).toEqual({ ok: true });
+    expect(s.hiring!.candidates).toHaveLength(3);
+    expect(s.hiring!.rollSize).toBe(3);
+  });
+
+  it('the job board makes a re-roll cost 200', () => {
+    const s = newGame();
+    s.upgrades.push({ upgradeId: 'jobBoard', officeId: null, level: 1, startDay: 0, endDay: null });
+    expect(rerollCostOf(nextDayEffects(s))).toBe(200);
+    expect(rerollCostOf(foldEffects(newGame(), 1))).toBe(B.hiring.rerollCost);
+    startHiring(s, nextDayEffects(s), 'o1', 'sales');
+    s.cash = 200;
+    const hiring = s.yearTotals.hiring;
+    expect(rerollCandidates(s, nextDayEffects(s))).toEqual({ ok: true });
+    expect(s.cash).toBe(0);
+    expect(s.yearTotals.hiring).toBe(hiring + 200);
+    s.cash = 199;
+    expect(rerollCandidates(s, nextDayEffects(s))).toEqual({ ok: false, reason: 'error.cannotAfford' });
+    expect(s.cash).toBe(199);
   });
 });
 

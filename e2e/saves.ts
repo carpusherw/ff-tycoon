@@ -1,17 +1,23 @@
 /**
  * Saved games for the end-to-end checks, built in Node with the real rules: `createGame`, then `stepDay` with a
  * careful player's hires, agent signings and second office in between and no cash added, pruned as loading prunes
- * them. The specs seed them into `localStorage`. `fullNetwork`, for layout checks only, sets cash directly.
+ * them. The specs seed them into `localStorage`. `fullNetwork` and `wideCompany`, for layout checks only, set cash
+ * directly.
  */
 import type { Page } from '@playwright/test';
 import { SAVE_KEY } from '../src/app/persistence';
 import { B } from '../src/rules/balance';
+import { nextDayEffects } from '../src/rules/effects';
+import { newId } from '../src/rules/ids';
 import { coveredRegions, openOffice, signAgent } from '../src/rules/network';
 import { createGame } from '../src/rules/newGame';
+import { overheadTag } from '../src/rules/overhead';
 import { pruneState } from '../src/rules/prune';
+import { dismissCard, launchDays, subscribe } from '../src/rules/software';
 import { cancelHiring, hireCandidate, startHiring } from '../src/rules/staff';
 import { stepDay } from '../src/rules/step';
-import { DEPTS, type Candidate, type DeptKey, type GameState } from '../src/rules/types';
+import { DEPTS, type Candidate, type DeptKey, type GameState, type Result } from '../src/rules/types';
+import { buyUpgrade, setPolicy } from '../src/rules/upgrades';
 import { PORTS, route, type PortId } from '../src/rules/world';
 
 /**
@@ -33,7 +39,7 @@ function monthlyCosts(s: GameState): number {
 
 /** Posts a job ad for `dept` at an office, hires the candidate with the most work per dollar and closes the dialog. */
 function hire(s: GameState, dept: DeptKey, officeId: string): void {
-  if (!startHiring(s, officeId, dept).ok) return;
+  if (!startHiring(s, nextDayEffects(s), officeId, dept).ok) return;
   const value = (c: Candidate) => (c.speed * c.capacity) / c.salary;
   const best = s.hiring!.candidates.reduce((a, b) => (value(b) > value(a) ? b : a));
   hireCandidate(s, best.candidateId);
@@ -91,17 +97,101 @@ function manage(s: GameState): void {
 }
 
 /**
- * A Shanghai company (seed 1) played to `day`, resuming after every year end on the way. Shanghai, because this
- * player keeps it solvent for all ten years, so the last day can be seeded without adding cash.
+ * Plays on with the careful player until `done` holds, resuming after every year end and putting away every launch
+ * card on the way; with `keepCards`, the cards of the day `done` first holds stay up.
  */
-export function savedGame(day: number): GameState {
-  const s = createGame({ seed: 1, homePortId: 'SHA', mode: 'normal' });
-  while (s.day < day && !s.ended) {
+function playUntil(s: GameState, done: (s: GameState) => boolean, keepCards = false): void {
+  while (!done(s) && !s.ended) {
     stepDay(s);
     s.pauseReasons = s.pauseReasons.filter((r) => r !== 'yearEnd');
+    if (!(keepCards && done(s))) while (s.cards.length > 0) dismissCard(s);
     manage(s);
   }
+}
+
+/**
+ * The careful player's company: Shanghai, seed 1. Shanghai, because this player keeps it solvent for all ten years,
+ * so the last day can be seeded without adding cash.
+ */
+const careful = () => createGame({ seed: 1, homePortId: 'SHA', mode: 'normal' });
+
+/** The careful player's Shanghai company played to `day`, with every year end and launch card put away. */
+export function savedGame(day: number): GameState {
+  const s = careful();
+  playUntil(s, (g) => g.day >= day);
   if (s.day !== day) throw new Error(`the run ended on day ${s.day}, before day ${day}`);
+  pruneState(s);
+  return s;
+}
+
+/**
+ * The careful player's Shanghai company on GoFreight FMS's launch day (day 735 for seed 1), with that launch card up
+ * and the clock held for it. It took a Kludgeport 2003 contract the day it opened its second office, so switching
+ * to GoFreight FMS now costs a migration fee for two offices and an early-exit fee. No cash added.
+ */
+export function softwareGame(): GameState {
+  const s = careful();
+  playUntil(s, (g) => g.offices.length > 1);
+  const r = subscribe(s, 'legacyFms');
+  if (!r.ok) throw new Error(`can't subscribe to Kludgeport 2003 on day ${s.day}: ${r.reason}`);
+  const launch = launchDays(s.seed, s.mode).gofreightFms;
+  playUntil(s, (g) => g.day >= launch, true);
+  const card = s.cards[0];
+  if (s.day !== launch || card?.kind !== 'launch' || card.productId !== 'gofreightFms') {
+    throw new Error(`no GoFreight FMS launch card on day ${s.day}`);
+  }
+  pruneState(s);
+  return s;
+}
+
+/**
+ * The careful player's Shanghai company on day 1100: no software, and both offices past the point where spreadsheet
+ * overhead shows. No cash added.
+ */
+export function overheadGame(): GameState {
+  const s = savedGame(1100);
+  const fx = nextDayEffects(s);
+  if (s.subscriptions.length > 0) throw new Error('the careful player bought software');
+  for (const office of s.offices) {
+    if (overheadTag(fx, office.id) === null) throw new Error(`no spreadsheet overhead at ${office.portId} on day 1100`);
+  }
+  return s;
+}
+
+/**
+ * The widest company, for layout checks: a Taipei company in Easy, so GoFreight's products are out from day 0, with
+ * an office at every port (but `leaveOpen`, if given), GoFreight FMS, RMS and AI, several upgrades and Overtime.
+ * Cash is set directly so it can pay for all of it; the rest goes through the rules. GoFreight FMS and AI are bought
+ * on day 0 and RMS on day 15, after their cut-overs, so only Sales has a cut-over tag in its header.
+ */
+export function wideCompany(leaveOpen?: PortId): GameState {
+  const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'easy' });
+  s.cash = 10_000_000;
+  const ok = (r: Result, what: string) => {
+    if (!r.ok) throw new Error(`${what}: ${r.reason}`);
+  };
+  const ports = (Object.keys(PORTS) as PortId[]).filter((p) => p !== s.offices[0].portId && p !== leaveOpen).sort();
+  for (const port of ports) ok(openOffice(s, port), `open an office at ${port}`);
+  ok(subscribe(s, 'gofreightFms'), 'subscribe to GoFreight FMS');
+  ok(subscribe(s, 'gofreightAi'), 'subscribe to GoFreight AI');
+  while (s.day < 15) {
+    stepDay(s);
+    while (s.cards.length > 0) dismissCard(s);
+  }
+  ok(subscribe(s, 'gofreightRms'), 'subscribe to GoFreight RMS');
+  const home = s.offices[0].id;
+  for (const office of s.offices) ok(buyUpgrade(s, 'website', office.id), `buy a website at ${office.portId}`);
+  for (const [id, officeId] of [
+    ['officeEquipment', home],
+    ['officeEquipment', home],
+    ['printer', home],
+    ['videoCalls', null],
+    ['recruiter', null],
+    ['jobBoard', null],
+  ] as const) {
+    ok(buyUpgrade(s, id, officeId), `buy ${id}`);
+  }
+  ok(setPolicy(s, 'overtime', true), 'switch Overtime on');
   pruneState(s);
   return s;
 }
@@ -151,6 +241,19 @@ export function lateOperations(): GameState {
   const r = openOffice(s, 'SIN');
   if (!r.ok) throw new Error(`can't open an office at Singapore: ${r.reason}`);
   pruneState(s);
+  return s;
+}
+
+/**
+ * `state` with `n` more won shipments at sea, sold by its first office, so that office shows spreadsheet overhead
+ * (75 more give at least +15%). Each copies an existing shipment under a new id; for layout checks only.
+ */
+export function withOverhead(s: GameState, n = 75): GameState {
+  const model = s.shipments[0];
+  if (!model) throw new Error('no shipment to copy');
+  for (let i = 0; i < n; i++) {
+    s.shipments.push({ ...model, id: newId(s, 's'), status: 'atSea', sellingOfficeId: s.offices[0].id });
+  }
   return s;
 }
 

@@ -1,6 +1,7 @@
 import { B } from './balance';
 import { advanceShipments, customerName, onTaskCompleted } from './chain';
 import { handleMissedDeadlines } from './deadlines';
+import { foldEffects, handlingRate, type EffectTable } from './effects';
 import { generateHandling } from './handling';
 import { newId } from './ids';
 import { addAgent, openOffice } from './network';
@@ -8,6 +9,9 @@ import { createGame } from './newGame';
 import { moveOwner } from './staff';
 import { stepDay } from './step';
 import type { Agent, DeptKey, Employee, GameState, Shipment, Task, TaskKind } from './types';
+
+/** Today's effects, as the daily loop folds them. */
+const fx = (s: GameState): EffectTable => foldEffects(s, s.day);
 
 /** The home office in Taipei with one agent in Rotterdam. The owner starts in Sales, so no office has Ops yet. */
 function setup(): { s: GameState; agent: Agent } {
@@ -30,7 +34,7 @@ function nextRequest(s: GameState, direction: Shipment['direction']): Shipment {
   for (let i = 0; i < 2000; i++) {
     s.day += 1;
     const before = s.shipments.length;
-    generateHandling(s);
+    generateHandling(s, fx(s));
     const fresh = s.shipments.slice(before);
     const request = fresh.find((sh) => sh.direction === direction);
     const dropped = new Set(fresh.filter((sh) => sh !== request).map((sh) => sh.id));
@@ -52,7 +56,7 @@ function openTask(s: GameState, shipment: Shipment, kind: TaskKind): Task | unde
 /** Finishes a task the way the daily loop does: off the board, then into the chain. */
 function complete(s: GameState, task: Task): void {
   s.tasks = s.tasks.filter((t) => t !== task);
-  onTaskCompleted(s, task);
+  onTaskCompleted(s, fx(s), task);
 }
 
 describe('agent handling tasks', () => {
@@ -93,7 +97,7 @@ describe('agent handling tasks', () => {
     expect(openTasks(s, request).map((t) => [t.kind, t.officeId])).toEqual([['charges', home.id]]);
 
     s.day = request.arriveDay!;
-    advanceShipments(s);
+    advanceShipments(s, fx(s));
     expect(request.arrived).toBe(true);
     expect(request.status).toBe('destination');
     expect(openTask(s, request, 'arrival')).toBeUndefined();
@@ -130,12 +134,12 @@ describe('agent handling tasks', () => {
     expect(openTasks(s, request)).toEqual([]);
 
     s.day = request.agentReadyDay!;
-    advanceShipments(s);
+    advanceShipments(s, fx(s));
     expect(request.status).toBe('atSea');
     expect(openTasks(s, request)).toEqual([]);
 
     s.day = request.arriveDay!;
-    advanceShipments(s);
+    advanceShipments(s, fx(s));
     expect(openTasks(s, request).map((t) => [t.kind, t.officeId])).toEqual([['arrival', home.id]]);
 
     complete(s, openTask(s, request, 'arrival')!);
@@ -160,14 +164,14 @@ describe('agent handling tasks', () => {
     // Taipei has only the owner, in Sales; Singapore has staff but nobody in Ops; Los Angeles is the agent's region.
     for (let i = 0; i < 1000; i++) {
       s.day += 1;
-      generateHandling(s);
+      generateHandling(s, fx(s));
     }
     expect(s.shipments.filter((sh) => sh.kind === 'handling')).toEqual([]);
 
     moveOwner(s, 'ops');
     for (let i = 0; i < 1000; i++) {
       s.day += 1;
-      generateHandling(s);
+      generateHandling(s, fx(s));
     }
     const requests = s.shipments.filter((sh) => sh.kind === 'handling');
     expect(requests.length).toBeGreaterThan(0);
@@ -183,7 +187,7 @@ describe('agent handling tasks', () => {
     for (const office of s.offices.slice(1)) addEmployee(s, office.id, 'ops');
     for (let i = 0; i < 3000; i++) {
       s.day += 1;
-      generateHandling(s);
+      generateHandling(s, fx(s));
     }
     const counts = new Map(s.offices.map((o) => [o.id, 0]));
     for (const sh of s.shipments) {
@@ -211,7 +215,7 @@ describe('agent handling tasks', () => {
 
     const booking = openTask(s, request, 'booking')!;
     s.day = booking.deadline + 1;
-    handleMissedDeadlines(s);
+    handleMissedDeadlines(s, fx(s));
     expect(s.log[0].msg).toEqual({ key: 'log.opsLate', params: { customer: agent.name, fee: B.penalties.opsMissFee } });
   });
 
@@ -234,5 +238,33 @@ describe('agent handling tasks', () => {
     }
     expect(request).toBeDefined();
     expect(s.customers.some((c) => c.id === request!.customerId)).toBe(false);
+  });
+
+  it('the agent gala raises the handling rate by 25%', () => {
+    const { s } = setup();
+    addAgent(s, 'LAX');
+    addEmployee(s, 'o1', 'ops');
+    s.upgrades.push({ upgradeId: 'agentGala', officeId: null, level: 1, startDay: 0, endDay: null });
+    const gala = foldEffects(s, 1);
+    expect(handlingRate(gala, 0.08)).toBeCloseTo(0.1, 10);
+    expect(B.upgrades.agentGala.handlingMul).toBe(1.25);
+
+    const days = 20000;
+    const rate = (fx: EffectTable) => {
+      let requests = 0;
+      for (let day = 1; day <= days; day++) {
+        s.day = day;
+        generateHandling(s, fx);
+        requests += s.shipments.length;
+        s.shipments = [];
+        s.tasks = [];
+      }
+      return requests / days;
+    };
+    const base = s.agents.length * B.handling.requestPerAgentPerDay;
+    const withGala = rate(gala);
+    const without = rate(foldEffects({ ...s, upgrades: [] }, 1));
+    expect(Math.abs(without / base - 1)).toBeLessThan(0.1);
+    expect(Math.abs(withGala / (base * 1.25) - 1)).toBeLessThan(0.1);
   });
 });

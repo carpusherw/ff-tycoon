@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useT } from '../i18n/I18nProvider';
 import { officeAlerts } from '../rules/overview';
 import type { GameState } from '../rules/types';
@@ -18,15 +19,18 @@ export interface OfficeSwitcherProps {
   /** The office on screen. */
   officeId: string;
   onSelect: (officeId: string) => void;
+  /** Buttons at the row's right end (Office upgrades). */
+  actions?: ReactNode;
 }
 
 /**
  * One button per office, with a star where the owner works and a badge for late tasks or no staff, between
- * arrows for the previous and next office. Left out with a single office.
+ * arrows for the previous and next office, then `actions` at the right end. With a single office the row stays,
+ * for its actions, without the arrows.
  */
-export function OfficeSwitcher({ state, officeId, onSelect }: OfficeSwitcherProps) {
+export function OfficeSwitcher({ state, officeId, onSelect, actions }: OfficeSwitcherProps) {
   const { t, tn } = useT();
-  if (state.offices.length < 2) return null;
+  const several = state.offices.length > 1;
   const late = new Map<string, number>();
   const noStaff = new Set<string>();
   for (const alert of officeAlerts(state)) {
@@ -52,7 +56,7 @@ export function OfficeSwitcher({ state, officeId, onSelect }: OfficeSwitcherProp
 
   return (
     <div className="office-switch" role="group" aria-label={t('office.switcher')}>
-      {arrow(-1)}
+      {several && arrow(-1)}
       <div className="office-switch-list">
         {state.offices.map((office, i) => {
           const lateCount = late.get(office.id) ?? 0;
@@ -85,7 +89,8 @@ export function OfficeSwitcher({ state, officeId, onSelect }: OfficeSwitcherProp
           );
         })}
       </div>
-      {arrow(1)}
+      {several && arrow(1)}
+      {actions}
     </div>
   );
 }

@@ -1,11 +1,13 @@
 import { AGENT_NAMES } from '../rules/names';
+import { launchedProducts } from '../rules/software';
+import type { Mode } from '../rules/types';
 import { arrayOf, candidate, dept, isRecord, str } from './saveGuards';
 
 /**
  * The format of the saved game. Any change to `GameState`'s shape bumps it, adds a step to `migrations` and a new
  * fixture folder under `__fixtures__/saves/` (see AGENTS.md). `GameState['version']` must be bumped with it.
  */
-export const CURRENT_SAVE_VERSION = 2;
+export const CURRENT_SAVE_VERSION = 3;
 
 type SaveRecord = Record<string, unknown>;
 type Step = (s: SaveRecord) => unknown;
@@ -88,8 +90,51 @@ function namedAgentsAndLocalCharges(s: SaveRecord): SaveRecord {
   };
 }
 
+/** Candidates per roll in version 2, when every roll had the same size. */
+const V2_ROLL_SIZE = 3;
+
+const MODES: readonly unknown[] = ['easy', 'normal', 'hardcore'] satisfies Mode[];
+
+/**
+ * The cards a version-2 save comes back to: one "While you were away" card listing the GoFreight products that
+ * launched by the day it was saved, with the news pause, or none. Their launch cards never come. A malformed seed,
+ * mode or day is left for validation.
+ */
+function whileYouWereAway(s: SaveRecord): Pick<SaveRecord, 'cards' | 'pauseReasons'> {
+  const { seed, mode, day, pauseReasons } = s;
+  if (typeof seed !== 'number' || !MODES.includes(mode) || typeof day !== 'number') return { cards: [], pauseReasons };
+  const launched = launchedProducts(seed, mode as Mode, day);
+  if (launched.length === 0) return { cards: [], pauseReasons };
+  const addNews = Array.isArray(pauseReasons) && !pauseReasons.includes('news');
+  return {
+    cards: [{ kind: 'away', productIds: launched }],
+    pauseReasons: addNews ? [...pauseReasons, 'news'] : pauseReasons,
+  };
+}
+
+/**
+ * Version 2 → 3: the company has no software or upgrades yet, and the GoFreight products that launched while it was
+ * away wait on one card. Spreadsheet overhead ramps in from the day it was saved (`overheadRampFrom`), so a company
+ * carried over from M2 isn't swamped at once. An open hiring session was rolled with version 2's roll size, and the
+ * year figures gain `software` and `upgrades`. It draws no random numbers, so `rngState` and the run that follows
+ * stay as they were.
+ */
+function noSoftwareYet(s: SaveRecord): SaveRecord {
+  return {
+    ...s,
+    subscriptions: [],
+    upgrades: [],
+    ...whileYouWereAway(s),
+    overheadNoticed: false,
+    overheadRampFrom: s.day,
+    hiring: isRecord(s.hiring) ? { ...s.hiring, rollSize: V2_ROLL_SIZE } : s.hiring,
+    yearTotals: isRecord(s.yearTotals) ? { ...s.yearTotals, software: 0, upgrades: 0 } : s.yearTotals,
+    yearReports: extendEach(s.yearReports, () => ({ software: 0, upgrades: 0 })),
+  };
+}
+
 /** Upgrade steps for every past save version: step N takes a version-N save to version N + 1. */
-export const migrations: Record<number, Step> = { 1: namedAgentsAndLocalCharges };
+export const migrations: Record<number, Step> = { 1: namedAgentsAndLocalCharges, 2: noSoftwareYet };
 
 /** A hiring session exactly as saved before hired slots existed: no `hired`, and every other part well formed. */
 function isPreSlotsHiringSession(h: unknown): boolean {

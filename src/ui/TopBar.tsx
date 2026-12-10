@@ -4,14 +4,18 @@ import { useT } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
 import { B } from '../rules/balance';
 import { deliveredSince } from '../rules/chain';
+import { nextDayEffects, type EffectTable } from '../rules/effects';
 import { cashFlowPerMonth } from '../rules/money';
 import type { GameState } from '../rules/types';
 import { fixedOne, signedMoney, yearOfDay } from './format';
 import { BoatIcon, GearIcon, KeyboardIcon } from './Icons';
 import { Tooltip } from './Tooltip';
+import { UpgradesButton } from './Upgrades';
 
 export interface TopBarProps {
   state: GameState;
+  /** The next played day's effects, worked out once per state by the screen; without it the bar works them out. */
+  fx?: EffectTable;
   speed: Speed;
   onSpeed: (v: Speed) => void;
   /** While true only Pause is offered: a pause reason or the hiring dialog holds the clock. */
@@ -22,6 +26,10 @@ export interface TopBarProps {
   gearRef?: Ref<HTMLButtonElement>;
   /** Opens the keyboard-shortcuts help; the keyboard button is left out without it. */
   onHelp?: () => void;
+  /** Opens the software screen; its button is left out without it. */
+  onSoftware?: () => void;
+  /** Opens the company upgrades and policies; the Upgrades button is left out without it. */
+  onUpgrades?: () => void;
 }
 
 /** `hotkey` is the key's ARIA name; Space's shown name is translated. */
@@ -40,9 +48,20 @@ function shipmentsPerOperator(s: GameState): number {
   return delivered / Math.max(1, operators);
 }
 
-export function TopBar({ state, speed, onSpeed, locked = false, onSettings, gearRef, onHelp }: TopBarProps) {
+export function TopBar({
+  state,
+  fx,
+  speed,
+  onSpeed,
+  locked = false,
+  onSettings,
+  gearRef,
+  onHelp,
+  onSoftware,
+  onUpgrades,
+}: TopBarProps) {
   const { t, tx, money, lang } = useT();
-  const net = cashFlowPerMonth(state).net;
+  const net = cashFlowPerMonth(state, fx ?? nextDayEffects(state)).net;
   const year = yearOfDay(state.day);
   const quotes = state.stats.quotesWon + state.stats.quotesLost;
   const winRate = quotes === 0 ? '—' : `${Math.round((100 * state.stats.quotesWon) / quotes)}%`;
@@ -103,6 +122,19 @@ export function TopBar({ state, speed, onSpeed, locked = false, onSettings, gear
         <b className="num num-staff">{state.employees.length}</b>
         <small>{t('top.staff')}</small>
       </div>
+      {/* The screens the player opens from the top bar, side by side: Software, then Upgrades. */}
+      {(onSoftware || onUpgrades) && (
+        <div className="top-btns">
+          {onSoftware && (
+            <Tooltip text={t('software.title')} keys={['W']}>
+              <button type="button" className="btn btn-soft btn-small sw-btn" aria-keyshortcuts="W" onClick={onSoftware}>
+                {t('software.title')}
+              </button>
+            </Tooltip>
+          )}
+          {onUpgrades && <UpgradesButton onClick={onUpgrades} />}
+        </div>
+      )}
       {onHelp && (
         <Tooltip text={t('hotkey.title')} keys={['?', '/']} className="tip-gear tip-help">
           <button type="button" className="gear help-btn" aria-label={t('hotkey.title')} aria-keyshortcuts="? /" onClick={onHelp}>

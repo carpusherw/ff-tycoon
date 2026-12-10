@@ -1,16 +1,20 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import type { Settings } from '../app/persistence';
 import { createGameStore, type GameStore } from '../app/store';
 import { t } from '../i18n';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
+import { nextDayEffects } from '../rules/effects';
 import { addAgent } from '../rules/network';
 import { createGame } from '../rules/newGame';
+import { launchDays } from '../rules/software';
 import { startHiring } from '../rules/staff';
-import type { DeptKey, GameState, TaskKind, YearReport } from '../rules/types';
+import type { DeptKey, GameState, NewsCard, TaskKind, YearReport } from '../rules/types';
 import { PORTS, type PortId } from '../rules/world';
 import css from './styles.css?raw';
+import { focusVisibleLikeChromium } from './focusVisibleLikeChromium';
 import { GameScreen } from './GameScreen';
 
 const NARROW = '(max-width: 768px)';
@@ -67,9 +71,11 @@ const REPORT: YearReport = {
   revenue: 52000,
   salaries: 18000,
   rent: 12000,
+  software: 0,
   fees: 1500,
   hiring: 1200,
   expansion: 0,
+  upgrades: 0,
   profit: 19300,
   cashStart: 20000,
   cashEnd: 39300,
@@ -146,6 +152,11 @@ function threeOffices(empty = true) {
 const switcher = () => screen.getByRole('group', { name: 'Offices' });
 const officeButton = (city: string) => within(switcher()).getByRole('button', { name: new RegExp(`^${city}`) });
 const opsTasks = () => screen.getByRole('region', { name: 'Operations' }).querySelectorAll('li.task').length;
+/** Whether the owner's own chip is the first slot of that department's staff row (where Work here would be). */
+function ownerChipLeads(dept: string): boolean {
+  const row = within(screen.getByRole('region', { name: dept })).getByRole('list', { name: 'Staff' });
+  return within(row).getAllByRole('listitem')[0].querySelector('.chip.is-owner') !== null;
+}
 
 /** A tap on the dimmed area around a dialog: pressed and released on the backdrop itself. */
 function tapBackdrop(dialog: HTMLElement) {
@@ -279,7 +290,7 @@ describe('GameScreen', () => {
 
   it('an ended run freezes the board: inert, no year report or hiring dialog, no hotkeys', () => {
     const s = pausedAtYearEnd(REPORT);
-    startHiring(s, s.offices[0].id, 'sales');
+    startHiring(s, nextDayEffects(s), s.offices[0].id, 'sales');
     s.ended = { reason: 'completed', day: 360 };
     s.pauseReasons.push('runEnded');
     const store = createGameStore(s);
@@ -524,7 +535,7 @@ describe('GameScreen', () => {
 
   it('a hiring session restored from a save returns focus to its job-ad button on close', () => {
     const s = gameOnDay(1);
-    startHiring(s, 'o1', 'accounting');
+    startHiring(s, nextDayEffects(s), 'o1', 'accounting');
     mount(createGameStore(s));
     expect(screen.getByRole('dialog', { name: 'Hiring · Accounting' })).toBeInTheDocument();
 
@@ -535,7 +546,7 @@ describe('GameScreen', () => {
   it("a restored session on the phone layout, for another office and department, shows them and focuses its Hire button", () => {
     resizableWidth(true);
     const s = threeOffices();
-    startHiring(s, 'o90', 'accounting');
+    startHiring(s, nextDayEffects(s), 'o90', 'accounting');
     mount(createGameStore(s));
     expect(screen.getByRole('tab', { name: /^Sales/ })).toHaveAttribute('aria-selected', 'true');
 
@@ -607,7 +618,7 @@ describe('GameScreen', () => {
     expect(store.getState().employees[0].dept).toBe('sales');
     fireEvent.click(opsTab, { detail: 1 });
     expect(store.getState().employees[0].dept).toBe('ops');
-    expect(within(screen.getByRole('region', { name: 'Operations' })).getByText('You work here')).toBeInTheDocument();
+    expect(ownerChipLeads('Operations')).toBe(true);
   });
 
   it('"Work here" in Operations moves the owner there and updates the chips', () => {
@@ -622,8 +633,9 @@ describe('GameScreen', () => {
     expect(within(ops).getByRole('button', { name: /^You,/ })).toBeInTheDocument();
     expect(within(sales).queryByRole('button', { name: /^You,/ })).not.toBeInTheDocument();
     expect(within(ops).queryByRole('button', { name: 'Work here' })).not.toBeInTheDocument();
-    // Focus follows to the new "You work here" state instead of falling to the page.
-    expect(document.activeElement).toBe(within(ops).getByText('You work here').closest('[tabindex]'));
+    // The owner's chip takes Work here's first slot, and focus follows to it instead of falling to the page.
+    expect(ownerChipLeads('Operations')).toBe(true);
+    expect(document.activeElement).toBe(within(ops).getByRole('button', { name: /^You,/ }));
     expect(within(sales).getByRole('button', { name: 'Work here' })).toBeInTheDocument();
   });
 
@@ -636,7 +648,7 @@ describe('GameScreen', () => {
     expect(officeButton('Taipei').querySelector('.star')).not.toBeNull();
     expect(officeButton('Singapore').querySelector('.star')).toBeNull();
     expect(opsTasks()).toBe(1);
-    expect(within(screen.getByRole('region', { name: 'Sales' })).getByText('You work here')).toBeInTheDocument();
+    expect(ownerChipLeads('Sales')).toBe(true);
 
     fireEvent.click(officeButton('Singapore'));
     expect(officeButton('Singapore')).toHaveAttribute('aria-pressed', 'true');
@@ -688,7 +700,7 @@ describe('GameScreen', () => {
     expect(officeButton('Taipei').querySelector('.star')).toBeNull();
     // The owner was Taipei's only staff, so it's flagged now.
     expect(within(officeButton('Taipei')).getByText('No staff yet')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Operations' })).getByText('You work here')).toBeInTheDocument();
+    expect(ownerChipLeads('Operations')).toBe(true);
 
     // S moves the owner within the office on screen.
     fireEvent.keyDown(document.body, { key: 's', code: 'KeyS' });
@@ -728,6 +740,43 @@ describe('GameScreen', () => {
     expect(officeButton('Singapore')).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it("closing hiring opened with Shift+O puts focus back on Operations' Hire button without opening its tooltip", async () => {
+    stubWidth(false);
+    focusVisibleLikeChromium();
+    const user = userEvent.setup();
+    const store = createGameStore(threeOffices());
+    mount(store);
+    await user.keyboard('{Shift>}O{/Shift}');
+    expect(store.getState().hiring).toMatchObject({ dept: 'ops' });
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(hireButton('Operations'));
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    // Closed with Enter on Close, too.
+    await user.keyboard('{Shift>}O{/Shift}');
+    act(() => within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }).focus());
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(hireButton('Operations'));
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    // Tab onto the button still shows its tooltip.
+    await user.tab({ shift: true });
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Operations upgrades');
+    await user.tab();
+    expect(document.activeElement).toBe(hireButton('Operations'));
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Post a job ad for Operations');
+  });
+
+  it("the Hire button's tooltip still shows on hover", async () => {
+    stubWidth(false);
+    const user = userEvent.setup();
+    mount(createGameStore(threeOffices()));
+    await user.hover(hireButton('Operations'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Post a job ad for Operations');
+  });
+
   // jsdom can't lay out, so this checks the structure that keeps it in place; e2e/layout.spec.ts measures its x.
   it('the Hire button stays last in its tools row, pushed right, when the owner moves in or out and a late badge appears', () => {
     stubWidth(false);
@@ -736,16 +785,17 @@ describe('GameScreen', () => {
     const ops = () => screen.getByRole('region', { name: 'Operations' });
     const tools = () => ops().querySelector('.dept-tools')!;
     const hireTip = hireButton('Operations').closest('.tip')!;
-    // Right-aligned at the end of the row, whatever sits on its left.
-    expect(css).toMatch(/\.dept-hire \{[^}]*margin-left: auto;/);
+    // Right-aligned at the end of the row, whatever sits on its left: Upgrades and Hire form one group there.
+    expect(css).toMatch(/\.dept-act \{[^}]*margin-left: auto;/);
     expect(css).not.toMatch(/\.dept-late \{[^}]*margin-left: auto;/);
     const check = () => {
-      expect(tools().lastElementChild).toBe(hireTip);
+      expect(tools().lastElementChild).toHaveClass('dept-act');
+      expect(tools().lastElementChild!.lastElementChild).toBe(hireTip);
       expect(hireButton('Operations').closest('.tip')).toBe(hireTip);
     };
     check();
     fireEvent.click(within(ops()).getByRole('button', { name: 'Work here' }));
-    expect(within(ops()).getByText('You work here')).toBeInTheDocument();
+    expect(ownerChipLeads('Operations')).toBe(true);
     check();
     act(() => store.update((d) => void (d.day = 16)));
     expect(within(ops()).getByText('1 late')).toBeInTheDocument();
@@ -783,11 +833,13 @@ describe('GameScreen', () => {
     expect(viewed()).toEqual([expect.stringContaining('Houston')]);
   });
 
-  it('the switcher is hidden with one office', () => {
+  it('with one office the office row stays, without arrows, for its Office upgrades button', () => {
     stubWidth(false);
     const store = createGameStore(gameOnDay(1));
     mount(store);
-    expect(screen.queryByRole('group', { name: 'Offices' })).not.toBeInTheDocument();
+    expect(within(switcher()).getByRole('button', { name: /^Taipei/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(switcher()).queryByRole('button', { name: 'Next office' })).not.toBeInTheDocument();
+    expect(within(switcher()).getByRole('button', { name: 'Office upgrades' })).toBeInTheDocument();
     // [ and ] have nowhere to go.
     fireEvent.keyDown(document.body, { key: ']', code: 'BracketRight' });
     expect(screen.getByRole('region', { name: 'Sales' })).toBeInTheDocument();
@@ -1011,7 +1063,7 @@ describe('GameScreen', () => {
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...baseSettings, lang: 'zh-Hans' });
     fireEvent.change(screen.getByLabelText('Theme'), { target: { value: 'dark' } });
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...baseSettings, theme: 'dark' });
-    fireEvent.click(screen.getByLabelText('Pause at each year end'));
+    fireEvent.click(screen.getByLabelText('Pause for big moments'));
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...baseSettings, autoPause: false });
   });
 
@@ -1039,7 +1091,9 @@ describe('GameScreen', () => {
     expect(gear.closest('[inert]')).not.toBeNull();
     expect(within(dialog).getByLabelText('Language')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Theme')).toBeInTheDocument();
-    expect(within(dialog).getByLabelText('Pause at each year end')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Pause for big moments')).toHaveAccessibleDescription(
+      'Year-end reports, news cards, hiring and the software and upgrade screens pause the game.',
+    );
 
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -1165,6 +1219,545 @@ describe('GameScreen', () => {
       tapBackdrop(screen.getByRole('dialog', { name: 'Keyboard shortcuts' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
+  });
+});
+
+describe('GameScreen: software and launch cards', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  const LAUNCH: NewsCard = { kind: 'launch', productId: 'gofreightFms', form: 'news', params: {} };
+  /** Seed 1's GoFreight FMS launch day, with its card waiting. */
+  function launchWaiting(cards: NewsCard[] = [LAUNCH]) {
+    const s = gameOnDay(735);
+    s.cards = cards;
+    s.pauseReasons = ['news'];
+    return s;
+  }
+  const dialogs = () => screen.queryAllByRole('dialog').map((d) => d.querySelector('h2')?.textContent);
+
+  it('W and the Software button open the software dialog, which holds the clock with "Pause for big moments" on', () => {
+    vi.useFakeTimers();
+    const store = createGameStore(gameOnDay(1));
+    mount(store);
+    fireEvent.click(screen.getByRole('button', { name: '3×' }));
+    fireEvent.keyDown(document.body, { key: 'w', code: 'KeyW' });
+    const dialog = screen.getByRole('dialog', { name: 'Software' });
+    expect(dialog).toHaveTextContent('The clock is paused while this is open.');
+    expect(pressed('Pause')).toBe('true');
+    act(() => {
+      vi.advanceTimersByTime(B.dayMs * 3);
+    });
+    expect(store.getState().day).toBe(1);
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(pressed('3×')).toBe('true');
+
+    const button = screen.getByRole('button', { name: 'Software' });
+    expect(button).toHaveAttribute('aria-keyshortcuts', 'W');
+    fireEvent.click(button);
+    expect(screen.getByRole('dialog', { name: 'Software' })).toBeInTheDocument();
+  });
+
+  it('closing the software dialog opened with W puts focus back without opening the tooltip; Tab still opens it', async () => {
+    focusVisibleLikeChromium();
+    const user = userEvent.setup();
+    mount(createGameStore(gameOnDay(1)));
+    const button = screen.getByRole('button', { name: 'Software' });
+    await user.click(button);
+    await user.click(within(screen.getByRole('dialog', { name: 'Software' })).getByRole('button', { name: 'Close' }));
+    expect(document.activeElement).toBe(button);
+    await user.keyboard('w');
+    expect(screen.getByRole('dialog', { name: 'Software' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(button);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    // Closed with Enter on Close, too.
+    await user.keyboard('w');
+    act(() => within(screen.getByRole('dialog', { name: 'Software' })).getByRole('button', { name: 'Close' }).focus());
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(button);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    await user.tab({ shift: true });
+    await user.tab();
+    expect(document.activeElement).toBe(button);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Software (W)');
+  });
+
+  it('with "Pause for big moments" off the software dialog leaves the clock running, and says so', () => {
+    vi.useFakeTimers();
+    const store = createGameStore(gameOnDay(1));
+    mount(store, { ...baseSettings, autoPause: false });
+    fireEvent.click(screen.getByRole('button', { name: '3×' }));
+    fireEvent.keyDown(document.body, { key: 'w', code: 'KeyW' });
+    const dialog = screen.getByRole('dialog', { name: 'Software' });
+    expect(dialog).toHaveTextContent('The clock keeps running.');
+    expect(dialog).not.toHaveTextContent('The clock is paused while this is open.');
+    expect(pressed('3×')).toBe('true');
+    act(() => {
+      vi.advanceTimersByTime(B.dayMs * 3);
+    });
+    expect(store.getState().day).toBeGreaterThan(1);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(pressed('3×')).toBe('true');
+  });
+
+  it('the shortcut list has W for the software', () => {
+    mount(createGameStore(gameOnDay(1)));
+    fireEvent.keyDown(document.body, { key: '?' });
+    const row = within(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).getByText('Software').closest('.hotkey-row')!;
+    expect(row).toHaveTextContent('W');
+  });
+
+  it('a launch day stops the clock with its card instead of the banner', () => {
+    vi.useFakeTimers();
+    const store = createGameStore(gameOnDay(733));
+    mount(store);
+    act(() => {
+      vi.advanceTimersByTime(B.dayMs * 4);
+    });
+    expect(store.getState().day).toBe(735);
+    const card = screen.getByRole('dialog', { name: 'New software: GoFreight FMS' });
+    expect(card).toHaveTextContent('Startup GoFreight launches a cloud FMS.');
+    expect(card).toHaveTextContent('$600 / office / mo');
+    expect(card).not.toHaveTextContent('The clock is paused');
+    expect(card.contains(document.activeElement)).toBe(true);
+    expect(pressed('Pause')).toBe('true');
+    expect(screen.queryByText('News for your company. Have a look, then play on.')).not.toBeInTheDocument();
+  });
+
+  it('See software dismisses the card and opens the software screen; Later only dismisses', () => {
+    vi.useFakeTimers();
+    const store = createGameStore(launchWaiting());
+    mount(store);
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'New software: GoFreight FMS' })).getByRole('button', { name: 'See software' }));
+    expect(store.getState().cards).toEqual([]);
+    expect(store.getState().pauseReasons).toEqual([]);
+    const software = screen.getByRole('dialog', { name: 'Software' });
+    expect(within(software).getByRole('listitem', { name: 'GoFreight FMS' })).toBeInTheDocument();
+    expect(dialogs()).toEqual(['Software']);
+    expect(pressed('Pause')).toBe('true');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(pressed('1×')).toBe('true');
+    act(() => {
+      vi.advanceTimersByTime(B.dayMs * 2);
+    });
+    expect(store.getState().day).toBeGreaterThan(735);
+
+    const later = createGameStore(launchWaiting());
+    cleanup();
+    mount(later);
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }));
+    expect(later.getState().cards).toEqual([]);
+    expect(later.getState().pauseReasons).toEqual([]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(pressed('1×')).toBe('true');
+  });
+
+  it('a second card waits its turn, and the clock stays paused until the last one', () => {
+    const rms: NewsCard = { kind: 'launch', productId: 'gofreightRms', form: 'agent', params: { agent: 'Quaybristle Cargo', city: 'HAM' } };
+    const store = createGameStore(launchWaiting([LAUNCH, rms]));
+    mount(store);
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }));
+    const card = screen.getByRole('dialog', { name: 'New software: GoFreight RMS' });
+    expect(card).toHaveTextContent('From your agent');
+    expect(card).toHaveTextContent('Your Hamburg agent, Quaybristle Cargo, now quotes with GoFreight RMS and recommends it.');
+    expect(pressed('Pause')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(pressed('1×')).toBe('true');
+  });
+
+  it('the While-you-were-away card lists what launched', () => {
+    const s = gameOnDay(1500);
+    s.cards = [{ kind: 'away', productIds: ['gofreightFms', 'gofreightRms'] }];
+    s.pauseReasons = ['news'];
+    mount(createGameStore(s));
+    const card = screen.getByRole('dialog', { name: 'While you were away' });
+    expect(card).toHaveTextContent('GoFreight launched FMS and RMS.');
+    expect(card).toHaveTextContent('GoFreight FMS: Ops and Accounting: +3 open tasks per person');
+    expect(card).toHaveTextContent('GoFreight RMS: Sales 25% faster and win chance +5 points · $500 / office / mo');
+    expect(card).toHaveTextContent('Spreadsheet overhead comes in gently over the next 90 days.');
+    expect(card).not.toHaveTextContent('The clock is paused');
+  });
+
+  it('no launch card says the clock is paused, in any form, for any product', () => {
+    const products = ['gofreightFms', 'gofreightRms', 'gofreightAi'] as const;
+    const forms = ['news', 'agent', 'customer', 'tradeShow'] as const;
+    for (const productId of products) {
+      for (const form of forms) {
+        cleanup();
+        const card: NewsCard = { kind: 'launch', productId, form, params: { agent: 'Quaybristle Cargo', city: 'HAM', customer: 'Brightwell Trading' } };
+        mount(createGameStore(launchWaiting([card])));
+        const dialog = screen.getByRole('dialog', { name: /^New software: / });
+        expect(dialog).toHaveTextContent('See software');
+        expect(dialog).not.toHaveTextContent('The clock is paused');
+        expect(dialog.querySelector('.launch-clock')).toBeNull();
+      }
+    }
+  });
+
+  it('the card and the year report never show at once', () => {
+    const s = gameOnDay(720);
+    s.pauseReasons = ['yearEnd', 'news'];
+    s.yearReports = [{ ...REPORT, year: 2 }];
+    s.cards = [LAUNCH];
+    const store = createGameStore(s);
+    mount(store);
+    expect(dialogs()).toEqual(['New software: GoFreight FMS']);
+    fireEvent.click(screen.getByRole('button', { name: 'See software' }));
+    expect(dialogs()).toEqual(['Software']);
+    // The report waits for the software screen too, and the clock stays stopped for it.
+    expect(store.getState().pauseReasons).toEqual(['yearEnd']);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(dialogs()).toEqual(['Year 2 report']);
+    expect(pressed('Pause')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(dialogs()).toEqual([]);
+    expect(store.getState().pauseReasons).toEqual([]);
+    expect(pressed('1×')).toBe('true');
+  });
+
+  it('a launch on a year-end day shows the card, then the report', () => {
+    vi.useFakeTimers();
+    let seed = 1;
+    while (launchDays(seed, 'normal').gofreightFms !== 720) seed += 1;
+    const s = createGame({ seed, homePortId: 'TPE', mode: 'normal' });
+    s.day = 719;
+    const store = createGameStore(s);
+    mount(store);
+    act(() => {
+      vi.advanceTimersByTime(B.dayMs * 3);
+    });
+    expect(store.getState().day).toBe(720);
+    expect([...store.getState().pauseReasons].sort()).toEqual(['news', 'yearEnd']);
+    expect(dialogs()).toEqual(['New software: GoFreight FMS']);
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }));
+    expect(dialogs()).toEqual(['Year 2 report']);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(dialogs()).toEqual([]);
+  });
+
+  it('with "Pause for big moments" off a launch card still pops up and the game keeps running', () => {
+    vi.useFakeTimers();
+    const store = createGameStore(gameOnDay(733));
+    mount(store, { ...baseSettings, autoPause: false });
+    act(() => {
+      vi.advanceTimersByTime(B.dayMs * 3);
+    });
+    const card = screen.getByRole('dialog', { name: 'New software: GoFreight FMS' });
+    expect(card).toHaveTextContent('“Pause for big moments” is off, so the game keeps running.');
+    const day = store.getState().day;
+    expect(day).toBeGreaterThanOrEqual(735);
+    act(() => {
+      vi.advanceTimersByTime(B.dayMs * 2);
+    });
+    expect(store.getState().day).toBeGreaterThan(day);
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(store.getState().cards).toEqual([]);
+    expect(store.getState().pauseReasons).not.toContain('news');
+    expect(pressed('1×')).toBe('true');
+  });
+
+  it('the card waits for an open dialog, like the year report', () => {
+    const store = createGameStore(launchWaiting());
+    store.update((s) => {
+      startHiring(s, nextDayEffects(s), 'o1', 'sales');
+    });
+    mount(store);
+    expect(dialogs()).toEqual(['Hiring · Sales']);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(dialogs()).toEqual(['New software: GoFreight FMS']);
+  });
+});
+
+describe('GameScreen: buying upgrades', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  const row = (dialog: HTMLElement, name: string) => within(dialog).getByText(name, { selector: '.up-title' }).closest('li')!;
+  /** A track's row of levels, as a screen reader names it, and the levels drawn filled. */
+  const levelsOwned = (item: HTMLElement) => within(item).getByRole('img').getAttribute('aria-label');
+  const filled = (item: HTMLElement) => [...item.querySelectorAll('.up-pip.is-owned')].map((p) => p.textContent);
+  /** One level's line in a track: owned, next or locked, and its visible text (stand-ins left out). */
+  const levelLine = (item: HTMLElement, level: number) => {
+    const line = item.querySelector<HTMLElement>(`.up-level[data-level="${level}"]`)!;
+    const parts = [...line.querySelectorAll(':scope > *, .up-level-tag > *')].filter(
+      (el) => !el.classList.contains('up-level-tag') && !el.classList.contains('is-placeholder'),
+    );
+    return {
+      state: ['is-owned', 'is-next', 'is-locked'].find((c) => line.classList.contains(c)),
+      text: parts.map((el) => el.textContent).filter(Boolean).join(' '),
+    };
+  };
+  const cost = (item: HTMLElement) => {
+    const el = item.querySelector('.up-cost')!;
+    return el.classList.contains('is-placeholder') ? null : el.textContent;
+  };
+
+  it('a track shows its whole row of levels: owned ones filled, the next with its price and Buy, later ones locked', () => {
+    stubWidth(false);
+    const store = createGameStore(threeOffices());
+    mount(store);
+    fireEvent.click(within(switcher()).getByRole('button', { name: 'Office upgrades' }));
+    const dialog = screen.getByRole('dialog', { name: 'Taipei office upgrades' });
+    const equipment = row(dialog, 'Office equipment');
+    // Nothing owned: I ○ II ○ III ○, level I next, II and III locked behind the level before each.
+    expect(within(equipment).getByRole('img').textContent).toBe('IIIIII');
+    expect(filled(equipment)).toEqual([]);
+    expect([1, 2, 3].map((l) => levelLine(equipment, l))).toEqual([
+      { state: 'is-next', text: 'I Staff +3% faster' },
+      { state: 'is-locked', text: 'II Staff +6% faster after level I' },
+      { state: 'is-locked', text: 'III Staff +10% faster after level II' },
+    ]);
+    expect(cost(equipment)).toBe('$2,000');
+    expect(within(equipment).getAllByRole('button', { name: 'Buy' })).toHaveLength(1);
+
+    fireEvent.click(within(equipment).getByRole('button', { name: 'Buy' }));
+    fireEvent.click(within(equipment).getByRole('button', { name: 'Buy' }));
+    // I ● II ● III ○: II acts now, III is next at $7,000.
+    expect(filled(equipment)).toEqual(['I', 'II']);
+    expect(levelsOwned(equipment)).toBe('2 of 3 levels owned');
+    expect([1, 2, 3].map((l) => levelLine(equipment, l))).toEqual([
+      { state: 'is-owned', text: 'I Staff +3% faster' },
+      { state: 'is-owned', text: 'II Staff +6% faster now' },
+      { state: 'is-next', text: 'III Staff +10% faster' },
+    ]);
+    expect(cost(equipment)).toBe('$7,000');
+
+    // The whole track: every level filled, "All levels ✓" in Buy's place, and no price left to pay.
+    fireEvent.click(within(equipment).getByRole('button', { name: 'Buy' }));
+    expect(store.getState().upgrades.map((u) => u.level)).toEqual([1, 2, 3]);
+    expect(filled(equipment)).toEqual(['I', 'II', 'III']);
+    expect(levelsOwned(equipment)).toBe('3 of 3 levels owned');
+    expect(levelLine(equipment, 3)).toEqual({ state: 'is-owned', text: 'III Staff +10% faster now' });
+    expect(within(equipment).queryByRole('button', { name: 'Buy' })).not.toBeInTheDocument();
+    expect(equipment.querySelector('.is-bought')).toHaveTextContent('All levels ✓');
+    expect(document.activeElement).toBe(equipment.querySelector('.is-bought'));
+    expect(cost(equipment)).toBeNull();
+
+    // The company website, a two-level track with monthly costs, shows the same way.
+    const website = row(dialog, 'Company website');
+    expect([1, 2].map((l) => levelLine(website, l))).toEqual([
+      { state: 'is-next', text: 'I Requests +10%' },
+      { state: 'is-locked', text: 'II Requests +20% after level I' },
+    ]);
+    expect(cost(website)).toBe('$3,000 + $150 / mo');
+  });
+
+  it('office upgrades buy for the office on screen and a track moves on to its next level', () => {
+    stubWidth(false);
+    const store = createGameStore(threeOffices());
+    mount(store);
+    fireEvent.click(screen.getByRole('button', { name: '3×' }));
+    fireEvent.click(officeButton('Singapore'));
+    fireEvent.click(within(switcher()).getByRole('button', { name: 'Office upgrades' }));
+    const dialog = screen.getByRole('dialog', { name: 'Singapore office upgrades' });
+    expect(dialog).toHaveTextContent('The clock is paused while this is open.');
+    expect(pressed('Pause')).toBe('true');
+
+    const equipment = () => row(dialog, 'Office equipment');
+    expect(levelsOwned(equipment())).toBe('0 of 3 levels owned');
+    expect(levelLine(equipment(), 1)).toEqual({ state: 'is-next', text: 'I Staff +3% faster' });
+    expect(cost(equipment())).toBe('$2,000');
+    fireEvent.click(within(equipment()).getByRole('button', { name: 'Buy' }));
+    expect(store.getState().upgrades).toEqual([
+      { upgradeId: 'officeEquipment', officeId: 'o90', level: 1, startDay: 10, endDay: null },
+    ]);
+    expect(store.getState().cash).toBe(1_000_000 - 2000);
+    // Level I is owned and acting now; II is next, at its own price.
+    expect(levelsOwned(equipment())).toBe('1 of 3 levels owned');
+    expect(levelLine(equipment(), 1)).toEqual({ state: 'is-owned', text: 'I Staff +3% faster now' });
+    expect(levelLine(equipment(), 2)).toEqual({ state: 'is-next', text: 'II Staff +6% faster' });
+    expect(cost(equipment())).toBe('$4,000');
+
+    // A single item turns its Buy into "Bought ✓"; a timed one into "Running" with the months left.
+    const espresso = row(dialog, 'Espresso machine');
+    expect(espresso).toHaveTextContent('$1,500 + $100 / mo');
+    fireEvent.click(within(espresso).getByRole('button', { name: 'Buy' }));
+    expect(within(espresso).queryByRole('button', { name: 'Buy' })).not.toBeInTheDocument();
+    expect(espresso).toHaveTextContent('Bought ✓');
+    const booth = row(dialog, 'Trade-show booth');
+    // The booth runs B.upgrades.tradeShow.days from day 10: its months and last day come from balance.
+    const months = B.upgrades.tradeShow.days / B.daysPerMonth;
+    const left = `${months} months left (ends day ${10 + B.upgrades.tradeShow.days})`;
+    expect(booth).toHaveTextContent(`Timed · ${months} months`);
+    expect(within(booth).getByText(left)).toHaveClass('is-placeholder');
+    fireEvent.click(within(booth).getByRole('button', { name: 'Buy' }));
+    expect(booth).toHaveTextContent('Running');
+    expect(within(booth).getByText(left)).not.toHaveClass('is-placeholder');
+
+    // Taipei's own list is untouched.
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(pressed('3×')).toBe('true');
+    fireEvent.click(officeButton('Taipei'));
+    fireEvent.click(within(switcher()).getByRole('button', { name: 'Office upgrades' }));
+    const taipei = screen.getByRole('dialog', { name: 'Taipei office upgrades' });
+    expect(levelsOwned(row(taipei, 'Office equipment'))).toBe('0 of 3 levels owned');
+    expect(within(row(taipei, 'Espresso machine')).getByRole('button', { name: 'Buy' })).toBeEnabled();
+  });
+
+  it('an item you cannot afford has its Buy off, with the cash on hand', () => {
+    stubWidth(false);
+    const s = gameOnDay(1);
+    s.cash = 1000;
+    mount(createGameStore(s));
+    fireEvent.click(within(switcher()).getByRole('button', { name: 'Office upgrades' }));
+    const buy = within(row(screen.getByRole('dialog'), 'Espresso machine')).getByRole('button', { name: 'Buy' });
+    expect(buy).toBeDisabled();
+    const tip = document.getElementById(buy.getAttribute('aria-describedby')!.split(' ').at(-1)!)!;
+    expect(tip).toHaveTextContent('Not enough cash: you have $1,000.');
+  });
+
+  it('switching overtime off shows it off at once', () => {
+    stubWidth(false);
+    const store = createGameStore(threeOffices());
+    mount(store);
+    fireEvent.click(screen.getByRole('button', { name: 'Upgrades' }));
+    const dialog = screen.getByRole('dialog', { name: 'Company upgrades and policies' });
+    expect(pressed('Pause')).toBe('true');
+    const overtime = within(dialog).getByRole('switch', { name: 'Overtime' });
+    expect(overtime).toHaveAttribute('aria-checked', 'false');
+    expect(row(dialog, 'Overtime')).toHaveTextContent('costs: salaries +10%');
+    fireEvent.click(overtime);
+    expect(overtime).toHaveAttribute('aria-checked', 'true');
+    expect(overtime).toHaveTextContent('On');
+    expect(store.getState().upgrades).toEqual([
+      { upgradeId: 'overtime', officeId: null, level: 1, startDay: 10, endDay: null },
+    ]);
+    fireEvent.click(overtime);
+    expect(overtime).toHaveAttribute('aria-checked', 'false');
+    expect(overtime).toHaveTextContent('Off');
+    expect(store.getState().upgrades[0].endDay).toBe(10);
+  });
+
+  it('video calls show as locked with one office', () => {
+    stubWidth(false);
+    const s = gameOnDay(1);
+    s.cash = 1_000_000;
+    const store = createGameStore(s);
+    mount(store);
+    // U opens the company upgrades, as its tooltip says.
+    const button = screen.getByRole('button', { name: 'Upgrades' });
+    expect(button).toHaveAttribute('aria-keyshortcuts', 'U');
+    fireEvent.keyDown(document.body, { key: 'u', code: 'KeyU' });
+    const dialog = screen.getByRole('dialog', { name: 'Company upgrades and policies' });
+    const calls = row(dialog, 'Inter-office video calls');
+    expect(calls).toHaveTextContent('Unlocks once you have 2 offices');
+    expect(calls).toHaveTextContent('+ $400 / mo');
+    expect(within(calls).getByRole('button', { name: 'Buy' })).toBeDisabled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+
+    act(() => store.update((d) => void addOffice(d, 'o90', 'SIN')));
+    fireEvent.keyDown(document.body, { key: 'u', code: 'KeyU' });
+    const again = row(screen.getByRole('dialog'), 'Inter-office video calls');
+    expect(again).not.toHaveTextContent('Unlocks');
+    fireEvent.click(within(again).getByRole('button', { name: 'Buy' }));
+    expect(again).toHaveTextContent('Bought ✓');
+  });
+
+  it("buying in the Sales header records it for the office on screen's Sales, and its Buy turns Bought ✓", () => {
+    stubWidth(false);
+    const store = createGameStore(threeOffices());
+    mount(store);
+    fireEvent.click(officeButton('Singapore'));
+    const salesUps = () =>
+      within(screen.getByRole('region', { name: 'Sales' })).getByRole('button', { name: 'Sales upgrades' });
+    fireEvent.click(salesUps());
+    const pop = screen.getByRole('dialog', { name: 'Sales upgrades' });
+    const headsets = row(pop, 'Headsets');
+    fireEvent.click(within(headsets).getByRole('button', { name: 'Buy' }));
+    expect(store.getState().upgrades).toEqual([
+      { upgradeId: 'headsets', officeId: 'o90', level: 1, startDay: 10, endDay: null },
+    ]);
+    expect(store.getState().cash).toBe(1_000_000 - 1200);
+    expect(headsets).toHaveTextContent('Bought ✓');
+    expect(within(headsets).queryByRole('button', { name: 'Buy' })).not.toBeInTheDocument();
+
+    // Taipei's Sales still offers it.
+    fireEvent.keyDown(pop, { key: 'Escape' });
+    fireEvent.click(officeButton('Taipei'));
+    fireEvent.click(salesUps());
+    const taipei = screen.getByRole('dialog', { name: 'Sales upgrades' });
+    expect(within(row(taipei, 'Headsets')).getByRole('button', { name: 'Buy' })).toBeEnabled();
+  });
+
+  it('the shortcut list has U for the company upgrades and 4 for a fourth candidate', () => {
+    mount(createGameStore(gameOnDay(1)));
+    fireEvent.keyDown(document.body, { key: '?' });
+    const dialog = screen.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    expect(within(dialog).getByText('Company upgrades and policies').closest('.hotkey-row')).toHaveTextContent('U');
+    expect(within(dialog).getByText('Hire that candidate').closest('.hotkey-row')).toHaveTextContent('1234');
+  });
+
+  it('on the phone the department Upgrades open as a modal bottom sheet: the game body goes inert behind it', () => {
+    stubWidth(true);
+    const store = createGameStore(threeOffices());
+    mount(store);
+    fireEvent.click(screen.getByRole('tab', { name: /^Accounting/ }));
+    const button = within(screen.getByRole('region', { name: 'Accounting' })).getByRole('button', { name: 'Accounting upgrades' });
+    expect(document.querySelector('.game-body')).not.toHaveAttribute('inert');
+    fireEvent.click(button);
+    const sheet = screen.getByRole('dialog', { name: 'Accounting upgrades' });
+    expect(sheet).toHaveClass('sheet');
+    expect(sheet).toHaveAttribute('aria-modal', 'true');
+    expect(document.querySelector('.game-body')).toHaveAttribute('inert');
+    expect(sheet.closest('[inert]')).toBeNull();
+    // The game's own keys are off meanwhile.
+    fireEvent.keyDown(document.body, { key: 'u', code: 'KeyU' });
+    expect(screen.queryByRole('dialog', { name: 'Company upgrades and policies' })).not.toBeInTheDocument();
+    fireEvent.click(within(row(sheet, 'Printer that never jams')).getByRole('button', { name: 'Buy' }));
+    expect(store.getState().upgrades).toEqual([
+      { upgradeId: 'printer', officeId: 'o1', level: 1, startDay: 10, endDay: null },
+    ]);
+    fireEvent.keyDown(sheet, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.querySelector('.game-body')).not.toHaveAttribute('inert');
+    expect(document.activeElement).toBe(button);
+  });
+
+  it.each([
+    ['company upgrades', true],
+    ['company upgrades', false],
+    ['office upgrades', true],
+    ['office upgrades', false],
+  ] as const)('the %s dialog follows "Pause for big moments" (on: %s), as the hiring dialog does', (which, autoPause) => {
+    vi.useFakeTimers();
+    stubWidth(false);
+    const store = createGameStore(gameOnDay(1));
+    mount(store, { ...baseSettings, autoPause });
+    fireEvent.click(screen.getByRole('button', { name: '3×' }));
+    if (which === 'company upgrades') fireEvent.click(screen.getByRole('button', { name: 'Upgrades' }));
+    else fireEvent.click(within(switcher()).getByRole('button', { name: 'Office upgrades' }));
+    const dialog = screen.getByRole('dialog');
+    const day = store.getState().day;
+    act(() => {
+      vi.advanceTimersByTime(B.dayMs * 3);
+    });
+    if (autoPause) {
+      expect(dialog).toHaveTextContent('The clock is paused while this is open.');
+      expect(pressed('Pause')).toBe('true');
+      expect(store.getState().day).toBe(day);
+    } else {
+      expect(dialog).toHaveTextContent('The clock keeps running.');
+      expect(pressed('3×')).toBe('true');
+      expect(store.getState().day).toBeGreaterThan(day);
+    }
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(pressed('3×')).toBe('true');
   });
 });
 

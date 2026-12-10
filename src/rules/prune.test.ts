@@ -1,6 +1,7 @@
 import { B } from './balance';
 import { createGame } from './newGame';
 import { pruneState } from './prune';
+import { billSoftware } from './software';
 import { stepDay } from './step';
 import type { Customer, GameState, Shipment, ShipmentStatus, Task } from './types';
 
@@ -79,6 +80,53 @@ describe('pruneState', () => {
     expect(s.yearReports).toEqual(before.yearReports);
     expect(s.log).toEqual(before.log);
     expect(s.tasks).toEqual(before.tasks);
+  });
+  it('an ended subscription is kept until its last month is billed', () => {
+    const s = newGame();
+    s.subscriptions = [
+      { productId: 'rateBinderRms', startDay: 0, endDay: 29, replaces: null },
+      { productId: 'legacyFms', startDay: 0, endDay: 45, replaces: null },
+      { productId: 'gofreightRms', startDay: 50, endDay: null, replaces: null },
+    ];
+    // Day 60's month end bills Kludgeport's last month (days 31 to 45); Mothbinder's was billed on day 30.
+    s.day = 60;
+    expect(billSoftware(s)).toBe(300 + 500);
+    pruneState(s);
+    expect(s.subscriptions.map((sub) => sub.productId)).toEqual(['legacyFms', 'gofreightRms']);
+    s.day = 90;
+    expect(billSoftware(s)).toBe(500);
+    pruneState(s);
+    expect(s.subscriptions.map((sub) => sub.productId)).toEqual(['gofreightRms']);
+  });
+
+  it('drops policies switched off and timed upgrades that ran out more than a month ago', () => {
+    const s = newGame();
+    s.upgrades = [
+      { upgradeId: 'overtime', officeId: null, level: 1, startDay: 5, endDay: 40 },
+      { upgradeId: 'overtime', officeId: null, level: 1, startDay: 50, endDay: 60 },
+      { upgradeId: 'discountPricing', officeId: null, level: 1, startDay: 5, endDay: null },
+      // Ran out on day 100 and on day 20.
+      { upgradeId: 'tradeShow', officeId: 'o1', level: 1, startDay: 10, endDay: null },
+      { upgradeId: 'marketing', officeId: 'o1', level: 1, startDay: -40, endDay: null },
+      { upgradeId: 'espresso', officeId: 'o1', level: 1, startDay: 0, endDay: null },
+      { upgradeId: 'officeEquipment', officeId: 'o1', level: 1, startDay: 0, endDay: null },
+    ];
+    const ids = () => s.upgrades.map((u) => `${u.upgradeId}:${u.startDay}`);
+    s.day = 60;
+    pruneState(s);
+    // Switched off on day 40 and today: kept, as the month end may still bill their days. The booth ran out less than
+    // a month ago.
+    expect(ids()).toEqual(['overtime:5', 'overtime:50', 'discountPricing:5', 'tradeShow:10', 'espresso:0',
+      'officeEquipment:0']);
+    s.day = 71;
+    pruneState(s);
+    expect(ids()).toEqual(['overtime:50', 'discountPricing:5', 'tradeShow:10', 'espresso:0', 'officeEquipment:0']);
+    s.day = 130;
+    pruneState(s);
+    expect(ids()).toEqual(['discountPricing:5', 'tradeShow:10', 'espresso:0', 'officeEquipment:0']);
+    s.day = 131;
+    pruneState(s);
+    expect(ids()).toEqual(['discountPricing:5', 'espresso:0', 'officeEquipment:0']);
   });
 });
 

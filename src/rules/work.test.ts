@@ -1,3 +1,5 @@
+import { B } from './balance';
+import { foldEffects, type EffectTable } from './effects';
 import { createGame } from './newGame';
 import type { Employee, GameState, Task } from './types';
 import { assignTasks, progressTasks, unassignAll } from './work';
@@ -31,11 +33,11 @@ function addTask(s: GameState, id: string, over: Partial<Task> = {}): Task {
   return task;
 }
 
-function runDays(s: GameState, n: number): Task[] {
+function runDays(s: GameState, n: number, fx: EffectTable = foldEffects(s, s.day + 1)): Task[] {
   const done: Task[] = [];
   for (let i = 0; i < n; i++) {
-    assignTasks(s);
-    done.push(...progressTasks(s));
+    assignTasks(s, fx);
+    done.push(...progressTasks(s, fx));
   }
   return done;
 }
@@ -79,7 +81,7 @@ describe('work engine', () => {
     const late = addTask(s, 't1', { deadline: 9 });
     const early = addTask(s, 't2', { deadline: 5 });
 
-    assignTasks(s);
+    assignTasks(s, foldEffects(s, 1));
     expect(early.assigneeId).toBe(owner.id);
     expect(late.assigneeId).toBeNull();
   });
@@ -102,5 +104,107 @@ describe('work engine', () => {
     unassignAll(s, owner.id);
     expect(mine.assigneeId).toBeNull();
     expect(other.assigneeId).toBe('e99');
+  });
+
+  it('an FMS lets an operator open more bookings', () => {
+    const { s, owner } = setup(2);
+    for (const id of ['t1', 't2', 't3', 't4', 't5', 't6']) addTask(s, id);
+    assignTasks(s, foldEffects(s, 1));
+    expect(s.tasks.filter((t) => t.assigneeId === owner.id)).toHaveLength(2);
+
+    s.subscriptions.push({ productId: 'gofreightFms', startDay: 0, endDay: null, replaces: null });
+    assignTasks(s, foldEffects(s, 1));
+    expect(B.software.products.gofreightFms.capacityAdd).toBe(3);
+    expect(s.tasks.filter((t) => t.assigneeId === owner.id)).toHaveLength(5);
+  });
+
+  it('with capacity cut below what someone holds, nothing is dropped or unassigned', () => {
+    const { s, owner } = setup(3);
+    const held = ['t1', 't2', 't3'].map((id) => addTask(s, id, { assigneeId: owner.id }));
+    const queued = addTask(s, 't4');
+    // The open-plan office takes one open task off everyone: the owner can keep 2 but holds 3.
+    s.upgrades.push({ upgradeId: 'openPlan', officeId: 'o1', level: 1, startDay: 0, endDay: null });
+
+    expect(runDays(s, 1, foldEffects(s, 1))).toEqual([]);
+    expect(s.tasks).toEqual([...held, queued]);
+    expect(held.every((t) => t.assigneeId === owner.id && t.progress > 0)).toBe(true);
+    expect(queued.assigneeId).toBeNull();
+  });
+
+  it('workload falling below progress finishes the task that day', () => {
+    const { s, owner } = setup(3);
+    owner.dept = 'accounting';
+    owner.speed = 0;
+    const invoice = addTask(s, 't1', { kind: 'invoice', dept: 'accounting', workload: 1, progress: 0.8,
+      minDuration: 1, assigneeId: owner.id });
+    expect(runDays(s, 1)).toEqual([]);
+
+    // GoFreight FMS and RMS together cut an invoice's workload to 0.7, under the 0.8 already done.
+    s.subscriptions.push({ productId: 'gofreightFms', startDay: 0, endDay: null, replaces: null });
+    s.subscriptions.push({ productId: 'gofreightRms', startDay: 0, endDay: null, replaces: null });
+    expect(runDays(s, 1, foldEffects(s, 30))).toEqual([invoice]);
+    expect(invoice.progress).toBe(0.8);
+    expect(invoice.workload).toBe(1);
+    expect(s.tasks).toEqual([]);
+  });
+
+  it('on an outage day no Ops task progresses in any office', () => {
+    const { s, owner } = setup(3);
+    s.offices.push({ id: 'o2', portId: 'SIN', regionId: 'SG', rent: 2000 });
+    const far: Employee = { ...owner, id: 'e90', isOwner: false, officeId: 'o2', speed: 1 };
+    const seller: Employee = { ...owner, id: 'e91', isOwner: false, dept: 'sales', speed: 1 };
+    s.employees.push(far, seller);
+    const booking = addTask(s, 't1', { assigneeId: owner.id });
+    const farBooking = addTask(s, 't2', { officeId: 'o2', assigneeId: far.id });
+    const quote = addTask(s, 't3', { kind: 'quote', dept: 'sales', minDuration: 1, workload: 2, assigneeId: seller.id });
+
+    const fx = foldEffects(s, 1, { outage: true });
+    expect(progressTasks(s, fx)).toEqual([]);
+    expect(booking.progress).toBe(0);
+    expect(farBooking.progress).toBe(0);
+    expect(quote.progress).toBe(1);
+  });
+
+  it('quote templates: a quote absorbs 80% of the work and finishes a day sooner', () => {
+    const run = (templates: boolean) => {
+      const { s, owner } = setup(3);
+      owner.dept = 'sales';
+      owner.speed = 0.8;
+      if (templates) s.upgrades.push({ upgradeId: 'quoteTemplates', officeId: 'o1', level: 1, startDay: 0, endDay: null });
+      const quote = addTask(s, 't1', { kind: 'quote', dept: 'sales', workload: 2, minDuration: 1 });
+      const fx = foldEffects(s, 1);
+      const doneOn: number[] = [];
+      const progress: number[] = [];
+      for (let day = 1; day <= 5 && doneOn.length === 0; day++) {
+        if (runDays(s, 1, fx).length > 0) doneOn.push(day);
+        progress.push(quote.progress);
+      }
+      return { doneOn: doneOn[0], progress, workload: quote.workload };
+    };
+    // Without: 0.8 a day against 2 of work, done on day 3.
+    const plain = run(false);
+    expect(plain.doneOn).toBe(3);
+    // With templates the quote needs 2 × 0.8 = 1.6: 0.8 a day, done on day 2. The stored base stays 2.
+    expect(B.upgrades.quoteTemplates.quoteWorkloadMul).toBe(0.8);
+    const quick = run(true);
+    expect(quick.doneOn).toBe(2);
+    expect(quick.progress[0]).toBeCloseTo(0.8, 10);
+    expect(quick.progress[1]).toBeCloseTo(1.6, 10);
+    expect(quick.workload).toBe(2);
+  });
+
+  it('AI shortens the minimum duration of tasks already open', () => {
+    const { s, owner } = setup(3);
+    const booking = addTask(s, 't1', { assigneeId: owner.id });
+    runDays(s, 1);
+    expect(booking.progress).toBe(0.5);
+
+    s.subscriptions.push({ productId: 'gofreightFms', startDay: 0, endDay: null, replaces: null });
+    s.subscriptions.push({ productId: 'gofreightAi', startDay: 0, endDay: null, replaces: null });
+    // Day 30 is past both cut-overs. The minimum duration drops from 4 days to 3, so a day absorbs 2 / 3.
+    runDays(s, 1, foldEffects(s, 30));
+    expect(B.software.products.gofreightAi.minDurationMul).toBe(0.75);
+    expect(booking.progress).toBeCloseTo(0.5 + 2 / 3, 10);
+    expect(booking.minDuration).toBe(4);
   });
 });

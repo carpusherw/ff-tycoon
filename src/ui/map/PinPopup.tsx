@@ -4,6 +4,7 @@ import { useT } from '../../i18n/I18nProvider';
 import { B } from '../../rules/balance';
 import { AGENT_NAMES } from '../../rules/names';
 import { canOpen, canSign, openOffice, signAgent } from '../../rules/network';
+import { softwarePerOffice } from '../../rules/software';
 import type { GameState } from '../../rules/types';
 import { COUNTRIES, PORTS, REGIONS, type PortId } from '../../rules/world';
 import { runAction } from '../actions';
@@ -65,7 +66,10 @@ export function PinPopup({ state, portId, variant, store, onClose, onOfficeOpene
 
   const signLabel = t('pop.sign', { cost: money(B.agents.signCost) });
   const openLabel = t('pop.open', { cost: money(B.offices.openCost) });
-  const rentLine = t('pop.rent', { rent: money(rent) });
+  // A new office joins every open subscription, so its software bill shows beside its rent (§11).
+  const software = softwarePerOffice(state);
+  const rentLine =
+    software > 0 ? t('pop.rentSoftware', { rent: money(rent), software: money(software) }) : t('pop.rent', { rent: money(rent) });
 
   // Focus moves into the popup when it opens (the caller takes it back to the pin on close).
   useEffect(() => {

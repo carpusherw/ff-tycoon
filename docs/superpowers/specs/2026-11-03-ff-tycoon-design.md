@@ -1,8 +1,8 @@
 # FF Tycoon — Game Design
 
-- **Date:** 2026-11-03 (revised 2026-11-27)
-- **Status:** Milestone 1 shipped 2026-11-05 and Milestone 2 on 2026-11-27; the game is live at <https://carpusherw.github.io/ff-tycoon/>. Milestone 3 is designed (§11), and later milestones are planned (§19).
-- **Tracking:** [#1](https://github.com/carpusherw/ff-tycoon/issues/1) (design), [#3](https://github.com/carpusherw/ff-tycoon/issues/3) (Milestone 1 build), [#9](https://github.com/carpusherw/ff-tycoon/issues/9) (Milestone 2 build)
+- **Date:** 2026-11-03 (revised 2026-12-04)
+- **Status:** Milestone 1 shipped 2026-11-05 and Milestone 2 on 2026-11-27; the game is live at <https://carpusherw.github.io/ff-tycoon/>. Milestone 3 (software and GoFreight, §11) was built on 2026-12-04 and waits for the owner's play-test. Later milestones are planned (§19).
+- **Tracking:** [#1](https://github.com/carpusherw/ff-tycoon/issues/1) (design), [#3](https://github.com/carpusherw/ff-tycoon/issues/3) (Milestone 1 build), [#9](https://github.com/carpusherw/ff-tycoon/issues/9) (Milestone 2 build), [#11](https://github.com/carpusherw/ff-tycoon/issues/11) (Milestone 3 build)
 - **Visual style:** [`2026-11-04-visual-style.md`](2026-11-04-visual-style.md), the owner's pick: "Cozy tycoon" in GoFreight green.
 - **Reference mockup:** [`docs/mockups/2026-11-03-game-screen-v1.html`](../../mockups/2026-11-03-game-screen-v1.html). It's a throwaway that shows the map, departments and upgrade panel. Open it in a browser. Its numbers and art are placeholders, and it's out of date in several ways:
   - it calls tasks "jobs" and workload "M/D";
@@ -18,7 +18,7 @@ Each decision below is labeled by who made it:
 - **(design call)**: chosen during design and not yet confirmed by the owner. The owner should check these while reviewing.
 - **(builder)**: left to whoever builds it. Where Milestone 1 already made the choice, the text says what was built.
 
-Each section says what **Milestone 1 (M1)** and **Milestone 2 (M2)** built. Anything marked *Planned (…)* isn't in the game yet; the marker names the GitHub milestone and its scope issue, and §19 links the roadmap. Exact tuning numbers live in `src/rules/balance.ts` (per-country numbers in `src/rules/world.ts`); the ones quoted here are the values as built.
+Each section says what **Milestone 1 (M1)**, **Milestone 2 (M2)** and **Milestone 3 (M3)** built. Anything marked *Planned (…)* isn't in the game yet; the marker names the GitHub milestone and its scope issue, and §19 links the roadmap. Exact tuning numbers live in `src/rules/balance.ts` (per-country numbers in `src/rules/world.ts`); the ones quoted here are the values as built.
 
 ---
 
@@ -32,7 +32,7 @@ FF Tycoon is a short, web-based **management** game in which the player runs a f
 
 **What hooks the player:** watching profit grow as their decisions pay off. Sales win more quotes, each operator handles more shipments, and new offices open in new cities and countries. **(owner)**
 
-**The GoFreight moment:** during the run the player decides whether to buy a freight management system, which vendor to pick (GoFreight or a clunky rival), and whether to adopt GoFreight AI. The player should *feel* the difference in their numbers, not read about it. **(owner)** *Planned (M3 Software & GoFreight, #11).*
+**The GoFreight moment:** during the run the player decides whether to buy a freight management system, which vendor to pick (GoFreight or a clunky rival), and whether to adopt GoFreight AI. The player should *feel* the difference in their numbers, not read about it. **(owner)** *M3:* built. Two rival FMS products and a rival RMS are on offer from the start, GoFreight FMS, RMS and AI arrive mid-run, and staff chips, stats cards, tags and money lines show what each product changes (§11).
 
 ## 2. Goals, non-goals, anti-goals
 
@@ -51,7 +51,7 @@ FF Tycoon is a short, web-based **management** game in which the player runs a f
 
 **Anti-goals (failure even if it technically works)**
 - **It plays like an ad.** If the pitch shows up before the fun, the target audience closes the tab. **(owner)**
-- **It names or mocks real competitors.** Every rival vendor is fictional, such as "LegacyFreight 2003". The repo is public, and mocking a real company invites legal trouble. **(owner)** The same goes for customers and candidates: all names are made up.
+- **It names or mocks real competitors.** Every rival vendor is fictional, such as "Kludgeport 2003". The repo is public, and mocking a real company invites legal trouble. **(owner)** The same goes for customers and candidates: all names are made up.
 - **It takes a political side.** War, pandemic and tariff events are described generically ("conflict near a strait") and never name countries or sides. **(design call)**
 - **It becomes micromanagement.** The player never assigns individual tasks, and adding offices adds things to watch, not clicks.
 - **It feels unfair.** GoFreight products help in ways that make sense in the real world. They aren't magic buttons, and a player who skips them can still finish a run.
@@ -100,7 +100,7 @@ This is the heart of the game and was the owner's idea.
 - **Example:** a booking with workload 2 and a minimum duration of 4 days absorbs at most 0.5 per day. An operator with speed 2 and capacity 1 spends most of the day waiting. With capacity 4, the same operator's whole day is used. This is why real operators juggle many shipments, and why software that raises capacity (§11) is valuable.
 - When every employee's capacity is full, the remaining tasks wait in the queue.
 - When a task is finished it **creates the next task(s) in the chain** below. The final tasks bring in the money.
-- Software, upgrades and the spreadsheet overhead of a company without an FMS change workload, speed and capacity through effects (§11). *Planned (M3 Software & GoFreight, #11).*
+- Software, upgrades and the spreadsheet overhead of a company without an FMS change workload, speed and capacity through effects (§11). *M3:* built. Task cards show progress against the changed workload ("0.0 / 2.3"), and staff chips show the changed capacity, so a chip can read "3/2" when an effect cuts capacity below what someone already holds. Nobody drops a task because of it; they just open no new ones until they're below it.
 
 **Queue order:** earliest deadline first decides which waiting task gets opened next (ties go to the oldest task). Each employee also works their own open tasks in that order. **(design call, built)** The player doesn't reorder tasks, because that would be micromanagement.
 
@@ -196,7 +196,7 @@ Opening a specialist department costs a one-time setup fee. It does nothing unti
 
 Each office (§10) has its own departments. **(owner)**
 
-**"Work here" in every department** **(owner)**: each department column has a **"Work here"** button that moves the owner into it; the column the owner is in shows "You work here" instead. Moving sends the owner's open tasks back to the queue with their progress kept. **(builder)** This replaced a separate "where you work" panel.
+**"Work here" in every department** **(owner)**: each department column has a **"Work here"** button that moves the owner into it; the column the owner is in shows "You work here" instead. Moving sends the owner's open tasks back to the queue with their progress kept. **(builder)** This replaced a separate "where you work" panel. *M3:* Work here is the first item in the staff row; in the department the owner works in, the owner's chip with its star takes that spot, and the "You work here" text is gone (§16). **(owner, from the mockup review)**
 
 ## 7. Winning quotes **(owner)**
 
@@ -211,7 +211,7 @@ win chance = salesperson win rate × pricing factor  + RMS bonus + satisfaction 
 - Market events can change any of these (§12).
 - Clamp the result to a sensible range, such as 5–95%. **(builder)**
 
-*M1:* there's no Pricing department yet, so every quote uses the rough rate: **win chance = win rate × 0.6**, clamped to 5–95%. The other bonuses are planned: RMS with M3 Software & GoFreight (#11), the good rate and the satisfaction bonus with M4 Specialist departments & satisfaction (#10), and event effects with M6 Market events & modes (#13).
+*M1:* there's no Pricing department yet, so every quote uses the rough rate: **win chance = win rate × 0.6**, clamped to 5–95%. *M3:* **win chance = win rate × 0.6 + points**, clamped the same way. GoFreight RMS adds 5 points and the Discount pricing policy another 5; Mothbinder adds none (§11). The good rate and the satisfaction bonus come with M4 Specialist departments & satisfaction (#10), and event effects with M6 Market events & modes (#13).
 
 The top bar shows the company's overall quote win rate.
 
@@ -234,11 +234,12 @@ Stats grow with experience toward potential. **(owner: the idea of potential; th
 **Staff on screen** **(owner)**:
 - Each department shows its staff as small **chips** (avatar plus "open / capacity"), in **at most two lines**. When more staff don't fit, a **"+N"** chip opens the full list. The row never scrolls, so task lists start at about the same height in every column. **(owner asked; the two-line limit is builder)**
 - Clicking a chip, **including the owner's** ("You"), opens a small **stats card**: speed per day, capacity, win rate (for Sales staff and the owner), and salary per month or "No salary".
+- *M3:* chips and cards show the stats as the game uses them today. Under each changed stat the card lists where it comes from, e.g. "1.2 on their own", "−20% cut-over", "+10% Overtime". The card keeps the person's own **win rate** and adds a **win chance** line, the figure quotes actually use, with "27% base (rough rates)" and "+5 points GoFreight RMS" under it. **(builder)**
 
 ### Hiring works like a gacha roll **(owner)**
 - The player pays to **post a job ad** for a chosen department and office ($800 in M1).
-- The game **rolls a few candidates** (3 in M1, **builder**). Each has their own stats, potential and asking salary. Better rolls ask for more money.
-- The player reviews them and **hires one, or pays to re-roll** ($400 in M1).
+- The game **rolls a few candidates** (3 in M1, **builder**). Each has their own stats, potential and asking salary. Better rolls ask for more money. *M3:* the Recruiter partnership upgrade makes it 4 (§11).
+- The player reviews them and **hires one, or pays to re-roll** ($400 in M1; $200 with the Job board account in M3).
 - **The player can hire several candidates from one roll.** **(owner)** The dialog stays open after a hire with a short "Hired {name}!" note. Each candidate sits in a **fixed slot**: a hired one becomes a "Hired ✓ {name}" placeholder of the same size, so the other cards never move. The dialog closes when the player closes it; **re-roll** refills every slot with new faces. Before each hire it shows the monthly cost, e.g. "Hiring Nora: −$3,200 / mo".
 - Candidates come from **that office's country pool**, so each country has its own profile. For example, one country's candidates are cheaper but less experienced, another's cost more but have higher win rates. **(design call, built:** each country scales salary and skill; capacity is the same everywhere**)**
 - Rolls cost **in-game cash only. There is never real money.** **(design call)**
@@ -307,14 +308,14 @@ Forwarders handle **both exports and imports**. At each end of a shipment, the w
 
 ## 11. Software and upgrades
 
-*Planned (M3 Software & GoFreight, #11), except the customer portal, which comes with M4 Specialist departments & satisfaction (#10).* Brainstormed with the owner on 2026-11-27; the decisions below come from that session.
+*M3:* built, except the customer portal, which stays *planned (M4 Specialist departments & satisfaction, #10)*. Brainstormed with the owner on 2026-11-27; the decisions below come from that session, and the screen layout from the owner's mockup review on 2026-12-04 ([`docs/mockups/m3-software.html`](../../mockups/m3-software.html), §16). Every number below is a placeholder for M7 Balance & polish (#14) and lives in `src/rules/balance.ts` (`B.software`, `B.overhead`, `B.upgrades`, `B.effects`).
 
 Every software product is a **monthly subscription**. **(owner)** Upgrades are paid in several ways (below). **(owner)**
 
 **Who does what** keeps each product special:
 - **Software mainly raises capacity:** it tracks follow-ups for staff, so they can keep more tasks open (§5). **(owner)**
 - **AI mainly raises speed or shortens minimum durations.** **(owner)**
-- **Upgrades stay off both:** no upgrade raises capacity or shortens a minimum duration. Upgrades that make staff faster are small. **(design call)**
+- **Upgrades stay off both:** no upgrade raises capacity or shortens a minimum duration. Upgrades that make staff faster are small. **(design call)** *M3:* a test checks every upgrade in the catalog against this rule.
 
 ### How effects work **(owner: one shared effects list)**
 
@@ -337,29 +338,38 @@ Each day the rule engine adds up whatever is active. The items live in one catal
 - hiring (candidates per roll, re-roll cost);
 - how often agents send handling tasks.
 
-How several effects on one lever combine is **(builder)**. It must stay predictable, and the screen shows the net result.
+How several effects on one lever combine is **(builder)**. It must stay predictable, and the screen shows the net result. *M3:* every lever combines the same way: **(base + adds) × multipliers**. A percentage is a multiplier, so two "+10% faster" effects give ×1.21; a flat change, such as +1 open task or +5 points of win chance, is an add. The order never matters. Each lever has a floor: capacity never below 1, minimum duration never below 1 day, deadlines never below 2 days and late fees never below $0. Working out the effects draws no random numbers, so runs stay reproducible.
 
 ### Software lineup **(owner)**
 
-All vendor names except GoFreight are fictional placeholders. The builder checks each against real companies before the build (anti-goals).
+All vendor names except GoFreight are fictional placeholders. They were checked against real companies on 2026-11-28 and renamed where a real freight business or software product came close (anti-goals).
 
 | Product | Price per office | Requires | Good at | Weak spot |
 |---|---|---|---|---|
-| **LegacyFreight 2003** (FMS) | low | — | Ops: +1 open task per person | **Clunky:** Ops 5% slower |
-| **Monolith Freight Suite** (FMS) | high | — | Ops and Accounting: +1 open task per person | **Slow-moving:** price rises 10% a year, and it never improves |
-| **RateBinder** (RMS) | low | — | Sales quotes a little faster | **Stale rates:** no win-chance bonus |
+| **Kludgeport 2003** (FMS) | low | — | Ops: +1 open task per person | **Clunky:** Ops 5% slower |
+| **Gravalith Suite** (FMS) | high | — | Ops and Accounting: +1 open task per person | **Slow-moving:** price rises 10% a year, and it never improves |
+| **Mothbinder** (RMS) | low | — | Sales quotes a little faster | **Stale rates:** no win-chance bonus |
 | **GoFreight FMS** | middle | launches in year 3 | Ops and Accounting: many more open tasks per person (invoices come from shipment data) | Arrives later, and switching costs (below) |
 | **GoFreight RMS** | middle | launches in year 4 | Sales faster (and Pricing, once M4 opens it) **and** win chance up | |
 | **GoFreight FMS + RMS combo** | — | both | **A:** each shipment earns 5–8% more, because the quoted rate carries into the shipment and the invoice. **B:** invoice tasks need less work, because the invoice comes from the quote. **(owner: A+B)** | Tuned together with GoFreight FMS so it doesn't stack too strongly |
 | **GoFreight AI** | middle | launches in year 6; needs GoFreight FMS or RMS | Big speed boost and shorter waits on the departments its parent products cover: Ops and Accounting with FMS, Sales with RMS | |
 | **Customer portal & tracking** | — | GoFreight FMS | Far fewer "where's my cargo?" inquiries, and satisfaction rises faster. *M4 (#10).* | |
 
+*M3 numbers, per office per month:*
+- Kludgeport 2003 $300: Ops +1 open task, Ops speed ×0.95.
+- Gravalith Suite $900, rising 10% each year: Ops and Accounting +1 open task.
+- Mothbinder $300: Sales speed ×1.10.
+- GoFreight FMS $600: Ops and Accounting +3 open tasks.
+- GoFreight RMS $500: Sales speed ×1.25 and +5 points of win chance.
+- GoFreight AI $600: speed ×1.30 and minimum durations ×0.75 on the departments its GoFreight parents cover.
+- The combo: each shipment earns 6% more (the low end of A's range, **builder**), and invoice tasks need 30% less work.
+
 - **Only one FMS and one RMS at a time.** **(owner)**
 - **Software is priced per office per month**, and one subscription covers every office. Expanding raises software cost, which keeps the cash flow display relevant. **(design call)**
 - **Vendors change over time** **(design call, the owner will judge it in play)**:
-  - Monolith's price rises 10% a year.
-  - LegacyFreight ages badly: from year 4 it has an occasional **outage day** with no Ops work in any office, a little more often each year. The log says so ("LegacyFreight is down again, Ops lost a day").
-  - RateBinder stays the same.
+  - Gravalith's price rises 10% a year.
+  - Kludgeport ages badly: from year 4 it has an occasional **outage day** with no Ops work in any office, a little more often each year. The log says so ("Kludgeport is down again, Ops lost a day"). *M3:* a 1% chance a day in year 4, 2% in year 5, and so on. The log line is the only sign; department headers show no outage tag. **(builder)**
+  - Mothbinder stays the same.
   - GoFreight's price stays the same. Its edge is new products, never a yearly bonus.
 - **Effects should make sense in the real world** (see the anti-goals). GoFreight's advantage must be clear, but a player who never buys it can still finish a run. GoFreight gets the same contract terms as every rival. **(owner)**
 
@@ -368,23 +378,28 @@ All vendor names except GoFreight are fictional placeholders. The builder checks
 A small forwarder can run on spreadsheets and email, but a growing one can't. Two effects make that real, so most players buy a rival FMS before GoFreight launches:
 - **Spreadsheet overhead:** without an FMS, every task in an office needs more work as that office's active shipments grow. It is zero up to about 10 active shipments and reaches +30% or more around 60 (the curve is builder tuning). Each department header shows the overhead as a tag, for example "Spreadsheet overhead +18%". The first time it gets noticeable, the log says so and names "an FMS", never GoFreight.
 - **Lost paperwork:** once the overhead is noticeable, there's a small daily chance that a task gets lost, rising with volume. A lost task goes back to the queue with its progress reset, so the cost is time, plus a late fee if it then misses its deadline. **(design call: the owner may prefer that a lost invoice loses its money)** The log names it ("The Acme Toys invoice got lost in a spreadsheet").
+- *M3, as built:*
+  - **Active shipments** are those an office sold or works an end of that are already won and not yet done, from the booking through the last invoice or local charges. A request still at the quote stage doesn't count. **(builder)**
+  - **Overhead** is 0 up to 30 active shipments, +30% at 120, and at most +50%. **(builder)** These are higher than the example above: with 10 and 60, a careful player who never buys software went bankrupt, and §2 says such a player must still finish a run.
+  - It becomes **noticeable** at +5%, about 45 active shipments. From there the tag shows on every department header of that office, the log line fires once per run, and paperwork can get lost.
+  - **Lost paperwork:** a daily chance per office of 2%, plus 0.1 point for each active shipment above 45, at most 15%. A lost task goes back to the queue with its progress reset and its deadline kept. The money is never lost, so the design call above stays open for the owner.
 - **Any FMS removes both.** Keyboard shortcuts stay available to everyone. Locking them behind an FMS was considered and dropped: it punishes clicks rather than the business, and phone players would never feel it.
 
 ### GoFreight arrives later **(owner)**
 
 GoFreight is a startup that enters the market after the established vendors. That's more realistic, and it turns "buy GoFreight" from an obvious click into a real decision.
 
-- **Launch years:** GoFreight FMS in **year 3**, RMS in **year 4**, AI in **year 6**. **(owner)** Each date moves by up to about two months at random, using the seeded RNG. **(design call)** The customer portal launches with M4 (#10).
-- **Easy mode:** GoFreight products are on the list from the start. **(owner)** Until M6 adds the mode picker, every game is Normal and uses the launch years above.
+- **Launch years:** GoFreight FMS in **year 3**, RMS in **year 4**, AI in **year 6**. **(owner)** Each date moves by up to about two months at random, using the seeded RNG. **(design call)** The customer portal launches with M4 (#10). *M3:* days 721, 1081 and 1801, each moved by up to 60 days either way. The dates come from their own random stream, so they never change anything else in the run.
+- **Easy mode:** GoFreight products are on the list from the start. **(owner)** Until M6 adds the mode picker, every game is Normal and uses the launch years above. *M3:* the rules already do this for Easy, and tests use it.
 - **Normal and Hardcore:** at the start the list offers only the rival vendors above. A growing company will probably need one of them early or mid-game to keep up. **(owner)**
-- **Each launch is an important moment** **(owner)**. The clock pauses (when auto-pause is on, §16), and a short card shows the news with **See software** and **Later**. The card's form is picked at random **(owner)**:
+- **Each launch is an important moment** **(owner)**. The clock pauses (when "Pause for big moments" is on, §16), and a short card shows the news with **See software** and **Later**. With the setting off, the card still pops up and the game keeps running. **(owner, from the mockup review)** The card's form is picked at random **(owner)**:
   - news ("Startup GoFreight launches a cloud FMS");
   - a referral from one of the player's agents ("Your Hamburg agent switched to GoFreight FMS and recommends it"), only when the player has an agent;
   - a customer's remark;
   - a meeting at the trade show, only while a trade-show booth is running.
 
   Every form has the same effect; only the words change. M6's news ticker later carries the news text, and the pause rule stays.
-- **Saves from M2** **(design call)**: a run saved before M3 loads with no software. Products whose launch date has passed are on the list at once, and one card lists them ("While you were away: GoFreight launched FMS and RMS"). Spreadsheet overhead and lost paperwork start gently over the first 90 days, so a returning player has time to buy an FMS instead of slowing down at once.
+- **Saves from M2** **(design call)**: a run saved before M3 loads with no software. Products whose launch date has passed are on the list at once, and one card lists them ("While you were away: GoFreight launched FMS and RMS"). Spreadsheet overhead and lost paperwork start gently over the first 90 days, so a returning player has time to buy an FMS instead of slowing down at once. *M3:* built as written; both rise in a straight line from nothing to full over those 90 days. A save paused at a year end shows the card first, then the report.
 
 ### Switching vendors **(owner)**
 
@@ -398,49 +413,63 @@ Switching is a real decision with a short-term cost and a long-term gain, like a
 | **Migration fee** | switching | about $3,000 per office |
 | **Cut-over** | any new system | its departments work 20% slower: 3 weeks when switching, 2 weeks for a first FMS (no old data to move) |
 
+*M3, as built:* the contract is 360 days. The early-exit fee is half of (whole months left to the anniversary × the monthly price × offices). Paying twice means the old product is billed once more at the month end it leaves in. The migration fee is $3,000 per office. Cut-over makes the new product's departments 20% slower for 21 days after a switch, or 14 days for a first product in any category (RMS and AI too, not only a first FMS). **(builder)** The confirm step shows every fee before the player decides, from the same functions that charge it; with a dollar too little, it refuses and changes nothing.
+
 - *Long-term benefits:* GoFreight's stronger effects, plus the FMS + RMS combo and GoFreight AI, which all require GoFreight products.
 - Cancelling an FMS without a replacement returns the company to spreadsheets (above). **(design call)**
 - **Leaving at the contract's end is free.** The player can switch renewal off; the product then ends at its next anniversary with no fee. Only leaving earlier costs the early-exit fee. **(design call)**
 - **Products that depend on another one end with it.** If the player drops the last GoFreight product that GoFreight AI needs, AI ends at the same time with no early-exit fee of its own, and the FMS + RMS combo simply stops while either is missing. The combo has no price of its own and turns on by itself when both are owned. **(design call)**
-- **A new office joins the company's software as it is.** Opening an office raises each subscription by one office's price from the day it opens, with no migration fee and no cut-over, since its staff start on that system. The Open office button shows the extra software cost next to the rent ("+$1,800 / mo rent · +$400 / mo software"). **(design call)**
+- **A new office joins the company's software as it is.** Opening an office raises each subscription by one office's price from the day it opens, with no migration fee and no cut-over, since its staff start on that system. The Open office button shows the extra software cost next to the rent ("+$1,800 / mo rent · +$400 / mo software"). **(design call)** *M3:* bills count the offices open at each month end, so an office opened mid-month pays that whole month. **(builder)**
 
 ### Upgrades **(owner)**
 
 **Upgrades are ROI decisions:** the player weighs what an upgrade costs against what it earns back, and the balance phase tunes both sides. **(owner)** A lever can have many upgrades; several different ones can each make staff a little faster.
 
 Every upgrade answers four questions **(owner)**:
-- **Shape:** a single item, a **track** with levels (only the next level shows), a **timed** item that wears off after some months, or a **policy**, a company-wide rule the player can switch off at any time **(design call: policies)**.
+- **Shape:** a single item, a **track** with levels, a **timed** item that wears off after some months, or a **policy**, a company-wide rule the player can switch off at any time **(design call: policies)**.
 - **When:** available from the start, with price as the limit. Only an item that makes no sense early unlocks later, such as one that needs two offices.
-- **Where it's bought:** the office on screen, a department header, the hiring dialog, or company-wide. Where each one sits on screen is settled at the mockup.
+- **Where it's bought:** the office on screen, a department header, the hiring dialog, or company-wide. *M3:* the owner placed them at the mockup review: company items in the top bar's Upgrades dialog, office items behind the Office upgrades button, header items behind each department's Upgrades button, and hiring items under the candidates (§16).
 - **Cost:** a one-time price, a monthly cost added to the office's costs, both, or a lever traded away instead of money, such as faster staff who keep fewer tasks open.
 
 To avoid micromanagement, only a few upgrades are bought per office; the rest are company-wide. Rotating, limited-time offers are an M6 idea (§12).
 
 **Upgrades and software are costs, not assets.** Unlike signing an agent or opening an office, buying one doesn't add to company value (§15). It pays back only through more profit, which is what makes it an ROI decision, and a purchase late in the run is worth less. **(design call, from the owner's ROI framing)**
 
-**Starting list** **(design call: the owner accepted the approach and will adjust items in play; numbers are placeholders)**:
+**Starting list** **(design call: the owner accepted the approach and will adjust items in play; numbers are placeholders)**. *M3:* all 19 are built, at the costs below. After the play-test four Sales upgrades, bought in the Sales header, were added for 23 in all (the last four rows), so Sales has upgrades of its own. **(owner: approved the builder's list; numbers are placeholders for M7)**
 
 | Upgrade | Shape | Where | Cost | Effect |
 |---|---|---|---|---|
-| Office equipment | track I / II / III | office | one-time | staff +3% / +6% / +10% faster |
-| Espresso machine | single | office | one-time + $100 / mo | staff +3% faster |
-| Printer that never jams | single | Accounting header | one-time | Accounting +8% faster |
-| Owner's standing desk | single | company | one-time | owner +10% faster |
-| Open-plan office | single | office | one-time | staff +8% faster, but 1 fewer open task each (never below 1) |
+| Office equipment | track I / II / III | office | $2,000 / $4,000 / $7,000 | staff +3% / +6% / +10% faster |
+| Espresso machine | single | office | $1,500 + $100 / mo | staff +3% faster |
+| Printer that never jams | single | Accounting header | $1,200 | Accounting +8% faster |
+| Owner's standing desk | single | company | $800 | owner +10% faster |
+| Open-plan office | single | office | $5,000 | staff +8% faster, but 1 fewer open task each (never below 1) |
 | Overtime | policy | company | salaries +10% | staff +10% faster |
-| Company website | track I / II | office | one-time + hosting / mo | requests +10% / +20% |
-| Trade-show booth | timed, 3 months | office | one-time | requests +30% |
-| Marketing campaign | timed, 2 months | office | one-time | new customers +50% |
-| Customer gift baskets | timed, 12 months | company | one-time | repeat requests +20% |
+| Company website | track I / II | office | $3,000 + $150 / mo, then $6,000 + $300 / mo | requests +10% / +20% |
+| Trade-show booth | timed, 3 months | office | $4,000 | requests +30% |
+| Marketing campaign | timed, 2 months | office | $3,000 | new customers +50% |
+| Customer gift baskets | timed, 12 months | company | $2,500 | repeat requests +20% |
 | Discount pricing | policy | company | profit per shipment −10% | win chance +5 points |
-| Accept rush requests | policy | company | quote and booking deadlines shorter | requests +20% |
-| Move to a cheaper building | single | office | moving cost | rent −25%, new customers −10% |
-| Cut-off wall calendar | single | Ops header | one-time | late-booking fee $600 → $400 |
-| Payment reminder letters | single | Accounting header | one-time | late-invoice fee $150 → $100 |
-| Recruiter partnership | single | hiring dialog | + $300 / mo | 4 candidates per roll instead of 3 |
-| Job board account | single | hiring dialog | one-time | re-rolls $200 instead of $400 |
-| Agent gala dinner | timed, 12 months | company | one-time | agents send +25% handling tasks |
-| Inter-office video calls | single, unlocks at 2 offices | company | monthly | +10% speed on tasks where both ends are the player's offices |
+| Accept rush requests | policy | company | quote deadline 1 day shorter, booking deadline 2 days shorter | requests +20% |
+| Move to a cheaper building | single | office | $4,000 | rent −25%, new customers −10% |
+| Cut-off wall calendar | single | Ops header | $600 | late-booking fee $600 → $400 |
+| Payment reminder letters | single | Accounting header | $400 | late-invoice fee $150 → $100 |
+| Recruiter partnership | single | hiring dialog | $300 / mo | 4 candidates per roll instead of 3 |
+| Job board account | single | hiring dialog | $1,500 | re-rolls $200 instead of $400 |
+| Agent gala dinner | timed, 12 months | company | $5,000 | agents send +25% handling tasks |
+| Inter-office video calls | single, unlocks at 2 offices | company | $400 / mo | +10% speed on tasks where both ends are the player's offices |
+| Quote templates | single | Sales header | $2,500 | each quote needs 20% less work |
+| Headsets | single | Sales header | $1,200 | Sales +8% faster |
+| Shared sales inbox | single | Sales header | $1,000 + $150 / mo | quotes get 1 more day before they're due |
+| Sales training | single | Sales header | $3,000 + $200 / mo | win chance +3 points |
+
+*M3 builder readings*, each easy to change **(builder)**:
+- Video calls make those tasks need 1/1.1 of the work, because speed belongs to a person, not a task.
+- The wall calendar lowers the Ops late fee, which M1 charges for a late booking and a late arrival alike.
+- Quote templates lower a quote's workload rather than let Sales keep more quotes open, because no upgrade raises capacity (above).
+- The shared inbox's extra day adds to Accept rush requests' day less, and a quote still gets at least 2 days.
+
+**Tracks show their whole row of levels** **(owner, at the play-test)**: "I ● II ○ III ○" with the owned levels filled, then each level's effect: the owned ones (the acting one marked "now"), the next one with its price and Buy, and later ones locked "after level II". A finished track shows every level filled and "All levels ✓". A real talent tree is planned in [#22](https://github.com/carpusherw/ff-tycoon/issues/22).
 
 ## 12. Market events **(owner)**
 
@@ -487,12 +516,15 @@ A random event system makes every run tell a different story and keeps the map a
 
 *M2:* revenue adds local charges and agent handling fees (§5, §10). Costs add expansion ($5,000 per agent, $50,000 per office, paid at once) and each office's rent.
 
-*Planned (M3 Software & GoFreight, #11):* costs add software subscriptions, switching fees (migration and early exit) and upgrades, both one-time prices and monthly costs. The Money panel and the yearly report gain Software and Upgrades lines, and profit still equals the change in cash. A policy paid in a lever instead of money (§11) shows up where that lever does, such as higher salaries for Overtime. **(design call)**
+*M3:* costs add software subscriptions, switching fees (migration and early exit) and upgrades, both one-time prices and monthly costs. The Money panel and the yearly report gain Software and Upgrades lines, and profit still equals the change in cash. A policy paid in a lever instead of money (§11) shows up where that lever does, such as higher salaries for Overtime. **(design call)** As built:
+- The **Money panel** rows are Payments received, Salaries, Office rent (N offices), Software (N offices), Upgrades (monthly costs), Net and Cash. While Overtime is on, the salaries row reads "Salaries (+10% overtime)". A cost of nothing reads "$0".
+- The **yearly report** and the end screen's final year add **Software** (subscriptions) and **Upgrades** (purchases, monthly costs, migration and early-exit fees) after Expansion. Their salaries row stays a plain "Salaries", because a report doesn't record whether Overtime was on during the year. **(builder)**
+- Every price shown before a decision is what the decision charges.
 
-**Cash flow is always visible** **(owner)**: the top bar shows the **net per month** (e.g. "+$1,100 / mo" or "−$500 / mo"). The player can open a breakdown of revenue, salaries, rent, software and loans, and see how a decision would change it before confirming (e.g. "Hiring Nora: −$3,200 / mo"). **(design call)** *M1:* the "Money this month" panel shows invoices paid in the last 30 days, salaries, rent, net cash flow and cash on hand; the hiring dialog shows each candidate's monthly cost. *M2:* the first line reads "Payments received (last 30 days)", because local charges and handling fees count too, and rent is the total for all offices. Each Open office button shows the new rent ("+$1,800 / mo rent") before the player confirms.
+**Cash flow is always visible** **(owner)**: the top bar shows the **net per month** (e.g. "+$1,100 / mo" or "−$500 / mo"). The player can open a breakdown of revenue, salaries, rent, software and loans, and see how a decision would change it before confirming (e.g. "Hiring Nora: −$3,200 / mo"). **(design call)** *M1:* the "Money this month" panel shows invoices paid in the last 30 days, salaries, rent, net cash flow and cash on hand; the hiring dialog shows each candidate's monthly cost. *M2:* the first line reads "Payments received (last 30 days)", because local charges and handling fees count too, and rent is the total for all offices. Each Open office button shows the new rent ("+$1,800 / mo rent") before the player confirms. *M3:* with software, it shows both ("+$1,800 / mo rent · +$1,700 / mo software").
 
 ### Yearly report **(owner)**
-At the end of each year the clock pauses (with auto-pause on) and a **"Year N report"** opens with that year's numbers: payments received (invoices paid in M1; local charges and handling fees too from M2), salaries, rent, late fees, **hiring (job ads and re-rolls)**, **expansion (agents and offices)** (M2), **profit**, cash at the start → end of the year, quotes won / lost and the win rate, shipments delivered, and staff at year end. Profit counts every cost, so **profit always equals the change in cash** over the year. **"Continue"** (or Enter / Space / Esc) resumes at the speed the player had. With auto-pause off, no report pops up. The final year's report is shown on the end screen instead (§15).
+At the end of each year the clock pauses (with auto-pause on, §16) and a **"Year N report"** opens with that year's numbers: payments received (invoices paid in M1; local charges and handling fees too from M2), salaries, rent, late fees, **hiring (job ads and re-rolls)**, **expansion (agents and offices)** (M2), **software** and **upgrades** (M3), **profit**, cash at the start → end of the year, quotes won / lost and the win rate, shipments delivered, and staff at year end. Profit counts every cost, so **profit always equals the change in cash** over the year. **"Continue"** (or Enter / Space / Esc) resumes at the speed the player had. With auto-pause off, no report pops up. The final year's report is shown on the end screen instead (§15).
 
 ### Loans **(owner)**
 *Planned (M5 Staff depth & loans, #12).* Until then, **the company goes bankrupt when cash is below zero at a month end.**
@@ -513,13 +545,13 @@ company value = cash − outstanding loans
 
 The formula shape is a **(design call)**. The weights are builder tuning.
 
-*M3:* software and upgrades don't add to company value; they pay back through profit (§11). **(design call)**
+*M3:* software and upgrades don't add to company value; they pay back through profit (§11). **(design call, built)**
 
 *M1:* company value = cash + network ($50,000 per office, $5,000 per agent) + customer book (what active customers paid over the last 360 days). Loans arrive with M5 Staff depth & loans (#12) and the satisfaction weighting with M4 Specialist departments & satisfaction (#10). *M2:* the same formula, now with every office and agent the player adds. Signing or opening costs exactly its network value, so it moves money from cash to network. The customer book counts customer invoices only, not local charges or handling fees. In Chinese, "Network" is 版圖 / 版图 **(owner)**.
 
 **End-of-run screen:**
 - The headline value with its breakdown, e.g. "Cash $2.1M + Network $1.4M + Customer book $4.7M = **$8.2M** · Normal". *Built.*
-- **The final year's numbers** **(owner)**: the same figures as the yearly report (§14), titled "Your final year (year 10)". After a bankruptcy it shows "Your last full year". *Built,* with the Expansion row since M2.
+- **The final year's numbers** **(owner)**: the same figures as the yearly report (§14), titled "Your final year (year 10)". After a bankruptcy it shows "Your last full year". *Built,* with the Expansion row since M2 and the Software and Upgrades rows since M3.
 - A short story of the run: offices opened, staff hired, events survived. *Planned (M7 Balance & polish, #14).*
 - A **"Book a demo with GoFreight"** button linking to the existing demo page, with the line "Real forwarders run on GoFreight. See it for real." **(owner: book a demo; the owner approved the wording)** Plus "Play again".
 
@@ -534,15 +566,19 @@ The formula shape is a **(design call)**. The weights are builder tuning.
 
 **Main screen (laptop)** **(owner: layout; details builder)**:
 - **Fixed height:** the screen fills the browser window and the page itself never scrolls. Each department's task list scrolls inside its column (its header and staff stay put), and the log scrolls inside its card. **(owner)**
-- A **top bar** with cash, net cash flow per month, the in-game date ("Year X of 10 · Day N"), the speed buttons (pause / 1× / 3× / 5×), company win rate, shipments per operator per month, staff count, a **keyboard-shortcuts** button and a **settings gear**. **(owner)**
-- Below it are the **world map**, the office switcher (with two or more offices, §10), the **department columns** of the office on screen with staff and task queues, and a **side panel** with "Money this month" and the "What happened" log. Upgrades and loans join it in later milestones; agents and offices are handled on the map. **(owner)** *M3:* software and upgrades are bought from the office screen, department headers and the hiring dialog (§11). The exact layout comes from a mockup the owner reviews before the build. **(owner)**
-- **Hiring buttons** **(owner)**: each department header has its own **"Hire · $800"** button for the office on screen, right-aligned in the header's tools row, so it never moves when the owner moves in or out or when a late badge appears. Its tooltip is one line, e.g. "Post a job ad for Operations: 3 candidates (⇧ O, or H when you work here)". In Chinese the button reads 招募 · $800 / 招聘 · $800, and the tooltip names the department with the glossary's hiring verb and department name: **招募業務 / 招募 OP / 招募會計** and **招聘销售 / 招聘操作 / 招聘财务**, replacing M1's 為…招募 / 为…招聘. In M1 these buttons sat in a Hire card in the side panel.
+- A **top bar** with cash, net cash flow per month, the in-game date ("Year X of 10 · Day N"), the speed buttons (pause / 1× / 3× / 5×), company win rate, shipments per operator per month, staff count, a **keyboard-shortcuts** button and a **settings gear**. **(owner)** *M3:* two buttons side by side, **Software** (key **W**) and **Upgrades** (key **U**), each opening its own dialog. Software lists the products by category, with each one's effect, weak spot, price, contract anniversary and renewal switch, and walks through a confirm step that shows every fee and the new net cash flow. Upgrades lists the company-wide items and the policies. **(owner, from the mockup review)**
+- Below it are the **world map**, the office switcher (with two or more offices, §10), the **department columns** of the office on screen with staff and task queues, and a **side panel** with "Money this month" and the "What happened" log. Upgrades and loans join it in later milestones; agents and offices are handled on the map. **(owner)** *M3:* the layout comes from the owner's mockup review **(owner)**:
+  - **Office upgrades:** a button at the right end of the office row above the departments, which now shows even with one office (without the arrows). It opens "{city} office upgrades" for the office on screen. On phone it sits at the top of the Offices tab.
+  - **Department upgrades:** an **Upgrades** button just left of Hire in the department header. It opens a popover on laptop and a bottom sheet on phone. *After the play-test:* Sales has items of its own too, so every header has the button; on laptop the popover opens under the button's right end, or under its left end where that would go past the screen's edge (Sales, the leftmost column). **(owner: the Sales upgrades; builder: the popover's side)**
+  - **Buying never changes a dialog's height:** Buy turns into a same-size "Bought ✓" (or "Running" for a timed item, "All levels ✓" for a finished track). *After the play-test:* a track shows its whole row of levels, "I ● II ○ III ○", with each level's line (§11); every line keeps its size as levels are bought. On phone a track's price and Buy sit under its levels. **(owner: the level row; builder: the layout)**
+  - **Tags** sit on their own line under the department header's tools row: "Spreadsheet overhead +N%" on every department of an office that has it, and "Cut-over −20% · N d left" on the departments a new product is cutting over.
+- **Hiring buttons** **(owner)**: each department header has its own **"Hire · $800"** button for the office on screen, right-aligned in the header's tools row, so it never moves when the owner moves in or out or when a late badge appears. Its tooltip is one line, e.g. "Post a job ad for Operations: 3 candidates (⇧ O, or H when you work here)". In Chinese the button reads 招募 · $800 / 招聘 · $800, and the tooltip names the department with the glossary's hiring verb and department name: **招募業務 / 招募 OP / 招募會計** and **招聘销售 / 招聘操作 / 招聘财务**, replacing M1's 為…招募 / 为…招聘. In M1 these buttons sat in a Hire card in the side panel. *M3:* the tools row holds the "N late" badge on the left and Upgrades then Hire on the right, with Hire rightmost and in the same place as before; it stays one line at 1280 px and 375 px. Work here moved out of it into the staff row, as its first item (§6). The tooltip's candidate count includes the recruiter's extra one. **(owner, from the mockup review)**
 - Numbers that change constantly (cash, cash flow, date, win rate, shipments per operator, task progress) keep a fixed width, so the layout doesn't jitter as they tick. **(owner asked; builder)**
 - **Resuming keeps your speed:** after any pause, resuming returns to the last speed the player chose (1× on a fresh load). While a pause reason holds the clock (a year-end report, the hiring dialog), the speed buttons are locked. **(owner)**
 
 **Task cards** show the task's name, its due label (§5), and progress as "1.5 / 3" with a bar. Each employee chip shows how many of their capacity slots are in use (e.g. "3/4"). **(design call)**
 
-**Settings** sit **behind the gear** in the top bar, in a dialog **(owner)**: language, theme (follow the browser / light / dark), pause at each year end, and New game (asks to confirm first).
+**Settings** sit **behind the gear** in the top bar, in a dialog **(owner)**: language, theme (follow the browser / light / dark), pause at each year end, and New game (asks to confirm first). *M3:* "Pause at each year end" is renamed **"Pause for big moments"** (重大時刻暫停 / 重大时刻暂停) **(owner)**, with the hint "Year-end reports, news cards, hiring and the software and upgrade screens pause the game."
 
 **Keyboard shortcuts** **(owner asked; bindings are builder, approved by the owner)**. Keys are physical keys, the same in every language, and they're ignored while typing in a form field or when combined with Ctrl / Cmd / Alt:
 
@@ -554,8 +590,10 @@ The formula shape is a **(design call)**. The weights are builder tuning.
 | Shift+S / Shift+O / Shift+A | Post a job ad for Sales / Operations / Accounting of the office on screen |
 | H | Post a job ad for the office and department the owner works in |
 | [ / ] | Previous / next office (M2) |
+| W | Open the Software dialog (M3) |
+| U | Open the company Upgrades dialog (M3) |
 | ? or / | Show the shortcut list |
-| In the hiring dialog: 1 / 2 / 3, R, Esc | Hire that slot's candidate, re-roll, close |
+| In the hiring dialog: 1 / 2 / 3 (4 with the recruiter, M3), R, Esc | Hire that slot's candidate, re-roll, close |
 | In the year report: Enter, Space or Esc | Continue |
 
 Tab is left alone so it keeps moving keyboard focus. There's no key for expanding. **(owner)** While a dialog is open, only that dialog's keys work. Every button with a shortcut shows it in its **tooltip as "action (key)"**, with the key drawn as a small keycap, e.g. "Pause (Space)" or "3× speed (3)". **(owner)**
@@ -580,15 +618,17 @@ Tab is left alone so it keeps moving keyboard focus. There's no key for expandin
 - **Phone map** **(owner)**: the map is drawn 1.6× the screen's width (about 220 px tall) in a strip that scrolls sideways; the page itself still never scrolls sideways. The strip centers on the office on screen, as far as the map's edges allow: at once on load, then smoothly when the office changes (at once with reduced motion). **(builder: the timing)** A label that doesn't fit near its pin is hidden; the pin stays tappable. On a landscape phone the map is capped in height and shows the whole world without scrolling. **(builder)**
 - **On phone the popup is a bottom sheet** **(owner)** that slides up below the map, so the map stays visible and its pins stay tappable. Its content is centered, and a backdrop tap, Esc or its close button closes it. On laptop the popup stays anchored to the pin.
 
-**Hiring screen:** shows the rolled candidates side by side in fixed slots with their stats and salary, plus Hire and Re-roll buttons (§8). Potential is added in M5 Staff depth & loans (#12). **(owner: gacha-style review)**
+**Hiring screen:** shows the rolled candidates side by side in fixed slots with their stats and salary, plus Hire and Re-roll buttons (§8). Potential is added in M5 Staff depth & loans (#12). **(owner: gacha-style review)** *M3:* with the Recruiter partnership a roll fills a **fourth slot** (key 4). The recruiter and the job board account are offered under the candidates. **(owner, from the mockup review)**
 
 **Auto-pause** on Easy and Normal for important moments: event warnings, loan warnings, a customer about to leave, the end of a year, and the hiring screen. **(design call)** The player can switch it off. **On Hardcore the clock never pauses on its own** (§13). **(owner)** *M1:* the clock pauses at each year end (with the yearly report) and holds while the hiring dialog is open, both controlled by the "Pause at each year end" setting (on by default). Bankruptcy and the end of the run always stop the clock. The other moments come with their features.
+
+*M3:* the setting is now "Pause for big moments" (above). With it on, launch cards pause the game too, and the Software, Upgrades and Office upgrades dialogs hold the clock while open, like hiring **(builder: "like hiring" read from the owner's words)**. With it off, cards still pop up and nothing holds the clock. **Launch cards** show the product, its effect and its price, with **Later** (or Esc) and **See software**, which opens the Software dialog. Only one dialog shows at a time: a card waits for an open dialog, and a year report waits for the card.
 
 ### Saving **(owner: no lost progress; details builder)**
 - **One save slot**, autosaved to `localStorage`: at every month change, when the player pauses, and when the tab is hidden or closed. The setup screen offers Continue, or a city to start a new run. **(design call)** If storage isn't available, the game still runs and just doesn't save.
 - **Saves stay small.** Finished shipments and history older than **360 days** (the longest window anything reads) are pruned at each month end and on load, and money received and shipments delivered are kept as one total per day (M2). This changes no score or report number. A full 10-year save stays under a budget of **1,500,000 characters** **(owner, M2; it was 500,000 in M1)**, checked by a test, even with every region covered and four offices. Browsers keep about 5.2M characters per site, so this leaves room for the backup copy. This fixed an owner-found bug where a late-game save outgrew storage and the game quietly resumed years earlier.
 - **Saves never fail silently.** Whenever a save can't be written, a warning appears ("Couldn't save your progress — storage is full or blocked.") and clears after the next successful save; the end screen says so too. **(owner)**
-- **Old saves keep loading.** Each save carries a format version. On load it goes through a **migration chain** that upgrades it step by step to the current version, then it's checked. A set of real saves from each released version is kept as **frozen test fixtures** that must still load and play; a format change adds a new version, a migration step and new fixtures, and never edits old ones. **(owner)** *M2* is format version 2: an M1 save loads into it and plays on, and its agents get names.
+- **Old saves keep loading.** Each save carries a format version. On load it goes through a **migration chain** that upgrades it step by step to the current version, then it's checked. A set of real saves from each released version is kept as **frozen test fixtures** that must still load and play; a format change adds a new version, a migration step and new fixtures, and never edits old ones. **(owner)** *M2* is format version 2: an M1 save loads into it and plays on, and its agents get names. *M3* is format version 3: it stores each subscription and upgrade with its days, and the effects are worked out again on load. An M2 save loads with no software, the "While you were away" card and the 90-day overhead ramp (§11). The size budget stays at 1,500,000 characters; the test's big company buys GoFreight and every upgrade except the three that bring more customers (website, trade show, marketing) **(builder)**.
 - **Nothing is overwritten without a backup.** A save that can't be loaded is copied to a **backup** slot, and the setup screen says so in one plain line. If even the backup can't be written, starting a new game asks to confirm first. **(owner)**
 - **Confirm before replacing a run.** Starting a new game over a saved run (from the setup screen or settings) asks first ("Your current run (Year 3, Day 120) will be replaced") and keeps the old run in the backup slot. **(owner)** A "Restore backup" button is a future idea (§18).
 
@@ -596,7 +636,7 @@ Tab is left alone so it keeps moving keyboard focus. There's no key for expandin
 
 - All balance numbers: starting fund, salaries and raises, prices, workloads, minimum durations, deadlines, speed and capacity ranges, factors, growth curves, event probabilities, starter agent counts and the score weights. M1's values are in `src/rules/balance.ts`; tuning is M7 Balance & polish (#14).
 - Visual style, the art for the map and ships, fonts and colors, in both light and dark themes (keeping it readable and professional for a business audience). Chosen by the owner in M1: see the visual style doc.
-- The numbers for every software product and upgrade, and how several effects on one lever combine (§11).
+- The numbers for every software product and upgrade, and how several effects on one lever combine (§11). M3's choices are in §11 and `balance.ts`.
 - Map drawing approach and map data. M1 uses SVG with hand-drawn coastlines.
 - The list of starting cities, ports, sea lanes, and the coverage countries and regions.
 - Names of fictional customers, candidates and rival vendors.
@@ -663,11 +703,54 @@ Plan: [`2026-11-05-m2-expansion.md`](../plans/2026-11-05-m2-expansion.md). Scope
 
 **How it was built:** the map work and the final tests were each split into two steps so they could run alongside the rest; nothing changed for the player. The owner play-tested it and found no big issues, so nothing changed after the play-test.
 
+### Milestone 3: software and GoFreight — built 2026-12-04, play-tested 2026-12-10
+
+Plan: [`2026-11-27-m3-software.md`](../plans/2026-11-27-m3-software.md). Scope issue: [#11](https://github.com/carpusherw/ff-tycoon/issues/11). The player subscribes to software from a rival lineup, and GoFreight FMS, RMS and AI launch mid-run with a news card. A company without an FMS slows down as it grows and starts losing paperwork. Switching vendors costs fees and a cut-over. 23 upgrades and policies trade money for speed, customers or lower costs. Software and upgrade costs show in the Money panel, the yearly report and the end screen, never in company value. M2 saves load as save format 3.
+
+**Decided by the owner** (recorded above as **(owner)** decisions, made in the brainstorm on 2026-11-27 and at the mockup review on 2026-12-04):
+- One shared effects list for software, upgrades, policies and temporary states, ready for M4's satisfaction and M6's events (§11).
+- Software is a monthly subscription; only one FMS and one RMS at a time (§11).
+- GoFreight arrives later: FMS in year 3, RMS in year 4, AI in year 6, and from the start on Easy. Each launch gets a card in one of four forms (§11).
+- Growing without an FMS costs spreadsheet overhead and lost paperwork, and keyboard shortcuts stay free for everyone (§11).
+- Switching costs: contracts, early exit, paying twice, migration and cut-over, with GoFreight on the same terms as every rival (§11).
+- Upgrades are ROI decisions, and the 19-item list was accepted for play (§11).
+- Rival names are checked against real companies and renamed where one comes close; they became Kludgeport 2003, Gravalith Suite and Mothbinder (§11).
+- Layout: Software (W) and Upgrades (U) as two top-bar buttons; Office upgrades in the office row; a department Upgrades button next to Hire; buying never changes a dialog's height (§16).
+- Work here moves into the staff row as its first item, and the overhead tag stays on the department headers (§6, §16).
+- "Pause at each year end" becomes "Pause for big moments", covering launch cards; with it off, cards pop up without pausing (§16).
+- Chinese: 合約週年日 / 合同周年日, 運價管理系統 / 运价管理系统, 維護試算表的隱形成本 / 维护电子表格的隐性成本, 文件遺失 / 文件丢失, 每票毛利, 每票利潤 / 每票利润 (§3's glossary).
+
+**Builder choices, accepted at the owner's play-test:**
+- Only won shipments that aren't done yet count as active for spreadsheet overhead; a quote doesn't (§11).
+- Overhead starts at 30 active shipments and reaches +30% at 120, not 10 and 60: with the lower numbers, a careful player who never buys software went bankrupt (§11).
+- The save-size test's big company leaves out the three upgrades that bring more customers. With unlimited cash they grew it to about 4,500 customers and 471 staff, which no real player can afford. A real player who buys them over and over could still pass the 1,500,000 budget; trimming idle customers or a smaller save would fix that (§16).
+- The Software, Upgrades and Office upgrades dialogs hold the clock only while "Pause for big moments" is on, like hiring (§16).
+- The stats card keeps the person's own win rate and adds the win chance quotes actually use, with its breakdown (§8).
+- A Kludgeport outage shows only in the log, with no tag on the department header (§11).
+- The yearly report's salaries row is a plain "Salaries", without "(+10% overtime)" (§14).
+- On a phone, the software screen's total ("Software: $39,100 / mo for 23 offices ($1,700 per office)") wraps to two lines with 23 offices in English. Every price and money row stays on one line.
+- Policies cost what they trade:
+  - Discount pricing and the FMS + RMS combo change a shipment's profit at the moment its quote is decided, together with the win chance, so switching Discount pricing on just before a quote can't give the bonus without the cut.
+  - Overtime's extra salary is charged for the days it was on that month, so switching it off before month end doesn't avoid it.
+  - The Money panel's salaries line shows exactly what the next payroll takes, and hiring shows each candidate's salary as payroll charges it (§11, §14).
+
+**Changed after the owner's play-test:**
+- Launch cards no longer say the clock is paused (§16).
+- A button's tooltip no longer opens when a dialog closes and gives focus back to it; it opens on focus only when the player tabs there (§16).
+- Every Money panel line stays on one line with a huge fortune, and its numbers use the body font (§14, §16).
+- Four Sales upgrades, bought in the Sales header: quote templates, headsets, a shared sales inbox and Sales training (§11, §16).
+- Upgrade tracks show their whole row of levels (§11, §16).
+
+**Left for later:**
+- Prices feel too cheap, and late in a run demand growth overloads Sales with hundreds of open tasks: [M7 Balance & polish, #14](https://github.com/carpusherw/ff-tycoon/issues/14).
+- A real talent tree for upgrades: [#22](https://github.com/carpusherw/ff-tycoon/issues/22).
+
+**How it was built:** the rules were built in two lanes side by side, while a third lane checked the rival names and made the mockup. After the owner's mockup review, the screens were built in three parts split by screen area. Each step had its own code review, and a final review of the whole milestone found the three policy loopholes fixed above.
+
 ### Later milestones
 
 The roadmap and the milestone order live in [GitHub milestones](https://github.com/carpusherw/ff-tycoon/milestones), with one scope issue each. The order may change there without editing this doc; the *Planned (…)* markers above name the milestone and its issue.
 
-- **M3 Software & GoFreight:** [#11](https://github.com/carpusherw/ff-tycoon/issues/11) (§11, without the customer portal). Brainstormed with the owner on 2026-11-27.
 - **M4 Specialist departments & satisfaction:** [#10](https://github.com/carpusherw/ff-tycoon/issues/10), blocked by #11 (§6, §7, §9, and the customer portal from §11).
 - **M5 Staff depth & loans:** [#12](https://github.com/carpusherw/ff-tycoon/issues/12), independent (§8, §14).
 - **M6 Market events & modes:** [#13](https://github.com/carpusherw/ff-tycoon/issues/13), blocked by #10 and #11 (§12, §13).

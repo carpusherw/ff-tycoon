@@ -2,10 +2,13 @@ import { B } from './balance';
 import { advanceShipments, onTaskCompleted } from './chain';
 import { handleMissedDeadlines } from './deadlines';
 import { generateRequests } from './demand';
+import { foldEffects } from './effects';
 import { generateHandling } from './handling';
 import { addLog } from './log';
 import { monthEnd } from './money';
+import { lostPaperwork, noticeOverhead } from './overhead';
 import { pruneState } from './prune';
+import { announceLaunches, rollOutage, startSoftwareDay } from './software';
 import type { GameState } from './types';
 import { assignTasks, progressTasks } from './work';
 import { recordYearReport } from './yearReport';
@@ -14,15 +17,21 @@ import { recordYearReport } from './yearReport';
 export function stepDay(s: GameState): void {
   if (s.ended) return;
   s.day += 1;
-  advanceShipments(s);
-  generateRequests(s);
-  generateHandling(s);
-  assignTasks(s);
-  for (const task of progressTasks(s)) onTaskCompleted(s, task);
-  assignTasks(s);
-  handleMissedDeadlines(s);
+  startSoftwareDay(s);
+  // Folded once: every rule reads today's levers from this table.
+  const fx = foldEffects(s, s.day, { outage: rollOutage(s) });
+  announceLaunches(s, fx);
+  advanceShipments(s, fx);
+  generateRequests(s, fx);
+  generateHandling(s, fx);
+  assignTasks(s, fx);
+  for (const task of progressTasks(s, fx)) onTaskCompleted(s, fx, task);
+  noticeOverhead(s, fx);
+  lostPaperwork(s, fx);
+  assignTasks(s, fx);
+  handleMissedDeadlines(s, fx);
   if (s.day % B.daysPerMonth === 0) {
-    monthEnd(s);
+    monthEnd(s, fx);
     pruneState(s);
   }
   // The year is reported even when its last month end just bankrupted the company.

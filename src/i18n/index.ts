@@ -52,6 +52,18 @@ export function t(lang: Lang, key: MsgKey, params?: Record<string, string | numb
   });
 }
 
+/**
+ * A list joined the way the language writes it ("FMS, RMS, and AI", "FMS、RMS 和 AI"), with Chinese's space between
+ * a Latin word and the Chinese connector.
+ */
+export function listOf(lang: Lang, items: readonly string[]): string {
+  const joined = new Intl.ListFormat(lang, { style: 'long', type: 'conjunction' }).format(items);
+  if (lang === 'en') return joined;
+  return joined
+    .replace(new RegExp(`([A-Za-z0-9])(?=${HAN.source})`, 'g'), '$1 ')
+    .replace(new RegExp(`(${HAN.source})(?=[A-Za-z0-9])`, 'g'), '$1 ');
+}
+
 export function formatMoney(lang: Lang, n: number): string {
   return new Intl.NumberFormat(lang, {
     style: 'currency',
