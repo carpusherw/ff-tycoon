@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import type { Settings } from '../app/persistence';
 import { createGameStore, type GameStore } from '../app/store';
@@ -13,6 +14,7 @@ import { startHiring } from '../rules/staff';
 import type { DeptKey, GameState, NewsCard, TaskKind, YearReport } from '../rules/types';
 import { PORTS, type PortId } from '../rules/world';
 import css from './styles.css?raw';
+import { focusVisibleLikeChromium } from './focusVisibleLikeChromium';
 import { GameScreen } from './GameScreen';
 
 const NARROW = '(max-width: 768px)';
@@ -738,6 +740,43 @@ describe('GameScreen', () => {
     expect(officeButton('Singapore')).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it("closing hiring opened with Shift+O puts focus back on Operations' Hire button without opening its tooltip", async () => {
+    stubWidth(false);
+    focusVisibleLikeChromium();
+    const user = userEvent.setup();
+    const store = createGameStore(threeOffices());
+    mount(store);
+    await user.keyboard('{Shift>}O{/Shift}');
+    expect(store.getState().hiring).toMatchObject({ dept: 'ops' });
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(hireButton('Operations'));
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    // Closed with Enter on Close, too.
+    await user.keyboard('{Shift>}O{/Shift}');
+    act(() => within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }).focus());
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(hireButton('Operations'));
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    // Tab onto the button still shows its tooltip.
+    await user.tab({ shift: true });
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Operations upgrades');
+    await user.tab();
+    expect(document.activeElement).toBe(hireButton('Operations'));
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Post a job ad for Operations');
+  });
+
+  it("the Hire button's tooltip still shows on hover", async () => {
+    stubWidth(false);
+    const user = userEvent.setup();
+    mount(createGameStore(threeOffices()));
+    await user.hover(hireButton('Operations'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Post a job ad for Operations');
+  });
+
   // jsdom can't lay out, so this checks the structure that keeps it in place; e2e/layout.spec.ts measures its x.
   it('the Hire button stays last in its tools row, pushed right, when the owner moves in or out and a late badge appears', () => {
     stubWidth(false);
@@ -1222,6 +1261,35 @@ describe('GameScreen: software and launch cards', () => {
     expect(button).toHaveAttribute('aria-keyshortcuts', 'W');
     fireEvent.click(button);
     expect(screen.getByRole('dialog', { name: 'Software' })).toBeInTheDocument();
+  });
+
+  it('closing the software dialog opened with W puts focus back without opening the tooltip; Tab still opens it', async () => {
+    focusVisibleLikeChromium();
+    const user = userEvent.setup();
+    mount(createGameStore(gameOnDay(1)));
+    const button = screen.getByRole('button', { name: 'Software' });
+    await user.click(button);
+    await user.click(within(screen.getByRole('dialog', { name: 'Software' })).getByRole('button', { name: 'Close' }));
+    expect(document.activeElement).toBe(button);
+    await user.keyboard('w');
+    expect(screen.getByRole('dialog', { name: 'Software' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(button);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    // Closed with Enter on Close, too.
+    await user.keyboard('w');
+    act(() => within(screen.getByRole('dialog', { name: 'Software' })).getByRole('button', { name: 'Close' }).focus());
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(button);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    await user.tab({ shift: true });
+    await user.tab();
+    expect(document.activeElement).toBe(button);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Software (W)');
   });
 
   it('with "Pause for big moments" off the software dialog leaves the clock running, and says so', () => {
