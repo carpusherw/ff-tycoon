@@ -1,0 +1,175 @@
+import { expect, test, type Page } from '@playwright/test';
+import { SETTINGS_KEY } from '../src/app/persistence';
+import { guidedGame, seedSave } from './saves';
+
+// A browser that has never played: no settings and no save, so the tutorial is on.
+test.use({ storageState: { cookies: [], origins: [] } });
+
+const dayShown = async (page: Page) => Number(await page.locator('.num-day').textContent());
+const tourStep = (page: Page, n: number, total = 6) => page.getByRole('dialog', { name: `Step ${n} of ${total}` });
+const topBar = (page: Page) => page.locator('header.topbar');
+const storedSettings = (page: Page) =>
+  page.evaluate((key) => JSON.parse(window.localStorage.getItem(key) ?? 'null'), SETTINGS_KEY);
+/** The tour's button that moves on, in the open bubble. */
+const next = (page: Page) => page.locator('.guide-bubble').getByRole('button', { name: 'Next' });
+
+async function startInTaipei(page: Page) {
+  await page.goto('./');
+  await page.getByRole('button', { name: /^Taipei/ }).click();
+  await expect(tourStep(page, 1)).toBeVisible();
+}
+
+test('a first-time player takes the tour and starts the clock from step 6', async ({ page }) => {
+  await startInTaipei(page);
+  await expect(tourStep(page, 1)).toContainText('The blue pins are your 2 starter agents');
+  await expect(page.getByRole('button', { name: 'Pause' })).toHaveAttribute('aria-pressed', 'true');
+  await next(page).click();
+  await next(page).click();
+  await expect(tourStep(page, 3)).toBeVisible();
+  await page.locator('.guide-bubble').getByRole('button', { name: 'Back' }).click();
+  await expect(tourStep(page, 2)).toBeVisible();
+  for (const n of [3, 4, 5, 6]) {
+    await next(page).click();
+    await expect(tourStep(page, n)).toBeVisible();
+  }
+  await expect(tourStep(page, 6).getByRole('button', { name: 'Start' })).toBeVisible();
+  expect(await dayShown(page)).toBe(0);
+
+  await page.keyboard.press('1');
+  await expect(page.locator('.guide-bubble')).toBeHidden();
+  await expect(page.getByRole('button', { name: '1×' })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => dayShown(page), { timeout: 6000 }).toBeGreaterThan(2);
+  // The parts that come later are still hidden, and their keys do nothing.
+  await expect(topBar(page).getByRole('button', { name: /Software/ })).toHaveCount(0);
+  await expect(topBar(page).getByRole('button', { name: /Upgrades/ })).toHaveCount(0);
+  await page.keyboard.press('w');
+  await page.keyboard.press('u');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('Skip tutorial leaves day 0 paused, and a reload mid-tour starts again at step 1', async ({ page }) => {
+  await startInTaipei(page);
+  await next(page).click();
+  await next(page).click();
+  await expect(tourStep(page, 3)).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue your company' }).click();
+  await expect(tourStep(page, 1)).toBeVisible();
+
+  await next(page).click();
+  await page.locator('.guide-bubble').getByRole('button', { name: 'Skip tutorial' }).click();
+  await expect(page.locator('.guide-bubble')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Pause' })).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(1500);
+  expect(await dayShown(page)).toBe(0);
+  await expect(topBar(page).getByRole('button', { name: /Software/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Sales upgrades' })).toHaveCount(0);
+
+  // A skipped tour stays skipped.
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue your company' }).click();
+  await expect(page.getByRole('region', { name: 'Sales', exact: true })).toBeVisible();
+  await expect(page.locator('.guide-bubble')).toHaveCount(0);
+});
+
+test('day 60 brings department upgrades with a note, then a dot until opened', async ({ page }) => {
+  await seedSave(page, guidedGame(58));
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Continue your company' }).click();
+  await expect(page.getByRole('button', { name: 'Sales upgrades' })).toHaveCount(0);
+  await page.keyboard.press('5');
+
+  const note = page.getByRole('dialog', { name: 'New' });
+  await expect(note).toBeVisible();
+  await expect(note).toContainText('New: department upgrades.');
+  expect(await dayShown(page)).toBe(60);
+  await page.waitForTimeout(1000);
+  expect(await dayShown(page)).toBe(60);
+  // It points at the Sales header's button only.
+  await expect(page.locator('[data-guide="deptUpgrades"]')).toHaveCount(1);
+  await expect(page.locator('.guide-ring')).toHaveCount(1);
+
+  await note.getByRole('button', { name: 'Got it' }).click();
+  await expect(note).toBeHidden();
+  const button = (dept: string) => page.getByRole('button', { name: `${dept} upgrades` });
+  const DEPTS = ['Sales', 'Operations', 'Accounting'];
+  for (const dept of DEPTS) await expect(button(dept).locator('.new-dot')).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await button('Sales').click();
+  await expect(page.getByText('Quote templates')).toBeVisible();
+  await page.keyboard.press('Escape');
+  for (const dept of DEPTS) await expect(button(dept).locator('.new-dot')).toHaveCount(0);
+
+  // A job ad's dialog now has the offers.
+  const ops = page.getByRole('region', { name: 'Operations', exact: true });
+  await ops.getByRole('button', { name: /^Hire · / }).click();
+  const hiring = page.getByRole('dialog', { name: 'Hiring · Operations' });
+  await expect(hiring).toBeVisible();
+  await expect(hiring.getByRole('heading', { name: 'Upgrades' })).toBeVisible();
+  await expect(hiring).toContainText('Recruiter partnership');
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+
+  test('the day-90 note switches to the Offices tab', async ({ page }) => {
+    await seedSave(page, guidedGame(88));
+    await page.goto('./');
+    await page.getByRole('button', { name: 'Continue your company' }).click();
+    await page.getByRole('tab', { name: 'Log' }).click();
+    await expect(page.getByRole('tab', { name: 'Log' })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('button', { name: '5×' }).click();
+
+    const note = page.getByRole('dialog', { name: 'New' });
+    await expect(note).toBeVisible();
+    await expect(note).toContainText('New: office upgrades.');
+    expect(await dayShown(page)).toBe(90);
+    await expect(page.getByRole('tab', { name: 'Offices' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('button', { name: /^Office upgrades/ })).toBeInViewport();
+    await note.getByRole('button', { name: 'Got it' }).click();
+    await expect(note).toBeHidden();
+    await expect(page.getByRole('button', { name: /^Office upgrades/ }).locator('.new-dot')).toHaveCount(1);
+  });
+});
+
+test('a browser holding a save starts with the tutorial off; the setup checkbox turns it on', async ({ page }) => {
+  await seedSave(page, guidedGame(5));
+  await page.goto('./');
+  const box = page.getByRole('checkbox', { name: 'Show me around (tutorial)' });
+  await expect(box).not.toBeChecked();
+  expect((await storedSettings(page))?.tutorial).toBe(false);
+
+  await box.check();
+  expect((await storedSettings(page))?.tutorial).toBe(true);
+  // The new game it starts takes the tour.
+  await page.getByRole('button', { name: /^Taipei/ }).click();
+  const replace = page.getByRole('dialog', { name: /^Start a new game\?/ });
+  await replace.getByRole('button', { name: 'Start new game' }).click();
+  await expect(tourStep(page, 1)).toBeVisible();
+});
+
+test('switching the tutorial off in settings shows every part at once', async ({ page }) => {
+  await startInTaipei(page);
+  await page.locator('.guide-bubble').getByRole('button', { name: 'Skip tutorial' }).click();
+  await expect(topBar(page).getByRole('button', { name: /Software/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Sales upgrades' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const tutorial = page.getByRole('checkbox', { name: 'Tutorial' });
+  await expect(tutorial).toBeChecked();
+  await tutorial.uncheck();
+  await page.keyboard.press('Escape');
+  expect((await storedSettings(page))?.tutorial).toBe(false);
+
+  // Every part is there, without notes or dots.
+  await expect(topBar(page).getByRole('button', { name: 'Software' })).toBeVisible();
+  await expect(topBar(page).getByRole('button', { name: 'Upgrades' })).toBeVisible();
+  for (const dept of ['Sales', 'Operations', 'Accounting']) {
+    await expect(page.getByRole('button', { name: `${dept} upgrades` })).toBeVisible();
+  }
+  await expect(page.getByRole('button', { name: /^Office upgrades/ })).toBeVisible();
+  await expect(page.locator('.new-dot')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});

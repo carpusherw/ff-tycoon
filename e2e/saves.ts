@@ -8,6 +8,7 @@ import type { Page } from '@playwright/test';
 import { SAVE_KEY } from '../src/app/persistence';
 import { B } from '../src/rules/balance';
 import { nextDayEffects } from '../src/rules/effects';
+import { endTour } from '../src/rules/guidance';
 import { newId } from '../src/rules/ids';
 import { coveredRegions, openOffice, signAgent } from '../src/rules/network';
 import { createGame } from '../src/rules/newGame';
@@ -120,6 +121,27 @@ export function savedGame(day: number): GameState {
   const s = careful();
   playUntil(s, (g) => g.day >= day);
   if (s.day !== day) throw new Error(`the run ended on day ${s.day}, before day ${day}`);
+  pruneState(s);
+  return s;
+}
+
+/** A first-time player's Taipei company (seed 1, the tutorial on), on day 0 with its tour still to take. */
+export function tourGame(): GameState {
+  const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+  pruneState(s);
+  return s;
+}
+
+/**
+ * The same company with its tour over, played to `day` by the careful player: hires as its queues grow, every card
+ * (a part's note too) put away, and nothing bought. Parts already shown keep their new dot.
+ */
+export function guidedGame(day: number): GameState {
+  const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+  endTour(s);
+  playUntil(s, (g) => g.day >= day);
+  if (s.day !== day) throw new Error(`the run ended on day ${s.day}, before day ${day}`);
+  if (s.upgrades.length > 0 || s.subscriptions.length > 0) throw new Error('the careful player bought something');
   pruneState(s);
   return s;
 }

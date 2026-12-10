@@ -7,10 +7,12 @@ import { COUNTRIES, PORTS, REGIONS, type PortId } from '../src/rules/world';
 import { project } from '../src/ui/map/projection';
 import {
   fullNetwork,
+  guidedGame,
   lateOperations,
   savedGame,
   seedSave,
   softwareGame,
+  tourGame,
   wideCompany,
   withOverhead,
 } from './saves';
@@ -967,4 +969,126 @@ test.describe("buying in the Office upgrades dialog never changes its height, an
       }
     });
   }
+});
+
+// ---------- First-time guidance: the tour's bubble and a note's ----------
+
+/** A browser that has never played: no settings and no save, so a new game takes the tour. */
+const NEVER_PLAYED = { cookies: [], origins: [] };
+/** A real phone: 375 px wide and touch only, so the tour has five steps and the clock is the last. */
+const TOUCH_PHONE = { viewport: PHONE, hasTouch: true, isMobile: true };
+
+/** The open guide bubble's box and its anchor's: the first element its first target names. */
+async function bubbleAndAnchor(page: Page, target: string): Promise<[Rect, Rect]> {
+  await settle(page);
+  const rect = async (l: Locator): Promise<Rect> => {
+    const { x, y, width, height } = (await l.boundingBox())!;
+    return { x, y, w: width, h: height };
+  };
+  return [await rect(page.locator('.guide-bubble')), await rect(page.locator(`[data-guide="${target}"]`).first())];
+}
+
+test.describe('no horizontal scroll at 375 px with a tour bubble or a note bubble, in all three languages', () => {
+  test.use({ ...TOUCH_PHONE, storageState: NEVER_PLAYED });
+
+  for (const [locale, lang] of LANGS) {
+    test.describe(locale, () => {
+      test.use({ locale });
+
+      test('every tour step, then the day-60 note', async ({ page }) => {
+        await page.goto('./');
+        await page.locator('.city-list button').first().click();
+        const bubble = page.locator('.guide-bubble');
+        for (let n = 1; n <= 5; n++) {
+          await expect(bubble).toHaveAttribute('aria-label', t(lang, 'guide.step', { n, total: 5 }));
+          await settle(page);
+          await expectNoSidewaysOverflow(page, `${lang} tour step ${n}`);
+          // Next, and on the last step Start.
+          await bubble.locator('.guide-actions .btn').last().click();
+        }
+        await expect(bubble).toHaveCount(0);
+
+        // A day-59 guided game plays into day 60, where department upgrades come in with their note.
+        await seedSave(page, guidedGame(59));
+        await page.goto('./');
+        await page.getByRole('button', { name: t(lang, 'setup.continue') }).click();
+        await expect(page.getByRole('dialog', { name: t(lang, 'guide.new') })).toBeVisible();
+        await settle(page);
+        await expectNoSidewaysOverflow(page, `${lang} day-60 note`);
+      });
+    });
+  }
+});
+
+test.describe('a bubble never covers what it points at', () => {
+  test.use({ storageState: NEVER_PLAYED });
+
+  for (const [what, device, total] of [
+    ['1280 px', { viewport: LAPTOP }, 6],
+    ['375 px, touch', TOUCH_PHONE, 5],
+  ] as const) {
+    test.describe(what, () => {
+      test.use(device);
+
+      test('tour steps 1 (the map), 3 (you) and the last (the clock), and the day-60 note', async ({ page }) => {
+        await page.goto('./');
+        await page.getByRole('button', { name: /^Taipei/ }).click();
+        const bubble = page.locator('.guide-bubble');
+        const checks: Record<number, string> = { 1: 'map', 3: 'ownerChip', [total]: 'speed' };
+        for (let n = 1; n <= total; n++) {
+          await expect(bubble).toHaveAttribute('aria-label', `Step ${n} of ${total}`);
+          if (checks[n]) {
+            const [box, anchor] = await bubbleAndAnchor(page, checks[n]);
+            const why = `step ${n}: bubble ${JSON.stringify(box)}, ${checks[n]} ${JSON.stringify(anchor)}`;
+            expect(intersects(box, anchor), why).toBe(false);
+          }
+          if (n < total) await bubble.getByRole('button', { name: 'Next' }).click();
+        }
+
+        await seedSave(page, guidedGame(59));
+        await page.goto('./');
+        await page.getByRole('button', { name: 'Continue your company' }).click();
+        await expect(page.getByRole('dialog', { name: 'New' })).toBeVisible();
+        const [box, anchor] = await bubbleAndAnchor(page, 'deptUpgrades');
+        const why = `note: bubble ${JSON.stringify(box)}, button ${JSON.stringify(anchor)}`;
+        expect(intersects(box, anchor), why).toBe(false);
+      });
+    });
+  }
+});
+
+test.describe('on a phone, tour step 1', () => {
+  test.use(TOUCH_PHONE);
+
+  test("shows the office pin and both starter agents' pins inside the map strip", async ({ page }) => {
+    // Taipei, seed 1: agents in Rotterdam and Hamburg, off the strip's left edge when it centres Taipei, and close
+    // enough to fit beside it.
+    const game = tourGame();
+    expect(game.agents.map((a) => a.portId).sort()).toEqual(['HAM', 'RTM']);
+    await seedSave(page, game);
+    await page.goto('./');
+    await page.getByRole('button', { name: 'Continue your company' }).click();
+    await expect(page.getByRole('dialog', { name: 'Step 1 of 5' })).toBeVisible();
+    await settle(page);
+    // The strip may still be gliding into place.
+    await expect(async () => {
+      const { strip, office, agents } = await page.evaluate(() => {
+        const box = (el: Element) => {
+          const r = el.getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          strip: box(document.querySelector('.map-strip')!),
+          office: [...document.querySelectorAll('[data-testid="pin-office"] .pin-shape')].map(box),
+          agents: [...document.querySelectorAll('[data-guide="agentPin"]')].map(box),
+        };
+      });
+      expect(office).toHaveLength(1);
+      expect(agents).toHaveLength(2);
+      for (const [what, pin] of [office[0], ...agents].map((p, i) => [i === 0 ? 'office' : `agent ${i}`, p] as const)) {
+        expect(pin.left, `${what} pin's left edge`).toBeGreaterThanOrEqual(strip.left);
+        expect(pin.right, `${what} pin's right edge`).toBeLessThanOrEqual(strip.right);
+      }
+    }).toPass({ timeout: 3000 });
+  });
 });
