@@ -17,6 +17,7 @@ import {
 import { winChance } from '../rules/sales';
 import type { DeptKey, Employee, GameState } from '../rules/types';
 import { oneDecimal, upgradeNameKey } from './format';
+import { guideAttr } from './guide/GuideBubble';
 import { Tooltip } from './Tooltip';
 import { ROMAN } from './Upgrades';
 import { DEPT_HOTKEYS, useHoldHotkeys } from './useHotkeys';
@@ -206,6 +207,7 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere }: 
                 type="button"
                 className="btn btn-soft btn-small chip-work"
                 aria-keyshortcuts={DEPT_HOTKEYS[dept]}
+                {...guideAttr('workHere')}
                 onClick={() => {
                   moved.current = true;
                   onWorkHere(dept);
@@ -229,6 +231,7 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere }: 
                 type="button"
                 className={classes}
                 data-chip={e.id}
+                {...(e.isOwner ? guideAttr('ownerChip') : {})}
                 title={name}
                 aria-label={tn('staff.chip', capacity, { name, open: busy, capacity })}
                 aria-expanded={isOpen}

@@ -14,6 +14,9 @@ export interface HotkeyHelpDialogProps {
   onClose: () => void;
   /** Called after the dialog closes when the element focused before it is gone. */
   onClosed?: () => void;
+  /** Whether the Software (W) and company Upgrades (U) rows show: not while their buttons are hidden. */
+  showSoftware?: boolean;
+  showUpgrades?: boolean;
 }
 
 type Row = { keys: KeyCombo[]; what: MsgKey };
@@ -51,7 +54,7 @@ const GROUPS: { title?: MsgKey; rows: Row[] }[] = [
 ];
 
 /** The modal list of keyboard shortcuts, toggled with `?` or `/`. Renders nothing while closed. */
-export function HotkeyHelpDialog({ open, onClose, onClosed }: HotkeyHelpDialogProps) {
+export function HotkeyHelpDialog({ open, onClose, onClosed, showSoftware = true, showUpgrades = true }: HotkeyHelpDialogProps) {
   const { t } = useT();
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -79,6 +82,8 @@ export function HotkeyHelpDialog({ open, onClose, onClosed }: HotkeyHelpDialogPr
   const backdrop = useBackdropDismiss(onClose);
 
   if (!open) return null;
+  // A hidden part's key does nothing, so its row is left out.
+  const shown = (what: MsgKey) => (what !== 'hotkey.software' || showSoftware) && (what !== 'hotkey.upgrades' || showUpgrades);
   return (
     <div className="dialog-backdrop" {...backdrop}>
       <div ref={dialogRef} className="card small-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
@@ -96,7 +101,7 @@ export function HotkeyHelpDialog({ open, onClose, onClosed }: HotkeyHelpDialogPr
           <section key={title ?? i} className="hotkeys">
             {title && <h3>{t(title)}</h3>}
             <dl>
-              {rows.map(({ keys, what }) => (
+              {rows.filter(({ what }) => shown(what)).map(({ keys, what }) => (
                 <div key={what} className="hotkey-row">
                   <dt>
                     {keys.map((k) => (

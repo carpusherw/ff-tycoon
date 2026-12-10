@@ -17,6 +17,7 @@ import { useT } from '../../i18n/I18nProvider';
 import { customerName } from '../../rules/chain';
 import type { GameState } from '../../rules/types';
 import { PORTS, route, type PortId } from '../../rules/world';
+import { guideAttr } from '../guide/GuideBubble';
 import { BoatIcon } from '../Icons';
 import { useMediaQuery } from '../useMediaQuery';
 import {
@@ -461,7 +462,7 @@ export function WorldMap({
   const nowFraction = reducedMotion ? 0 : fraction();
 
   return (
-    <section ref={cardRef} className={compact ? 'card map-card is-compact' : 'card map-card'}>
+    <section ref={cardRef} className={compact ? 'card map-card is-compact' : 'card map-card'} {...guideAttr('map')}>
       <MapStrip on={compact} stripRef={stripRef}>
         <svg
           ref={svgRef}
@@ -721,7 +722,8 @@ function Pin({ spec, k, placement, viewed, expanded, onKeyDown }: PinProps) {
       onKeyDown={onKeyDown}
     >
       {leader && <path className="pin-leader" d={`M${leader[0].toFixed(1)},${leader[1].toFixed(1)}L${leader[2].toFixed(1)},${leader[3].toFixed(1)}`} />}
-      <g transform={`translate(${x},${y}) scale(${0.85 * k})`}>
+      {/* An agent's pin head is what a guide bubble rings (tour step 1). */}
+      <g transform={`translate(${x},${y}) scale(${0.85 * k})`} {...(kind === 'agent' ? guideAttr('agentPin') : {})}>
         {viewed && <circle className="pin-ring" cx="0" cy="-18" r="15" />}
         <circle className="pin-focus" cx="0" cy="-18" r="15" />
         <path className="pin-shape" style={{ fill }} d="M0,0 C-5,-7 -10,-11 -10,-18 A10,10 0 1 1 10,-18 C10,-11 5,-7 0,0Z" />

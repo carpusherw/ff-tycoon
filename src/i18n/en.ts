@@ -509,6 +509,9 @@ export const en = {
   'guide.note.software':
     'New: Software. A freight management system keeps paperwork from slowing you down as you grow.',
   'error.notYet': "That isn't available yet.",
+  // M3.5 first-time guidance (Task 5): a note's button, and the note's name and the dot's for screen readers.
+  'guide.gotIt': 'Got it',
+  'guide.new': 'New',
 } as const;
 
 export type MsgKey = keyof typeof en;

@@ -19,18 +19,19 @@ export interface OfficeSwitcherProps {
   /** The office on screen. */
   officeId: string;
   onSelect: (officeId: string) => void;
-  /** Buttons at the row's right end (Office upgrades). */
+  /** Buttons at the row's right end (Office upgrades); none while they are hidden. */
   actions?: ReactNode;
 }
 
 /**
  * One button per office, with a star where the owner works and a badge for late tasks or no staff, between
  * arrows for the previous and next office, then `actions` at the right end. With a single office the row stays,
- * for its actions, without the arrows.
+ * for its actions, without the arrows; with neither it has nothing to show, and renders nothing.
  */
 export function OfficeSwitcher({ state, officeId, onSelect, actions }: OfficeSwitcherProps) {
   const { t, tn } = useT();
   const several = state.offices.length > 1;
+  if (!several && !actions) return null;
   const late = new Map<string, number>();
   const noStaff = new Set<string>();
   for (const alert of officeAlerts(state)) {

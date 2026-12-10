@@ -26,7 +26,10 @@ export type GuideTargetId =
   | 'deptUpgrades'
   | 'officeUpgrades'
   | 'companyUpgrades'
-  | 'software';
+  | 'software'
+  // The phone's Operations and Accounting department sub-tabs (tour step 3 on the phone).
+  | 'deptTabOps'
+  | 'deptTabAccounting';
 
 /** When a part appears: from a day on, or the first day a moment holds. */
 export type NoteWhen = { day: number } | { moment: (s: GameState) => boolean };
