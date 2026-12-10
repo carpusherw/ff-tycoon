@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { SETTINGS_KEY } from '../src/app/persistence';
 import { guidedGame, seedSave } from './saves';
 
@@ -45,6 +45,40 @@ test('a first-time player takes the tour and starts the clock from step 6', asyn
   await page.keyboard.press('w');
   await page.keyboard.press('u');
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('on the last step only the speed buttons take a real click', async ({ page }) => {
+  await startInTaipei(page);
+  for (const n of [2, 3, 4, 5, 6]) {
+    await next(page).click();
+    await expect(tourStep(page, n)).toBeVisible();
+  }
+  // Clicks with the mouse at each control's middle, so they go through the page's own hit-testing.
+  const clickAt = async (target: Locator) => {
+    const box = (await target.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  const owner = (dept: string) =>
+    page.getByRole('region', { name: dept, exact: true }).locator('[data-guide="ownerChip"]');
+  await expect(owner('Sales')).toHaveCount(1);
+
+  await clickAt(page.getByRole('button', { name: 'Settings' }));
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCount(0);
+  await expect(tourStep(page, 6)).toBeVisible();
+
+  const ops = page.getByRole('region', { name: 'Operations', exact: true });
+  await clickAt(ops.getByRole('button', { name: 'Work here' }));
+  await clickAt(ops.getByRole('button', { name: /^Hire · / }));
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(tourStep(page, 6)).toBeVisible();
+  await expect(owner('Sales')).toHaveCount(1);
+  await expect(owner('Operations')).toHaveCount(0);
+  expect(await dayShown(page)).toBe(0);
+
+  await clickAt(page.getByRole('button', { name: '1×' }));
+  await expect(page.locator('.guide-bubble')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '1×' })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => dayShown(page), { timeout: 6000 }).toBeGreaterThan(1);
 });
 
 test('Skip tutorial leaves day 0 paused, and a reload mid-tour starts again at step 1', async ({ page }) => {
