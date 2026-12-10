@@ -3043,6 +3043,18 @@ kbd.kbd-combo,
   left: 0;
   right: auto;
 }
+/* The screen clips at the window's bottom: a header too low for the list opens it above the button, and a list with
+   room on neither side scrolls inside itself. */
+.ups-pop.is-up {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+.ups-pop.is-capped {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
 .ups-pop h3 {
   margin: 0 0 8px;
   font: 700 15px/1.2 var(--font-round);
