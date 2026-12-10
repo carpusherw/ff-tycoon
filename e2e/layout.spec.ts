@@ -810,7 +810,10 @@ function unreachableRows(pop: Locator): Promise<string[]> {
   );
 }
 
-/** The popover's box lies inside the window. */
+/**
+ * The popover's box lies inside the window, and inside every ancestor that clips: on a window wider than the screen,
+ * the screen sits in the middle and cuts off whatever leaves it, well inside the window.
+ */
 async function expectInWindow(pop: Locator, page: Page, what: string): Promise<void> {
   const box = (await pop.boundingBox())!;
   const { width, height } = page.viewportSize()!;
@@ -818,6 +821,25 @@ async function expectInWindow(pop: Locator, page: Page, what: string): Promise<v
   expect(box.x + box.width, `${what} right`).toBeLessThanOrEqual(width);
   expect(box.y, `${what} top`).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height, `${what} bottom`).toBeLessThanOrEqual(height);
+  const cut = await pop.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const sides: string[] = [];
+    for (let a = el.parentElement; a; a = a.parentElement) {
+      const style = getComputedStyle(a);
+      const c = a.getBoundingClientRect();
+      const name = a.className || a.tagName;
+      if (style.overflowX !== 'visible') {
+        if (r.left < c.left - 0.5) sides.push(`left, by ${Math.round(c.left - r.left)} px, at ${name}`);
+        if (r.right > c.right + 0.5) sides.push(`right, by ${Math.round(r.right - c.right)} px, at ${name}`);
+      }
+      if (style.overflowY !== 'visible') {
+        if (r.top < c.top - 0.5) sides.push(`top, by ${Math.round(c.top - r.top)} px, at ${name}`);
+        if (r.bottom > c.bottom + 0.5) sides.push(`bottom, by ${Math.round(r.bottom - c.bottom)} px, at ${name}`);
+      }
+    }
+    return sides;
+  });
+  expect(cut, `${what} cut off`).toEqual([]);
 }
 
 /** A new game with money for everything, continued and paused. */
@@ -829,8 +851,14 @@ async function richGame(page: Page): Promise<void> {
 }
 
 test.describe("every department's upgrades popover opens on screen, whole", () => {
-  // The laptop sizes, a common short laptop window, and a window just tall enough to keep the fixed-height screen.
-  for (const viewport of [...LAPTOP_SIZES, { width: 1280, height: 720 }, { width: 1280, height: 600 }]) {
+  // The laptop sizes, a common short laptop window, a window just tall enough to keep the fixed-height screen, and
+  // windows wider than the screen, where the screen's own left edge is what cuts the leftmost column's popover.
+  const WIDE = [
+    { width: 1728, height: 1000 },
+    { width: 1920, height: 1080 },
+    { width: 2560, height: 1300 },
+  ];
+  for (const viewport of [...LAPTOP_SIZES, { width: 1280, height: 720 }, { width: 1280, height: 600 }, ...WIDE]) {
     test.describe(`${viewport.width}×${viewport.height}`, () => {
       test.use({ viewport });
 
