@@ -22,6 +22,7 @@ import { useBackdropDismiss } from './useBackdropDismiss';
 import { useOpenPopover } from './openPopovers';
 import { useHoldHotkeys } from './useHotkeys';
 import { useModalKeys } from './useModalKeys';
+import { visibleBox, type Box } from './visibleBox';
 
 /** Buys the next level of an item for an office (null for the company or the hiring dialog). */
 export type BuyUpgrade = (id: UpgradeId, officeId: string | null) => Result;
@@ -400,24 +401,25 @@ export interface PopoverPlace {
   maxHeight?: number;
 }
 const UNDER: PopoverPlace = { start: false, up: false };
-/** The room a popover keeps from the window's top and bottom edges. */
+/** The room a popover keeps from the top and bottom edges of where it can show. */
 const POPOVER_EDGE = 8;
 /** The space between the popover and its button (`.ups-pop`'s `calc(100% + 6px)`). */
 const POPOVER_GAP = 6;
 
 /**
- * Where a department's popover goes, from the box it hangs from (its button) and its own full size: under the
- * button's right end. In the leftmost column that would start past the screen's left edge, so there it opens under
- * the button's left end. The screen has a fixed height and clips at the window's bottom, so a list taller than the
- * room under the button opens above it where there is more room there; one that fits on neither side takes the
- * roomier one and scrolls.
+ * Where a department's popover goes, from the box it hangs from (its button), its own full size and `room`, the
+ * part of the window where it can show (`visibleBox`): under the button's right end. In the leftmost column that
+ * would start past the screen's left edge, so there it opens under the button's left end. That edge is the
+ * screen's, not the window's: on a window wider than the screen, the screen sits in the middle and clips there.
+ * The screen has a fixed height and clips at its bottom, so a list taller than the room under the button opens
+ * above it where there is more room there; one that fits on neither side takes the roomier one and scrolls.
  */
-export function popoverPlace(anchor: DOMRect, size: { width: number; height: number }, windowHeight: number): PopoverPlace {
-  const below = windowHeight - POPOVER_EDGE - (anchor.bottom + POPOVER_GAP);
-  const above = anchor.top - POPOVER_GAP - POPOVER_EDGE;
+export function popoverPlace(anchor: DOMRect, size: { width: number; height: number }, room: Box): PopoverPlace {
+  const below = room.bottom - POPOVER_EDGE - (anchor.bottom + POPOVER_GAP);
+  const above = anchor.top - POPOVER_GAP - POPOVER_EDGE - room.top;
   const up = size.height > below && above > below;
-  const room = Math.floor(up ? above : below);
-  return { start: anchor.right - size.width < 0, up, maxHeight: size.height > room ? room : undefined };
+  const most = Math.floor(up ? above : below);
+  return { start: anchor.right - size.width < room.left, up, maxHeight: size.height > most ? most : undefined };
 }
 
 const samePlace = (a: PopoverPlace, b: PopoverPlace) =>
@@ -464,7 +466,7 @@ export function DeptUpgrades({ state, officeId, dept, onBuy, onOpenSheet, fresh 
     const measure = () => {
       const box = pop.getBoundingClientRect();
       const size = { width: box.width, height: pop.scrollHeight + box.height - pop.clientHeight };
-      const next = popoverPlace(anchor.getBoundingClientRect(), size, window.innerHeight);
+      const next = popoverPlace(anchor.getBoundingClientRect(), size, visibleBox(pop));
       setPlace((prev) => (samePlace(prev, next) ? prev : next));
     };
     measure();

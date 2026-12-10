@@ -7,6 +7,7 @@ import { winChance } from '../rules/sales';
 import type { DeptKey, Employee, GameState, Task, TaskKind } from '../rules/types';
 import { DepartmentBoard, type DepartmentBoardProps } from './DepartmentBoard';
 import { popoverPlace } from './Upgrades';
+import { visibleBox } from './visibleBox';
 import css from './styles.css?raw';
 
 const game = () => createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
@@ -694,18 +695,61 @@ describe('DepartmentBoard: header upgrades', () => {
     expect(css).toMatch(/\.ups-pop\.is-start \{[^}]*left: 0;[^}]*right: auto;/);
   });
 
+  it("on a window wider than the screen, a popover that would start past the screen's left edge opens to the right of its button", () => {
+    // A 1920 px window: the screen is 1280 px wide in its middle, from 320 to 1600, and clips there. The Sales
+    // button's right end is at 538, so a 300 px list under it would start at 238, 82 px outside the screen.
+    const button = { top: 553, bottom: 578, left: 468, right: 538, width: 70, height: 25 } as DOMRect;
+    const list = { width: 300, height: 380 };
+    const screenBox = { left: 320, top: 0, right: 1600, bottom: 1080 };
+    expect(popoverPlace(button, list, screenBox).start).toBe(true);
+    // The window alone would have had room for it.
+    expect(popoverPlace(button, list, { ...screenBox, left: 0, right: 1920 }).start).toBe(false);
+    // The Operations button, one column over, has room inside the screen.
+    expect(popoverPlace({ ...button, left: 782, right: 852 } as DOMRect, list, screenBox).start).toBe(false);
+  });
+
+  it('the room a popover has is the window cut down by every ancestor that clips', () => {
+    const outer = document.createElement('div');
+    const inner = document.createElement('div');
+    const el = document.createElement('span');
+    // jsdom's computed style doesn't spread the `overflow` shorthand, so the two sides are set one by one.
+    outer.style.overflowX = 'hidden';
+    outer.style.overflowY = 'hidden';
+    inner.style.overflowY = 'auto';
+    outer.append(inner);
+    inner.append(el);
+    document.body.append(outer);
+    outer.getBoundingClientRect = () => ({ left: 320, top: 0, right: 1600, bottom: 1080 }) as DOMRect;
+    inner.getBoundingClientRect = () => ({ left: 300, top: 400, right: 700, bottom: 2000 }) as DOMRect;
+    const width = vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1920);
+    const height = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(1080);
+    try {
+      // `inner` clips up and down only, so its sides don't count; `outer` clips all round.
+      expect(visibleBox(el)).toEqual({ left: 320, top: 400, right: 1600, bottom: 1080 });
+      outer.style.overflowX = 'visible';
+      expect(visibleBox(el)).toEqual({ left: 0, top: 400, right: 1920, bottom: 1080 });
+    } finally {
+      width.mockRestore();
+      height.mockRestore();
+      outer.remove();
+    }
+  });
+
   it('a popover with too little room under its button opens above it, and one with room on neither side scrolls', () => {
     // The Sales button, low on the screen: its top at 553 px, its bottom at 578 px, the list 300 px wide.
     const button = { top: 553, bottom: 578, left: 140, right: 440, width: 300, height: 25 } as DOMRect;
     const list = (height: number) => ({ width: 300, height });
+    const win = (height: number) => ({ left: 0, top: 0, right: 1280, bottom: height });
     // Room under it: stays under its button.
-    expect(popoverPlace(button, list(380), 1080)).toEqual({ start: false, up: false, maxHeight: undefined });
+    expect(popoverPlace(button, list(380), win(1080))).toEqual({ start: false, up: false, maxHeight: undefined });
     // A 720 px window has 128 px under it and 539 px above: opens above it, whole.
-    expect(popoverPlace(button, list(380), 720)).toEqual({ start: false, up: true, maxHeight: undefined });
+    expect(popoverPlace(button, list(380), win(720))).toEqual({ start: false, up: true, maxHeight: undefined });
     // A list taller than either side opens on the roomier side, as tall as that room, and scrolls.
-    expect(popoverPlace(button, list(700), 720)).toEqual({ start: false, up: true, maxHeight: 539 });
+    expect(popoverPlace(button, list(700), win(720))).toEqual({ start: false, up: true, maxHeight: 539 });
     const high = { ...button, top: 100, bottom: 125 } as DOMRect;
-    expect(popoverPlace(high, list(700), 720)).toEqual({ start: false, up: false, maxHeight: 581 });
+    expect(popoverPlace(high, list(700), win(720))).toEqual({ start: false, up: false, maxHeight: 581 });
+    // The room above counts from where the screen starts showing, not from the window's top.
+    expect(popoverPlace(button, list(700), { left: 0, top: 100, right: 1280, bottom: 720 })).toEqual({ start: false, up: true, maxHeight: 439 });
     expect(css).toMatch(/\.ups-pop\.is-up \{[^}]*top: auto;[^}]*bottom: calc\(100% \+ 6px\);/);
     expect(css).toMatch(/\.ups-pop\.is-capped \{[^}]*overflow-y: auto;/);
   });
