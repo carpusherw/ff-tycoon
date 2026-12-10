@@ -6,7 +6,7 @@ import { useGameClock } from '../app/useGameClock';
 import { useT } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
 import { nextDayEffects } from '../rules/effects';
-import { endGuidance } from '../rules/guidance';
+import { endGuidance, endTour } from '../rules/guidance';
 import type { UpgradeId } from '../rules/catalog';
 import { GUIDE_NOTES, isFresh, isRevealed, markSeen, revealPart, type GuidePart, type GuideTargetId } from '../rules/guidance';
 import { dismissCard } from '../rules/software';
@@ -18,7 +18,9 @@ import { runAction } from './actions';
 import { DepartmentBoard, type HireError } from './DepartmentBoard';
 import { GuideBubble, guideAttr } from './guide/GuideBubble';
 import { NewDot } from './guide/NewDot';
+import { GuidedTour } from './guide/GuidedTour';
 import { GUIDE_PLACES, type PhoneTab } from './guide/places';
+import { tourSteps } from './guide/tour';
 import { HiringDialog } from './HiringDialog';
 import { HotkeyHelpDialog } from './HotkeyHelpDialog';
 import { NewsCardDialog } from './NewsCardDialog';
@@ -124,7 +126,17 @@ export function GameScreen({
   // shows and listens for Escape at a time.
   const upgradesShown = (upgradesOpen || officeUpgradesOpen) && !frozen;
   const shownSheet = narrow && !frozen ? sheetDept : null;
-  const otherOpen = hiringOpen || settingsOpen || helpOpen || softwareOpen || upgradesShown || shownSheet !== null;
+  const dialogOpen = hiringOpen || settingsOpen || helpOpen || softwareOpen || upgradesShown || shownSheet !== null;
+  // A guided new game opens with its tour, paused on day 0: a modal like the dialogs, so cards and keys wait. The step
+  // is the screen's own, so a reload starts the tour again from the top.
+  const tourOpen = state.guidance?.tourPending === true && !frozen;
+  const [tourStep, setTourStep] = useState(0);
+  const tourGuide = tourSteps(touchOnly);
+  const tourAt = Math.min(tourStep, tourGuide.length - 1);
+  const tourShown = tourOpen && !dialogOpen;
+  // The last step points at the speed buttons, which can be clicked through it; the board stays live behind it.
+  const tourPassThrough = tourShown && tourAt === tourGuide.length - 1;
+  const otherOpen = dialogOpen || tourOpen;
   const card = !frozen && !otherOpen ? (state.cards[0] ?? null) : null;
   // A note about a part that has just appeared is drawn as the guide bubble; any other card as the news card.
   const note = card?.kind === 'note' ? card : null;
@@ -264,6 +276,16 @@ export function GameScreen({
     if (narrow && noteGuide) showTarget(noteGuide.target);
   }, [narrow, noteGuide, showTarget]);
   const putNoteAway = () => putCardAway(false);
+  // On the phone each tour step first brings its target's tab (and for the owner's chip or Hire, their department).
+  const tourTarget = tourShown ? ((narrow && tourGuide[tourAt].narrowTargets) || tourGuide[tourAt].targets)[0] : null;
+  useLayoutEffect(() => {
+    if (narrow && tourTarget) showTarget(tourTarget);
+  }, [narrow, tourTarget, tourAt, showTarget]);
+  // Starting the clock ends the tour, however it was started: Start, Space, 1 / 3 / 5 or a speed button.
+  useEffect(() => {
+    if (tourOpen && clock.speed !== 0) store.update(endTour);
+  }, [tourOpen, clock.speed, store]);
+  const skipTour = useCallback(() => store.update(endTour), [store]);
 
   const play = (v: Speed) => () => {
     if (!clock.locked) clock.setSpeed(v);
@@ -372,7 +394,7 @@ export function GameScreen({
           </p>
         )}
         {/* While a dialog is open everything behind it is inert: no clicks, no focus, hidden from screen readers. */}
-        <div className="game-body" inert={modalOpen || frozen}>
+        <div className="game-body" inert={(modalOpen && !tourPassThrough) || frozen}>
           <TopBar
             state={state}
             fx={fx}
@@ -440,6 +462,19 @@ export function GameScreen({
               onLater={() => putCardAway(false)}
               onClosed={focusRoot}
             />
+            {tourShown && (
+              <GuidedTour
+                state={state}
+                step={tourAt}
+                touchOnly={touchOnly}
+                narrow={narrow}
+                lastSpeed={clock.lastSpeed}
+                onStep={setTourStep}
+                onSkip={skipTour}
+                onStart={clock.setSpeed}
+                onClosed={focusRoot}
+              />
+            )}
             {note && noteGuide && (
               <GuideBubble
                 key={note.part}

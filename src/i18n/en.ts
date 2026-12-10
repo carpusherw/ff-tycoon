@@ -518,6 +518,28 @@ export const en = {
   // M3.5 first-time guidance (Task 5): a note's button, and the note's name and the dot's for screen readers.
   'guide.gotIt': 'Got it',
   'guide.new': 'New',
+  // M3.5 the guided tour (Task 6): its buttons, step count and six steps; `.touch` drops keys and says tap.
+  'guide.skip': 'Skip tutorial',
+  'guide.next': 'Next',
+  'guide.back': 'Back',
+  'guide.start': 'Start',
+  'guide.step': 'Step {n} of {total}',
+  'guide.tour.map':
+    'This is your network. The blue pins are your {n} starter agents, so you can already ship to and from their countries. Later, click any port to sign an agent or open an office.',
+  'guide.tour.map.touch':
+    'This is your network. The blue pins are your {n} starter agents, so you can already ship to and from their countries. Later, tap any port to sign an agent or open an office.',
+  'guide.tour.departments':
+    'Every shipment moves through your departments as tasks: the quote in Sales, the booking and arrival in Operations, the invoice in Accounting. Staff pick tasks up on their own.',
+  'guide.tour.owner':
+    "You're the only employee for now. You work in one department at a time, and tasks in the others wait. A quote that waits too long is lost, and other late tasks cost a fee. Move with Work here, or press [S], [O] or [A].",
+  'guide.tour.owner.touch':
+    "You're the only employee for now. You work in one department at a time, and tasks in the others wait. A quote that waits too long is lost, and other late tasks cost a fee. Tap Work here to move.",
+  'guide.tour.hire': "When a department can't keep up, hire. A job ad costs {cost} and brings {candidates} candidates.",
+  'guide.tour.shortcuts': 'Most buttons have a key. Hover a button to see it, or press [?] for the whole list.',
+  'guide.tour.clock':
+    'The clock is paused. Press [Space] or 1× to start. A day takes one second; 3× and 5× go faster, and [Space] pauses again.',
+  'guide.tour.clock.touch':
+    'The clock is paused. Tap 1× to start. A day takes one second; 3× and 5× go faster, and the pause button stops the clock again.',
 } as const;
 
 export type MsgKey = keyof typeof en;

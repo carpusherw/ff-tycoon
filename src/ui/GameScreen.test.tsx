@@ -2229,3 +2229,210 @@ describe('first-time guidance', () => {
     expect(document.activeElement).toBe(container.querySelector('.game'));
   });
 });
+
+describe('the guided tour', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  const tutorialOn: Settings = { ...baseSettings, tutorial: true };
+  /** A tutorial-on new game, on day 0 with its tour still to take. */
+  const tourStore = () => createGameStore(createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true }));
+  const bubble = () => screen.getByRole('dialog', { name: /^Step \d of \d$/ });
+  const stepName = () => bubble().getAttribute('aria-label');
+  const next = () => fireEvent.click(within(bubble()).getByRole('button', { name: 'Next' }));
+  /** Clicks Next until the bubble shows step `n`. */
+  function goTo(n: number) {
+    for (let i = 0; i < 6 && !stepName()!.startsWith(`Step ${n} `); i++) next();
+    expect(stepName()).toMatch(new RegExp(`^Step ${n} `));
+  }
+  const ownerDept = (store: GameStore) => store.getState().employees.find((e) => e.isOwner)!.dept;
+  const inert = () => document.querySelector('.game-body')!.hasAttribute('inert');
+  /** Each step's name and text, clicking Next through to the last. */
+  function walk(): [string, string][] {
+    const seen: [string, string][] = [];
+    for (let i = 0; i < 6; i++) {
+      seen.push([stepName()!, bubble().querySelector('.guide-text')!.textContent!]);
+      const more = within(bubble()).queryByRole('button', { name: 'Next' });
+      if (!more) break;
+      fireEvent.click(more);
+    }
+    return seen;
+  }
+
+  it('a guided new game opens paused on day 0 with step 1 of 6 pointing at the map', () => {
+    const store = tourStore();
+    mount(store, tutorialOn);
+    const dialog = screen.getByRole('dialog', { name: /Step 1 of 6/ });
+    expect(dialog).toHaveTextContent('2 starter agents');
+    expect(dialog).toHaveTextContent('Step 1 of 6');
+    expect(within(dialog).queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Skip tutorial' })).toBeInTheDocument();
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Next' }));
+    expect(pressed('Pause')).toBe('true');
+    expect(store.getState().day).toBe(0);
+  });
+
+  it('Next and Back move through the steps; Enter and → are Next, ← is Back', () => {
+    mount(tourStore(), tutorialOn);
+    next();
+    expect(stepName()).toBe('Step 2 of 6');
+    fireEvent.click(within(bubble()).getByRole('button', { name: 'Back' }));
+    expect(stepName()).toBe('Step 1 of 6');
+    fireEvent.keyDown(document.body, { key: 'Enter', code: 'Enter' });
+    expect(stepName()).toBe('Step 2 of 6');
+    fireEvent.keyDown(document.body, { key: 'ArrowRight', code: 'ArrowRight' });
+    expect(stepName()).toBe('Step 3 of 6');
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft', code: 'ArrowLeft' });
+    expect(stepName()).toBe('Step 2 of 6');
+    // ← on the first step goes nowhere; the last step has Start instead of Next, and → starts too.
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft', code: 'ArrowLeft' });
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft', code: 'ArrowLeft' });
+    expect(stepName()).toBe('Step 1 of 6');
+    goTo(6);
+    expect(within(bubble()).queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+    expect(within(bubble()).getByRole('button', { name: 'Start' })).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'ArrowRight', code: 'ArrowRight' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(pressed('1×')).toBe('true');
+  });
+
+  it('Enter on the focused Next button moves one step, not two', async () => {
+    mount(tourStore(), tutorialOn);
+    expect(document.activeElement).toBe(within(bubble()).getByRole('button', { name: 'Next' }));
+    await userEvent.keyboard('{Enter}');
+    expect(stepName()).toBe('Step 2 of 6');
+    await userEvent.keyboard('{Enter}');
+    expect(stepName()).toBe('Step 3 of 6');
+  });
+
+  it("steps 1 to 5 leave the board inert and the game's keys off", () => {
+    const store = tourStore();
+    mount(store, tutorialOn);
+    for (let n = 1; n <= 5; n++) {
+      expect(stepName()).toBe(`Step ${n} of 6`);
+      expect(inert()).toBe(true);
+      expect(screen.getByRole('button', { name: 'Settings' }).closest('[inert]')).not.toBeNull();
+      fireEvent.keyDown(document.body, { key: 'o', code: 'KeyO' });
+      fireEvent.keyDown(document.body, { key: '?', code: 'Slash' });
+      expect(ownerDept(store)).toBe('sales');
+      expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).not.toBeInTheDocument();
+      next();
+    }
+    // The last step lets the speed buttons be clicked; its backdrop takes every other click.
+    expect(stepName()).toBe('Step 6 of 6');
+    expect(inert()).toBe(false);
+    expect(document.querySelector('.guide-layer.is-pass')).not.toBeNull();
+  });
+
+  it('on step 6, pressing 3 plays at 3× and ends the tour', () => {
+    const store = tourStore();
+    mount(store, tutorialOn);
+    goTo(6);
+    fireEvent.keyDown(document.body, { key: '3', code: 'Digit3' });
+    expect(pressed('3×')).toBe('true');
+    expect(store.getState().guidance!.tourPending).toBe(false);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('on step 6 the 1× button starts the clock and ends the tour; Start plays at 1×', () => {
+    const store = tourStore();
+    mount(store, tutorialOn);
+    goTo(6);
+    fireEvent.click(screen.getByRole('button', { name: '1×' }));
+    expect(pressed('1×')).toBe('true');
+    expect(store.getState().guidance!.tourPending).toBe(false);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    cleanup();
+    const other = tourStore();
+    mount(other, tutorialOn);
+    goTo(6);
+    fireEvent.click(within(bubble()).getByRole('button', { name: 'Start' }));
+    expect(pressed('1×')).toBe('true');
+    expect(other.getState().guidance!.tourPending).toBe(false);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // The game's keys are back.
+    fireEvent.keyDown(document.body, { key: 'o', code: 'KeyO' });
+    expect(ownerDept(other)).toBe('ops');
+  });
+
+  it('Skip tutorial and Esc end the tour on day 0, paused, with the parts still hidden', () => {
+    const store = tourStore();
+    mount(store, tutorialOn);
+    next();
+    fireEvent.click(within(bubble()).getByRole('button', { name: 'Skip tutorial' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(store.getState().guidance).toEqual({ tourPending: false, revealed: [], fresh: [] });
+    expect(store.getState().day).toBe(0);
+    expect(pressed('Pause')).toBe('true');
+    expect(screen.queryByRole('button', { name: /Software/ })).not.toBeInTheDocument();
+    expect(inert()).toBe(false);
+
+    cleanup();
+    const other = tourStore();
+    mount(other, tutorialOn);
+    goTo(4);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(other.getState().guidance).toEqual({ tourPending: false, revealed: [], fresh: [] });
+    expect(pressed('Pause')).toBe('true');
+  });
+
+  it('the tour holds the clock with Pause for big moments off', () => {
+    vi.useFakeTimers();
+    const store = tourStore();
+    mount(store, { ...tutorialOn, autoPause: false });
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(store.getState().day).toBe(0);
+    expect(stepName()).toBe('Step 1 of 6');
+  });
+
+  it('touch-only devices get five steps, without the shortcuts step, in tap wording', () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: q === '(any-pointer: coarse)',
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    mount(tourStore(), tutorialOn);
+    const steps = walk();
+    expect(steps.map(([name]) => name)).toEqual([1, 2, 3, 4, 5].map((n) => `Step ${n} of 5`));
+    expect(steps[0][1]).toContain('Later, tap any port');
+    expect(steps[2][1]).toContain('Tap Work here to move.');
+    expect(steps[4][1]).toContain('Tap 1× to start.');
+    expect(steps.some(([, text]) => text.includes('Most buttons have a key'))).toBe(false);
+    expect(steps.some(([, text]) => text.includes('Space') || text.includes('press'))).toBe(false);
+    expect(within(bubble()).getByRole('button', { name: 'Start' })).toBeInTheDocument();
+  });
+
+  it('remounting mid-tour starts again at step 1', () => {
+    const store = tourStore();
+    const view = mount(store, tutorialOn);
+    goTo(3);
+    view.unmount();
+    mount(store, tutorialOn);
+    expect(stepName()).toBe('Step 1 of 6');
+  });
+
+  it("on the phone, step 3 outlines the owner's chip and the Ops and Accounting tabs, on the owner's department tab", () => {
+    stubWidth(true);
+    mount(tourStore(), tutorialOn);
+    goTo(3);
+    expect(screen.getByRole('tab', { name: 'Offices' })).toHaveAttribute('aria-selected', 'true');
+    const deptTabs = within(screen.getByRole('tablist', { name: 'Departments' }));
+    expect(deptTabs.getByRole('tab', { name: /^Sales/ })).toHaveAttribute('aria-selected', 'true');
+    expect(document.querySelectorAll('.guide-ring')).toHaveLength(3);
+    expect(document.querySelector('[data-guide="ownerChip"]')).toBeInTheDocument();
+    expect(document.querySelector('[data-guide="workHere"]')).not.toBeInTheDocument();
+    expect(document.querySelector('[data-guide="deptTabOps"]')).toBe(
+      deptTabs.getByRole('tab', { name: /^Operations/ }),
+    );
+    expect(document.querySelector('[data-guide="deptTabAccounting"]')).toBe(
+      deptTabs.getByRole('tab', { name: /^Accounting/ }),
+    );
+  });
+});

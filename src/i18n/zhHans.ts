@@ -510,4 +510,19 @@ export const zhHans: Record<MsgKey, string> = {
   // M3.5 first-time guidance (Task 5): a note's button, and the note's name and the dot's for screen readers.
   'guide.gotIt': '知道了',
   'guide.new': '新功能',
+  // M3.5 the guided tour (Task 6), wording from the owner's mockup review.
+  'guide.skip': '跳过教程',
+  'guide.next': '下一步',
+  'guide.back': '上一步',
+  'guide.start': '开始',
+  'guide.step': '第 {n} 步，共 {total} 步',
+  'guide.tour.map': '这是你的版图。蓝色图钉是你一开始就有的 {n} 家国外代理，所以你现在就能处理往返他们国家的货。之后点击任何港口，就能签代理或开办公室。',
+  'guide.tour.map.touch': '这是你的版图。蓝色图钉是你一开始就有的 {n} 家国外代理，所以你现在就能处理往返他们国家的货。之后点一下任何港口，就能签代理或开办公室。',
+  'guide.tour.departments': '每票货都会变成任务，依次经过各部门：销售报价，操作处理订舱和到港，财务开账单。员工会自己接任务。',
+  'guide.tour.owner': '公司目前只有你一个人。你一次只能在一个部门做事，其他部门的任务会等着。报价拖太久就会丢单，其他任务逾期要交罚款。用“调到这里”换部门，或按 [S]、[O]、[A]。',
+  'guide.tour.owner.touch': '公司目前只有你一个人。你一次只能在一个部门做事，其他部门的任务会等着。报价拖太久就会丢单，其他任务逾期要交罚款。点“调到这里”换部门。',
+  'guide.tour.hire': '部门忙不过来时，就招人。发布一次招聘岗位要 {cost}，会来 {candidates} 位候选人。',
+  'guide.tour.shortcuts': '大多数按钮都有快捷键。把鼠标移到按钮上就能看到，或按 [?] 查看完整列表。',
+  'guide.tour.clock': '时间暂停中。按 [Space] 或 1× 开始。一天是一秒；3× 和 5× 更快，再按 [Space] 就会暂停。',
+  'guide.tour.clock.touch': '时间暂停中。点 1× 开始。一天是一秒；3× 和 5× 更快，点暂停键就会再停下来。',
 };

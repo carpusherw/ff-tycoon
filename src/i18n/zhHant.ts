@@ -510,4 +510,19 @@ export const zhHant: Record<MsgKey, string> = {
   // M3.5 first-time guidance (Task 5): a note's button, and the note's name and the dot's for screen readers.
   'guide.gotIt': '知道了',
   'guide.new': '新功能',
+  // M3.5 the guided tour (Task 6), wording from the owner's mockup review.
+  'guide.skip': '跳過教學',
+  'guide.next': '下一步',
+  'guide.back': '上一步',
+  'guide.start': '開始',
+  'guide.step': '第 {n} 步，共 {total} 步',
+  'guide.tour.map': '這是你的版圖。藍色圖釘是你一開始就有的 {n} 家國外代理，所以你現在就能處理往返他們國家的貨。之後點選任何港口，就能簽代理或開辦公室。',
+  'guide.tour.map.touch': '這是你的版圖。藍色圖釘是你一開始就有的 {n} 家國外代理，所以你現在就能處理往返他們國家的貨。之後點一下任何港口，就能簽代理或開辦公室。',
+  'guide.tour.departments': '每票貨都會變成任務，依序經過各部門：業務報價，OP 處理訂艙和到港，會計開帳單。員工會自己接任務。',
+  'guide.tour.owner': '公司目前只有你一個人。你一次只能在一個部門做事，其他部門的任務會等著。報價拖太久就會沒成交，其他任務逾期要付罰款。用「調到這裡」換部門，或按 [S]、[O]、[A]。',
+  'guide.tour.owner.touch': '公司目前只有你一個人。你一次只能在一個部門做事，其他部門的任務會等著。報價拖太久就會沒成交，其他任務逾期要付罰款。點「調到這裡」換部門。',
+  'guide.tour.hire': '部門忙不過來時，就招人。刊登一次職缺要 {cost}，會來 {candidates} 位應徵者。',
+  'guide.tour.shortcuts': '大多數按鈕都有快速鍵。把滑鼠移到按鈕上就看得到，或按 [?] 看完整清單。',
+  'guide.tour.clock': '時間暫停中。按 [Space] 或 1× 開始。一天是一秒；3× 和 5× 更快，再按 [Space] 就會暫停。',
+  'guide.tour.clock.touch': '時間暫停中。點 1× 開始。一天是一秒；3× 和 5× 更快，點暫停鍵就會再停下來。',
 };

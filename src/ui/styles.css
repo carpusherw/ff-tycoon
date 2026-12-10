@@ -3295,6 +3295,49 @@ kbd.kbd-combo,
   border-left: 0;
   border-bottom: 0;
 }
+/* The tour's step count, above its text. */
+.guide-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: 10px;
+}
+.guide-step {
+  padding: 1px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--panel-2);
+  color: var(--muted);
+  font: 800 11px/1.5 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Keycaps in a bubble's text: the shipped keycap, sized to sit in a line of text. */
+.guide-text kbd {
+  min-width: 20px;
+  margin-block: -2px;
+  padding: 0 6px;
+  font-size: 11.5px;
+  line-height: 18px;
+  vertical-align: 1px;
+}
+/* Skip tutorial: always there, always the quiet way out. */
+.guide-skip {
+  margin-right: auto;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 700 12.5px/1.3 var(--font-body);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.guide-skip:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: var(--radius-small);
+}
 /* The phone: the same anchored bubble, a little tighter. */
 .game.is-narrow .guide-bubble {
   padding: 12px 14px;
