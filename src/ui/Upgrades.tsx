@@ -377,6 +377,36 @@ export interface DeptUpgradesProps {
   onOpenSheet?: (dept: DeptKey) => void;
 }
 
+/** Where a department's popover sits against its button, and the most it may be tall (it scrolls past that). */
+export interface PopoverPlace {
+  start: boolean;
+  up: boolean;
+  maxHeight?: number;
+}
+const UNDER: PopoverPlace = { start: false, up: false };
+/** The room a popover keeps from the window's top and bottom edges. */
+const POPOVER_EDGE = 8;
+/** The space between the popover and its button (`.ups-pop`'s `calc(100% + 6px)`). */
+const POPOVER_GAP = 6;
+
+/**
+ * Where a department's popover goes, from the box it hangs from (its button) and its own full size: under the
+ * button's right end. In the leftmost column that would start past the screen's left edge, so there it opens under
+ * the button's left end. The screen has a fixed height and clips at the window's bottom, so a list taller than the
+ * room under the button opens above it where there is more room there; one that fits on neither side takes the
+ * roomier one and scrolls.
+ */
+export function popoverPlace(anchor: DOMRect, size: { width: number; height: number }, windowHeight: number): PopoverPlace {
+  const below = windowHeight - POPOVER_EDGE - (anchor.bottom + POPOVER_GAP);
+  const above = anchor.top - POPOVER_GAP - POPOVER_EDGE;
+  const up = size.height > below && above > below;
+  const room = Math.floor(up ? above : below);
+  return { start: anchor.right - size.width < 0, up, maxHeight: size.height > room ? room : undefined };
+}
+
+const samePlace = (a: PopoverPlace, b: PopoverPlace) =>
+  a.start === b.start && a.up === b.up && a.maxHeight === b.maxHeight;
+
 /** The button a department's Upgrades sheet gives focus back to. */
 export const deptUpgradesButton = (dept: DeptKey) => `[data-dept-ups="${dept}"]`;
 
@@ -403,13 +433,33 @@ export function DeptUpgrades({ state, officeId, dept, onBuy, onOpenSheet }: Dept
   };
   // The popover isn't modal; it holds the game's keys while it's open, as the "+N" staff list does.
   useHoldHotkeys(popover);
-  // It opens under its button's right end; in the leftmost column that would start past the screen's left edge, so
-  // there it opens under the button's left end instead. Measured before it's drawn, so it never shows misplaced.
-  const [start, setStart] = useState(false);
+  // Measured before it's drawn, so it never shows misplaced or cut off (see `popoverPlace`), and again while it's
+  // open whenever the window is resized, something scrolls the button, or the button or the list changes size (the
+  // web font arriving, say). Its full height counts the rows a capped list scrolls past, so a measure that changes
+  // nothing sets nothing, and placing it never sets off another measure.
+  const [place, setPlace] = useState<PopoverPlace>(UNDER);
   useLayoutEffect(() => {
-    if (!popover) return;
-    if ((popRef.current?.getBoundingClientRect().left ?? 0) < 0) setStart(true);
-    return () => setStart(false);
+    const pop = popRef.current;
+    const anchor = wrapRef.current;
+    const button = buttonRef.current;
+    if (!popover || !pop || !anchor || !button) return;
+    const measure = () => {
+      const box = pop.getBoundingClientRect();
+      const size = { width: box.width, height: pop.scrollHeight + box.height - pop.clientHeight };
+      const next = popoverPlace(anchor.getBoundingClientRect(), size, window.innerHeight);
+      setPlace((prev) => (samePlace(prev, next) ? prev : next));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true);
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    for (const el of [button, pop, ...pop.children]) ro?.observe(el);
+    return () => {
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measure, true);
+      ro?.disconnect();
+      setPlace(UNDER);
+    };
   }, [popover]);
 
   useEffect(() => {
@@ -452,11 +502,13 @@ export function DeptUpgrades({ state, officeId, dept, onBuy, onOpenSheet }: Dept
         // Clicks inside stay here: a double-click on the popover is no double-click on the column under it.
         <div
           ref={popRef}
-          className={start ? 'ups-pop is-start' : 'ups-pop'}
+          className={['ups-pop', place.start && 'is-start', place.up && 'is-up', place.maxHeight !== undefined && 'is-capped']
+            .filter(Boolean)
+            .join(' ')}
           role="dialog"
           aria-labelledby={titleId}
           tabIndex={-1}
-          style={deptStyle(dept)}
+          style={{ ...deptStyle(dept), maxHeight: place.maxHeight }}
           onKeyDown={onKeyDown}
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
