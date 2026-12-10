@@ -8,7 +8,7 @@ import type { MsgKey } from '../i18n';
 import { nextDayEffects } from '../rules/effects';
 import { endGuidance, endTour } from '../rules/guidance';
 import type { UpgradeId } from '../rules/catalog';
-import { GUIDE_NOTES, isFresh, isRevealed, markSeen, revealPart, type GuidePart, type GuideTargetId } from '../rules/guidance';
+import { GUIDE_NOTES, GUIDE_PARTS, isFresh, isRevealed, markSeen, revealPart, type GuidePart, type GuideTargetId } from '../rules/guidance';
 import { dismissCard } from '../rules/software';
 import { moveOwner, startHiring } from '../rules/staff';
 import type { DeptKey } from '../rules/types';
@@ -260,6 +260,10 @@ export function GameScreen({
 
   // First-time guidance: the parts still hidden, and the new dot, which goes the first time its part is opened.
   const shown = (part: GuidePart) => isRevealed(state, part);
+  // Settings reads the tutorial ticked while this run still has parts to show (even if the setting, which is for the
+  // next new game, was switched off before continuing it), so unticking it shows them now.
+  const partsHidden = state.guidance !== null && GUIDE_PARTS.some((p) => !shown(p));
+  const tutorialShown = settings.tutorial || partsHidden;
   const fresh = (part: GuidePart) => isFresh(state, part);
   const seen = useCallback(
     (part: GuidePart) => {
@@ -564,10 +568,12 @@ export function GameScreen({
               open={settingsOpen}
               onClose={() => setSettingsOpen(false)}
               returnFocus={gearRef}
-              settings={settings}
+              settings={{ ...settings, tutorial: tutorialShown }}
               onSettingsChange={(next) => {
+                // Another setting changed: the stored tutorial setting stays as it is.
+                if (next.tutorial === tutorialShown) return onSettingsChange({ ...next, tutorial: settings.tutorial });
                 // Switching the tutorial off mid-run shows every hidden part at once, without notes or dots.
-                if (settings.tutorial && !next.tutorial) store.update(endGuidance);
+                if (!next.tutorial) store.update(endGuidance);
                 onSettingsChange(next);
               }}
               onNewGame={onNewGame}

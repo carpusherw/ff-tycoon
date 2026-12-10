@@ -7,7 +7,7 @@ import { t } from '../i18n';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
 import { nextDayEffects } from '../rules/effects';
-import { endTour, GUIDE_PARTS, isFresh, isRevealed, revealPart, type GuidePart } from '../rules/guidance';
+import { endGuidance, endTour, GUIDE_PARTS, isFresh, isRevealed, revealPart, type GuidePart } from '../rules/guidance';
 import { addAgent } from '../rules/network';
 import { createGame } from '../rules/newGame';
 import { launchDays } from '../rules/software';
@@ -1100,6 +1100,57 @@ describe('GameScreen', () => {
     const { onSettingsChange } = mount(store);
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Tutorial' }));
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ ...baseSettings, tutorial: true });
+    expect(store.getState().guidance).toBeNull();
+  });
+
+  /** A tutorial-on game past its tour on `day`, with `parts` already shown. */
+  function guidedRun(day: number, parts: readonly GuidePart[]) {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+    endTour(s);
+    s.day = day;
+    for (const part of parts) revealPart(s, part, { note: false });
+    return s;
+  }
+
+  it('a guided run continued with the tutorial off reads ticked while parts are hidden; unticking shows them all', () => {
+    // The player unticked "Show me around" on the setup screen, then continued this guided save.
+    const store = createGameStore(guidedRun(70, ['deptUpgrades']));
+    const { onSettingsChange } = mount(store, { ...baseSettings, tutorial: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const box = screen.getByRole('checkbox', { name: 'Tutorial' });
+    expect(box).toBeChecked();
+
+    // Another setting changed meanwhile keeps the stored tutorial setting as it is.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Pause for big moments' }));
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ ...baseSettings, autoPause: !baseSettings.autoPause, tutorial: false });
+    expect(store.getState().guidance).not.toBeNull();
+
+    fireEvent.click(box);
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ ...baseSettings, tutorial: false });
+    const after = store.getState();
+    expect(after.guidance).toBeNull();
+    expect(GUIDE_PARTS.every((p) => isRevealed(after, p))).toBe(true);
+  });
+
+  it.each([false, true])('a guided run with every part shown reads the stored tutorial setting (%s)', (stored) => {
+    const store = createGameStore(guidedRun(360, GUIDE_PARTS));
+    mount(store, { ...baseSettings, tutorial: stored });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Tutorial' }).checked).toBe(stored);
+  });
+
+  it('ticking the tutorial back on in a run switched off changes only the setting', () => {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+    endTour(s);
+    s.day = 70;
+    endGuidance(s);
+    const store = createGameStore(s);
+    const { onSettingsChange } = mount(store, { ...baseSettings, tutorial: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const box = screen.getByRole('checkbox', { name: 'Tutorial' });
+    expect(box).not.toBeChecked();
+    fireEvent.click(box);
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...baseSettings, tutorial: true });
     expect(store.getState().guidance).toBeNull();
   });
