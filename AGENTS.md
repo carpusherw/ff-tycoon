@@ -2,7 +2,7 @@
 
 A browser-based freight forwarding management game, built as a side project that doubles as GoFreight marketing (the end screen offers "Book a demo").
 
-- Design (source of truth): `docs/superpowers/specs/2026-11-03-ff-tycoon-design.md`
+- Design (source of truth): `docs/superpowers/specs/ff-tycoon-design.md`
 - Current build plan: `docs/superpowers/plans/2026-11-27-m3-software.md`
 
 ## Tracking
@@ -34,6 +34,7 @@ Use these terms in code and copy: **task** (never "job", except the hiring "job 
 - Chinese wording follows `docs/i18n/zh-glossary.md`.
 - Follow the browser's light/dark setting (fall back to light) and use the CSS color tokens, never hard-coded colors.
 - Laptop first, but no horizontal scroll at 375 px wide.
+- A new part of the screen or a new mechanic comes with its first-time guidance: whether it starts hidden, when it appears, and the note that introduces it (design §16, First-time guidance).
 
 ## Commands
 

@@ -8,7 +8,7 @@
 
 **Tech Stack:** Unchanged from M1 (Vite 8.3.5, React 19.3.1, TypeScript 7.0.2, Vitest 5.0.5, Playwright 1.64.1, Node 24). No new dependencies.
 
-**Spec:** `docs/superpowers/specs/2026-11-03-ff-tycoon-design.md`, mainly §5 (two ends, task chain, billing), §10 (offices and agents), §14 (money, yearly report), §15 (company value) and §16 (screens, saving). **(owner)** items in the spec are fixed. Scope issue: #9.
+**Spec:** `docs/superpowers/specs/ff-tycoon-design.md`, mainly §5 (two ends, task chain, billing), §10 (offices and agents), §14 (money, yearly report), §15 (company value) and §16 (screens, saving). **(owner)** items in the spec are fixed. Scope issue: #9.
 
 **Tracking:** GitHub issue #9. Branch `9-m2-expansion`. End every commit message with `Refs #9`. The PR says `Closes #9`.
 
@@ -638,7 +638,7 @@ All shape changes land here, so later tasks only add behavior.
 
 ### Task 13: Docs and owner play-test
 
-**Files:** `docs/superpowers/specs/2026-11-03-ff-tycoon-design.md`, `AGENTS.md`
+**Files:** `docs/superpowers/specs/ff-tycoon-design.md`, `AGENTS.md`
 
 - [ ] **Step 1: Update the docs.**
   - In the design doc, replace the "*Planned (M2 Expansion, #9)*" markers in §5, §10, §14, §15 and §16 with what was built, including the owner decisions above. Update §16's map line (23 ports) and add an M2 entry under §19.
