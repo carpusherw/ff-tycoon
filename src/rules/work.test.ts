@@ -165,6 +165,34 @@ describe('work engine', () => {
     expect(quote.progress).toBe(1);
   });
 
+  it('quote templates: a quote absorbs 80% of the work and finishes a day sooner', () => {
+    const run = (templates: boolean) => {
+      const { s, owner } = setup(3);
+      owner.dept = 'sales';
+      owner.speed = 0.8;
+      if (templates) s.upgrades.push({ upgradeId: 'quoteTemplates', officeId: 'o1', level: 1, startDay: 0, endDay: null });
+      const quote = addTask(s, 't1', { kind: 'quote', dept: 'sales', workload: 2, minDuration: 1 });
+      const fx = foldEffects(s, 1);
+      const doneOn: number[] = [];
+      const progress: number[] = [];
+      for (let day = 1; day <= 5 && doneOn.length === 0; day++) {
+        if (runDays(s, 1, fx).length > 0) doneOn.push(day);
+        progress.push(quote.progress);
+      }
+      return { doneOn: doneOn[0], progress, workload: quote.workload };
+    };
+    // Without: 0.8 a day against 2 of work, done on day 3.
+    const plain = run(false);
+    expect(plain.doneOn).toBe(3);
+    // With templates the quote needs 2 × 0.8 = 1.6: 0.8 a day, done on day 2. The stored base stays 2.
+    expect(B.upgrades.quoteTemplates.quoteWorkloadMul).toBe(0.8);
+    const quick = run(true);
+    expect(quick.doneOn).toBe(2);
+    expect(quick.progress[0]).toBeCloseTo(0.8, 10);
+    expect(quick.progress[1]).toBeCloseTo(1.6, 10);
+    expect(quick.workload).toBe(2);
+  });
+
   it('AI shortens the minimum duration of tasks already open', () => {
     const { s, owner } = setup(3);
     const booking = addTask(s, 't1', { assigneeId: owner.id });

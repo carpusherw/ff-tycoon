@@ -50,6 +50,10 @@ export const UPGRADE_IDS = [
   'jobBoard',
   'agentGala',
   'videoCalls',
+  'quoteTemplates',
+  'headsets',
+  'sharedInbox',
+  'salesTraining',
 ] as const;
 export type UpgradeId = (typeof UPGRADE_IDS)[number];
 
@@ -242,5 +246,21 @@ export const UPGRADES: Record<UpgradeId, Upgrade> = {
   videoCalls: {
     id: 'videoCalls', shape: 'single', where: 'company', levels: 1, unlockOffices: UP.videoCalls.unlockOffices,
     effects: [[{ lever: 'workload', op: 'mul', amount: 1 / UP.videoCalls.workloadDiv, bothEndsOwn: true }]],
+  },
+  quoteTemplates: {
+    id: 'quoteTemplates', shape: 'single', where: 'dept', dept: 'sales', levels: 1,
+    effects: [[{ lever: 'workload', op: 'mul', amount: UP.quoteTemplates.quoteWorkloadMul, kinds: ['quote'] }]],
+  },
+  headsets: {
+    id: 'headsets', shape: 'single', where: 'dept', dept: 'sales', levels: 1,
+    effects: [[{ lever: 'speed', op: 'mul', amount: UP.headsets.speedMul, depts: ['sales'] }]],
+  },
+  sharedInbox: {
+    id: 'sharedInbox', shape: 'single', where: 'dept', dept: 'sales', levels: 1,
+    effects: [[{ lever: 'deadline', op: 'add', amount: UP.sharedInbox.quoteDeadlineAdd, kinds: ['quote'] }]],
+  },
+  salesTraining: {
+    id: 'salesTraining', shape: 'single', where: 'dept', dept: 'sales', levels: 1,
+    effects: [[{ lever: 'winChance', op: 'add', amount: UP.salesTraining.winBonus }]],
   },
 };

@@ -339,6 +339,14 @@ export const en = {
   'upgrade.agentGala.effect': 'Agents send {p}% more shipments to handle',
   'upgrade.videoCalls.name': 'Inter-office video calls',
   'upgrade.videoCalls.effect': '+{p}% speed on tasks where both ends are your offices',
+  'upgrade.quoteTemplates.name': 'Quote templates',
+  'upgrade.quoteTemplates.effect': 'Each quote needs {p}% less work',
+  'upgrade.headsets.name': 'Headsets',
+  'upgrade.headsets.effect': 'Sales +{p}% faster',
+  'upgrade.sharedInbox.name': 'Shared sales inbox',
+  'upgrade.sharedInbox.effect': 'Quote deadline +{d} d',
+  'upgrade.salesTraining.name': 'Sales training',
+  'upgrade.salesTraining.effect': 'Win chance +{pts} points',
   // M3 GoFreight launch cards (Task 7): card.<form>.<product>. `{agent}` and `{customer}` are names, `{city}` a
   // port (the agent's, or the trade-show booth's office). `{products}` is a list joined with listOf().
   'card.news.gofreightFms': 'Startup GoFreight launches a cloud FMS.',

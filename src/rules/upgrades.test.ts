@@ -191,6 +191,32 @@ describe('upgrades', () => {
     expect(speedOf(next, acc2)).toBe(1);
   });
 
+  it("the four Sales upgrades are bought for one office's Sales and cost what balance says", () => {
+    const s = newGame();
+    secondOffice(s);
+    expect(upgradeCost('quoteTemplates', 1)).toEqual({ price: 2500, monthly: 0 });
+    expect(upgradeCost('headsets', 1)).toEqual({ price: 1200, monthly: 0 });
+    expect(upgradeCost('sharedInbox', 1)).toEqual({ price: 1000, monthly: 150 });
+    expect(upgradeCost('salesTraining', 1)).toEqual({ price: 3000, monthly: 200 });
+    for (const id of ['quoteTemplates', 'headsets', 'sharedInbox', 'salesTraining'] as const) {
+      expect(UPGRADES[id]).toMatchObject({ shape: 'single', where: 'dept', dept: 'sales', levels: 1 });
+      expect(canBuyUpgrade(s, id, null)).toEqual({ ok: false, reason: 'error.wrongPlace' });
+    }
+    const cash = s.cash;
+    for (const id of ['quoteTemplates', 'headsets', 'sharedInbox', 'salesTraining'] as const) {
+      expect(buyUpgrade(s, id, 'o1')).toEqual({ ok: true });
+      expect(buyUpgrade(s, id, 'o1')).toEqual({ ok: false, reason: 'error.alreadyBought' });
+    }
+    expect(cash - s.cash).toBe(2500 + 1200 + 1000 + 3000);
+    expect(s.yearTotals.upgrades).toBe(7700);
+    expect(upgradeMonthlyCost(s)).toBe(150 + 200);
+    // The other office buys its own.
+    expect(nextLevel(s, 'headsets', 'o2')).toBe(1);
+    const seller = hire(s, 'sales');
+    expect(speedOf(nextDayEffects(s), seller)).toBeCloseTo(1.08, 12);
+    expect(speedOf(nextDayEffects(s), hire(s, 'sales', 3000, 'o2'))).toBe(1);
+  });
+
   it("the same single item can't be bought twice in one office, but another office can", () => {
     const s = newGame();
     secondOffice(s);
@@ -244,6 +270,10 @@ describe('upgrades', () => {
     expect(upgradeParams('jobBoard', 1)).toEqual({ from: 400, to: 200 });
     expect(upgradeParams('agentGala', 1)).toEqual({ p: 25 });
     expect(upgradeParams('videoCalls', 1)).toEqual({ p: 10 });
+    expect(upgradeParams('quoteTemplates', 1)).toEqual({ p: 20 });
+    expect(upgradeParams('headsets', 1)).toEqual({ p: 8 });
+    expect(upgradeParams('sharedInbox', 1)).toEqual({ d: 1 });
+    expect(upgradeParams('salesTraining', 1)).toEqual({ pts: 3 });
     // Every text placeholder gets a number, in every language.
     for (const id of UPGRADE_IDS) {
       for (let level = 1; level <= UPGRADES[id].levels; level++) {

@@ -218,5 +218,13 @@ export function upgradeParams(id: UpgradeId, level: number): Record<string, numb
       return { p: pct(U.agentGala.handlingMul) };
     case 'videoCalls':
       return { p: pct(U.videoCalls.workloadDiv) };
+    case 'quoteTemplates':
+      return { p: pct(U.quoteTemplates.quoteWorkloadMul) };
+    case 'headsets':
+      return { p: pct(U.headsets.speedMul) };
+    case 'sharedInbox':
+      return { d: U.sharedInbox.quoteDeadlineAdd };
+    case 'salesTraining':
+      return { pts: Math.round(U.salesTraining.winBonus * 100) };
   }
 }

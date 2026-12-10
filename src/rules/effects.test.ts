@@ -2,6 +2,7 @@ import { B } from './balance';
 import { PRODUCTS, UPGRADE_IDS, UPGRADES, type ProductId, type UpgradeId } from './catalog';
 import {
   capacityOf,
+  deadlineDaysOf,
   effectTable,
   effectsOn,
   foldEffects,
@@ -11,6 +12,7 @@ import {
   nextDayEffects,
   requestRate,
   speedOf,
+  winChanceAt,
   workloadOf,
   type ActiveEffect,
   type Effect,
@@ -303,6 +305,50 @@ describe('the effects fold', () => {
     const seller = { ...s.employees[0], winRate: 0.5 };
     expect(winChance(seller, fx, 'o1')).toBeCloseTo(0.6, 10);
     expect(winChance({ ...seller, winRate: 1 }, fx, 'o1')).toBe(0.95);
+  });
+
+  it("the four Sales upgrades act only on that office's Sales, through the readers", () => {
+    const s = newGame();
+    secondOffice(s);
+    for (const id of ['quoteTemplates', 'headsets', 'sharedInbox', 'salesTraining'] as const) own(s, id, 'o1', 0);
+    const fx = foldEffects(s, 1);
+    expect(fx.effects.map((e) => [e.source, e.officeId, e.depts])).toEqual([
+      [{ kind: 'upgrade', upgradeId: 'quoteTemplates', level: 1 }, 'o1', ['sales']],
+      [{ kind: 'upgrade', upgradeId: 'headsets', level: 1 }, 'o1', ['sales']],
+      [{ kind: 'upgrade', upgradeId: 'sharedInbox', level: 1 }, 'o1', ['sales']],
+      [{ kind: 'upgrade', upgradeId: 'salesTraining', level: 1 }, 'o1', ['sales']],
+    ]);
+
+    // Quote templates: each quote needs 20% less work; other tasks and the other office keep theirs.
+    expect(B.upgrades.quoteTemplates.quoteWorkloadMul).toBe(0.8);
+    expect(workloadOf(fx, task({ kind: 'quote', dept: 'sales', workload: 2 }), undefined)).toBeCloseTo(1.6, 10);
+    expect(workloadOf(fx, task({ kind: 'booking', workload: 2 }), undefined)).toBe(2);
+    expect(workloadOf(fx, task({ kind: 'quote', dept: 'sales', workload: 2, officeId: 'o2' }), undefined)).toBe(2);
+
+    // Headsets: Sales 8% faster in o1 only.
+    expect(B.upgrades.headsets.speedMul).toBe(1.08);
+    expect(speedOf(fx, hire(s, 'sales', 'o1'))).toBeCloseTo(1.08, 10);
+    expect(speedOf(fx, hire(s, 'ops', 'o1'))).toBe(1);
+    expect(speedOf(fx, hire(s, 'sales', 'o2'))).toBe(1);
+
+    // Shared sales inbox: a new quote gets one more day; a booking doesn't.
+    expect(B.upgrades.sharedInbox.quoteDeadlineAdd).toBe(1);
+    expect(deadlineDaysOf(fx, 'o1', 'quote')).toBe(B.tasks.quote.deadlineDays + 1);
+    expect(deadlineDaysOf(fx, 'o1', 'booking')).toBe(B.tasks.booking.deadlineDays);
+    expect(deadlineDaysOf(fx, 'o2', 'quote')).toBe(B.tasks.quote.deadlineDays);
+
+    // Sales training: +3 points on the rough-rate win chance, inside the clamp.
+    expect(B.upgrades.salesTraining.winBonus).toBe(0.03);
+    expect(winChanceAt(fx, 'o1', 0.3)).toBeCloseTo(0.33, 10);
+    expect(winChanceAt(fx, 'o2', 0.3)).toBe(0.3);
+    const seller = { ...hire(s, 'sales', 'o1'), winRate: 0.5 };
+    expect(winChance(seller, fx, 'o1')).toBeCloseTo(0.5 * B.roughRateFactor + 0.03, 10);
+    expect(winChance(seller, fx, 'o2')).toBeCloseTo(0.5 * B.roughRateFactor, 10);
+    // The clamp still holds with the bonus: a rough rate already at the top stays there.
+    const top = B.winClamp[1];
+    expect(winChance({ ...seller, winRate: top / B.roughRateFactor }, fx, 'o1')).toBe(top);
+    expect(winChance({ ...seller, winRate: 0 }, fx, 'o1')).toBe(B.winClamp[0]);
+    expect(winChance({ ...seller, winRate: 0 }, fx, 'o2')).toBe(B.winClamp[0]);
   });
 
   it('an outage stops Ops speed company-wide for that day only', () => {

@@ -335,6 +335,29 @@ describe('task chain', () => {
     expect(B.effects.minDeadlineDays).toBe(2);
   });
 
+  it("the shared sales inbox gives quotes one more day, stacks with rush requests' one fewer and keeps the floor", () => {
+    const { s, agent } = setup();
+    const shipment = addShipment(s, addCustomer(s, 'active'), 'export', agent);
+    s.upgrades.push({ upgradeId: 'sharedInbox', officeId: 'o1', level: 1, startDay: 0, endDay: null });
+    s.day = 1;
+    const deadlineOf = (table: EffectTable, kind: TaskKind) => createTask(s, table, kind, shipment, 'o1').deadline - s.day;
+    const inbox = foldEffects(s, s.day);
+    expect(deadlineOf(inbox, 'quote')).toBe(B.tasks.quote.deadlineDays + 1);
+    expect(deadlineOf(inbox, 'booking')).toBe(B.tasks.booking.deadlineDays);
+
+    // With rush requests on too, the +1 and the −1 cancel out.
+    s.upgrades.push({ upgradeId: 'rushRequests', officeId: null, level: 1, startDay: 0, endDay: null });
+    const both = foldEffects(s, s.day);
+    expect(deadlineOf(both, 'quote')).toBe(B.tasks.quote.deadlineDays);
+    expect(deadlineOf(both, 'booking')).toBe(B.tasks.booking.deadlineDays - 2);
+
+    // However many rush cuts pile on top of the inbox, a quote keeps 2 days.
+    const rush = both.effects.filter((e) => e.source.kind === 'upgrade' && e.source.upgradeId === 'rushRequests');
+    const inboxOnly = both.effects.filter((e) => e.source.kind === 'upgrade' && e.source.upgradeId === 'sharedInbox');
+    const deep = effectTable(both.day, [...inboxOnly, ...Array.from({ length: 5 }, () => rush).flat()]);
+    expect(deadlineDaysOf(deep, 'o1', 'quote')).toBe(B.effects.minDeadlineDays);
+  });
+
   it('export to an own far office: arrival there, then charges there, done after invoice and charges are paid', () => {
     const { s, owner } = setup();
     s.cash = 100000;

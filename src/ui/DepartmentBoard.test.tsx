@@ -616,8 +616,6 @@ describe('DepartmentBoard: header upgrades', () => {
     s.cash = 100_000;
     const onBuyUpgrade = vi.fn(() => ({ ok: true }) as const);
     mount(s, vi.fn(), { onBuyUpgrade });
-    // Sales has no header items, so no button.
-    expect(upgradesButton('Sales')).not.toBeInTheDocument();
 
     fireEvent.click(upgradesButton('Accounting')!);
     expect(upgradesButton('Accounting')).toHaveAttribute('aria-expanded', 'true');
@@ -654,6 +652,28 @@ describe('DepartmentBoard: header upgrades', () => {
     expect(bought).toHaveClass('btn', 'btn-small', 'is-bought');
   });
 
+  it('the Sales header offers quote templates, headsets, the shared inbox and sales training', () => {
+    const s = game();
+    s.cash = 100_000;
+    const onBuyUpgrade = vi.fn(() => ({ ok: true }) as const);
+    mount(s, vi.fn(), { onBuyUpgrade });
+    fireEvent.click(upgradesButton('Sales')!);
+    const pop = screen.getByRole('dialog', { name: 'Sales upgrades' });
+    const rows = [...pop.querySelectorAll('li.up-item')].map((li) => [
+      li.querySelector('.up-title')!.textContent,
+      li.querySelector('.up-effect')!.textContent,
+      li.querySelector('.up-cost')!.textContent,
+    ]);
+    expect(rows).toEqual([
+      ['Quote templates', 'Each quote needs 20% less work', '$2,500'],
+      ['Headsets', 'Sales +8% faster', '$1,200'],
+      ['Shared sales inbox', 'Quote deadline +1 d', '$1,000 + $150 / mo'],
+      ['Sales training', 'Win chance +3 points', '$3,000 + $200 / mo'],
+    ]);
+    fireEvent.click(within(pop).getAllByRole('button', { name: 'Buy' })[3]);
+    expect(onBuyUpgrade).toHaveBeenCalledWith('salesTraining', 'o1');
+  });
+
   it('the Hire button keeps its x position with header upgrades shown', () => {
     const s = game();
     mount(s, vi.fn(), { onBuyUpgrade: vi.fn() });
@@ -664,7 +684,7 @@ describe('DepartmentBoard: header upgrades', () => {
       // in every column, with or without an Upgrades button on its left.
       expect(group).toHaveClass('dept-act');
       expect(group.lastElementChild).toHaveClass('dept-hire');
-      expect(group.children).toHaveLength(dept === 'Sales' ? 1 : 2);
+      expect(group.children).toHaveLength(2);
     }
     // The popover floats over the board, so opening it moves nothing.
     fireEvent.click(upgradesButton('Operations')!);

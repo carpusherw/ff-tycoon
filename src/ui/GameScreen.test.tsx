@@ -1600,6 +1600,32 @@ describe('GameScreen: buying upgrades', () => {
     expect(again).toHaveTextContent('Bought ✓');
   });
 
+  it("buying in the Sales header records it for the office on screen's Sales, and its Buy turns Bought ✓", () => {
+    stubWidth(false);
+    const store = createGameStore(threeOffices());
+    mount(store);
+    fireEvent.click(officeButton('Singapore'));
+    const salesUps = () =>
+      within(screen.getByRole('region', { name: 'Sales' })).getByRole('button', { name: 'Sales upgrades' });
+    fireEvent.click(salesUps());
+    const pop = screen.getByRole('dialog', { name: 'Sales upgrades' });
+    const headsets = row(pop, 'Headsets');
+    fireEvent.click(within(headsets).getByRole('button', { name: 'Buy' }));
+    expect(store.getState().upgrades).toEqual([
+      { upgradeId: 'headsets', officeId: 'o90', level: 1, startDay: 10, endDay: null },
+    ]);
+    expect(store.getState().cash).toBe(1_000_000 - 1200);
+    expect(headsets).toHaveTextContent('Bought ✓');
+    expect(within(headsets).queryByRole('button', { name: 'Buy' })).not.toBeInTheDocument();
+
+    // Taipei's Sales still offers it.
+    fireEvent.keyDown(pop, { key: 'Escape' });
+    fireEvent.click(officeButton('Taipei'));
+    fireEvent.click(salesUps());
+    const taipei = screen.getByRole('dialog', { name: 'Sales upgrades' });
+    expect(within(row(taipei, 'Headsets')).getByRole('button', { name: 'Buy' })).toBeEnabled();
+  });
+
   it('the shortcut list has U for the company upgrades and 4 for a fourth candidate', () => {
     mount(createGameStore(gameOnDay(1)));
     fireEvent.keyDown(document.body, { key: '?' });

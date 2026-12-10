@@ -122,6 +122,11 @@ export const B = {
     agentGala: { price: [5000], monthly: [0], days: 360, handlingMul: 1.25 },
     /** "+10% speed" on tasks whose shipment has both ends at the player's offices: their workload ÷ workloadDiv. */
     videoCalls: { price: [0], monthly: [400], unlockOffices: 2, workloadDiv: 1.1 },
+    // Sales header items (play-test, 2026-12-10).
+    quoteTemplates: { price: [2500], monthly: [0], quoteWorkloadMul: 0.8 },
+    headsets: { price: [1200], monthly: [0], speedMul: 1.08 },
+    sharedInbox: { price: [1000], monthly: [150], quoteDeadlineAdd: 1 },
+    salesTraining: { price: [3000], monthly: [200], winBonus: 0.03 },
   },
 
   /** The lowest each lever goes, whatever the effects on it. */
