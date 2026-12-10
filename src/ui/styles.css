@@ -1684,6 +1684,18 @@ body {
 .money-row dd.is-good {
   color: var(--good);
 }
+/* The Money panel's rows stay one line, however big the figures: a figure always shows whole, and its label gives
+   way, cut short with an ellipsis. The figures are `.num`, so their digits never jitter as they tick. */
+.money-panel .money-row dt {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.money-panel .money-row dd {
+  flex: none;
+}
 .money-net {
   margin: var(--space-2) 0;
   padding: var(--space-3) 10px;

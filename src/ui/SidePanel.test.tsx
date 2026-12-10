@@ -4,6 +4,7 @@ import { I18nProvider } from '../i18n/I18nProvider';
 import { createGame } from '../rules/newGame';
 import type { GameState, YearReport } from '../rules/types';
 import { MoneySection } from './SidePanel';
+import css from './styles.css?raw';
 import { YearReportDialog } from './YearReportDialog';
 
 /** Taipei ($4,000 rent) with one employee on $2,400 and $50,000 received this month. */
@@ -100,6 +101,30 @@ describe('Money panel', () => {
       ['Software (2 offices)', '$0'],
       ['Upgrades (monthly costs)', '$0'],
     ]);
+  });
+
+  // jsdom can't lay out, so this checks the structure that keeps each row one line; e2e/layout.spec.ts measures it.
+  it('with a huge fortune each figure stays whole on one line with fixed-width digits, and the label gives way', () => {
+    const s = company();
+    s.stats.revenue = [{ day: 40, invoices: 999_999_999, charges: 0 }];
+    s.cash = 999_999_999;
+    const card = mountMoney(s);
+    expect(rows(card)[0]).toEqual(['Payments received (last 30 days)', '+$999,999,999']);
+    expect(rows(card).at(-1)).toEqual(['Cash on hand', '$999,999,999']);
+    // Only this panel's labels give way; the dialogs' rows may still wrap.
+    expect(card).toHaveClass('money-panel');
+    for (const row of card.querySelectorAll('.money-row')) {
+      // `.num`: the body font's digits, all one width (styles.css, `.game .num`).
+      expect(row.querySelector('dd')).toHaveClass('num');
+    }
+    const rule = (selector: string) => css.match(new RegExp(`(?:^|\\n)${selector.replace(/\./g, '\\.')} \\{([^}]*)\\}`))?.[1] ?? '';
+    const label = rule('.money-panel .money-row dt');
+    for (const decl of ['min-width: 0;', 'overflow: hidden;', 'text-overflow: ellipsis;', 'white-space: nowrap;']) {
+      expect(label).toContain(decl);
+    }
+    const figure = rule('.money-panel .money-row dd');
+    expect(figure).toContain('flex: none;');
+    expect(rule('.money-row dd')).toContain('white-space: nowrap;');
   });
 
   it.each<[Lang, string[]]>([

@@ -723,3 +723,68 @@ test.describe('a wide company: an office at every port, the GoFreight set and up
     });
   }
 });
+
+test.describe('a huge fortune keeps every Money line on one line', () => {
+  /** The wide company (every Money line has a figure) with $999,999,999 received in the last 30 days and as much cash. */
+  const rich = () => {
+    const s = wideCompany();
+    s.stats.revenue = s.stats.revenue.filter((r) => r.day <= s.day - B.daysPerMonth);
+    s.stats.revenue.push({ day: s.day, invoices: 999_999_999, charges: 0 });
+    s.cash = 999_999_999;
+    return s;
+  };
+  /** The same company with costs as big: the owner's salary and the home office's rent at $999,999,999 a month each. */
+  const costly = () => {
+    const s = rich();
+    s.employees[0].salary = 999_999_999;
+    s.offices[0].rent = 999_999_999;
+    return s;
+  };
+
+  for (const [locale, lang] of LANGS) {
+    test.describe(locale, () => {
+      test.use({ locale });
+
+      for (const viewport of [LAPTOP, PHONE]) {
+        test.describe(`${viewport.width} px`, () => {
+          test.use({ viewport });
+
+          for (const [name, state] of [
+            ['received and cash', rich],
+            ['costs', costly],
+          ] as const) {
+            test(`huge ${name}: every row one line, every figure whole`, async ({ page }) => {
+              await seedSave(page, state());
+              await continuePaused(page);
+              if (viewport === PHONE) await page.locator('[data-tab="money"]').click();
+              await settle(page);
+              const rows = page.locator('.money-rows .money-row');
+              await expect(rows).toHaveCount(7);
+              await expect(rows.first().locator('dd')).toHaveText(`+${formatMoney(lang, 999_999_999)}`);
+              await expect(rows.last().locator('dd')).toHaveText(formatMoney(lang, 999_999_999));
+              for (const row of await rows.all()) {
+                const what = `${lang} ${name}: ${await row.textContent()}`;
+                await expectOneLine(row.locator('dt'), what);
+                await expectOneLine(row.locator('dd'), what);
+                // Label and figure side by side, and the figure shows whole, inside its row.
+                const fit = await row.evaluate((el) => {
+                  const dd = el.querySelector('dd')!;
+                  const r = el.getBoundingClientRect();
+                  const l = el.querySelector('dt')!.getBoundingClientRect();
+                  const d = dd.getBoundingClientRect();
+                  return {
+                    sideBySide: d.left >= l.right - 0.5 && d.top < l.bottom && l.top < d.bottom,
+                    clipped: dd.scrollWidth > dd.clientWidth,
+                    inside: d.left >= r.left - 0.5 && d.right <= r.right + 0.5,
+                  };
+                });
+                expect(fit, what).toEqual({ sideBySide: true, clipped: false, inside: true });
+              }
+              await expectNoSidewaysOverflow(page, `${lang} ${name}`);
+            });
+          }
+        });
+      }
+    });
+  }
+});

@@ -32,11 +32,11 @@ export function MoneySection({ state, fx }: { state: GameState; fx?: EffectTable
   // A cost of nothing (no software yet) reads "$0", not "−$0".
   const cost = (n: number) => (n === 0 ? money(0) : `−${money(n)}`);
   return (
-    <Card title={t('side.money')}>
+    <Card title={t('side.money')} className="money-panel">
       <dl className="money-rows">
         <div className="money-row">
           <dt>{t('money.revenue')}</dt>
-          <dd className="is-good">{signedMoney(money, flow.revenue)}</dd>
+          <dd className="num is-good">{signedMoney(money, flow.revenue)}</dd>
         </div>
         <div className="money-row">
           <dt>
@@ -44,27 +44,27 @@ export function MoneySection({ state, fx }: { state: GameState; fx?: EffectTable
               ? t('money.salariesOvertime', { pct: Math.round((overtime.amount - 1) * 100) })
               : t('money.salaries')}
           </dt>
-          <dd>{cost(costs.salaries)}</dd>
+          <dd className="num">{cost(costs.salaries)}</dd>
         </div>
         <div className="money-row">
           <dt>{tn('money.rentOffices', offices)}</dt>
-          <dd>{cost(costs.rent)}</dd>
+          <dd className="num">{cost(costs.rent)}</dd>
         </div>
         <div className="money-row">
           <dt>{tn('money.software', offices)}</dt>
-          <dd>{cost(costs.software)}</dd>
+          <dd className="num">{cost(costs.software)}</dd>
         </div>
         <div className="money-row">
           <dt>{t('money.upgrades')}</dt>
-          <dd>{cost(costs.upgrades)}</dd>
+          <dd className="num">{cost(costs.upgrades)}</dd>
         </div>
         <div className={flow.net < 0 ? 'money-row money-net is-bad' : 'money-row money-net is-good'}>
           <dt>{t('money.net')}</dt>
-          <dd>{t('money.perMonth', { amount: signedMoney(money, flow.net) })}</dd>
+          <dd className="num">{t('money.perMonth', { amount: signedMoney(money, flow.net) })}</dd>
         </div>
         <div className="money-row money-sub">
           <dt>{t('money.cash')}</dt>
-          <dd>{money(state.cash)}</dd>
+          <dd className="num">{money(state.cash)}</dd>
         </div>
       </dl>
     </Card>
