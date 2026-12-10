@@ -310,6 +310,8 @@ function DeptColumn({
                 onBuy={onBuyUpgrade}
                 fresh={upgradesFresh}
                 onSeen={onUpgradesSeen}
+                // The note points at one button, as drawn: the first column's, or on the phone the one on screen.
+                guided={layout === 'tabs' || dept === DEPTS[0]}
               />
             )}
             <Tooltip

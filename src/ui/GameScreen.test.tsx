@@ -2021,10 +2021,11 @@ describe('first-time guidance', () => {
     // Only its text and Got it, which takes focus.
     expect(within(dialog).getAllByRole('button').map((b) => b.textContent)).toEqual(['Got it']);
     expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Got it' }));
-    // Every department's new Upgrades button is outlined; the arrow points at the first, Sales'.
-    expect(document.querySelectorAll('.guide-ring')).toHaveLength(3);
+    // All three headers have the new button, but the note outlines and points at one, Sales'.
+    expect(['Sales', 'Operations', 'Accounting'].map((d) => deptUps(d) !== null)).toEqual([true, true, true]);
+    expect(document.querySelectorAll('.guide-ring')).toHaveLength(1);
+    expect([...document.querySelectorAll('[data-guide="deptUpgrades"]')]).toEqual([deptUps('Sales')]);
     expect(dialog.querySelector('.guide-arrow')).not.toBeNull();
-    expect(deptUps('Sales')).toBeInTheDocument();
     expect(pressed('Pause')).toBe('true');
 
     await user.keyboard('{Enter}');
@@ -2032,7 +2033,8 @@ describe('first-time guidance', () => {
     expect(store.getState().cards).toEqual([]);
     expect(store.getState().pauseReasons).toEqual([]);
     expect(pressed('1×')).toBe('true');
-    expect(hasDot(deptUps('Sales'))).toBe(true);
+    // Each of the three carries the dot.
+    expect(['Sales', 'Operations', 'Accounting'].map((d) => hasDot(deptUps(d)))).toEqual([true, true, true]);
     expect(within(deptUps('Sales')!).getByText('New')).toHaveClass('sr-only');
 
     // Two notes in the queue: Enter puts away only the first; the next is put away with Esc, the last with a click.
@@ -2090,6 +2092,8 @@ describe('first-time guidance', () => {
     mount(store);
     // One office and nothing to show: no office row yet.
     expect(screen.queryByRole('group', { name: 'Offices' })).not.toBeInTheDocument();
+    // The department on screen's Upgrades button is the one a department upgrades note would point at.
+    expect([...document.querySelectorAll('[data-guide="deptUpgrades"]')]).toEqual([deptUps('Sales')]);
     fireEvent.click(screen.getByRole('tab', { name: 'Log' }));
     expect(screen.getByRole('tab', { name: 'Log' })).toHaveAttribute('aria-selected', 'true');
 

@@ -388,6 +388,8 @@ export interface DeptUpgradesProps {
   fresh?: boolean;
   /** Called when its popover or sheet opens. */
   onSeen?: () => void;
+  /** The one button the department upgrades note points at (`data-guide="deptUpgrades"`). */
+  guided?: boolean;
 }
 
 /** Where a department's popover sits against its button, and the most it may be tall (it scrolls past that). */
@@ -430,7 +432,7 @@ const deptStyle = (dept: DeptKey) =>
  * A department header's Upgrades button: a popover with its items on the laptop, or (with `onOpenSheet`) the
  * phone's bottom sheet. Renders nothing for a department with no header items.
  */
-export function DeptUpgrades({ state, officeId, dept, onBuy, onOpenSheet, fresh = false, onSeen }: DeptUpgradesProps) {
+export function DeptUpgrades({ state, officeId, dept, onBuy, onOpenSheet, fresh = false, onSeen, guided = false }: DeptUpgradesProps) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const dotId = useId();
@@ -513,7 +515,7 @@ export function DeptUpgrades({ state, officeId, dept, onBuy, onOpenSheet, fresh 
             if (onOpenSheet) onOpenSheet(dept);
             else setOpen((v) => !v);
           }}
-          {...guideAttr('deptUpgrades')}
+          {...(guided ? guideAttr('deptUpgrades') : {})}
         >
           {t('upgrades.button')}
           {fresh && <NewDot id={dotId} />}
