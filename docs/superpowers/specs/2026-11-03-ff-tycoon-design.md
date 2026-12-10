@@ -426,7 +426,7 @@ Switching is a real decision with a short-term cost and a long-term gain, like a
 **Upgrades are ROI decisions:** the player weighs what an upgrade costs against what it earns back, and the balance phase tunes both sides. **(owner)** A lever can have many upgrades; several different ones can each make staff a little faster.
 
 Every upgrade answers four questions **(owner)**:
-- **Shape:** a single item, a **track** with levels (only the next level shows), a **timed** item that wears off after some months, or a **policy**, a company-wide rule the player can switch off at any time **(design call: policies)**.
+- **Shape:** a single item, a **track** with levels, a **timed** item that wears off after some months, or a **policy**, a company-wide rule the player can switch off at any time **(design call: policies)**.
 - **When:** available from the start, with price as the limit. Only an item that makes no sense early unlocks later, such as one that needs two offices.
 - **Where it's bought:** the office on screen, a department header, the hiring dialog, or company-wide. *M3:* the owner placed them at the mockup review: company items in the top bar's Upgrades dialog, office items behind the Office upgrades button, header items behind each department's Upgrades button, and hiring items under the candidates (§16).
 - **Cost:** a one-time price, a monthly cost added to the office's costs, both, or a lever traded away instead of money, such as faster staff who keep fewer tasks open.
@@ -435,7 +435,7 @@ To avoid micromanagement, only a few upgrades are bought per office; the rest ar
 
 **Upgrades and software are costs, not assets.** Unlike signing an agent or opening an office, buying one doesn't add to company value (§15). It pays back only through more profit, which is what makes it an ROI decision, and a purchase late in the run is worth less. **(design call, from the owner's ROI framing)**
 
-**Starting list** **(design call: the owner accepted the approach and will adjust items in play; numbers are placeholders)**. *M3:* all 19 are built, at the costs below.
+**Starting list** **(design call: the owner accepted the approach and will adjust items in play; numbers are placeholders)**. *M3:* all 19 are built, at the costs below. After the play-test four Sales upgrades, bought in the Sales header, were added for 23 in all (the last four rows), so Sales has upgrades of its own. **(owner: approved the builder's list; numbers are placeholders for M7)**
 
 | Upgrade | Shape | Where | Cost | Effect |
 |---|---|---|---|---|
@@ -458,10 +458,18 @@ To avoid micromanagement, only a few upgrades are bought per office; the rest ar
 | Job board account | single | hiring dialog | $1,500 | re-rolls $200 instead of $400 |
 | Agent gala dinner | timed, 12 months | company | $5,000 | agents send +25% handling tasks |
 | Inter-office video calls | single, unlocks at 2 offices | company | $400 / mo | +10% speed on tasks where both ends are the player's offices |
+| Quote templates | single | Sales header | $2,500 | each quote needs 20% less work |
+| Headsets | single | Sales header | $1,200 | Sales +8% faster |
+| Shared sales inbox | single | Sales header | $1,000 + $150 / mo | quotes get 1 more day before they're due |
+| Sales training | single | Sales header | $3,000 + $200 / mo | win chance +3 points |
 
 *M3 builder readings*, each easy to change **(builder)**:
 - Video calls make those tasks need 1/1.1 of the work, because speed belongs to a person, not a task.
 - The wall calendar lowers the Ops late fee, which M1 charges for a late booking and a late arrival alike.
+- Quote templates lower a quote's workload rather than let Sales keep more quotes open, because no upgrade raises capacity (above).
+- The shared inbox's extra day adds to Accept rush requests' day less, and a quote still gets at least 2 days.
+
+**Tracks show their whole row of levels** **(owner, at the play-test)**: "I ● II ○ III ○" with the owned levels filled, then each level's effect: the owned ones (the acting one marked "now"), the next one with its price and Buy, and later ones locked "after level II". A finished track shows every level filled and "All levels ✓". A real talent tree is planned in [#22](https://github.com/carpusherw/ff-tycoon/issues/22).
 
 ## 12. Market events **(owner)**
 
@@ -561,8 +569,8 @@ The formula shape is a **(design call)**. The weights are builder tuning.
 - A **top bar** with cash, net cash flow per month, the in-game date ("Year X of 10 · Day N"), the speed buttons (pause / 1× / 3× / 5×), company win rate, shipments per operator per month, staff count, a **keyboard-shortcuts** button and a **settings gear**. **(owner)** *M3:* two buttons side by side, **Software** (key **W**) and **Upgrades** (key **U**), each opening its own dialog. Software lists the products by category, with each one's effect, weak spot, price, contract anniversary and renewal switch, and walks through a confirm step that shows every fee and the new net cash flow. Upgrades lists the company-wide items and the policies. **(owner, from the mockup review)**
 - Below it are the **world map**, the office switcher (with two or more offices, §10), the **department columns** of the office on screen with staff and task queues, and a **side panel** with "Money this month" and the "What happened" log. Upgrades and loans join it in later milestones; agents and offices are handled on the map. **(owner)** *M3:* the layout comes from the owner's mockup review **(owner)**:
   - **Office upgrades:** a button at the right end of the office row above the departments, which now shows even with one office (without the arrows). It opens "{city} office upgrades" for the office on screen. On phone it sits at the top of the Offices tab.
-  - **Department upgrades:** an **Upgrades** button just left of Hire in the department header. It opens a popover on laptop and a bottom sheet on phone. A department with no items of its own (Sales) has no button.
-  - **Buying never changes a dialog's height:** Buy turns into a same-size "Bought ✓" (or "Running" for a timed item, "All levels ✓" for a finished track). A track shows only its next level.
+  - **Department upgrades:** an **Upgrades** button just left of Hire in the department header. It opens a popover on laptop and a bottom sheet on phone. *After the play-test:* Sales has items of its own too, so every header has the button; on laptop the popover opens under the button's right end, or under its left end where that would go past the screen's edge (Sales, the leftmost column). **(owner: the Sales upgrades; builder: the popover's side)**
+  - **Buying never changes a dialog's height:** Buy turns into a same-size "Bought ✓" (or "Running" for a timed item, "All levels ✓" for a finished track). *After the play-test:* a track shows its whole row of levels, "I ● II ○ III ○", with each level's line (§11); every line keeps its size as levels are bought. On phone a track's price and Buy sit under its levels. **(owner: the level row; builder: the layout)**
   - **Tags** sit on their own line under the department header's tools row: "Spreadsheet overhead +N%" on every department of an office that has it, and "Cut-over −20% · N d left" on the departments a new product is cutting over.
 - **Hiring buttons** **(owner)**: each department header has its own **"Hire · $800"** button for the office on screen, right-aligned in the header's tools row, so it never moves when the owner moves in or out or when a late badge appears. Its tooltip is one line, e.g. "Post a job ad for Operations: 3 candidates (⇧ O, or H when you work here)". In Chinese the button reads 招募 · $800 / 招聘 · $800, and the tooltip names the department with the glossary's hiring verb and department name: **招募業務 / 招募 OP / 招募會計** and **招聘销售 / 招聘操作 / 招聘财务**, replacing M1's 為…招募 / 为…招聘. In M1 these buttons sat in a Hire card in the side panel. *M3:* the tools row holds the "N late" badge on the left and Upgrades then Hire on the right, with Hire rightmost and in the same place as before; it stays one line at 1280 px and 375 px. Work here moved out of it into the staff row, as its first item (§6). The tooltip's candidate count includes the recruiter's extra one. **(owner, from the mockup review)**
 - Numbers that change constantly (cash, cash flow, date, win rate, shipments per operator, task progress) keep a fixed width, so the layout doesn't jitter as they tick. **(owner asked; builder)**
@@ -695,9 +703,9 @@ Plan: [`2026-11-05-m2-expansion.md`](../plans/2026-11-05-m2-expansion.md). Scope
 
 **How it was built:** the map work and the final tests were each split into two steps so they could run alongside the rest; nothing changed for the player. The owner play-tested it and found no big issues, so nothing changed after the play-test.
 
-### Milestone 3: software and GoFreight — built 2026-12-04, play-test pending
+### Milestone 3: software and GoFreight — built 2026-12-04, play-tested 2026-12-10
 
-Plan: [`2026-11-27-m3-software.md`](../plans/2026-11-27-m3-software.md). Scope issue: [#11](https://github.com/carpusherw/ff-tycoon/issues/11). The player subscribes to software from a rival lineup, and GoFreight FMS, RMS and AI launch mid-run with a news card. A company without an FMS slows down as it grows and starts losing paperwork. Switching vendors costs fees and a cut-over. 19 upgrades and policies trade money for speed, customers or lower costs. Software and upgrade costs show in the Money panel, the yearly report and the end screen, never in company value. M2 saves load as save format 3.
+Plan: [`2026-11-27-m3-software.md`](../plans/2026-11-27-m3-software.md). Scope issue: [#11](https://github.com/carpusherw/ff-tycoon/issues/11). The player subscribes to software from a rival lineup, and GoFreight FMS, RMS and AI launch mid-run with a news card. A company without an FMS slows down as it grows and starts losing paperwork. Switching vendors costs fees and a cut-over. 23 upgrades and policies trade money for speed, customers or lower costs. Software and upgrade costs show in the Money panel, the yearly report and the end screen, never in company value. M2 saves load as save format 3.
 
 **Decided by the owner** (recorded above as **(owner)** decisions, made in the brainstorm on 2026-11-27 and at the mockup review on 2026-12-04):
 - One shared effects list for software, upgrades, policies and temporary states, ready for M4's satisfaction and M6's events (§11).
@@ -712,7 +720,7 @@ Plan: [`2026-11-27-m3-software.md`](../plans/2026-11-27-m3-software.md). Scope i
 - "Pause at each year end" becomes "Pause for big moments", covering launch cards; with it off, cards pop up without pausing (§16).
 - Chinese: 合約週年日 / 合同周年日, 運價管理系統 / 运价管理系统, 維護試算表的隱形成本 / 维护电子表格的隐性成本, 文件遺失 / 文件丢失, 每票毛利, 每票利潤 / 每票利润 (§3's glossary).
 
-**Builder choices, for the owner to check in the play-test:**
+**Builder choices, accepted at the owner's play-test:**
 - Only won shipments that aren't done yet count as active for spreadsheet overhead; a quote doesn't (§11).
 - Overhead starts at 30 active shipments and reaches +30% at 120, not 10 and 60: with the lower numbers, a careful player who never buys software went bankrupt (§11).
 - The save-size test's big company leaves out the three upgrades that bring more customers. With unlimited cash they grew it to about 4,500 customers and 471 staff, which no real player can afford. A real player who buys them over and over could still pass the 1,500,000 budget; trimming idle customers or a smaller save would fix that (§16).
@@ -725,6 +733,17 @@ Plan: [`2026-11-27-m3-software.md`](../plans/2026-11-27-m3-software.md). Scope i
   - Discount pricing and the FMS + RMS combo change a shipment's profit at the moment its quote is decided, together with the win chance, so switching Discount pricing on just before a quote can't give the bonus without the cut.
   - Overtime's extra salary is charged for the days it was on that month, so switching it off before month end doesn't avoid it.
   - The Money panel's salaries line shows exactly what the next payroll takes, and hiring shows each candidate's salary as payroll charges it (§11, §14).
+
+**Changed after the owner's play-test:**
+- Launch cards no longer say the clock is paused (§16).
+- A button's tooltip no longer opens when a dialog closes and gives focus back to it; it opens on focus only when the player tabs there (§16).
+- Every Money panel line stays on one line with a huge fortune, and its numbers use the body font (§14, §16).
+- Four Sales upgrades, bought in the Sales header: quote templates, headsets, a shared sales inbox and Sales training (§11, §16).
+- Upgrade tracks show their whole row of levels (§11, §16).
+
+**Left for later:**
+- Prices feel too cheap, and late in a run demand growth overloads Sales with hundreds of open tasks: [M7 Balance & polish, #14](https://github.com/carpusherw/ff-tycoon/issues/14).
+- A real talent tree for upgrades: [#22](https://github.com/carpusherw/ff-tycoon/issues/22).
 
 **How it was built:** the rules were built in two lanes side by side, while a third lane checked the rival names and made the mockup. After the owner's mockup review, the screens were built in three parts split by screen area. Each step had its own code review, and a final review of the whole milestone found the three policy loopholes fixed above.
 
