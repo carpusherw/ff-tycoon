@@ -789,12 +789,32 @@ test.describe('a huge fortune keeps every Money line on one line', () => {
   }
 });
 
-test.describe("every department's upgrades popover opens on screen", () => {
-  for (const viewport of LAPTOP_SIZES) {
+/**
+ * Every row's Buy (or its "Bought ✓" stand-in) in a popover as the player meets it: the point at its middle is inside
+ * the window and is that button, not a clipped-off spot or something drawn over it.
+ */
+function unreachableRows(pop: Locator): Promise<string[]> {
+  return pop.evaluate((el) =>
+    [...el.querySelectorAll('.up-item')].flatMap((row) => {
+      const side = row.querySelector('.up-side > :last-child')!;
+      const r = side.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      const hit = x >= 0 && x < innerWidth && y >= 0 && y < innerHeight ? document.elementFromPoint(x, y) : null;
+      return hit && (side === hit || side.contains(hit) || hit.contains(side))
+        ? []
+        : [row.querySelector('.up-title')!.textContent!];
+    }),
+  );
+}
+
+test.describe("every department's upgrades popover opens on screen, whole", () => {
+  // The laptop sizes, a common short laptop window, and a window just tall enough to keep the fixed-height screen.
+  for (const viewport of [...LAPTOP_SIZES, { width: 1280, height: 720 }, { width: 1280, height: 600 }]) {
     test.describe(`${viewport.width}×${viewport.height}`, () => {
       test.use({ viewport });
 
-      test('Sales, Operations and Accounting, without moving Hire', async ({ page }) => {
+      test('Sales, Operations and Accounting, without moving Hire, before and after buying', async ({ page }) => {
         const game = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
         game.cash = 1_000_000;
         await seedSave(page, game);
@@ -810,7 +830,17 @@ test.describe("every department's upgrades popover opens on screen", () => {
           const box = (await pop.boundingBox())!;
           expect(box.x, `${dept} popover left`).toBeGreaterThanOrEqual(0);
           expect(box.x + box.width, `${dept} popover right`).toBeLessThanOrEqual(viewport.width);
+          expect(box.y, `${dept} popover top`).toBeGreaterThanOrEqual(0);
+          expect(box.y + box.height, `${dept} popover bottom`).toBeLessThanOrEqual(viewport.height);
+          expect(await unreachableRows(pop), `${dept} rows cut off`).toEqual([]);
           expect(Math.abs((await hire.boundingBox())!.x - before), `${dept} Hire`).toBeLessThanOrEqual(0.5);
+
+          // Buying each item keeps the popover where it is, every row still in reach.
+          const buys = pop.getByRole('button', { name: 'Buy' });
+          for (let n = await buys.count(); n > 0; n--) await buys.first().click();
+          await settle(page);
+          expect(await pop.boundingBox(), `${dept} popover after buying`).toEqual(box);
+          expect(await unreachableRows(pop), `${dept} rows cut off after buying`).toEqual([]);
           await page.keyboard.press('Escape');
           await expect(pop).toBeHidden();
         }

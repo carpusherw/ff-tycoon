@@ -6,6 +6,7 @@ import { createGame } from '../rules/newGame';
 import { winChance } from '../rules/sales';
 import type { DeptKey, Employee, GameState, Task, TaskKind } from '../rules/types';
 import { DepartmentBoard, type DepartmentBoardProps } from './DepartmentBoard';
+import { popoverPlace } from './Upgrades';
 import css from './styles.css?raw';
 
 const game = () => createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
@@ -690,6 +691,35 @@ describe('DepartmentBoard: header upgrades', () => {
     expect(screen.getByRole('dialog', { name: 'Operations upgrades' })).not.toHaveClass('is-start');
     rect.mockRestore();
     expect(css).toMatch(/\.ups-pop\.is-start \{[^}]*left: 0;[^}]*right: auto;/);
+  });
+
+  it('a popover with too little room under its button opens above it, and one with room on neither side scrolls', () => {
+    const box = (top: number, height: number, left = 40) =>
+      ({ top, bottom: top + height, height, left, right: left + 300, width: 300 }) as DOMRect;
+    const button = box(553, 25);
+    // Room under it: stays under its button.
+    expect(popoverPlace(button, box(584, 380), 1080)).toEqual({ start: false, up: false, maxHeight: undefined });
+    // A 720 px window clips it 245 px short, with 539 px of room above the button: opens above it, whole.
+    expect(popoverPlace(button, box(584, 380), 720)).toEqual({ start: false, up: true, maxHeight: undefined });
+    // A list taller than either side opens on the roomier side, as tall as that room, and scrolls.
+    expect(popoverPlace(button, box(584, 700), 720)).toEqual({ start: false, up: true, maxHeight: 539 });
+    expect(popoverPlace(box(100, 25), box(131, 700), 720)).toEqual({ start: false, up: false, maxHeight: 581 });
+
+    const s = game();
+    mount(s, vi.fn(), { onBuyUpgrade: vi.fn() });
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('ups-pop') ? box(584, 380) : box(553, 25);
+    });
+    const windowHeight = window.innerHeight;
+    window.innerHeight = 720;
+    fireEvent.click(upgradesButton('Sales')!);
+    const pop = screen.getByRole('dialog', { name: 'Sales upgrades' });
+    expect(pop).toHaveClass('ups-pop', 'is-up');
+    expect(pop).not.toHaveClass('is-capped');
+    rect.mockRestore();
+    window.innerHeight = windowHeight;
+    expect(css).toMatch(/\.ups-pop\.is-up \{[^}]*top: auto;[^}]*bottom: calc\(100% \+ 6px\);/);
+    expect(css).toMatch(/\.ups-pop\.is-capped \{[^}]*overflow-y: auto;/);
   });
 
   it('the Hire button keeps its x position with header upgrades shown', () => {

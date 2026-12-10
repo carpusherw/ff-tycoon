@@ -377,6 +377,31 @@ export interface DeptUpgradesProps {
   onOpenSheet?: (dept: DeptKey) => void;
 }
 
+/** Where a department's popover sits against its button, and the most it may be tall (it scrolls past that). */
+export interface PopoverPlace {
+  start: boolean;
+  up: boolean;
+  maxHeight?: number;
+}
+const UNDER: PopoverPlace = { start: false, up: false };
+/** The room a popover keeps from the window's top and bottom edges. */
+const POPOVER_EDGE = 8;
+
+/**
+ * Where a department's popover goes, from its button's box and its own box as first drawn: under the button's right
+ * end. In the leftmost column that would start past the screen's left edge, so there it opens under the button's left
+ * end. The screen has a fixed height and clips at the window's bottom, so a list taller than the room under the button
+ * opens above it where there is more room there; one that fits on neither side takes the roomier one and scrolls.
+ */
+export function popoverPlace(button: DOMRect, pop: DOMRect, windowHeight: number): PopoverPlace {
+  const gap = pop.top - button.bottom;
+  const below = windowHeight - POPOVER_EDGE - pop.top;
+  const above = button.top - gap - POPOVER_EDGE;
+  const up = pop.height > below && above > below;
+  const room = Math.floor(up ? above : below);
+  return { start: pop.left < 0, up, maxHeight: pop.height > room ? room : undefined };
+}
+
 /** The button a department's Upgrades sheet gives focus back to. */
 export const deptUpgradesButton = (dept: DeptKey) => `[data-dept-ups="${dept}"]`;
 
@@ -403,13 +428,14 @@ export function DeptUpgrades({ state, officeId, dept, onBuy, onOpenSheet }: Dept
   };
   // The popover isn't modal; it holds the game's keys while it's open, as the "+N" staff list does.
   useHoldHotkeys(popover);
-  // It opens under its button's right end; in the leftmost column that would start past the screen's left edge, so
-  // there it opens under the button's left end instead. Measured before it's drawn, so it never shows misplaced.
-  const [start, setStart] = useState(false);
+  // Measured before it's drawn, so it never shows misplaced or cut off (see `popoverPlace`).
+  const [place, setPlace] = useState<PopoverPlace>(UNDER);
   useLayoutEffect(() => {
-    if (!popover) return;
-    if ((popRef.current?.getBoundingClientRect().left ?? 0) < 0) setStart(true);
-    return () => setStart(false);
+    const pop = popRef.current;
+    const button = buttonRef.current;
+    if (!popover || !pop || !button) return;
+    setPlace(popoverPlace(button.getBoundingClientRect(), pop.getBoundingClientRect(), window.innerHeight));
+    return () => setPlace(UNDER);
   }, [popover]);
 
   useEffect(() => {
@@ -452,11 +478,13 @@ export function DeptUpgrades({ state, officeId, dept, onBuy, onOpenSheet }: Dept
         // Clicks inside stay here: a double-click on the popover is no double-click on the column under it.
         <div
           ref={popRef}
-          className={start ? 'ups-pop is-start' : 'ups-pop'}
+          className={['ups-pop', place.start && 'is-start', place.up && 'is-up', place.maxHeight !== undefined && 'is-capped']
+            .filter(Boolean)
+            .join(' ')}
           role="dialog"
           aria-labelledby={titleId}
           tabIndex={-1}
-          style={deptStyle(dept)}
+          style={{ ...deptStyle(dept), maxHeight: place.maxHeight }}
           onKeyDown={onKeyDown}
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
