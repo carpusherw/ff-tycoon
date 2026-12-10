@@ -27,34 +27,46 @@ export interface StripScrollInput {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi));
 
+/** A closed range of scroll positions; empty when `lo > hi`. */
+interface Range {
+  lo: number;
+  hi: number;
+}
+
 /**
- * Where the strip scrolls so the office and as many of `keep` as possible are on screen. It counts, in order: the
- * office clear of the edges, the kept pins' heads on screen, those clear of the edges, then whole pins (labels too)
- * on screen and clear of the edges. Of the positions that count the most, it takes the one closest to `centred`, so
- * nothing moves when everything is already in view. The office's head never leaves the screen.
+ * Where the strip scrolls so the office and as many of `keep` as possible are on screen. Ranked in order: the kept
+ * pins' heads on screen, the office clear of the edges, the kept heads clear of the edges, then whole pins (labels
+ * too) on screen and clear of the edges. So the margin is given up before a pin is. Of the best positions it takes
+ * the one closest to `centred`, so nothing moves when everything is already in view. The office's head never leaves
+ * the screen.
+ *
+ * The positions that show a span (with or without the margin) form a range, so the best positions are where the
+ * most of these ranges overlap: a set bounded by range ends, 0 and `max`. The best position closest to `centred` is
+ * `centred` itself or one of those bounds, so trying each finds it exactly.
  */
 export function stripScroll({ centred, office, keep, view, max, margin }: StripScrollInput): number {
-  const shows = (s: Span, left: number) => s.left >= left && s.right <= left + view;
-  const clear = (s: Span, left: number) => s.left >= left + margin && s.right <= left + view - margin;
+  const range = (s: Span, pad: number): Range => ({ lo: s.right + pad - view, hi: s.left - pad });
+  const holds = (r: Range, left: number) => left >= r.lo && left <= r.hi;
+  const officeShown = range(office.head, 0);
   const pins = [office, ...keep];
-  const score = (left: number) => [
-    clear(office.head, left) ? 1 : 0,
-    keep.filter((p) => shows(p.head, left)).length,
-    keep.filter((p) => clear(p.head, left)).length,
-    pins.filter((p) => shows(p.whole, left)).length,
-    pins.filter((p) => clear(p.whole, left)).length,
+  const tiers: Range[][] = [
+    keep.map((p) => range(p.head, 0)),
+    [range(office.head, margin)],
+    keep.map((p) => range(p.head, margin)),
+    pins.map((p) => range(p.whole, 0)),
+    pins.map((p) => range(p.whole, margin)),
   ];
-  // The best position is where the strip stands now or one that just clears some pin's edge.
-  const edges = pins.flatMap((p) => [p.head, p.whole]).flatMap((s) => [s.left - margin, s.right + margin - view]);
+  const home = clamp(centred, 0, max);
+  const bounds = [officeShown, ...tiers.flat()].flatMap((r) => [r.lo, r.hi]);
   let best: { left: number; score: number[] } | null = null;
-  for (const left of [centred, ...edges].map((l) => clamp(l, 0, max))) {
-    if (!shows(office.head, left)) continue;
-    const s = score(left);
-    const diff = best ? s.findIndex((v, i) => v !== best!.score[i]) : -1;
+  for (const left of [home, 0, max, ...bounds].map((l) => clamp(l, 0, max))) {
+    if (!holds(officeShown, left)) continue;
+    const score = tiers.map((rs) => rs.filter((r) => holds(r, left)).length);
+    const diff = best ? score.findIndex((v, i) => v !== best!.score[i]) : -1;
     const better =
       best === null ||
-      (diff >= 0 ? s[diff] > best.score[diff] : Math.abs(left - centred) < Math.abs(best.left - centred));
-    if (better) best = { left, score: s };
+      (diff >= 0 ? score[diff] > best.score[diff] : Math.abs(left - home) < Math.abs(best.left - home));
+    if (better) best = { left, score };
   }
-  return best?.left ?? clamp(centred, 0, max);
+  return best?.left ?? home;
 }

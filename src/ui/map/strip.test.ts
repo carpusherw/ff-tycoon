@@ -58,6 +58,78 @@ describe('stripScroll', () => {
     expect(shows(office.head, scroll([pin(520)], office, 0))).toBe(true);
   });
 
+  it('whenever one position shows the office and every pin, picks one, the closest to centred', () => {
+    // The review's case: only 20 shows all three, and the margin can't be kept there.
+    const office = { head: { left: 70, right: 80 }, whole: { left: 70, right: 80 } };
+    const keep = [20, 110].map((l) => ({ head: { left: l, right: l + 10 }, whole: { left: l, right: l + 10 } }));
+    expect(stripScroll({ centred: 25, office, keep, view: 100, max: 100, margin: 16 })).toBe(20);
+  });
+
+  it('gives up the margin, the office\'s too, before it gives up a pin', () => {
+    // Only 40 shows both pins, and there the office's head is inside the margin: the pins win.
+    const office = pin(45);
+    const keep = [pin(40), pin(362)];
+    expect(scroll(keep, office, 0)).toBe(40);
+    // A pin's label doesn't count against a head: both heads in, the wide label cut.
+    const wide = [pin(40, 420), pin(362)];
+    expect(scroll(wide, office, 0)).toBe(40);
+  });
+
+  it('fits pins that just fit, at either end of the strip and between', () => {
+    // At the left end: heads at 0 and at 322 (ending at the window's right edge), office far from both edges.
+    const atZero = [pin(0), pin(322)];
+    expect(scroll(atZero, pin(200), 30)).toBe(0);
+    // At the right end: heads at 260 and 582, the strip as far right as it goes.
+    const atMax = [pin(260), pin(582)];
+    expect(scroll(atMax, pin(400), 230)).toBe(MAX);
+    // Between: heads 340 px apart edge to edge fit at exactly one position, 100.
+    const between = [pin(100), pin(422)];
+    expect(scroll(between, pin(250), 80)).toBe(100);
+    for (const [keep, left] of [[atZero, 0], [atMax, MAX], [between, 100]] as const) {
+      expect(keep.every((p) => shows(p.head, left))).toBe(true);
+    }
+  });
+
+  it('finds what trying every position finds, on 2,000 made-up strips', () => {
+    // A fixed sequence of whole numbers, so every run checks the same strips.
+    let n = 7;
+    const next = (below: number) => {
+      n = (n * 1103515245 + 12345) % 2147483648;
+      return n % below;
+    };
+    const rank = (office: StripPin, keep: StripPin[], left: number) => {
+      const on = (s: Span, pad: number) => s.left >= left + pad && s.right <= left + VIEW - pad;
+      const pins = [office, ...keep];
+      return [
+        keep.filter((p) => on(p.head, 0)).length,
+        on(office.head, MARGIN) ? 1 : 0,
+        keep.filter((p) => on(p.head, MARGIN)).length,
+        pins.filter((p) => on(p.whole, 0)).length,
+        pins.filter((p) => on(p.whole, MARGIN)).length,
+      ];
+    };
+    for (let i = 0; i < 2000; i++) {
+      const office = pin(next(582), 0);
+      const keep = Array.from({ length: 1 + next(3) }, () => {
+        const left = next(582);
+        return pin(left, left + next(120));
+      });
+      const centred = Math.max(0, Math.min(office.head.left + 9 - VIEW / 2, MAX));
+      let best = { left: -1, rank: [] as number[] };
+      for (let left = 0; left <= MAX; left++) {
+        if (!shows(office.head, left)) continue;
+        const r = rank(office, keep, left);
+        const d = r.findIndex((v, j) => v !== best.rank[j]);
+        const better =
+          best.left < 0 || (d >= 0 ? r[d] > best.rank[d] : Math.abs(left - centred) < Math.abs(best.left - centred));
+        if (better) best = { left, rank: r };
+      }
+      const got = scroll(keep, office, centred);
+      expect(rank(office, keep, got), `strip ${i}`).toEqual(best.rank);
+      expect(Math.abs(got - centred), `strip ${i}`).toBe(Math.abs(best.left - centred));
+    }
+  });
+
   it('stops at both ends of the strip', () => {
     // An office at the left end: the strip can't scroll past 0, though a pin there sits inside the margin.
     const atZero = scroll([pin(0)], pin(20), 0);
