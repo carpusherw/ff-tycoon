@@ -1,4 +1,13 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { useT } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
 import { B } from '../rules/balance';
@@ -394,6 +403,14 @@ export function DeptUpgrades({ state, officeId, dept, onBuy, onOpenSheet }: Dept
   };
   // The popover isn't modal; it holds the game's keys while it's open, as the "+N" staff list does.
   useHoldHotkeys(popover);
+  // It opens under its button's right end; in the leftmost column that would start past the screen's left edge, so
+  // there it opens under the button's left end instead. Measured before it's drawn, so it never shows misplaced.
+  const [start, setStart] = useState(false);
+  useLayoutEffect(() => {
+    if (!popover) return;
+    if ((popRef.current?.getBoundingClientRect().left ?? 0) < 0) setStart(true);
+    return () => setStart(false);
+  }, [popover]);
 
   useEffect(() => {
     if (popover) popRef.current?.focus({ preventScroll: true });
@@ -435,7 +452,7 @@ export function DeptUpgrades({ state, officeId, dept, onBuy, onOpenSheet }: Dept
         // Clicks inside stay here: a double-click on the popover is no double-click on the column under it.
         <div
           ref={popRef}
-          className="ups-pop"
+          className={start ? 'ups-pop is-start' : 'ups-pop'}
           role="dialog"
           aria-labelledby={titleId}
           tabIndex={-1}

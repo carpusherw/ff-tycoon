@@ -3039,6 +3039,10 @@ kbd.kbd-combo,
   text-align: left;
   outline: none;
 }
+.ups-pop.is-start {
+  left: 0;
+  right: auto;
+}
 .ups-pop h3 {
   margin: 0 0 8px;
   font: 700 15px/1.2 var(--font-round);

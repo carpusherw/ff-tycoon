@@ -674,6 +674,24 @@ describe('DepartmentBoard: header upgrades', () => {
     expect(onBuyUpgrade).toHaveBeenCalledWith('salesTraining', 'o1');
   });
 
+  it("a popover that would open past the screen's left edge opens to the right of its button instead", () => {
+    const s = game();
+    mount(s, vi.fn(), { onBuyUpgrade: vi.fn() });
+    // Under its button's right end, the leftmost column's popover would start 120 px off screen.
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const left = this.classList.contains('ups-pop') && !this.classList.contains('is-start') ? -120 : 40;
+      return { left, right: left + 300, top: 0, bottom: 300, width: 300, height: 300, x: left, y: 0 } as DOMRect;
+    });
+    fireEvent.click(upgradesButton('Sales')!);
+    expect(screen.getByRole('dialog', { name: 'Sales upgrades' })).toHaveClass('ups-pop', 'is-start');
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    rect.mockImplementation(() => ({ left: 400, right: 700, top: 0, bottom: 300, width: 300, height: 300 }) as DOMRect);
+    fireEvent.click(upgradesButton('Operations')!);
+    expect(screen.getByRole('dialog', { name: 'Operations upgrades' })).not.toHaveClass('is-start');
+    rect.mockRestore();
+    expect(css).toMatch(/\.ups-pop\.is-start \{[^}]*left: 0;[^}]*right: auto;/);
+  });
+
   it('the Hire button keeps its x position with header upgrades shown', () => {
     const s = game();
     mount(s, vi.fn(), { onBuyUpgrade: vi.fn() });

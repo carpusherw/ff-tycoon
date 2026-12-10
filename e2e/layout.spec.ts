@@ -789,6 +789,37 @@ test.describe('a huge fortune keeps every Money line on one line', () => {
   }
 });
 
+test.describe("every department's upgrades popover opens on screen", () => {
+  for (const viewport of LAPTOP_SIZES) {
+    test.describe(`${viewport.width}×${viewport.height}`, () => {
+      test.use({ viewport });
+
+      test('Sales, Operations and Accounting, without moving Hire', async ({ page }) => {
+        const game = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
+        game.cash = 1_000_000;
+        await seedSave(page, game);
+        await continuePaused(page);
+        for (const dept of ['Sales', 'Operations', 'Accounting']) {
+          const column = page.getByRole('region', { name: dept, exact: true });
+          const hire = column.locator('[data-hire-dept]');
+          const before = (await hire.boundingBox())!.x;
+          await column.getByRole('button', { name: `${dept} upgrades` }).click();
+          const pop = page.getByRole('dialog', { name: `${dept} upgrades` });
+          await expect(pop).toBeVisible();
+          await settle(page);
+          const box = (await pop.boundingBox())!;
+          expect(box.x, `${dept} popover left`).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width, `${dept} popover right`).toBeLessThanOrEqual(viewport.width);
+          expect(Math.abs((await hire.boundingBox())!.x - before), `${dept} Hire`).toBeLessThanOrEqual(0.5);
+          await page.keyboard.press('Escape');
+          await expect(pop).toBeHidden();
+        }
+        await expectNoSidewaysOverflow(page, 'popovers');
+      });
+    });
+  }
+});
+
 test.describe("buying in the Office upgrades dialog never changes its height, and a track's levels stay one line", () => {
   for (const [locale, lang] of LANGS) {
     test.describe(locale, () => {
