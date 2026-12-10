@@ -3,6 +3,7 @@ import { en } from '../i18n/en';
 import { B } from './balance';
 import { UPGRADE_IDS, UPGRADES } from './catalog';
 import { foldEffects, nextDayEffects, salaryOf, speedOf, type EffectTable } from './effects';
+import { endTour, revealPart } from './guidance';
 import { newId } from './ids';
 import { fixedMonthlyCosts, monthEnd } from './money';
 import { createGame } from './newGame';
@@ -47,6 +48,47 @@ function monthEndOn(s: GameState, day: number): void {
 }
 
 describe('upgrades', () => {
+  it("a hidden upgrade can't be bought by any route", () => {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+    endTour(s);
+    s.cash = 1e6;
+    const notYet = { ok: false, reason: 'error.notYet' };
+
+    expect(canBuyUpgrade(s, 'printer', 'o1')).toEqual(notYet);
+    expect(buyUpgrade(s, 'printer', 'o1')).toEqual(notYet);
+    expect(buyUpgrade(s, 'recruiter', null)).toEqual(notYet);
+    expect(buyUpgrade(s, 'espresso', 'o1')).toEqual(notYet);
+    expect(setPolicy(s, 'overtime', true)).toEqual(notYet);
+    expect(s.cash).toBe(1e6);
+    expect(s.upgrades).toEqual([]);
+
+    for (const part of ['deptUpgrades', 'officeUpgrades', 'companyUpgrades'] as const) {
+      revealPart(s, part, { note: false });
+    }
+    expect(canBuyUpgrade(s, 'printer', 'o1')).toEqual({ ok: true });
+    expect(buyUpgrade(s, 'printer', 'o1')).toEqual({ ok: true });
+    expect(buyUpgrade(s, 'recruiter', null)).toEqual({ ok: true });
+    expect(buyUpgrade(s, 'espresso', 'o1')).toEqual({ ok: true });
+    expect(setPolicy(s, 'overtime', true)).toEqual({ ok: true });
+    expect(s.upgrades.map((u) => u.upgradeId)).toEqual(['printer', 'recruiter', 'espresso', 'overtime']);
+  });
+
+  it('each part opens only its own upgrades, and a game without guidance has them all', () => {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+    endTour(s);
+    s.cash = 1e6;
+    revealPart(s, 'deptUpgrades', { note: false });
+    expect(canBuyUpgrade(s, 'printer', 'o1')).toEqual({ ok: true });
+    expect(canBuyUpgrade(s, 'jobBoard', null)).toEqual({ ok: true });
+    expect(canBuyUpgrade(s, 'espresso', 'o1')).toEqual({ ok: false, reason: 'error.notYet' });
+    expect(canBuyUpgrade(s, 'standingDesk', null)).toEqual({ ok: false, reason: 'error.notYet' });
+
+    const off = newGame();
+    expect(canBuyUpgrade(off, 'printer', 'o1')).toEqual({ ok: true });
+    expect(canBuyUpgrade(off, 'espresso', 'o1')).toEqual({ ok: true });
+    expect(canBuyUpgrade(off, 'standingDesk', null)).toEqual({ ok: true });
+  });
+
   it('office equipment shows only the next level and counts the highest', () => {
     const s = newGame();
     secondOffice(s);

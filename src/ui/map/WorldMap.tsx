@@ -17,7 +17,9 @@ import { useT } from '../../i18n/I18nProvider';
 import { customerName } from '../../rules/chain';
 import type { GameState } from '../../rules/types';
 import { PORTS, route, type PortId } from '../../rules/world';
+import { guideAttr } from '../guide/GuideBubble';
 import { BoatIcon } from '../Icons';
+import { useOpenPopover } from '../openPopovers';
 import { useMediaQuery } from '../useMediaQuery';
 import {
   dotsUnderHeads,
@@ -43,6 +45,7 @@ import {
   type Placement,
 } from './labels';
 import { PinPopup, type PopupVariant } from './PinPopup';
+import { stripScroll, type Span, type StripPin } from './strip';
 import { MAP, pointAlong, project, projectPath, type Pose, type XY } from './projection';
 
 export interface WorldMapProps {
@@ -64,10 +67,25 @@ export interface WorldMapProps {
   onOfficeOpened: (officeId: string) => void;
   /** How the pin popup shows: anchored to the pin on a laptop, or a bottom sheet on the phone. */
   popupVariant: PopupVariant;
+  /**
+   * Phone layout: pins the strip brings on screen beside the office, as many as fit, while set (the tour's first
+   * step shows the starter agents). Without them, or once cleared, the strip centres the office again.
+   */
+  keepInView?: readonly PortId[];
 }
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 const COMPACT_SCALE = 1.8;
+/**
+ * Pin size on the phone strip while it shows the whole map fitted to its width, about 0.57 as wide as the close view
+ * at 375 px: drawn bigger on it, the pins keep about three quarters of their size on screen, which leaves their
+ * labels room to show.
+ */
+const FITTED_SCALE = 2.4;
+/** Half a pin head's width in map units at scale 1: its 15-unit focus circle at 0.85, which a guide ring rings. */
+const PIN_HALF_WIDTH = 12.75;
+/** Room kept between a pin brought into view on the phone strip and the strip's edge, in px. */
+const KEEP_MARGIN = 16;
 
 /** One cloud: four overlapping puffs as [dx, dy, r]. */
 const CLOUD_PUFFS = [
@@ -154,10 +172,19 @@ export function WorldMap({
   onSelectOffice,
   onOfficeOpened,
   popupVariant,
+  keepInView,
 }: WorldMapProps) {
   const { t, tn } = useT();
   const reducedMotion = useMediaQuery(REDUCED_MOTION);
-  const k = compact ? COMPACT_SCALE : 1;
+  const viewedPort = state.offices.find((o) => o.id === viewedOfficeId)?.portId;
+  // Ports the phone strip keeps in view with the office, as a key (empty with none).
+  const keepPorts = compact && keepInView ? keepInView.filter((p) => isPort(p) && p !== viewedPort) : [];
+  const keepPortsKey = keepPorts.length > 0 ? [viewedPort, ...keepPorts].join(' ') : '';
+  // When no scroll position shows the office's pin and every kept pin, the strip draws the whole map fitted to its
+  // width, at its usual height, for as long as those ports are kept.
+  const [fit, setFit] = useState<{ key: string; height: number } | null>(null);
+  const fitted = keepPortsKey !== '' && fit?.key === keepPortsKey;
+  const k = compact ? (fitted ? FITTED_SCALE : COMPACT_SCALE) : 1;
   const wavesId = `waves-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const shipEls = useRef(new Map<string, { move: SVGGElement; turn: SVGGElement }>());
   const cardRef = useRef<HTMLElement>(null);
@@ -353,6 +380,8 @@ export function WorldMap({
       return null;
     });
   }, []);
+  // Cards and the year report wait while it's open; the screen may close it to bring them up.
+  useOpenPopover(shownPort !== null, () => close(true));
 
   const activate = (port: PortId) => {
     const officeId = officeAt.get(port);
@@ -440,29 +469,68 @@ export function WorldMap({
   }
 
   // The phone strip centres the office on screen: at once when the map is first drawn, then gliding to each office
-  // switched to (a jump under reduced motion).
-  const viewedPort = state.offices.find((o) => o.id === viewedOfficeId)?.portId;
+  // switched to (a jump under reduced motion). Pins to keep in view move it just enough to show them too, or, when
+  // they can't share its window with the office, fit the whole map in it.
+  // Each pin's head, and the head with its label, in map units; the key changes when one moves (a label is measured
+  // again once the font is in).
+  const stripPin = (port: PortId): StripPin => {
+    const [x] = at(port);
+    const head = { left: x - PIN_HALF_WIDTH * k, right: x + PIN_HALF_WIDTH * k };
+    const box = placements.get(port)?.box;
+    const whole = box ? { left: Math.min(head.left, box.x), right: Math.max(head.right, box.x + box.w) } : head;
+    return { head, whole };
+  };
+  const keepPins = keepPorts.map(stripPin);
+  const officePin = isPort(viewedPort) ? stripPin(viewedPort) : null;
+  const pinKey = (p: StripPin | null) =>
+    p ? [p.head.left, p.whole.left, p.whole.right].map((v) => v.toFixed(1)).join(':') : '';
+  const keepKey = keepPins.length > 0 ? [officePin, ...keepPins].map(pinKey).join(' ') : '';
   const centred = useRef(false);
+  const wasFitted = useRef(false);
   const reducedMotionRef = useRef(reducedMotion);
   reducedMotionRef.current = reducedMotion;
   useLayoutEffect(() => {
     const strip = stripRef.current;
     if (!strip || !isPort(viewedPort)) return;
+    if (fitted) {
+      centred.current = true;
+      wasFitted.current = true;
+      strip.scrollTo({ left: 0, behavior: 'instant' });
+      return;
+    }
     const [x] = at(viewedPort);
+    // Map units to px along the strip.
+    const px = (u: number) => ((u - MAP_VIEW.x) / MAP_VIEW.w) * strip.scrollWidth;
+    const view = strip.clientWidth;
     // An office near the map's end can't reach the middle: the strip stops at that end, with the office in view.
-    const max = Math.max(0, strip.scrollWidth - strip.clientWidth);
-    const left = Math.max(0, Math.min(((x - MAP_VIEW.x) / MAP_VIEW.w) * strip.scrollWidth - strip.clientWidth / 2, max));
-    const behavior = centred.current && !reducedMotionRef.current ? 'smooth' : 'instant';
+    const max = Math.max(0, strip.scrollWidth - view);
+    let left = Math.max(0, Math.min(px(x) - view / 2, max));
+    if (keepPins.length > 0 && officePin) {
+      const toPx = (sp: Span): Span => ({ left: px(sp.left), right: px(sp.right) });
+      const onStrip = (p: StripPin): StripPin => ({ head: toPx(p.head), whole: toPx(p.whole) });
+      const office = onStrip(officePin);
+      const shown = stripScroll({ centred: left, office, keep: keepPins.map(onStrip), view, max, margin: KEEP_MARGIN });
+      if (!shown.fits) {
+        setFit({ key: keepPortsKey, height: strip.getBoundingClientRect().height });
+        return;
+      }
+      left = shown.left;
+    }
+    // Back from the fitted map, which changed the map's size at once, it jumps too.
+    const behavior = centred.current && !wasFitted.current && !reducedMotionRef.current ? 'smooth' : 'instant';
     centred.current = true;
+    wasFitted.current = false;
     strip.scrollTo({ left, behavior });
-  }, [viewedOfficeId, viewedPort]);
+    // The pins are read through `keepKey`, which changes whenever they do (and stays empty with nothing to keep, so
+    // the office-centred strip runs exactly as before).
+  }, [viewedOfficeId, viewedPort, keepKey, fitted]);
 
   // Under reduced motion ships still move, but a day at a time.
   const nowFraction = reducedMotion ? 0 : fraction();
 
   return (
-    <section ref={cardRef} className={compact ? 'card map-card is-compact' : 'card map-card'}>
-      <MapStrip on={compact} stripRef={stripRef}>
+    <section ref={cardRef} className={compact ? 'card map-card is-compact' : 'card map-card'} {...guideAttr('map')}>
+      <MapStrip on={compact} stripRef={stripRef} fitHeight={fitted ? fit.height : null}>
         <svg
           ref={svgRef}
           className="world-map"
@@ -679,10 +747,22 @@ export function WorldMap({
 }
 
 /** On the phone, the map sits in a strip that scrolls sideways; on a laptop it's drawn straight into the card. */
-function MapStrip({ on, stripRef, children }: { on: boolean; stripRef: RefObject<HTMLDivElement | null>; children: ReactNode }) {
+function MapStrip({
+  on,
+  stripRef,
+  fitHeight,
+  children,
+}: {
+  on: boolean;
+  stripRef: RefObject<HTMLDivElement | null>;
+  /** The strip's height while it shows the whole map fitted to its width (the height it had before); null otherwise. */
+  fitHeight: number | null;
+  children: ReactNode;
+}) {
   if (!on) return children;
+  const fitted = fitHeight !== null;
   return (
-    <div ref={stripRef} className="map-strip">
+    <div ref={stripRef} className={fitted ? 'map-strip is-fitted' : 'map-strip'} style={fitted ? { height: fitHeight } : undefined}>
       {children}
     </div>
   );
@@ -721,7 +801,8 @@ function Pin({ spec, k, placement, viewed, expanded, onKeyDown }: PinProps) {
       onKeyDown={onKeyDown}
     >
       {leader && <path className="pin-leader" d={`M${leader[0].toFixed(1)},${leader[1].toFixed(1)}L${leader[2].toFixed(1)},${leader[3].toFixed(1)}`} />}
-      <g transform={`translate(${x},${y}) scale(${0.85 * k})`}>
+      {/* An agent's pin head is what a guide bubble rings (tour step 1). */}
+      <g transform={`translate(${x},${y}) scale(${0.85 * k})`} {...(kind === 'agent' ? guideAttr('agentPin') : {})}>
         {viewed && <circle className="pin-ring" cx="0" cy="-18" r="15" />}
         <circle className="pin-focus" cx="0" cy="-18" r="15" />
         <path className="pin-shape" style={{ fill }} d="M0,0 C-5,-7 -10,-11 -10,-18 A10,10 0 1 1 10,-18 C10,-11 5,-7 0,0Z" />

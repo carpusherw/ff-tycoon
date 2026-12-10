@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Speed } from '../app/clock';
 import type { Settings } from '../app/persistence';
 import { useGameState, type GameStore } from '../app/store';
@@ -6,7 +6,9 @@ import { useGameClock } from '../app/useGameClock';
 import { useT } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
 import { nextDayEffects } from '../rules/effects';
+import { endGuidance, endTour } from '../rules/guidance';
 import type { UpgradeId } from '../rules/catalog';
+import { GUIDE_NOTES, GUIDE_PARTS, isFresh, isRevealed, markSeen, revealPart, type GuidePart, type GuideTargetId } from '../rules/guidance';
 import { dismissCard } from '../rules/software';
 import { moveOwner, startHiring } from '../rules/staff';
 import type { DeptKey } from '../rules/types';
@@ -14,9 +16,15 @@ import { buyUpgrade, setPolicy } from '../rules/upgrades';
 import { PORTS, type PortId } from '../rules/world';
 import { runAction } from './actions';
 import { DepartmentBoard, type HireError } from './DepartmentBoard';
+import { GuideBubble, guideAttr } from './guide/GuideBubble';
+import { NewDot } from './guide/NewDot';
+import { GuidedTour } from './guide/GuidedTour';
+import { GUIDE_PLACES, type PhoneTab } from './guide/places';
+import { tourSteps } from './guide/tour';
 import { HiringDialog } from './HiringDialog';
 import { HotkeyHelpDialog } from './HotkeyHelpDialog';
 import { NewsCardDialog } from './NewsCardDialog';
+import { OpenPopoverContext } from './openPopovers';
 import { HotkeyHoldContext, useHotkeys } from './useHotkeys';
 import { WorldMap } from './map/WorldMap';
 import { OfficeSwitcher, stepOffice } from './OfficeSwitcher';
@@ -54,8 +62,7 @@ export interface GameScreenProps {
   onSaved?: (ok: boolean) => void;
 }
 
-type Tab = 'offices' | 'money' | 'log';
-const TABS: { id: Tab; key: MsgKey }[] = [
+const TABS: { id: PhoneTab; key: MsgKey }[] = [
   { id: 'offices', key: 'tab.offices' },
   { id: 'money', key: 'tab.money' },
   { id: 'log', key: 'tab.log' },
@@ -94,7 +101,7 @@ export function GameScreen({
   const [chosenOfficeId, setViewedOfficeId] = useState(ownerOfficeId);
   const viewedOfficeId = state.offices.some((o) => o.id === chosenOfficeId) ? chosenOfficeId : ownerOfficeId;
   // The phone's section tab and department tab live here, so a job ad's outcome can bring its department on screen.
-  const [phoneTab, setPhoneTab] = useState<Tab>('offices');
+  const [phoneTab, setPhoneTab] = useState<PhoneTab>('offices');
   const [deptTab, setDeptTab] = useState<DeptKey>(() => state.employees.find((e) => e.isOwner)?.dept ?? 'sales');
   /** Puts an office's department on screen: that office, and on the phone the Offices tab and that department. */
   const reveal = useCallback((officeId: string, dept: DeptKey) => {
@@ -111,21 +118,54 @@ export function GameScreen({
   // Popovers that hold the game's keys while open (the "+N" staff list), counted.
   const [holds, setHolds] = useState(0);
   const hold = useCallback((held: boolean) => setHolds((n) => n + (held ? 1 : -1)), []);
+  // Popovers open on the board (a department's upgrades, the "+N" staff list, a map pin's popup), each with a way to
+  // close it: cards and the year report wait for them as for a dialog. Not the same set as `holds`: a pin's popup
+  // leaves the game's keys on, so Space still pauses.
+  const popoverClosers = useRef(new Set<() => void>());
+  const [popovers, setPopovers] = useState(0);
+  const popoverOpen = useCallback((close: () => void) => {
+    const closers = popoverClosers.current;
+    closers.add(close);
+    setPopovers(closers.size);
+    return () => {
+      closers.delete(close);
+      setPopovers(closers.size);
+    };
+  }, []);
   // Once the run has ended the board is frozen under the end-of-run celebration: no dialogs, no keys, no clicks.
   const frozen = state.ended !== null;
   const hiringOpen = state.hiring !== null && !frozen;
   // A waiting news card (a GoFreight launch) pops up whatever the setting; with "Pause for big moments" on it has
   // stopped the clock. A year end with that setting on gets the year's report as a modal; old saves without a report
-  // keep the banner. Each waits for any other open dialog, and the report also for the cards, so only one dialog
-  // shows and listens for Escape at a time.
+  // keep the banner. Each waits for any other open dialog or popover, and the report also for the cards, so only one
+  // dialog shows and listens for Escape at a time.
   const upgradesShown = (upgradesOpen || officeUpgradesOpen) && !frozen;
   const shownSheet = narrow && !frozen ? sheetDept : null;
-  const otherOpen = hiringOpen || settingsOpen || helpOpen || softwareOpen || upgradesShown || shownSheet !== null;
-  const card = !frozen && !otherOpen ? (state.cards[0] ?? null) : null;
+  const dialogOpen = hiringOpen || settingsOpen || helpOpen || softwareOpen || upgradesShown || shownSheet !== null;
+  // A guided new game opens with its tour, paused on day 0: a modal like the dialogs, so cards and keys wait. The step
+  // is the screen's own, so a reload starts the tour again from the top.
+  const tourOpen = state.guidance?.tourPending === true && !frozen;
+  const [tourStep, setTourStep] = useState(0);
+  const tourGuide = tourSteps(touchOnly);
+  const tourAt = Math.min(tourStep, tourGuide.length - 1);
+  const tourShown = tourOpen && !dialogOpen;
+  // The last step points at the speed buttons, which can be clicked through it; the board stays live behind it.
+  const tourPassThrough = tourShown && tourAt === tourGuide.length - 1;
+  const otherOpen = dialogOpen || tourOpen;
+  // A card or the report also waits for an open popover, which isn't modal, so the board stays live for it.
+  const waiting = otherOpen || popovers > 0;
+  const card = !frozen && !waiting ? (state.cards[0] ?? null) : null;
+  // A note about a part that has just appeared is drawn as the guide bubble; any other card as the news card.
+  const note = card?.kind === 'note' ? card : null;
+  const newsCard = card && card.kind !== 'note' ? card : null;
   const lastReport = state.yearReports.at(-1) ?? null;
   const yearEnded = settings.autoPause && state.pauseReasons.includes('yearEnd');
-  const report = yearEnded && !frozen && !otherOpen && card === null ? lastReport : null;
+  const report = yearEnded && !frozen && !waiting && card === null ? lastReport : null;
   const modalOpen = otherOpen || report !== null || card !== null;
+  // A card or report held back only by popovers. Its pause stands: the player's way to play on (Space, the banner's
+  // Resume) puts the popovers away instead, so it comes up with the clock still stopped.
+  const heldBack =
+    !frozen && !otherOpen && popovers > 0 && (state.cards.length > 0 || (yearEnded && lastReport !== null));
   const bannerReasons = state.pauseReasons.filter((r) => !(report && r === 'yearEnd') && !(card && r === 'news'));
   const { pauseFor } = clock;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -194,7 +234,14 @@ export function GameScreen({
   const { resume } = clock;
   const putCardAway = useCallback(
     (see: boolean) => {
-      store.update(dismissCard);
+      store.update((s) => {
+        dismissCard(s);
+        // See software shows a Software still hidden, already opened: no note, no dot.
+        if (see) {
+          revealPart(s, 'software', { note: false });
+          markSeen(s, 'software');
+        }
+      });
       if (see) setSoftwareOpen(true);
       if (autoPause && store.getState().pauseReasons.length === 0) resume();
     },
@@ -211,8 +258,75 @@ export function GameScreen({
   );
   const policy = useCallback((id: UpgradeId, on: boolean) => runAction(store, (s) => setPolicy(s, id, on)), [store]);
 
+  // First-time guidance: the parts still hidden, and the new dot, which goes the first time its part is opened.
+  const shown = (part: GuidePart) => isRevealed(state, part);
+  // Settings reads the tutorial ticked while this run still has parts to show (even if the setting, which is for the
+  // next new game, was switched off before continuing it), so unticking it shows them now.
+  const partsHidden = state.guidance !== null && GUIDE_PARTS.some((p) => !shown(p));
+  const tutorialShown = settings.tutorial || partsHidden;
+  const fresh = (part: GuidePart) => isFresh(state, part);
+  const seen = useCallback(
+    (part: GuidePart) => {
+      if (isFresh(store.getState(), part)) store.update((s) => markSeen(s, part));
+    },
+    [store],
+  );
+  const openSoftware = () => {
+    seen('software');
+    setSoftwareOpen(true);
+  };
+  const openUpgrades = () => {
+    seen('companyUpgrades');
+    setUpgradesOpen(true);
+  };
+  const openOfficeUpgrades = () => {
+    seen('officeUpgrades');
+    setOfficeUpgradesOpen(true);
+  };
+  const deptUpgradesSeen = useCallback(() => seen('deptUpgrades'), [seen]);
+  /** On the phone, puts a guide target on screen: its tab, and for the owner's chip or Hire the owner's department. */
+  const showTarget = useCallback(
+    (target: GuideTargetId) => {
+      const place = GUIDE_PLACES[target];
+      if (!place) return;
+      setPhoneTab(place.tab);
+      const owner = place.dept === 'owner' ? store.getState().employees.find((e) => e.isOwner) : undefined;
+      if (owner) reveal(owner.officeId, owner.dept);
+    },
+    [store, reveal],
+  );
+  const noteGuide = note ? GUIDE_NOTES.find((n) => n.part === note.part) : undefined;
+  // Before the bubble measures, so it finds its button there.
+  useLayoutEffect(() => {
+    if (narrow && noteGuide) showTarget(noteGuide.target);
+  }, [narrow, noteGuide, showTarget]);
+  const putNoteAway = () => putCardAway(false);
+  // On the phone each tour step first brings its target's tab (and for the owner's chip or Hire, their department).
+  const tourTarget = tourShown ? ((narrow && tourGuide[tourAt].narrowTargets) || tourGuide[tourAt].targets)[0] : null;
+  useLayoutEffect(() => {
+    if (narrow && tourTarget) showTarget(tourTarget);
+  }, [narrow, tourTarget, tourAt, showTarget]);
+  // Starting the clock ends the tour, however it was started: Start, Space, 1 / 3 / 5 or a speed button.
+  useEffect(() => {
+    if (tourOpen && clock.speed !== 0) store.update(endTour);
+  }, [tourOpen, clock.speed, store]);
+  const skipTour = useCallback(() => store.update(endTour), [store]);
+  // The tour's first step names the starter agents, so on the phone their pins come onto the map strip with the office.
+  const agentsStep = tourShown && narrow && tourGuide[tourAt].id === 'map';
+  const agentPorts = useMemo(
+    () => state.agents.map((a) => a.portId).filter((p): p is PortId => p in PORTS),
+    [state.agents],
+  );
+  const keepInView = agentsStep ? agentPorts : undefined;
+
   const play = (v: Speed) => () => {
     if (!clock.locked) clock.setSpeed(v);
+  };
+  // Resume, unless a card or report waits behind popovers with its pause stopping the clock: then the popovers go,
+  // so it comes up, paused, and is dealt with first.
+  const playOn = () => {
+    if (!(heldBack && clock.locked)) return clock.resume();
+    for (const close of [...popoverClosers.current]) close();
   };
   const moveTo = (dept: DeptKey) => () => {
     // Moving sends the owner's open tasks back to the queue, so the key for where they already are does nothing.
@@ -228,7 +342,7 @@ export function GameScreen({
     space: () => {
       // A pause reason holding the clock is cleared the way the banner's Resume does it; either way
       // play comes back at the last speed played.
-      if (clock.locked) clock.resume();
+      if (clock.locked) playOn();
       else clock.setSpeed(clock.speed === 0 ? clock.lastSpeed : 0);
     },
     '1': play(1),
@@ -246,9 +360,10 @@ export function GameScreen({
     'shift+a': () => hireHere('accounting'),
     '[': stepTo(-1),
     ']': stepTo(1),
-    w: () => setSoftwareOpen(true),
     '?': () => setHelpOpen(true),
-    u: () => setUpgradesOpen(true),
+    // A hidden part's key does nothing.
+    ...(shown('software') ? { w: openSoftware } : {}),
+    ...(shown('companyUpgrades') ? { u: openUpgrades } : {}),
   });
 
   const viewedPort = state.offices.find((o) => o.id === viewedOfficeId)?.portId;
@@ -260,11 +375,19 @@ export function GameScreen({
       officeId={viewedOfficeId}
       onSelect={setViewedOfficeId}
       actions={
-        <Tooltip text={officeUpgradesTitle} className="office-ups">
-          <button type="button" className="btn btn-soft btn-small" onClick={() => setOfficeUpgradesOpen(true)}>
-            {t('upgrades.officeButton')}
-          </button>
-        </Tooltip>
+        shown('officeUpgrades') && (
+          <Tooltip text={officeUpgradesTitle} className="office-ups">
+            <button
+              type="button"
+              className={fresh('officeUpgrades') ? 'btn btn-soft btn-small has-dot' : 'btn btn-soft btn-small'}
+              onClick={openOfficeUpgrades}
+              {...guideAttr('officeUpgrades')}
+            >
+              {t('upgrades.officeButton')}
+              {fresh('officeUpgrades') && <NewDot />}
+            </button>
+          </Tooltip>
+        )
       }
     />
   );
@@ -275,8 +398,10 @@ export function GameScreen({
       officeId={viewedOfficeId}
       onWorkHere={workHere}
       onHire={hireHere}
-      onBuyUpgrade={buy}
+      onBuyUpgrade={shown('deptUpgrades') ? buy : undefined}
       onOpenDeptUpgrades={setSheetDept}
+      upgradesFresh={fresh('deptUpgrades')}
+      onUpgradesSeen={deptUpgradesSeen}
       hireError={hireError}
       scrollTasks={!narrow}
       layout={narrow ? 'tabs' : 'columns'}
@@ -284,7 +409,7 @@ export function GameScreen({
       onDeptTab={setDeptTab}
     />
   );
-  const sections: Record<Tab, ReactNode> = {
+  const sections: Record<PhoneTab, ReactNode> = {
     offices: (
       <>
         {switcher}
@@ -297,7 +422,7 @@ export function GameScreen({
 
   return (
     // The screen is exactly the viewport's height, so growing queues scroll in place instead of moving the page.
-    <HotkeyHoldContext.Provider value={hold}>
+    <ScreenContexts hold={hold} popoverOpen={popoverOpen}>
       <div ref={rootRef} className={narrow ? 'game is-fixed-height is-narrow' : 'game is-fixed-height'} tabIndex={-1}>
         {/* Outside the board, which goes inert under dialogs and the end of the run; once frozen it sits above
             the celebration. Play goes on, and the next save that works clears it. */}
@@ -307,7 +432,7 @@ export function GameScreen({
           </p>
         )}
         {/* While a dialog is open everything behind it is inert: no clicks, no focus, hidden from screen readers. */}
-        <div className="game-body" inert={modalOpen || frozen}>
+        <div className="game-body" inert={(modalOpen && !tourPassThrough) || frozen}>
           <TopBar
             state={state}
             fx={fx}
@@ -317,11 +442,13 @@ export function GameScreen({
             onSettings={() => setSettingsOpen(true)}
             gearRef={gearRef}
             onHelp={touchOnly ? undefined : () => setHelpOpen(true)}
-            onSoftware={() => setSoftwareOpen(true)}
-            onUpgrades={() => setUpgradesOpen(true)}
+            onSoftware={shown('software') ? openSoftware : undefined}
+            onUpgrades={shown('companyUpgrades') ? openUpgrades : undefined}
+            softwareFresh={fresh('software')}
+            upgradesFresh={fresh('companyUpgrades')}
           />
           {/* The end-of-run overlay carries the message, so the banner steps aside. */}
-          {!frozen && <PauseBanner reasons={bannerReasons} onResume={clock.resume} />}
+          {!frozen && <PauseBanner reasons={bannerReasons} onResume={playOn} />}
           {narrow ? (
             <main className="game-main">
               <WorldMap
@@ -333,6 +460,7 @@ export function GameScreen({
                 onSelectOffice={showOffice}
                 onOfficeOpened={showOffice}
                 popupVariant="sheet"
+                keepInView={keepInView}
               />
               <PhoneTabs sections={sections} tab={phoneTab} onTab={setPhoneTab} />
             </main>
@@ -367,14 +495,50 @@ export function GameScreen({
             />
             <NewsCardDialog
               state={state}
-              card={card}
+              card={newsCard}
               autoPause={settings.autoPause}
               onSee={() => putCardAway(true)}
               onLater={() => putCardAway(false)}
               onClosed={focusRoot}
             />
+            {tourShown && (
+              <GuidedTour
+                state={state}
+                step={tourAt}
+                touchOnly={touchOnly}
+                narrow={narrow}
+                lastSpeed={clock.lastSpeed}
+                onStep={setTourStep}
+                onSkip={skipTour}
+                onStart={clock.setSpeed}
+                onClosed={focusRoot}
+              />
+            )}
+            {note && noteGuide && (
+              <GuideBubble
+                key={note.part}
+                targets={[noteGuide.target]}
+                label={t('guide.new')}
+                onEscape={putNoteAway}
+                keys={{ enter: putNoteAway }}
+                onClosed={focusRoot}
+                actions={
+                  <button type="button" className="btn" onClick={putNoteAway}>
+                    {t('guide.gotIt')}
+                  </button>
+                }
+              >
+                <NoteText text={t(noteGuide.textKey)} />
+              </GuideBubble>
+            )}
             <YearReportDialog report={report} onContinue={clock.resume} onClosed={focusRoot} />
-            <HotkeyHelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} onClosed={focusRoot} />
+            <HotkeyHelpDialog
+              open={helpOpen}
+              onClose={() => setHelpOpen(false)}
+              onClosed={focusRoot}
+              showSoftware={shown('software')}
+              showUpgrades={shown('companyUpgrades')}
+            />
             <UpgradesDialog
               open={upgradesOpen}
               title={t('upgrades.companyTitle')}
@@ -404,23 +568,71 @@ export function GameScreen({
               open={settingsOpen}
               onClose={() => setSettingsOpen(false)}
               returnFocus={gearRef}
-              settings={settings}
-              onSettingsChange={onSettingsChange}
+              settings={{ ...settings, tutorial: tutorialShown }}
+              onSettingsChange={(next) => {
+                // Another setting changed: the stored tutorial setting stays as it is.
+                if (next.tutorial === tutorialShown) return onSettingsChange({ ...next, tutorial: settings.tutorial });
+                // Switching the tutorial off mid-run shows every hidden part at once, without notes or dots.
+                if (!next.tutorial) store.update(endGuidance);
+                onSettingsChange(next);
+              }}
               onNewGame={onNewGame}
             />
           </>
         )}
       </div>
+    </ScreenContexts>
+  );
+}
+
+/** What the board's popovers report to the screen: holding the game's keys, and being open. */
+function ScreenContexts({
+  hold,
+  popoverOpen,
+  children,
+}: {
+  hold: (held: boolean) => void;
+  popoverOpen: (close: () => void) => () => void;
+  children: ReactNode;
+}) {
+  return (
+    <HotkeyHoldContext.Provider value={hold}>
+      <OpenPopoverContext.Provider value={popoverOpen}>{children}</OpenPopoverContext.Provider>
     </HotkeyHoldContext.Provider>
   );
 }
 
-function PhoneTabs({ sections, tab, onTab: setTab }: { sections: Record<Tab, ReactNode>; tab: Tab; onTab: (tab: Tab) => void }) {
+/** A note's text, its first sentence ("New: department upgrades.") in bold. */
+function NoteText({ text }: { text: string }) {
+  const lead = /^(.+?(?:\.(?=\s)|。))(.*)$/su.exec(text);
+  return (
+    <p>
+      {lead ? (
+        <>
+          <b>{lead[1]}</b>
+          {lead[2]}
+        </>
+      ) : (
+        text
+      )}
+    </p>
+  );
+}
+
+function PhoneTabs({
+  sections,
+  tab,
+  onTab: setTab,
+}: {
+  sections: Record<PhoneTab, ReactNode>;
+  tab: PhoneTab;
+  onTab: (tab: PhoneTab) => void;
+}) {
   const { t } = useT();
   const board = tab === 'offices';
   const base = useId();
-  const tabId = (id: Tab) => `${base}-tab-${id}`;
-  const panelId = (id: Tab) => `${base}-panel-${id}`;
+  const tabId = (id: PhoneTab) => `${base}-tab-${id}`;
+  const panelId = (id: PhoneTab) => `${base}-panel-${id}`;
 
   const onKeyDown = (e: KeyboardEvent) => {
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;

@@ -129,6 +129,12 @@ export const B = {
     salesTraining: { price: [3000], monthly: [200], winBonus: 0.03 },
   },
 
+  /**
+   * First-time guidance (§16): the day each hidden part appears in a game with the tutorial on. Software also
+   * appears the first day the spreadsheet overhead tag shows (`overhead.noticeable`).
+   */
+  guidance: { revealDay: { deptUpgrades: 60, officeUpgrades: 90, companyUpgrades: 120, software: 360 } },
+
   /** The lowest each lever goes, whatever the effects on it. */
   effects: { minCapacity: 1, minDurationFloor: 1, minDeadlineDays: 2, minLateFee: 0 },
 } as const;

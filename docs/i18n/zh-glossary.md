@@ -103,7 +103,7 @@ Added for the software terms (M3). Most come from software buyers' writing rathe
 
 ## Other game wording
 
-These use plain business Chinese rather than forwarder jargon, and no market source was looked up for them. The earlier rows came in after play-testing; the M3 rows (upgrades and policies) were written for the build.
+These use plain business Chinese rather than forwarder jargon, and no market source was looked up for them. The earlier rows came in after play-testing; the M3 rows (upgrades and policies) were written for the build; the M3.5 rows (first-time guidance) are the **owner's choice** at the M3.5 mockup review.
 
 | Concept (English copy) | zh-Hant | zh-Hans | Note |
 |---|---|---|---|
@@ -154,7 +154,16 @@ These use plain business Chinese rather than forwarder jargon, and no market sou
 | Headsets | 耳麥 | 耳麦 | M3 upgrade, in the Sales header. |
 | Shared sales inbox | 業務共用信箱 | 销售共享邮箱 | M3 upgrade, in the Sales header. Taiwan says 信箱, the mainland 邮箱. |
 | Sales training | 業務培訓 | 销售培训 | M3 upgrade, in the Sales header. Uses the Sales row's 業務 / 销售. |
-| Pause for big moments (setting; hint: "Year-end reports, news cards, hiring and the software and upgrade screens pause the game.") | 重大時刻暫停（年度報告、新聞卡、招募，以及軟體和升級畫面會暫停遊戲。） | 重大时刻暂停（年度报告、新闻卡、招聘，以及软件和升级画面会暂停游戏。） | M3: the Settings toggle, replacing "Pause at each year end" (每年結束時暫停 / 每年结束时暂停). The concept is the **owner's choice** (M3 mockup review); the Chinese wording is the builder's proposal. |
+| Pause for big moments (setting; hint: "Year-end reports, news cards, new-feature notes, hiring and the software and upgrade screens pause the game.") | 重大時刻暫停（年度報告、新聞卡、新功能提示、招募，以及軟體和升級畫面會暫停遊戲。） | 重大时刻暂停（年度报告、新闻卡、新功能提示、招聘，以及软件和升级画面会暂停游戏。） | M3: the Settings toggle, replacing "Pause at each year end" (每年結束時暫停 / 每年结束时暂停). The concept is the **owner's choice** (M3 mockup review); the Chinese wording is the builder's proposal. M3.5: the hint adds the new-feature notes (新功能提示), the owner's wording at the M3.5 mockup review. |
+| Tutorial (setting) | 新手教學 | 新手教程 | M3.5: the Tutorial checkbox in Settings, which decides whether the next new game takes the tour and starts with upgrades and software hidden. |
+| Show me around (tutorial) | 帶我認識一下（新手教學） | 带我熟悉一下（新手教程） | M3.5: the checkbox on the setup screen, above the "Pick the city" line. |
+| Skip tutorial | 跳過教學 | 跳过教程 | M3.5: the link on every tour bubble; it ends the tour and leaves the game paused on day 0. |
+| Next | 下一步 | 下一步 | M3.5: the tour bubble's button on every step but the last (Enter or →). |
+| Back | 上一步 | 上一步 | M3.5: the tour bubble's button from step 2 on (←). |
+| Start | 開始 | 开始 | M3.5: the button on the tour's last step; it starts the clock and ends the tour. |
+| Got it | 知道了 | 知道了 | M3.5: the one button on a note, when an upgrade button or Software first appears. |
+| New | 新功能 | 新功能 | M3.5: not a visible label. A note's name for screen readers, and the hidden text of the red dot on a button that has just appeared. |
+| Step N of M (tour step count) | 第 N 步，共 M 步 | 第 N 步，共 M 步 | M3.5: the step count on each tour bubble. |
 
 ## Source caveat
 

@@ -27,6 +27,11 @@ const v2Saves = Object.entries(
   import.meta.glob<string>('./__fixtures__/saves/v2/*.json', { eager: true, query: '?raw', import: 'default' }),
 ).map(([path, raw]) => [path.replace('./__fixtures__/saves/v2/', ''), JSON.parse(raw) as SaveRecord] as const);
 
+/** The frozen version-3 saves, by file name. */
+const v3Saves = Object.entries(
+  import.meta.glob<string>('./__fixtures__/saves/v3/*.json', { eager: true, query: '?raw', import: 'default' }),
+).map(([path, raw]) => [path.replace('./__fixtures__/saves/v3/', ''), JSON.parse(raw) as SaveRecord] as const);
+
 /** What `migrateSave` makes of `raw`, which must succeed. */
 function migrated(raw: unknown): SaveRecord {
   const result = migrateSave(structuredClone(raw));
@@ -35,10 +40,10 @@ function migrated(raw: unknown): SaveRecord {
 }
 
 describe('migrateSave', () => {
-  it('the current version is 3, a new game has it, and versions 1 and 2 have an upgrade step', () => {
-    expect(CURRENT_SAVE_VERSION).toBe(3);
+  it('the current version is 4, a new game has it, and versions 1 to 3 have an upgrade step', () => {
+    expect(CURRENT_SAVE_VERSION).toBe(4);
     expect(newGame().version).toBe(CURRENT_SAVE_VERSION);
-    expect(Object.keys(migrations)).toEqual(['1', '2']);
+    expect(Object.keys(migrations)).toEqual(['1', '2', '3']);
   });
 
   it('passes a current save through unchanged', () => {
@@ -63,10 +68,10 @@ describe('migrateSave', () => {
     expect(result).toEqual({ ok: false, reason: expect.stringMatching(/newer version/) });
   });
 
-  it('a save claiming version 4 is refused as newer', () => {
-    expect(migrateSave({ ...asJson(newGame()), version: 4 })).toEqual({
+  it('a save claiming version 5 is refused as newer', () => {
+    expect(migrateSave({ ...asJson(newGame()), version: 5 })).toEqual({
       ok: false,
-      reason: expect.stringMatching(/newer version \(save version 4\)/),
+      reason: expect.stringMatching(/newer version \(save version 5\)/),
     });
   });
 
@@ -166,7 +171,7 @@ describe('migrateSave', () => {
 
   describe('version 1 to 2', () => {
     it.each(v1Saves)('v1 → v2 names every agent and keeps the rest (%s)', (_name, v1) => {
-      // The step alone: loading goes on to version 3 (checked in 'v1 saves still reach v3 through both steps').
+      // The step alone: loading goes on to version 4 (checked in 'v1 and v2 saves still reach v4').
       const v2 = migrations[1](structuredClone(v1)) as SaveRecord;
 
       expect(v2.agents).toEqual(
@@ -257,8 +262,9 @@ describe('migrateSave', () => {
   });
   describe('version 2 to 3', () => {
     it.each(v2Saves)('v2 → v3 starts with no software and keeps the rest (%s)', (_name, v2) => {
+      // Loading goes on to version 4, whose step only adds `guidance`.
       const v3 = migrated(v2);
-      expect(v3.version).toBe(3);
+      expect(v3.version).toBe(4);
       expect(isValidSave(v3)).toBe(true);
 
       expect(v3.subscriptions).toEqual([]);
@@ -330,20 +336,40 @@ describe('migrateSave', () => {
       expect(isValidSave({ ...v3, hiring: { ...v3.hiring, rollSize: 4 } })).toBe(false);
     });
 
-    it.each(v1Saves)('v1 saves still reach v3 through both steps (%s)', (_name, v1) => {
-      const step1 = vi.spyOn(migrations, 1);
-      const step2 = vi.spyOn(migrations, 2);
+  });
+
+  describe('version 3 to 4', () => {
+    it('v3 → v4 opens with every part visible and no tour', () => {
+      expect(v3Saves.length).toBeGreaterThan(0);
+      for (const [, raw] of v3Saves) {
+        const s = migrated(raw);
+        expect(s.version).toBe(4);
+        expect(s.guidance).toBeNull();
+        expect(isValidSave(s)).toBe(true);
+        expect(s.rngState).toBe((raw as SaveRecord).rngState);
+      }
+    });
+
+    it.each(v3Saves)('v3 → v4 adds guidance and nothing else (%s)', (_name, v3) => {
+      const v4 = migrations[3](structuredClone(v3));
+      expect(v4).toEqual({ ...v3, guidance: null });
+    });
+
+    it.each([
+      ...v1Saves.map(([name, raw]) => [`v1/${name}`, raw] as const),
+      ...v2Saves.map(([name, raw]) => [`v2/${name}`, raw] as const),
+    ])('v1 and v2 saves still reach v4 (%s)', (_name, old) => {
+      const steps = [1, 2, 3].map((n) => vi.spyOn(migrations, n));
       try {
-        const v3 = migrated(v1);
-        expect(step1).toHaveBeenCalledTimes(1);
-        expect(step2).toHaveBeenCalledTimes(1);
-        expect(step2.mock.calls[0][0].version).toBe(2);
-        expect(v3.version).toBe(3);
-        expect(isValidSave(v3)).toBe(true);
-        expect(v3.rngState).toBe(v1.rngState);
+        const v4 = migrated(old);
+        steps.forEach((step, i) => expect(step).toHaveBeenCalledTimes(i + 1 >= old.version ? 1 : 0));
+        expect(steps[2].mock.calls[0][0].version).toBe(3);
+        expect(v4.version).toBe(4);
+        expect(v4.guidance).toBeNull();
+        expect(isValidSave(v4)).toBe(true);
+        expect(v4.rngState).toBe(old.rngState);
       } finally {
-        step1.mockRestore();
-        step2.mockRestore();
+        steps.forEach((step) => step.mockRestore());
       }
     });
   });
@@ -419,6 +445,56 @@ describe('migrateSave', () => {
       expect(isValidSave(at(10, { upgrades: [owned('overtime', null, 1, 5), owned('overtime', null)] }))).toBe(true);
       // A timed item can be bought again once it ran out.
       expect(isValidSave(at(10, { upgrades: [owned('tradeShow', 'o1'), owned('tradeShow', 'o1')] }))).toBe(true);
+    });
+  });
+
+  describe('version 4 guidance', () => {
+    const at = (day: number, patch: SaveRecord) => ({ ...asJson(newGame()), day, ...patch });
+    const guidance = (tourPending: boolean, revealed: string[], fresh: string[] = []) => ({ tourPending, revealed, fresh });
+    const note = (part: string) => ({ kind: 'note', part });
+
+    it('validation accepts guidance off, a pending tour on day 0, and revealed parts with their dots and notes', () => {
+      expect(isValidSave(at(0, { guidance: null }))).toBe(true);
+      expect(isValidSave(at(0, { guidance: guidance(true, []) }))).toBe(true);
+      expect(isValidSave(at(60, { guidance: guidance(false, []) }))).toBe(true);
+      expect(isValidSave(at(60, {
+        guidance: guidance(false, ['deptUpgrades'], ['deptUpgrades']),
+        cards: [note('deptUpgrades')],
+        pauseReasons: ['news'],
+      }))).toBe(true);
+      expect(isValidSave(at(400, {
+        guidance: guidance(false, ['deptUpgrades', 'officeUpgrades', 'companyUpgrades', 'software'], ['software']),
+      }))).toBe(true);
+    });
+
+    it('validation refuses a pending tour after day 0, a part listed twice, a new dot on a hidden part, and a note card for a hidden part or with guidance off', () => {
+      // A pending tour: only on day 0, with nothing revealed yet.
+      expect(isValidSave(at(1, { guidance: guidance(true, []) }))).toBe(false);
+      expect(isValidSave(at(0, { guidance: guidance(true, ['software']) }))).toBe(false);
+      // Each part at most once in either list.
+      expect(isValidSave(at(60, { guidance: guidance(false, ['deptUpgrades', 'deptUpgrades']) }))).toBe(false);
+      expect(isValidSave(at(60, { guidance: guidance(false, ['deptUpgrades'], ['deptUpgrades', 'deptUpgrades']) }))).toBe(false);
+      // A new dot only on a revealed part.
+      expect(isValidSave(at(60, { guidance: guidance(false, ['deptUpgrades'], ['software']) }))).toBe(false);
+      // A note card only with guidance on, for a revealed part.
+      expect(isValidSave(at(60, { guidance: guidance(false, ['deptUpgrades']), cards: [note('software')] }))).toBe(false);
+      expect(isValidSave(at(60, { guidance: null, cards: [note('deptUpgrades')] }))).toBe(false);
+    });
+
+    it.each<[string, unknown]>([
+      ['a missing guidance', undefined],
+      ['an unknown part', { tourPending: false, revealed: ['map'], fresh: [] }],
+      ['a text tourPending', { tourPending: 'yes', revealed: [], fresh: [] }],
+      ['no fresh list', { tourPending: false, revealed: [] }],
+    ])('validation refuses %s', (_name, value) => {
+      const s: SaveRecord = at(60, {});
+      if (value === undefined) delete s.guidance;
+      else s.guidance = value;
+      expect(isValidSave(s)).toBe(false);
+    });
+
+    it('validation refuses a note card for an unknown part', () => {
+      expect(isValidSave(at(60, { guidance: guidance(false, ['deptUpgrades']), cards: [note('map')] }))).toBe(false);
     });
   });
 });

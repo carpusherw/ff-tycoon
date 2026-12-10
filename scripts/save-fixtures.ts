@@ -10,6 +10,7 @@ import { CATEGORY_OF, UPGRADES, type GoFreightId, type UpgradeId } from '../src/
 import { nextDayEffects } from '../src/rules/effects';
 import { fixedMonthlyCosts } from '../src/rules/money';
 import { coveredRegions, openOffice, signAgent } from '../src/rules/network';
+import { endTour } from '../src/rules/guidance';
 import { createGame } from '../src/rules/newGame';
 import { overheadAdd } from '../src/rules/overhead';
 import { pruneState } from '../src/rules/prune';
@@ -275,6 +276,14 @@ function m3Fixtures(): Record<string, GameState> {
 export function buildSaveFixtures(): Record<string, GameState> {
   const fresh = newGame(1, 'TPE');
 
+  // A new game with the tutorial on, saved before the tour was finished.
+  const tour = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+
+  // The same after the tour, on the day the department upgrades appear: their note is up and the news pause held.
+  const guidedNote = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+  endTour(guidedNote);
+  playTo(guidedNote, 60, { software: false });
+
   const early = newGame(2, 'SHA');
   playTo(early, 3);
   hireInto(early, 'ops');
@@ -303,6 +312,14 @@ export function buildSaveFixtures(): Record<string, GameState> {
 
   return {
     'day-0000-new-game': fixture(fresh, 0),
+    'day-0000-tour': fixture(tour, 0, ['needs the tour pending', (s) => s.guidance?.tourPending === true]),
+    'day-0060-guided-note': fixture(guidedNote, 60, [
+      'needs the department upgrades note last in the cards and the news pause',
+      (s) => {
+        const last = s.cards.at(-1);
+        return last?.kind === 'note' && last.part === 'deptUpgrades' && s.pauseReasons.includes('news');
+      },
+    ]),
     'day-0040-staff-hired': fixture(early, 40),
     'day-0150-hiring-open': fixture(hiringOpen, 150),
     'day-0360-year-end': fixture(yearEnd, 360),

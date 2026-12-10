@@ -1,12 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { B } from '../rules/balance';
+import { endTour } from '../rules/guidance';
 import { createGame } from '../rules/newGame';
 import type { GameState } from '../rules/types';
 import { END_TIMING } from '../ui/EndTransition';
 import { App } from './App';
 import { CURRENT_SAVE_VERSION } from './migrations';
-import { BACKUP_KEY, loadGame, loadSettings, SAVE_KEY, saveGame, saveSettings } from './persistence';
+import { BACKUP_KEY, loadGame, loadSettings, SAVE_KEY, saveGame, saveSettings, SETTINGS_KEY } from './persistence';
 
 /** The top bar's date as read: its year and day sit in boxes of their own, so it spans several elements. */
 const dateText = () => document.querySelector('.pill-date b')?.textContent;
@@ -36,6 +37,8 @@ function mockColorScheme(dark: boolean) {
 describe('App', () => {
   beforeEach(() => {
     localStorage.clear();
+    // Tests start with the tutorial off; only the tests about it turn it on.
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ tutorial: false }));
     delete document.documentElement.dataset.theme;
   });
   afterEach(() => {
@@ -213,7 +216,7 @@ describe('App', () => {
     await userEvent.selectOptions(screen.getByLabelText('Language'), 'zh-Hant');
     expect(document.documentElement.lang).toBe('zh-Hant');
     expect(screen.getByRole('heading', { name: '設定' })).toBeInTheDocument();
-    expect(loadSettings(localStorage, [])).toEqual({ lang: 'zh-Hant', theme: 'dark', autoPause: true });
+    expect(loadSettings(localStorage, [])).toEqual({ lang: 'zh-Hant', theme: 'dark', autoPause: true, tutorial: false });
   });
 
   it('New game from the settings backs up the run, clears the save and goes back to setup', async () => {
@@ -361,7 +364,7 @@ describe('App', () => {
   });
 
   it('sets the page title and <html lang> from the language setting', () => {
-    saveSettings(localStorage, { lang: 'zh-Hant', theme: 'system', autoPause: true });
+    saveSettings(localStorage, { lang: 'zh-Hant', theme: 'system', autoPause: true, tutorial: false });
     render(<App />);
     expect(document.documentElement.lang).toBe('zh-Hant');
     expect(document.title).toBe('FF Tycoon');
@@ -382,13 +385,102 @@ describe('App', () => {
 
   it('an explicit theme setting ignores the system color scheme', () => {
     const scheme = mockColorScheme(true);
-    saveSettings(localStorage, { lang: 'en', theme: 'light', autoPause: true });
+    saveSettings(localStorage, { lang: 'en', theme: 'light', autoPause: true, tutorial: false });
     render(<App />);
     expect(document.documentElement.dataset.theme).toBe('light');
 
     scheme.set(true);
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(scheme.listenerCount()).toBe(0);
+  });
+
+  describe('the tutorial setting', () => {
+    const tutorialSettings = (tutorial: boolean, autoPause = true) => ({ lang: 'en', theme: 'system', autoPause, tutorial }) as const;
+    const tutorialBox = () => screen.getByRole('checkbox', { name: 'Show me around (tutorial)' });
+
+    it('a new game starts with the tour when the tutorial is on, and without guidance when off', async () => {
+      saveSettings(localStorage, tutorialSettings(true));
+      const { unmount } = render(<App />);
+      expect(tutorialBox()).toBeChecked();
+      await userEvent.click(screen.getByRole('button', { name: 'Taipei' }));
+      expect(loadGame(localStorage)!.guidance).toEqual({ tourPending: true, revealed: [], fresh: [] });
+      unmount();
+
+      localStorage.clear();
+      saveSettings(localStorage, tutorialSettings(true));
+      render(<App />);
+      // The setup checkbox is saved like any setting and decides the game it starts.
+      await userEvent.click(tutorialBox());
+      expect(tutorialBox()).not.toBeChecked();
+      expect(loadSettings(localStorage, []).tutorial).toBe(false);
+      await userEvent.click(screen.getByRole('button', { name: 'Taipei' }));
+      expect(loadGame(localStorage)!.guidance).toBeNull();
+    });
+
+    it('a browser that never played starts a new game with the tour', async () => {
+      localStorage.clear();
+      render(<App />);
+      expect(tutorialBox()).toBeChecked();
+      await userEvent.click(screen.getByRole('button', { name: 'Taipei' }));
+      expect(loadGame(localStorage)!.guidance?.tourPending).toBe(true);
+    });
+
+    /**
+     * A guided run on `day`, its tour over and every part shown (Software early, through the overhead rule), saved
+     * with the tutorial setting on and "Pause for big moments" off, so the year end plays straight through.
+     */
+    function guidedSaveOn(day: number): void {
+      const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+      endTour(s);
+      s.guidance!.revealed = ['deptUpgrades', 'officeUpgrades', 'companyUpgrades', 'software'];
+      s.day = day;
+      s.cash = 10_000_000;
+      saveGame(localStorage, s);
+      saveSettings(localStorage, tutorialSettings(true, false));
+    }
+
+    it('crossing day 360 with guidance on turns the setting off once, and ticking it again keeps it on', () => {
+      vi.useFakeTimers();
+      try {
+        guidedSaveOn(358);
+        render(<App />);
+        fireEvent.click(screen.getByRole('button', { name: /continue/i }));
+        act(() => vi.advanceTimersByTime(B.dayMs + B.clock.tickMs));
+        expect(dateText()).toBe('Year 1 of 10 · Day 359');
+        expect(loadSettings(localStorage, []).tutorial).toBe(true);
+
+        act(() => vi.advanceTimersByTime(B.dayMs));
+        expect(dateText()).toBe('Year 1 of 10 · Day 360');
+        expect(loadSettings(localStorage, []).tutorial).toBe(false);
+        // Only the setting changes: the running game keeps its guidance.
+        expect(loadGame(localStorage)!.guidance).not.toBeNull();
+
+        // The player ticks it again in Settings; playing on into year 2 keeps it on.
+        fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Tutorial' }));
+        expect(loadSettings(localStorage, []).tutorial).toBe(true);
+        fireEvent.keyDown(document.body, { key: 'Escape' });
+        act(() => vi.advanceTimersByTime(B.dayMs * 3));
+        fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+        expect(loadGame(localStorage)!.day).toBeGreaterThan(B.daysPerYear);
+        expect(loadSettings(localStorage, []).tutorial).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('loading a guided save already past day 360 leaves the setting on', () => {
+      vi.useFakeTimers();
+      try {
+        guidedSaveOn(400);
+        render(<App />);
+        fireEvent.click(screen.getByRole('button', { name: /continue/i }));
+        act(() => vi.advanceTimersByTime(B.dayMs * 3));
+        expect(loadSettings(localStorage, []).tutorial).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   describe('the end of a run', () => {

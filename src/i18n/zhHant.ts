@@ -114,7 +114,7 @@ export const zhHant: Record<MsgKey, string> = {
   'settings.themeLight': '淺色',
   'settings.themeDark': '深色',
   'settings.bigMoments': '重大時刻暫停',
-  'settings.bigMomentsHint': '年度報告、新聞卡、招募，以及軟體和升級畫面會暫停遊戲。',
+  'settings.bigMomentsHint': '年度報告、新聞卡、新功能提示、招募，以及軟體和升級畫面會暫停遊戲。',
   'settings.newGame': '新遊戲',
   'settings.confirmNewGame': '要開始新遊戲嗎？目前的公司會消失。',
 
@@ -497,4 +497,32 @@ export const zhHant: Record<MsgKey, string> = {
   'report.software': '軟體（訂閱）',
   'report.upgrades': '升級（購買、每月費用、資料轉換費與提前解約金）',
   'pop.rentSoftware': '每月房租 +{rent} · 每月軟體 +{software}',
+  // M3.5 first-time guidance (Task 3; wording from the owner's mockup review).
+  'guide.note.deptUpgrades': '新功能：部門升級。花小錢讓一個部門做得更快或更省錢。每個部門各有一份清單。',
+  'guide.note.officeUpgrades': '新功能：辦公室升級。設備和行銷，這間辦公室的每個人都受惠。',
+  'guide.note.companyUpgrades': '新功能：全公司升級與政策。政策不花錢，但有得必有失。',
+  'guide.note.software': '新功能：軟體。公司變大時，貨代管理系統能讓文書工作不拖慢你。',
+  'error.notYet': '這項還沒開放。',
+  // M3.5 the Tutorial setting (Task 4).
+  'setup.tutorial': '帶我認識一下（新手教學）',
+  'settings.tutorial': '新手教學',
+  'settings.tutorialHint': '下一場新遊戲會先帶你認識畫面，升級和軟體也會一步步出現。關掉的話，所有功能馬上全部出現。',
+  // M3.5 first-time guidance (Task 5): a note's button, and the note's name and the dot's for screen readers.
+  'guide.gotIt': '知道了',
+  'guide.new': '新功能',
+  // M3.5 the guided tour (Task 6), wording from the owner's mockup review.
+  'guide.skip': '跳過教學',
+  'guide.next': '下一步',
+  'guide.back': '上一步',
+  'guide.start': '開始',
+  'guide.step': '第 {n} 步，共 {total} 步',
+  'guide.tour.map': '這是你的版圖。藍色圖釘是你一開始就有的 {n} 家國外代理，所以你現在就能處理往返他們國家的貨。之後點選任何港口，就能簽代理或開辦公室。',
+  'guide.tour.map.touch': '這是你的版圖。藍色圖釘是你一開始就有的 {n} 家國外代理，所以你現在就能處理往返他們國家的貨。之後點一下任何港口，就能簽代理或開辦公室。',
+  'guide.tour.departments': '每票貨都會變成任務，依序經過各部門：業務報價，OP 處理訂艙和到港，會計開帳單。員工會自己接任務。',
+  'guide.tour.owner': '公司目前只有你一個人。你一次只能在一個部門做事，其他部門的任務會等著。報價拖太久就會沒成交，其他任務逾期要付罰款。用「調到這裡」換部門，或按 [S]、[O]、[A]。',
+  'guide.tour.owner.touch': '公司目前只有你一個人。你一次只能在一個部門做事，其他部門的任務會等著。報價拖太久就會沒成交，其他任務逾期要付罰款。點「調到這裡」換部門。',
+  'guide.tour.hire': '部門忙不過來時，就招人。刊登一次職缺要 {cost}，會來 {candidates} 位應徵者。',
+  'guide.tour.shortcuts': '大多數按鈕都有快速鍵。把滑鼠移到按鈕上就看得到，或按 [?] 看完整清單。',
+  'guide.tour.clock': '時間暫停中。按 [Space] 或 1× 開始。一天是一秒；3× 和 5× 更快，再按 [Space] 就會暫停。',
+  'guide.tour.clock.touch': '時間暫停中。點 1× 開始。一天是一秒；3× 和 5× 更快，點暫停鍵就會再停下來。',
 };

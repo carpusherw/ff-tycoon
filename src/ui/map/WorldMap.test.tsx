@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createGameStore, useGameState, type GameStore } from '../../app/store';
 import { t, type Lang } from '../../i18n';
 import { I18nProvider } from '../../i18n/I18nProvider';
-import { openOffice, signAgent } from '../../rules/network';
+import { addAgent, openOffice, signAgent } from '../../rules/network';
 import { createGame } from '../../rules/newGame';
 import type { GameState, Shipment, ShipmentStatus } from '../../rules/types';
 import { HOME_PORTS, PORTS, route, type PortId } from '../../rules/world';
@@ -491,6 +491,100 @@ describe('WorldMap phone strip', () => {
     expect(centred('SIN')).toBeCloseTo(xOnStrip('SIN') - 170);
     expect(centred('RTM')).toBe(0);
     expect(centred('NYC')).toBe(260);
+  });
+
+  it('with ports to keep in view, the strip moves just enough to show them, and back to the office without', () => {
+    const scrollTo = phoneStrip();
+    // Taipei's company with one agent in Hamburg, at the map's left end: centred on Taipei, Hamburg is off screen.
+    const store = createGameStore(richGame());
+    store.update((s) => {
+      s.agents = [];
+      addAgent(s, 'HAM');
+    });
+    expect(xOnStrip('HAM')).toBeLessThan(centred('TPE'));
+    const { container, rerender } = mountLive(store, { compact: true, keepInView: ['HAM'] });
+    const strip = container.querySelector<HTMLElement>('.map-strip')!;
+    const left = strip.scrollLeft;
+    expect(left).toBeLessThan(centred('TPE'));
+    for (const port of ['HAM', 'TPE'] as PortId[]) {
+      expect(xOnStrip(port) - 16, port).toBeGreaterThanOrEqual(left);
+      expect(xOnStrip(port) + 16, port).toBeLessThanOrEqual(left + 340);
+    }
+
+    // Without them it's centred on the office again, gliding there.
+    rerender(
+      <I18nProvider lang="en">
+        <LiveMap store={store} compact />
+      </I18nProvider>,
+    );
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: centred('TPE'), behavior: 'smooth' });
+
+    // Ports already in view move nothing.
+    rerender(
+      <I18nProvider lang="en">
+        <LiveMap store={store} compact keepInView={['SGN']} />
+      </I18nProvider>,
+    );
+    expect(strip.scrollLeft).toBeCloseTo(centred('TPE'));
+  });
+
+  it("ports too far apart to share the strip's window: the whole map, fitted to the strip, until they're cleared", () => {
+    const scrollTo = phoneStrip();
+    // The strip's height as drawn, which the fitted map keeps.
+    const rect = Element.prototype.getBoundingClientRect;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.classList.contains('map-strip')) return { height: 216.4, width: 340 } as DOMRect;
+      return rect.call(this);
+    });
+    // Taipei's company with agents in Rotterdam (the map's left end) and New York (its right end).
+    const store = createGameStore(richGame());
+    store.update((s) => {
+      s.agents = [];
+      addAgent(s, 'RTM');
+      addAgent(s, 'NYC');
+    });
+    expect(xOnStrip('NYC') - xOnStrip('RTM')).toBeGreaterThan(340);
+    const agentScale = (c: HTMLElement) =>
+      Number(/scale\(([\d.]+)\)/.exec(c.querySelector('[data-guide="agentPin"]')!.getAttribute('transform')!)![1]);
+    const { container, rerender } = mountLive(store, { compact: true });
+    const strip = container.querySelector<HTMLElement>('.map-strip')!;
+    const closeScale = agentScale(container);
+    expect(strip).not.toHaveClass('is-fitted');
+
+    rerender(
+      <I18nProvider lang="en">
+        <LiveMap store={store} compact keepInView={['RTM', 'NYC']} />
+      </I18nProvider>,
+    );
+    expect(strip).toHaveClass('is-fitted');
+    // The same height, so nothing under it moves; the map is drawn at the strip's width, so nothing scrolls.
+    expect(strip.style.height).toBe('216.4px');
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: 0, behavior: 'instant' });
+    // The map is drawn at 340 px instead of 600: the pins are drawn bigger on it, so on screen they keep about three
+    // quarters of the size they have on the close view.
+    const onScreen = (scale: number, width: number) => (scale * width) / 1000;
+    expect(onScreen(agentScale(container), 340) / onScreen(closeScale, 600)).toBeCloseTo(0.75, 1);
+
+    // Cleared: the close view again, centred on the office at once (the map just changed size; no glide).
+    rerender(
+      <I18nProvider lang="en">
+        <LiveMap store={store} compact />
+      </I18nProvider>,
+    );
+    expect(strip).not.toHaveClass('is-fitted');
+    expect(strip.style.height).toBe('');
+    expect(agentScale(container)).toBe(closeScale);
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: centred('TPE'), behavior: 'instant' });
+
+    // Ports that fit keep the close view.
+    rerender(
+      <I18nProvider lang="en">
+        <LiveMap store={store} compact keepInView={['RTM']} />
+      </I18nProvider>,
+    );
+    expect(strip).not.toHaveClass('is-fitted');
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: expect.any(Number), behavior: 'smooth' });
+    expect(strip.scrollLeft).toBeLessThan(xOnStrip('RTM'));
   });
 
   it('switching office under reduced motion jumps instead of gliding', () => {

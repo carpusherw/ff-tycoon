@@ -6,10 +6,11 @@ import { randInt } from './rng';
 import { PORTS, REGIONS, type HomePortId, type PortId } from './world';
 import { emptyYearTotals } from './yearReport';
 
-export function createGame(opts: { seed: number; homePortId: HomePortId; mode: Mode }): GameState {
-  const { seed, homePortId, mode } = opts;
+/** A new run. With `tutorial` on (off unless given), the tour is pending and the guided parts start hidden. */
+export function createGame(opts: { seed: number; homePortId: HomePortId; mode: Mode; tutorial?: boolean }): GameState {
+  const { seed, homePortId, mode, tutorial = false } = opts;
   const s: GameState = {
-    version: 3,
+    version: 4,
     seed,
     rngState: seed,
     mode,
@@ -35,6 +36,7 @@ export function createGame(opts: { seed: number; homePortId: HomePortId; mode: M
     cards: [],
     overheadNoticed: false,
     overheadRampFrom: null,
+    guidance: tutorial ? { tourPending: true, revealed: [], fresh: [] } : null,
   };
 
   // The office is created first so its id is always `o1`.

@@ -14,6 +14,13 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     trace: 'retain-on-failure',
+    // Every spec starts with the tutorial off; only the guidance specs turn it on.
+    storageState: {
+      cookies: [],
+      origins: [
+        { origin: new URL(BASE_URL).origin, localStorage: [{ name: 'ff-tycoon/settings/v1', value: '{"tutorial":false}' }] },
+      ],
+    },
   },
   projects: [
     {

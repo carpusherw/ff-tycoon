@@ -7,7 +7,7 @@ import { zhHant } from '../i18n/zhHant';
 import { createGame } from '../rules/newGame';
 import { PauseBanner } from './PauseBanner';
 
-const settings: Settings = { lang: 'en', theme: 'system', autoPause: true };
+const settings: Settings = { lang: 'en', theme: 'system', autoPause: true, tutorial: false };
 
 /** The banner wired to a real clock, the way GameScreen uses it. */
 function Harness({ store }: { store: GameStore }) {

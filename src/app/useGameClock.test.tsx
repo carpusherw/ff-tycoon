@@ -6,7 +6,7 @@ import { getStorage, loadGame, type Settings } from './persistence';
 import { createGameStore, type GameStore } from './store';
 import { useGameClock } from './useGameClock';
 
-const settings = (autoPause: boolean): Settings => ({ lang: 'en', theme: 'system', autoPause });
+const settings = (autoPause: boolean): Settings => ({ lang: 'en', theme: 'system', autoPause, tutorial: false });
 
 function gameOnDay(day: number, cash = 1_000_000): GameState {
   const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
@@ -103,6 +103,17 @@ describe('useGameClock', () => {
     act(() => result.current.resume());
     expect(result.current.speed).toBe(3);
     unmount();
+  });
+
+  it('a game with the tour pending loads paused, even with Pause for big moments off', () => {
+    for (const autoPause of [true, false]) {
+      const store = createGameStore(createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true }));
+      const { result, unmount } = mount(store, autoPause);
+      expect(result.current.speed).toBe(0);
+      run(B.dayMs * 3);
+      expect(store.getState().day).toBe(0);
+      unmount();
+    }
   });
 
   it('resume on a freshly loaded paused save plays at 1×', () => {

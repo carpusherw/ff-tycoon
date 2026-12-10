@@ -10,12 +10,24 @@ export interface SetupScreenProps {
   savedDay?: number;
   /** The stored save couldn't be loaded, and whether a backup of it was kept. */
   loadFailed?: 'backedUp' | 'notBackedUp' | null;
+  /** The Tutorial setting, which decides how the next new game starts. */
+  tutorial: boolean;
+  onTutorialChange: (on: boolean) => void;
   onContinue: () => void;
   onNewGame: (homePortId: HomePortId) => void;
 }
 
-export function SetupScreen({ hasSave, savedDay = 0, loadFailed = null, onContinue, onNewGame }: SetupScreenProps) {
+export function SetupScreen({
+  hasSave,
+  savedDay = 0,
+  loadFailed = null,
+  tutorial,
+  onTutorialChange,
+  onContinue,
+  onNewGame,
+}: SetupScreenProps) {
   const { t } = useT();
+  const tutorialId = useId();
   // A new game replaces a run that's still going, or the only copy of a save that couldn't be backed up, so the
   // player confirms first.
   const [pending, setPending] = useState<HomePortId | null>(null);
@@ -54,6 +66,10 @@ export function SetupScreen({ hasSave, savedDay = 0, loadFailed = null, onContin
             {t('setup.continue')}
           </button>
         )}
+        <div className="settings-check setup-check">
+          <input id={tutorialId} type="checkbox" checked={tutorial} onChange={(e) => onTutorialChange(e.target.checked)} />
+          <label htmlFor={tutorialId}>{t('setup.tutorial')}</label>
+        </div>
         <h2 className="screen-subtitle">{t('setup.chooseHome')}</h2>
         <ul className="city-list">
           {HOME_PORTS.map((portId) => (

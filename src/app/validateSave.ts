@@ -6,6 +6,7 @@ import type {
   Employee,
   EndRef,
   GameState,
+  Guidance,
   HiredSlot,
   HiringSession,
   LogEntry,
@@ -25,6 +26,7 @@ import type {
   YearTotals,
 } from '../rules/types';
 import { CATEGORY_OF, PRODUCT_IDS, UPGRADE_IDS, type GoFreightId, type ProductId } from '../rules/catalog';
+import { GUIDE_PARTS } from '../rules/guidance';
 import { upgradesFit } from '../rules/upgrades';
 import { CURRENT_SAVE_VERSION } from './migrations';
 import { arrayOf, bool, candidate, dept, isRecord, nullOr, num, oneOf, shape, str, type Guard } from './saveGuards';
@@ -50,6 +52,7 @@ const idIn = <T extends string>(ids: readonly T[]) =>
 const productId = idIn(PRODUCT_IDS);
 const upgradeId = idIn(UPGRADE_IDS);
 const goFreightId = oneOf<GoFreightId>({ gofreightFms: true, gofreightRms: true, gofreightAi: true });
+const guidePart = idIn(GUIDE_PARTS);
 
 const dayRevenue = shape<DayRevenue>({ day: num, invoices: num, charges: num });
 const dayDeliveries = shape<DayDeliveries>({ day: num, count: num });
@@ -123,7 +126,9 @@ const launchCard = shape<Extract<NewsCard, { kind: 'launch' }>>({
 const awayCard = shape<Extract<NewsCard, { kind: 'away' }>>({
   kind: (v) => v === 'away', productIds: arrayOf(goFreightId),
 });
-const newsCard: Guard = (v) => launchCard(v) || awayCard(v);
+const noteCard = shape<Extract<NewsCard, { kind: 'note' }>>({ kind: (v) => v === 'note', part: guidePart });
+const newsCard: Guard = (v) => launchCard(v) || awayCard(v) || noteCard(v);
+const guidance = shape<Guidance>({ tourPending: bool, revealed: arrayOf(guidePart), fresh: arrayOf(guidePart) });
 
 const gameState = shape<GameState>({
   version: (v) => v === CURRENT_SAVE_VERSION,
@@ -134,7 +139,7 @@ const gameState = shape<GameState>({
   // Required: a version-1 save from before year reports existed is rejected, and the player starts fresh.
   yearReports: arrayOf(yearReport), yearStart, yearTotals,
   subscriptions: arrayOf(subscription), upgrades: arrayOf(ownedUpgrade), cards: arrayOf(newsCard),
-  overheadNoticed: bool, overheadRampFrom: nullOr(num),
+  overheadNoticed: bool, overheadRampFrom: nullOr(num), guidance: nullOr(guidance),
 });
 
 /**
@@ -162,6 +167,25 @@ function subscriptionsFit(s: GameState): boolean {
   if (new Set(open.map((id) => CATEGORY_OF[id])).size !== open.length) return false;
   const isOpen = (id: ProductId) => open.includes(id);
   return !isOpen('gofreightAi') || isOpen('gofreightFms') || isOpen('gofreightRms');
+}
+
+/**
+ * The guidance fits the run: each part listed at most once, a "new" dot only on a part that has appeared, the tour
+ * pending only on day 0 before anything appeared, and a note card only for a part that has appeared in a run with
+ * guidance on.
+ */
+function guidanceFits(s: GameState): boolean {
+  const g = s.guidance;
+  const notes = s.cards.flatMap((c) => (c.kind === 'note' ? [c.part] : []));
+  if (!g) return notes.length === 0;
+  const revealed = new Set(g.revealed);
+  return (
+    revealed.size === g.revealed.length &&
+    new Set(g.fresh).size === g.fresh.length &&
+    g.fresh.every((p) => revealed.has(p)) &&
+    (!g.tourPending || (s.day === 0 && g.revealed.length === 0)) &&
+    notes.every((p) => revealed.has(p))
+  );
 }
 
 /** The ids of `records`, or null when two of them share one. */
@@ -206,6 +230,7 @@ function linksHold(s: GameState): boolean {
     s.upgrades.every((u) => u.officeId === null || offices.has(u.officeId)) &&
     upgradesFit(s) &&
     subscriptionsFit(s) &&
+    guidanceFits(s) &&
     // The news pause waits for the player to look at a card.
     (!s.pauseReasons.includes('news') || s.cards.length > 0)
   );

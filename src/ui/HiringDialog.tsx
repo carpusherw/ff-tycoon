@@ -4,6 +4,7 @@ import { useT } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
 import { B } from '../rules/balance';
 import { nextDayEffects, rerollCostOf, salaryOf, type EffectTable } from '../rules/effects';
+import { isRevealed } from '../rules/guidance';
 import type { UpgradeId } from '../rules/catalog';
 import { cancelHiring, hireCandidate, hiringSlots, rerollCandidates } from '../rules/staff';
 import { buyUpgrade } from '../rules/upgrades';
@@ -197,8 +198,13 @@ export function HiringDialog({ store, onClosed }: HiringDialogProps) {
             {t(error)}
           </p>
         )}
-        <h3 className="up-group">{t('upgrades.button')}</h3>
-        <UpgradeList state={state} ids={HIRING_UPGRADES} officeId={null} onBuy={buy} />
+        {/* The recruiter and the job board come with the department upgrades. */}
+        {isRevealed(state, 'deptUpgrades') && (
+          <>
+            <h3 className="up-group">{t('upgrades.button')}</h3>
+            <UpgradeList state={state} ids={HIRING_UPGRADES} officeId={null} onBuy={buy} />
+          </>
+        )}
       </div>
     </div>
   );

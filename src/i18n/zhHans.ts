@@ -114,7 +114,7 @@ export const zhHans: Record<MsgKey, string> = {
   'settings.themeLight': '浅色',
   'settings.themeDark': '深色',
   'settings.bigMoments': '重大时刻暂停',
-  'settings.bigMomentsHint': '年度报告、新闻卡、招聘，以及软件和升级画面会暂停游戏。',
+  'settings.bigMomentsHint': '年度报告、新闻卡、新功能提示、招聘，以及软件和升级画面会暂停游戏。',
   'settings.newGame': '新游戏',
   'settings.confirmNewGame': '要开始新游戏吗？当前的公司会消失。',
 
@@ -497,4 +497,32 @@ export const zhHans: Record<MsgKey, string> = {
   'report.software': '软件（订阅）',
   'report.upgrades': '升级（购买、每月费用、数据迁移费与提前终止费）',
   'pop.rentSoftware': '每月房租 +{rent} · 每月软件 +{software}',
+  // M3.5 first-time guidance (Task 3; wording from the owner's mockup review).
+  'guide.note.deptUpgrades': '新功能：部门升级。花小钱让一个部门做得更快或更省钱。每个部门各有一份清单。',
+  'guide.note.officeUpgrades': '新功能：办公室升级。设备和营销，这个办公室的每个人都受益。',
+  'guide.note.companyUpgrades': '新功能：全公司升级与政策。政策不花钱，但有得必有失。',
+  'guide.note.software': '新功能：软件。公司变大时，货代系统能让文书工作不拖慢你。',
+  'error.notYet': '这项还没开放。',
+  // M3.5 the Tutorial setting (Task 4).
+  'setup.tutorial': '带我熟悉一下（新手教程）',
+  'settings.tutorial': '新手教程',
+  'settings.tutorialHint': '下一局新游戏会先带你熟悉画面，升级和软件也会一步步出现。关掉的话，所有功能马上全部出现。',
+  // M3.5 first-time guidance (Task 5): a note's button, and the note's name and the dot's for screen readers.
+  'guide.gotIt': '知道了',
+  'guide.new': '新功能',
+  // M3.5 the guided tour (Task 6), wording from the owner's mockup review.
+  'guide.skip': '跳过教程',
+  'guide.next': '下一步',
+  'guide.back': '上一步',
+  'guide.start': '开始',
+  'guide.step': '第 {n} 步，共 {total} 步',
+  'guide.tour.map': '这是你的版图。蓝色图钉是你一开始就有的 {n} 家国外代理，所以你现在就能处理往返他们国家的货。之后点击任何港口，就能签代理或开办公室。',
+  'guide.tour.map.touch': '这是你的版图。蓝色图钉是你一开始就有的 {n} 家国外代理，所以你现在就能处理往返他们国家的货。之后点一下任何港口，就能签代理或开办公室。',
+  'guide.tour.departments': '每票货都会变成任务，依次经过各部门：销售报价，操作处理订舱和到港，财务开账单。员工会自己接任务。',
+  'guide.tour.owner': '公司目前只有你一个人。你一次只能在一个部门做事，其他部门的任务会等着。报价拖太久就会丢单，其他任务逾期要交罚款。用“调到这里”换部门，或按 [S]、[O]、[A]。',
+  'guide.tour.owner.touch': '公司目前只有你一个人。你一次只能在一个部门做事，其他部门的任务会等着。报价拖太久就会丢单，其他任务逾期要交罚款。点“调到这里”换部门。',
+  'guide.tour.hire': '部门忙不过来时，就招人。发布一次招聘岗位要 {cost}，会来 {candidates} 位候选人。',
+  'guide.tour.shortcuts': '大多数按钮都有快捷键。把鼠标移到按钮上就能看到，或按 [?] 查看完整列表。',
+  'guide.tour.clock': '时间暂停中。按 [Space] 或 1× 开始。一天是一秒；3× 和 5× 更快，再按 [Space] 就会暂停。',
+  'guide.tour.clock.touch': '时间暂停中。点 1× 开始。一天是一秒；3× 和 5× 更快，点暂停键就会再停下来。',
 };

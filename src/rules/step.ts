@@ -2,6 +2,7 @@ import { B } from './balance';
 import { advanceShipments, onTaskCompleted } from './chain';
 import { handleMissedDeadlines } from './deadlines';
 import { generateRequests } from './demand';
+import { revealDue } from './guidance';
 import { foldEffects } from './effects';
 import { generateHandling } from './handling';
 import { addLog } from './log';
@@ -41,6 +42,8 @@ export function stepDay(s: GameState): void {
     if (!s.pauseReasons.includes('yearEnd')) s.pauseReasons.push('yearEnd');
     addLog(s, 'info', { key: 'log.yearEnd', params: { year: s.day / B.daysPerYear } });
   }
+  // After the month end and the year report, so on day 360 the report waits for the Software note.
+  revealDue(s);
   if (s.day >= B.runDays && !s.ended) {
     s.ended = { reason: 'completed', day: s.day };
     s.pauseReasons.push('runEnded');

@@ -53,6 +53,17 @@ describe('createGame', () => {
     expect(createGame({ seed: 7, homePortId: 'SHA', mode: 'easy' }).rngState).toBe(mainStreamAfter(7, B.starterAgents.easy));
   });
 
+  it('a new game has no guidance unless the tutorial is on', () => {
+    const opts = { seed: 1, homePortId: 'TPE', mode: 'normal' } as const;
+    const off = createGame(opts);
+    const on = createGame({ ...opts, tutorial: true });
+    expect(off.guidance).toBeNull();
+    expect(createGame({ ...opts, tutorial: false }).guidance).toBeNull();
+    expect(on.guidance).toEqual({ tourPending: true, revealed: [], fresh: [] });
+    // Turning the tutorial on draws nothing.
+    expect(on.rngState).toBe(off.rngState);
+  });
+
   it('is reproducible', () => {
     const opts = { seed: 1, homePortId: 'TPE', mode: 'normal' } as const;
     expect(createGame(opts)).toEqual(createGame(opts));

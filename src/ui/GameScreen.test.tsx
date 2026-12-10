@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
 import { nextDayEffects } from '../rules/effects';
+import { endGuidance, endTour, GUIDE_PARTS, isFresh, isRevealed, revealPart, type GuidePart } from '../rules/guidance';
 import { addAgent } from '../rules/network';
 import { createGame } from '../rules/newGame';
 import { launchDays } from '../rules/software';
@@ -16,9 +17,10 @@ import { PORTS, type PortId } from '../rules/world';
 import css from './styles.css?raw';
 import { focusVisibleLikeChromium } from './focusVisibleLikeChromium';
 import { GameScreen } from './GameScreen';
+import { project } from './map/projection';
 
 const NARROW = '(max-width: 768px)';
-const baseSettings: Settings = { lang: 'en', theme: 'system', autoPause: true };
+const baseSettings: Settings = { lang: 'en', theme: 'system', autoPause: true, tutorial: false };
 
 function gameOnDay(day: number) {
   const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
@@ -1067,6 +1069,92 @@ describe('GameScreen', () => {
     expect(onSettingsChange).toHaveBeenLastCalledWith({ ...baseSettings, autoPause: false });
   });
 
+  it('switching the tutorial off in settings shows every part at once, without notes or dots', () => {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+    endTour(s);
+    s.day = 60;
+    revealPart(s, 'deptUpgrades', { note: true });
+    const launch: NewsCard = { kind: 'launch', productId: 'gofreightFms', form: 'news', params: {} };
+    s.cards.push(launch);
+    const store = createGameStore(s);
+    const { onSettingsChange } = mount(store, { ...baseSettings, tutorial: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const box = screen.getByRole('checkbox', { name: 'Tutorial' });
+    expect(box).toBeChecked();
+    fireEvent.click(box);
+
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ ...baseSettings, tutorial: false });
+    const after = store.getState();
+    expect(after.guidance).toBeNull();
+    expect(GUIDE_PARTS.every((p) => isRevealed(after, p) && !isFresh(after, p))).toBe(true);
+    // The queued note goes; the launch card stays, and the news pause with it.
+    expect(after.cards).toEqual([launch]);
+    expect(after.pauseReasons).toContain('news');
+  });
+
+  it('switching the tutorial on in settings changes only the setting', () => {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
+    s.day = 60;
+    const store = createGameStore(s);
+    const { onSettingsChange } = mount(store);
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tutorial' }));
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ ...baseSettings, tutorial: true });
+    expect(store.getState().guidance).toBeNull();
+  });
+
+  /** A tutorial-on game past its tour on `day`, with `parts` already shown. */
+  function guidedRun(day: number, parts: readonly GuidePart[]) {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+    endTour(s);
+    s.day = day;
+    for (const part of parts) revealPart(s, part, { note: false });
+    return s;
+  }
+
+  it('a guided run continued with the tutorial off reads ticked while parts are hidden; unticking shows them all', () => {
+    // The player unticked "Show me around" on the setup screen, then continued this guided save.
+    const store = createGameStore(guidedRun(70, ['deptUpgrades']));
+    const { onSettingsChange } = mount(store, { ...baseSettings, tutorial: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const box = screen.getByRole('checkbox', { name: 'Tutorial' });
+    expect(box).toBeChecked();
+
+    // Another setting changed meanwhile keeps the stored tutorial setting as it is.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Pause for big moments' }));
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ ...baseSettings, autoPause: !baseSettings.autoPause, tutorial: false });
+    expect(store.getState().guidance).not.toBeNull();
+
+    fireEvent.click(box);
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ ...baseSettings, tutorial: false });
+    const after = store.getState();
+    expect(after.guidance).toBeNull();
+    expect(GUIDE_PARTS.every((p) => isRevealed(after, p))).toBe(true);
+  });
+
+  it.each([false, true])('a guided run with every part shown reads the stored tutorial setting (%s)', (stored) => {
+    const store = createGameStore(guidedRun(360, GUIDE_PARTS));
+    mount(store, { ...baseSettings, tutorial: stored });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Tutorial' }).checked).toBe(stored);
+  });
+
+  it('ticking the tutorial back on in a run switched off changes only the setting', () => {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+    endTour(s);
+    s.day = 70;
+    endGuidance(s);
+    const store = createGameStore(s);
+    const { onSettingsChange } = mount(store, { ...baseSettings, tutorial: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const box = screen.getByRole('checkbox', { name: 'Tutorial' });
+    expect(box).not.toBeChecked();
+    fireEvent.click(box);
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ ...baseSettings, tutorial: true });
+    expect(store.getState().guidance).toBeNull();
+  });
+
   it('New game asks first', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     const { onNewGame } = mount(createGameStore(gameOnDay(1)));
@@ -1092,7 +1180,10 @@ describe('GameScreen', () => {
     expect(within(dialog).getByLabelText('Language')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Theme')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Pause for big moments')).toHaveAccessibleDescription(
-      'Year-end reports, news cards, hiring and the software and upgrade screens pause the game.',
+      'Year-end reports, news cards, new-feature notes, hiring and the software and upgrade screens pause the game.',
+    );
+    expect(within(dialog).getByRole('checkbox', { name: 'Tutorial' })).toHaveAccessibleDescription(
+      'Shows the next new game around and brings in upgrades and software step by step. Turning it off shows everything now.',
     );
 
     fireEvent.keyDown(document.body, { key: 'Escape' });
@@ -1918,3 +2009,716 @@ function Harness({ store, initial, onChange }: { store: GameStore; initial: Sett
     </I18nProvider>
   );
 }
+
+describe('first-time guidance', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  /** A tutorial-on game past its tour on `day`, with `parts` already shown (no notes, each with its dot). */
+  function guidedGame(day: number, parts: GuidePart[] = []) {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+    endTour(s);
+    s.day = day;
+    for (const part of parts) revealPart(s, part, { note: false });
+    return s;
+  }
+  /** Shows `part` with its note, as the day it's due does. */
+  const noteFor = (store: GameStore, part: GuidePart) => act(() => store.update((s) => revealPart(s, part, { note: true })));
+  /** Plays at 1× until the store reaches `day`. */
+  function playTo(store: GameStore, day: number) {
+    for (let i = 0; i < 40 && store.getState().day < day; i++) {
+      act(() => {
+        vi.advanceTimersByTime(B.dayMs / 4);
+      });
+    }
+    expect(store.getState().day).toBe(day);
+  }
+  const note = () => screen.queryByRole('dialog', { name: 'New' });
+  const deptUps = (dept: string) => screen.queryByRole('button', { name: `${dept} upgrades` });
+  const hasDot = (button: HTMLElement | null) => button?.querySelector('.new-dot') != null;
+  const topBar = () => within(document.querySelector<HTMLElement>('header.topbar')!);
+  const NOTE_TEXT = {
+    deptUpgrades: 'New: department upgrades. Small buys that make one department faster or cheaper.',
+    officeUpgrades: 'New: office upgrades. Equipment and marketing for everyone in this office.',
+    companyUpgrades: 'New: company upgrades and policies.',
+    software: 'New: Software. A freight management system keeps paperwork from slowing you down as you grow.',
+  };
+
+  it('while hidden, the top bar has no Software or Upgrades, W and U do nothing, and the shortcut list leaves their rows out', () => {
+    stubWidth(false);
+    mount(createGameStore(guidedGame(1)));
+    expect(topBar().queryByRole('button', { name: /Software/ })).not.toBeInTheDocument();
+    expect(topBar().queryByRole('button', { name: /Upgrades/ })).not.toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'w', code: 'KeyW' });
+    fireEvent.keyDown(document.body, { key: 'u', code: 'KeyU' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.keyDown(document.body, { key: '?', code: 'Slash' });
+    const help = screen.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    expect(within(help).getByText('Pause or resume')).toBeInTheDocument();
+    expect(within(help).queryByText('Software')).not.toBeInTheDocument();
+    expect(within(help).queryByText('Company upgrades and policies')).not.toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+
+    // Once they appear, so do their buttons, keys and rows.
+    cleanup();
+    mount(createGameStore(guidedGame(400, ['deptUpgrades', 'officeUpgrades', 'companyUpgrades', 'software'])));
+    fireEvent.keyDown(document.body, { key: 'w', code: 'KeyW' });
+    expect(screen.getByRole('dialog', { name: 'Software' })).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    fireEvent.keyDown(document.body, { key: 'u', code: 'KeyU' });
+    expect(screen.getByRole('dialog', { name: 'Company upgrades and policies' })).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    fireEvent.keyDown(document.body, { key: '?', code: 'Slash' });
+    const all = screen.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    expect(within(all).getByText('Software')).toBeInTheDocument();
+    expect(within(all).getByText('Company upgrades and policies')).toBeInTheDocument();
+  });
+
+  it('while hidden, headers have no Upgrades button, Hire keeps its place, and one office shows no office row', () => {
+    stubWidth(false);
+    mount(createGameStore(guidedGame(1)));
+    for (const dept of ['Sales', 'Operations', 'Accounting']) {
+      expect(deptUps(dept)).not.toBeInTheDocument();
+      // Hire is still the last thing in its tools row, pushed to the right end.
+      const hire = hireButton(dept);
+      expect(hire.closest('.dept-act')!.lastElementChild!.contains(hire)).toBe(true);
+    }
+    expect(screen.queryByRole('group', { name: 'Offices' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Office upgrades/ })).not.toBeInTheDocument();
+
+    // Two offices give the row something to show, still without Office upgrades.
+    cleanup();
+    const two = guidedGame(1);
+    addOffice(two, 'o90', 'SIN');
+    mount(createGameStore(two));
+    expect(screen.getByRole('group', { name: 'Offices' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Office upgrades/ })).not.toBeInTheDocument();
+  });
+
+  it('a note points at its button with Got it; Enter puts it away and the button stays', async () => {
+    stubWidth(false);
+    const user = userEvent.setup();
+    const store = createGameStore(guidedGame(60));
+    noteFor(store, 'deptUpgrades');
+    mount(store);
+    const dialog = screen.getByRole('dialog', { name: 'New' });
+    expect(dialog).toBeVisible();
+    expect(dialog).toHaveTextContent(NOTE_TEXT.deptUpgrades);
+    // Only its text and Got it, which takes focus.
+    expect(within(dialog).getAllByRole('button').map((b) => b.textContent)).toEqual(['Got it']);
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Got it' }));
+    // All three headers have the new button, but the note outlines and points at one, Sales'.
+    expect(['Sales', 'Operations', 'Accounting'].map((d) => deptUps(d) !== null)).toEqual([true, true, true]);
+    expect(document.querySelectorAll('.guide-ring')).toHaveLength(1);
+    expect([...document.querySelectorAll('[data-guide="deptUpgrades"]')]).toEqual([deptUps('Sales')]);
+    expect(dialog.querySelector('.guide-arrow')).not.toBeNull();
+    expect(pressed('Pause')).toBe('true');
+
+    await user.keyboard('{Enter}');
+    expect(note()).not.toBeInTheDocument();
+    expect(store.getState().cards).toEqual([]);
+    expect(store.getState().pauseReasons).toEqual([]);
+    expect(pressed('1×')).toBe('true');
+    // Each of the three carries the dot.
+    expect(['Sales', 'Operations', 'Accounting'].map((d) => hasDot(deptUps(d)))).toEqual([true, true, true]);
+    expect(within(deptUps('Sales')!).getByText('New')).toHaveClass('sr-only');
+
+    // Two notes in the queue: Enter puts away only the first; the next is put away with Esc, the last with a click.
+    noteFor(store, 'officeUpgrades');
+    noteFor(store, 'companyUpgrades');
+    expect(note()).toHaveTextContent(NOTE_TEXT.officeUpgrades);
+    await user.keyboard('{Enter}');
+    expect(note()).toHaveTextContent(NOTE_TEXT.companyUpgrades);
+    expect(store.getState().cards).toEqual([{ kind: 'note', part: 'companyUpgrades' }]);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(note()).not.toBeInTheDocument();
+    noteFor(store, 'software');
+    expect(note()).toHaveTextContent(NOTE_TEXT.software);
+    await user.click(within(note()!).getByRole('button', { name: 'Got it' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(store.getState().cards).toEqual([]);
+    expect(hasDot(screen.getByRole('button', { name: /Office upgrades/ }))).toBe(true);
+    expect(hasDot(topBar().getByRole('button', { name: /Upgrades/ }))).toBe(true);
+  });
+
+  it('a note waits behind the hiring dialog, and on day 360 the year report waits for the Software note', () => {
+    vi.useFakeTimers();
+    stubWidth(false);
+    // "Pause for big moments" off: the day-60 note comes while the hiring dialog is open, and waits for it.
+    const store = createGameStore(guidedGame(59));
+    mount(store, { ...baseSettings, autoPause: false });
+    fireEvent.click(hireButton('Sales'));
+    playTo(store, 60);
+    expect(store.getState().cards).toEqual([{ kind: 'note', part: 'deptUpgrades' }]);
+    expect(screen.getByRole('dialog', { name: 'Hiring · Sales' })).toBeInTheDocument();
+    expect(note()).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(note()).toHaveTextContent(NOTE_TEXT.deptUpgrades);
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Day 360 with "Pause for big moments" on: the Software note first, then the year report.
+    cleanup();
+    const year = createGameStore(guidedGame(359, ['deptUpgrades', 'officeUpgrades', 'companyUpgrades']));
+    mount(year);
+    playTo(year, 360);
+    expect([...year.getState().pauseReasons].sort()).toEqual(['news', 'yearEnd']);
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(note()).toHaveTextContent(NOTE_TEXT.software);
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(screen.getAllByRole('dialog').map((d) => d.querySelector('h2')?.textContent)).toEqual(['Year 1 report']);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(pressed('1×')).toBe('true');
+  });
+
+  it('on the phone the Office upgrades note switches from the Log tab to the Offices tab', () => {
+    stubWidth(true);
+    const store = createGameStore(guidedGame(90, ['deptUpgrades']));
+    mount(store);
+    // One office and nothing to show: no office row yet.
+    expect(screen.queryByRole('group', { name: 'Offices' })).not.toBeInTheDocument();
+    // The department on screen's Upgrades button is the one a department upgrades note would point at.
+    expect([...document.querySelectorAll('[data-guide="deptUpgrades"]')]).toEqual([deptUps('Sales')]);
+    fireEvent.click(screen.getByRole('tab', { name: 'Log' }));
+    expect(screen.getByRole('tab', { name: 'Log' })).toHaveAttribute('aria-selected', 'true');
+
+    noteFor(store, 'officeUpgrades');
+    expect(screen.getByRole('tab', { name: 'Offices' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('button', { name: /Office upgrades/ })).toHaveAttribute('data-guide', 'officeUpgrades');
+    expect(note()).toHaveTextContent(NOTE_TEXT.officeUpgrades);
+    expect(document.querySelectorAll('.guide-ring')).toHaveLength(1);
+    expect(note()!.querySelector('.guide-arrow')).not.toBeNull();
+
+    // A top bar target switches nothing.
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Money' }));
+    noteFor(store, 'companyUpgrades');
+    expect(screen.getByRole('tab', { name: 'Money' })).toHaveAttribute('aria-selected', 'true');
+    expect(note()).toHaveTextContent(NOTE_TEXT.companyUpgrades);
+  });
+
+  it('the new dot stays until the part is opened, then never comes back', () => {
+    stubWidth(false);
+    const store = createGameStore(guidedGame(400, ['deptUpgrades', 'officeUpgrades', 'companyUpgrades', 'software']));
+    mount(store);
+    const software = () => topBar().getByRole('button', { name: /Software/ });
+    const upgrades = () => topBar().getByRole('button', { name: /Upgrades/ });
+    const office = () => screen.getByRole('button', { name: /Office upgrades/ });
+    expect([software(), upgrades(), office(), deptUps('Sales'), deptUps('Operations'), deptUps('Accounting')].map(hasDot))
+      .toEqual([true, true, true, true, true, true]);
+
+    // Opening one department's Upgrades clears the dot on all of them.
+    fireEvent.click(deptUps('Operations')!);
+    const pop = screen.getByRole('dialog', { name: 'Operations upgrades' });
+    expect(['Sales', 'Operations', 'Accounting'].map((d) => hasDot(deptUps(d)))).toEqual([false, false, false]);
+    expect(hasDot(office())).toBe(true);
+    fireEvent.keyDown(pop, { key: 'Escape' });
+
+    fireEvent.click(office());
+    expect(screen.getByRole('dialog', { name: 'Taipei office upgrades' })).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(hasDot(office())).toBe(false);
+
+    // The keys count as opening too.
+    fireEvent.keyDown(document.body, { key: 'u', code: 'KeyU' });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    fireEvent.keyDown(document.body, { key: 'w', code: 'KeyW' });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect([software(), upgrades(), office()].map(hasDot)).toEqual([false, false, false]);
+    expect(store.getState().guidance).toEqual({
+      tourPending: false,
+      revealed: ['deptUpgrades', 'officeUpgrades', 'companyUpgrades', 'software'],
+      fresh: [],
+    });
+
+    // Never again: a part that has appeared never gets another note or dot.
+    act(() => store.update((s) => revealPart(s, 'deptUpgrades', { note: true })));
+    expect(note()).not.toBeInTheDocument();
+    expect(['Sales', 'Operations', 'Accounting'].map((d) => hasDot(deptUps(d)))).toEqual([false, false, false]);
+  });
+
+  it('See software on a launch card shows a hidden Software and opens it', () => {
+    stubWidth(false);
+    const s = guidedGame(735, ['deptUpgrades', 'officeUpgrades', 'companyUpgrades']);
+    s.cards = [{ kind: 'launch', productId: 'gofreightFms', form: 'news', params: {} }];
+    s.pauseReasons = ['news'];
+    const store = createGameStore(s);
+    mount(store);
+    expect(topBar().queryByRole('button', { name: /Software/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'See software' }));
+    expect(screen.getByRole('dialog', { name: 'Software' })).toBeInTheDocument();
+    expect(store.getState().guidance!.revealed).toContain('software');
+    expect(store.getState().guidance!.fresh).not.toContain('software');
+    expect(store.getState().cards).toEqual([]);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    // It's there from now on, already seen: no dot.
+    expect(hasDot(topBar().getByRole('button', { name: 'Software' }))).toBe(false);
+  });
+
+  it('after Got it, focus goes back to what had it, else to the game root', () => {
+    stubWidth(false);
+    const store = createGameStore(guidedGame(60));
+    const { container } = mount(store);
+    const gear = screen.getByRole('button', { name: 'Settings' });
+    gear.focus();
+    noteFor(store, 'deptUpgrades');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Got it' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(document.activeElement).toBe(gear);
+
+    // Nothing had focus: it goes to the game itself, never the bare page.
+    gear.blur();
+    expect(document.activeElement).toBe(document.body);
+    noteFor(store, 'officeUpgrades');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(note()).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(container.querySelector('.game'));
+  });
+
+  describe('a note, a launch card and the year report wait behind an open popover', () => {
+    /** Adds `n` more Sales staff to the home office, so the row needs its "+N" chip. */
+    function crowdSales(s: GameState, n = 8) {
+      for (let i = 0; i < n; i++) {
+        s.employees.push({
+          id: `e-crowd-${i}`, name: 'Ravi', officeId: 'o1', dept: 'sales', isOwner: false, salary: 2400, hiredDay: 1,
+          speed: 0.8, capacity: 2, winRate: 0.3,
+        });
+      }
+      return s;
+    }
+    const sales = () => within(screen.getByRole('region', { name: 'Sales' }));
+    const mapPin = (port: PortId) =>
+      document.querySelector<SVGGElement>(`svg.world-map [role="button"][data-port="${port}"]`)!;
+    /** A port that's plain on seed 1's Taipei map: no office, no agent. */
+    const PLAIN: PortId = 'DUR';
+
+    const POPOVERS: [string, () => HTMLElement, (pop: HTMLElement) => void][] = [
+      [
+        'the Sales upgrades popover',
+        () => {
+          fireEvent.click(sales().getByRole('button', { name: 'Sales upgrades' }));
+          return screen.getByRole('dialog', { name: 'Sales upgrades' });
+        },
+        (pop) => fireEvent.keyDown(pop, { key: 'Escape' }),
+      ],
+      [
+        'the "+N" staff list',
+        () => {
+          fireEvent.click(sales().getByRole('button', { name: /^Show all \d+ staff$/ }));
+          return screen.getByRole('dialog', { name: 'Sales staff' });
+        },
+        () => fireEvent.click(sales().getByRole('button', { name: /^Show all \d+ staff$/ })),
+      ],
+      [
+        'a map pin popup',
+        () => {
+          fireEvent.keyDown(mapPin(PLAIN), { key: 'Enter', code: 'Enter' });
+          return screen.getByRole('dialog', { name: 'Durban' });
+        },
+        (pop) => fireEvent.click(within(pop).getByRole('button', { name: 'Close' })),
+      ],
+    ];
+
+    it.each(POPOVERS)('a due note waits behind %s and shows when it closes; the clock still stops on its day', (_, open, close) => {
+      vi.useFakeTimers();
+      stubWidth(false);
+      const store = createGameStore(crowdSales(guidedGame(89, ['deptUpgrades'])));
+      const taken = [...store.getState().offices, ...store.getState().agents].map((x) => x.portId);
+      expect(taken).not.toContain(PLAIN);
+      mount(store);
+      fireEvent.click(screen.getByRole('button', { name: '1×' }));
+      const pop = open();
+      playTo(store, 90);
+      expect(store.getState().cards).toEqual([{ kind: 'note', part: 'officeUpgrades' }]);
+      expect(note()).not.toBeInTheDocument();
+      expect(screen.getAllByRole('dialog')).toEqual([pop]);
+      // "Pause for big moments" is on: the note stopped the clock on its day, drawn or not.
+      expect(store.getState().pauseReasons).toContain('news');
+      expect(pressed('Pause')).toBe('true');
+
+      close(pop);
+      expect(pop).not.toBeInTheDocument();
+      expect(note()).toHaveTextContent(NOTE_TEXT.officeUpgrades);
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    });
+
+    it('with "Pause for big moments" off, a launch card waits behind a pin popup while the game runs on', () => {
+      vi.useFakeTimers();
+      stubWidth(false);
+      const store = createGameStore(gameOnDay(733));
+      mount(store, { ...baseSettings, autoPause: false });
+      fireEvent.click(screen.getByRole('button', { name: '1×' }));
+      const pop = POPOVERS[2][1]();
+      act(() => {
+        vi.advanceTimersByTime(B.dayMs * 3);
+      });
+      expect(store.getState().cards.map((c) => c.kind)).toEqual(['launch']);
+      expect(screen.getAllByRole('dialog')).toEqual([pop]);
+      const day = store.getState().day;
+      act(() => {
+        vi.advanceTimersByTime(B.dayMs * 2);
+      });
+      expect(store.getState().day).toBeGreaterThan(day);
+
+      POPOVERS[2][2](pop);
+      expect(screen.getByRole('dialog', { name: 'New software: GoFreight FMS' })).toBeInTheDocument();
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    });
+
+    describe('nothing the player does while one waits clears its pause or loses it', () => {
+      /** The pause banner (a pin's popup has a status line of its own), and its Resume. */
+      const banner = () => document.querySelector<HTMLElement>('.pause-banner')!;
+      const resumeButton = () => within(banner()).getByRole('button', { name: 'Resume' });
+      /** Every way to play, except Space and Resume: the speed keys and the speed buttons. */
+      function tryToPlay() {
+        for (const key of ['1', '3', '5']) fireEvent.keyDown(document.body, { key, code: `Digit${key}` });
+        for (const name of ['1×', '3×', '5×']) fireEvent.click(screen.getByRole('button', { name }));
+      }
+
+      it.each(POPOVERS)('a note behind %s: the speed keys and buttons do nothing; Space or Resume brings the note up, paused', (kind, open) => {
+        vi.useFakeTimers();
+        stubWidth(false);
+        const store = createGameStore(crowdSales(guidedGame(89, ['deptUpgrades'])));
+        mount(store);
+        fireEvent.click(screen.getByRole('button', { name: '1×' }));
+        const pop = open();
+        playTo(store, 90);
+        tryToPlay();
+        act(() => {
+          vi.advanceTimersByTime(B.dayMs * 3);
+        });
+        expect(store.getState().day).toBe(90);
+        expect(store.getState().pauseReasons).toEqual(['news']);
+        expect(pop).toBeInTheDocument();
+        // The banner says why the game is paused.
+        expect(banner()).toHaveTextContent('News for your company. Have a look, then play on.');
+
+        // Space: the pin's popup leaves the game's keys on; the other two hold them, so Space does nothing there.
+        fireEvent.keyDown(document.body, { key: ' ', code: 'Space' });
+        if (kind !== 'a map pin popup') {
+          expect(pop).toBeInTheDocument();
+          fireEvent.click(resumeButton());
+        }
+        expect(pop).not.toBeInTheDocument();
+        expect(note()).toHaveTextContent(NOTE_TEXT.officeUpgrades);
+        expect(store.getState().pauseReasons).toEqual(['news']);
+        expect(pressed('Pause')).toBe('true');
+        act(() => {
+          vi.advanceTimersByTime(B.dayMs * 3);
+        });
+        expect(store.getState().day).toBe(90);
+
+        // Got it plays on.
+        fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+        expect(pressed('1×')).toBe('true');
+      });
+
+      it.each(POPOVERS)('the year report behind %s is never lost: Resume brings it up', (_, open) => {
+        vi.useFakeTimers();
+        stubWidth(false);
+        const store = createGameStore(crowdSales(gameOnDay(359)));
+        mount(store);
+        fireEvent.click(screen.getByRole('button', { name: '1×' }));
+        const pop = open();
+        playTo(store, 360);
+        expect(store.getState().pauseReasons).toContain('yearEnd');
+        tryToPlay();
+        fireEvent.keyDown(document.body, { key: ' ', code: 'Space' });
+        if (pop.isConnected) fireEvent.click(resumeButton());
+        expect(pop).not.toBeInTheDocument();
+        expect(screen.getAllByRole('dialog').map((d) => d.querySelector('h2')?.textContent)).toEqual(['Year 1 report']);
+        expect(store.getState().pauseReasons).toContain('yearEnd');
+        expect(store.getState().day).toBe(360);
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(pressed('1×')).toBe('true');
+      });
+
+      it('with "Pause for big moments" off nothing holds the clock: Space pauses and plays, and the note shows on close', () => {
+        vi.useFakeTimers();
+        stubWidth(false);
+        const store = createGameStore(guidedGame(89, ['deptUpgrades']));
+        mount(store, { ...baseSettings, autoPause: false });
+        fireEvent.click(screen.getByRole('button', { name: '1×' }));
+        const pop = POPOVERS[2][1]();
+        playTo(store, 90);
+        expect(store.getState().cards).toEqual([{ kind: 'note', part: 'officeUpgrades' }]);
+        act(() => {
+          vi.advanceTimersByTime(B.dayMs * 2);
+        });
+        expect(store.getState().day).toBeGreaterThan(90);
+        fireEvent.keyDown(document.body, { key: ' ', code: 'Space' });
+        expect(pressed('Pause')).toBe('true');
+        expect(pop).toBeInTheDocument();
+        fireEvent.keyDown(document.body, { key: ' ', code: 'Space' });
+        expect(pressed('1×')).toBe('true');
+        POPOVERS[2][2](pop);
+        expect(note()).toHaveTextContent(NOTE_TEXT.officeUpgrades);
+      });
+    });
+
+    it('the year report waits behind the "+N" staff list', () => {
+      stubWidth(false);
+      const store = createGameStore(crowdSales(gameOnDay(359)));
+      mount(store);
+      const pop = POPOVERS[1][1]();
+      act(() => store.update((s) => {
+        Object.assign(s, pausedAtYearEnd(REPORT), { employees: s.employees });
+      }));
+      expect(screen.getAllByRole('dialog')).toEqual([pop]);
+      POPOVERS[1][2](pop);
+      expect(screen.getAllByRole('dialog').map((d) => d.querySelector('h2')?.textContent)).toEqual(['Year 1 report']);
+    });
+
+    it('a popover that goes away while open lets the note through: the phone\'s "+N" list when the tab changes', () => {
+      stubWidth(true);
+      const store = createGameStore(crowdSales(guidedGame(90, ['deptUpgrades'])));
+      mount(store);
+      const pop = POPOVERS[1][1]();
+      noteFor(store, 'officeUpgrades');
+      expect(note()).not.toBeInTheDocument();
+      // Leaving the Offices tab takes the list away with the board.
+      fireEvent.click(screen.getByRole('tab', { name: 'Log' }));
+      expect(pop).not.toBeInTheDocument();
+      expect(note()).toHaveTextContent(NOTE_TEXT.officeUpgrades);
+    });
+  });
+});
+
+describe('the guided tour', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  const tutorialOn: Settings = { ...baseSettings, tutorial: true };
+  /** A tutorial-on new game, on day 0 with its tour still to take. */
+  const tourStore = () => createGameStore(createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true }));
+  const bubble = () => screen.getByRole('dialog', { name: /^Step \d of \d$/ });
+  const stepName = () => bubble().getAttribute('aria-label');
+  const next = () => fireEvent.click(within(bubble()).getByRole('button', { name: 'Next' }));
+  /** Clicks Next until the bubble shows step `n`. */
+  function goTo(n: number) {
+    for (let i = 0; i < 6 && !stepName()!.startsWith(`Step ${n} `); i++) next();
+    expect(stepName()).toMatch(new RegExp(`^Step ${n} `));
+  }
+  const ownerDept = (store: GameStore) => store.getState().employees.find((e) => e.isOwner)!.dept;
+  const inert = () => document.querySelector('.game-body')!.hasAttribute('inert');
+  /** Each step's name and text, clicking Next through to the last. */
+  function walk(): [string, string][] {
+    const seen: [string, string][] = [];
+    for (let i = 0; i < 6; i++) {
+      seen.push([stepName()!, bubble().querySelector('.guide-text')!.textContent!]);
+      const more = within(bubble()).queryByRole('button', { name: 'Next' });
+      if (!more) break;
+      fireEvent.click(more);
+    }
+    return seen;
+  }
+
+  it('a guided new game opens paused on day 0 with step 1 of 6 pointing at the map', () => {
+    const store = tourStore();
+    mount(store, tutorialOn);
+    const dialog = screen.getByRole('dialog', { name: /Step 1 of 6/ });
+    expect(dialog).toHaveTextContent('2 starter agents');
+    expect(dialog).toHaveTextContent('Step 1 of 6');
+    expect(within(dialog).queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Skip tutorial' })).toBeInTheDocument();
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Next' }));
+    expect(pressed('Pause')).toBe('true');
+    expect(store.getState().day).toBe(0);
+  });
+
+  it('Next and Back move through the steps; Enter and → are Next, ← is Back', () => {
+    mount(tourStore(), tutorialOn);
+    next();
+    expect(stepName()).toBe('Step 2 of 6');
+    fireEvent.click(within(bubble()).getByRole('button', { name: 'Back' }));
+    expect(stepName()).toBe('Step 1 of 6');
+    fireEvent.keyDown(document.body, { key: 'Enter', code: 'Enter' });
+    expect(stepName()).toBe('Step 2 of 6');
+    fireEvent.keyDown(document.body, { key: 'ArrowRight', code: 'ArrowRight' });
+    expect(stepName()).toBe('Step 3 of 6');
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft', code: 'ArrowLeft' });
+    expect(stepName()).toBe('Step 2 of 6');
+    // ← on the first step goes nowhere; the last step has Start instead of Next, and → starts too.
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft', code: 'ArrowLeft' });
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft', code: 'ArrowLeft' });
+    expect(stepName()).toBe('Step 1 of 6');
+    goTo(6);
+    expect(within(bubble()).queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+    expect(within(bubble()).getByRole('button', { name: 'Start' })).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'ArrowRight', code: 'ArrowRight' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(pressed('1×')).toBe('true');
+  });
+
+  it('Enter on the focused Next button moves one step, not two', async () => {
+    mount(tourStore(), tutorialOn);
+    expect(document.activeElement).toBe(within(bubble()).getByRole('button', { name: 'Next' }));
+    await userEvent.keyboard('{Enter}');
+    expect(stepName()).toBe('Step 2 of 6');
+    await userEvent.keyboard('{Enter}');
+    expect(stepName()).toBe('Step 3 of 6');
+  });
+
+  it("steps 1 to 5 leave the board inert and the game's keys off", () => {
+    const store = tourStore();
+    mount(store, tutorialOn);
+    for (let n = 1; n <= 5; n++) {
+      expect(stepName()).toBe(`Step ${n} of 6`);
+      expect(inert()).toBe(true);
+      expect(screen.getByRole('button', { name: 'Settings' }).closest('[inert]')).not.toBeNull();
+      fireEvent.keyDown(document.body, { key: 'o', code: 'KeyO' });
+      fireEvent.keyDown(document.body, { key: '?', code: 'Slash' });
+      expect(ownerDept(store)).toBe('sales');
+      expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).not.toBeInTheDocument();
+      next();
+    }
+    // The last step lets the speed buttons be clicked; its backdrop takes every other click.
+    expect(stepName()).toBe('Step 6 of 6');
+    expect(inert()).toBe(false);
+    expect(document.querySelector('.guide-layer.is-pass')).not.toBeNull();
+  });
+
+  it('on step 6, pressing 3 plays at 3× and ends the tour', () => {
+    const store = tourStore();
+    mount(store, tutorialOn);
+    goTo(6);
+    fireEvent.keyDown(document.body, { key: '3', code: 'Digit3' });
+    expect(pressed('3×')).toBe('true');
+    expect(store.getState().guidance!.tourPending).toBe(false);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('on step 6 the 1× button starts the clock and ends the tour; Start plays at 1×', () => {
+    const store = tourStore();
+    mount(store, tutorialOn);
+    goTo(6);
+    fireEvent.click(screen.getByRole('button', { name: '1×' }));
+    expect(pressed('1×')).toBe('true');
+    expect(store.getState().guidance!.tourPending).toBe(false);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    cleanup();
+    const other = tourStore();
+    mount(other, tutorialOn);
+    goTo(6);
+    fireEvent.click(within(bubble()).getByRole('button', { name: 'Start' }));
+    expect(pressed('1×')).toBe('true');
+    expect(other.getState().guidance!.tourPending).toBe(false);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // The game's keys are back.
+    fireEvent.keyDown(document.body, { key: 'o', code: 'KeyO' });
+    expect(ownerDept(other)).toBe('ops');
+  });
+
+  it('Skip tutorial and Esc end the tour on day 0, paused, with the parts still hidden', () => {
+    const store = tourStore();
+    mount(store, tutorialOn);
+    next();
+    fireEvent.click(within(bubble()).getByRole('button', { name: 'Skip tutorial' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(store.getState().guidance).toEqual({ tourPending: false, revealed: [], fresh: [] });
+    expect(store.getState().day).toBe(0);
+    expect(pressed('Pause')).toBe('true');
+    expect(screen.queryByRole('button', { name: /Software/ })).not.toBeInTheDocument();
+    expect(inert()).toBe(false);
+
+    cleanup();
+    const other = tourStore();
+    mount(other, tutorialOn);
+    goTo(4);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(other.getState().guidance).toEqual({ tourPending: false, revealed: [], fresh: [] });
+    expect(pressed('Pause')).toBe('true');
+  });
+
+  it('the tour holds the clock with Pause for big moments off', () => {
+    vi.useFakeTimers();
+    const store = tourStore();
+    mount(store, { ...tutorialOn, autoPause: false });
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(store.getState().day).toBe(0);
+    expect(stepName()).toBe('Step 1 of 6');
+  });
+
+  it('touch-only devices get five steps, without the shortcuts step, in tap wording', () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: q === '(any-pointer: coarse)',
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    mount(tourStore(), tutorialOn);
+    const steps = walk();
+    expect(steps.map(([name]) => name)).toEqual([1, 2, 3, 4, 5].map((n) => `Step ${n} of 5`));
+    expect(steps[0][1]).toContain('Later, tap any port');
+    expect(steps[2][1]).toContain('Tap Work here to move.');
+    expect(steps[4][1]).toContain('Tap 1× to start.');
+    expect(steps.some(([, text]) => text.includes('Most buttons have a key'))).toBe(false);
+    expect(steps.some(([, text]) => text.includes('Space') || text.includes('press'))).toBe(false);
+    expect(within(bubble()).getByRole('button', { name: 'Start' })).toBeInTheDocument();
+  });
+
+  it('remounting mid-tour starts again at step 1', () => {
+    const store = tourStore();
+    const view = mount(store, tutorialOn);
+    goTo(3);
+    view.unmount();
+    mount(store, tutorialOn);
+    expect(stepName()).toBe('Step 1 of 6');
+  });
+
+  it("on the phone, step 1 brings the starter agents' pins onto the map strip; step 2 centres the office again", () => {
+    stubWidth(true);
+    // A 340 px window onto a 600 px map, as a 375 px phone draws it.
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(340);
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(600);
+    const xOnStrip = (port: PortId) => (project(PORTS[port].lon, PORTS[port].lat)[0] / 1000) * 600;
+    const centredOnTaipei = xOnStrip('TPE') - 170;
+    // Taipei with agents in Hamburg (off the left edge when the strip centres Taipei) and Ho Chi Minh City.
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+    s.agents = [];
+    addAgent(s, 'HAM');
+    addAgent(s, 'SGN');
+    expect(xOnStrip('HAM') - 16).toBeLessThan(centredOnTaipei);
+    mount(createGameStore(s), tutorialOn);
+    const strip = document.querySelector<HTMLElement>('.map-strip')!;
+    expect(stepName()).toBe('Step 1 of 6');
+    for (const port of ['HAM', 'SGN', 'TPE'] as PortId[]) {
+      expect(xOnStrip(port) - 16, port).toBeGreaterThanOrEqual(strip.scrollLeft);
+      expect(xOnStrip(port) + 16, port).toBeLessThanOrEqual(strip.scrollLeft + 340);
+    }
+    next();
+    expect(strip.scrollLeft).toBeCloseTo(centredOnTaipei);
+  });
+
+  it("on the phone, step 3 outlines the owner's chip and the Ops and Accounting tabs, on the owner's department tab", () => {
+    stubWidth(true);
+    mount(tourStore(), tutorialOn);
+    goTo(3);
+    expect(screen.getByRole('tab', { name: 'Offices' })).toHaveAttribute('aria-selected', 'true');
+    const deptTabs = within(screen.getByRole('tablist', { name: 'Departments' }));
+    expect(deptTabs.getByRole('tab', { name: /^Sales/ })).toHaveAttribute('aria-selected', 'true');
+    expect(document.querySelectorAll('.guide-ring')).toHaveLength(3);
+    expect(document.querySelector('[data-guide="ownerChip"]')).toBeInTheDocument();
+    expect(document.querySelector('[data-guide="workHere"]')).not.toBeInTheDocument();
+    expect(document.querySelector('[data-guide="deptTabOps"]')).toBe(
+      deptTabs.getByRole('tab', { name: /^Operations/ }),
+    );
+    expect(document.querySelector('[data-guide="deptTabAccounting"]')).toBe(
+      deptTabs.getByRole('tab', { name: /^Accounting/ }),
+    );
+  });
+});
