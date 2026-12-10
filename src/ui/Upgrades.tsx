@@ -126,19 +126,13 @@ function UpgradeRow({ id, state, officeId, onBuy, onPolicy }: Omit<UpgradeListPr
   const check = next === null ? null : canBuyUpgrade(state, id, officeId);
   const short = check !== null && !check.ok && check.reason === 'error.cannotAfford';
 
-  let shape: string;
+  let shape = '';
   let done: MsgKey = 'upgrades.bought';
-  // A note that only shows in some states (the level owned, the months left) keeps its line in the others as an
-  // invisible stand-in with the text buying would bring, so buying never changes the row's height.
+  // A note that only shows in some states (the months left) keeps its line in the others as an invisible stand-in
+  // with the text buying would bring, so buying never changes the row's height.
   const notes: { text: string; shown: boolean }[] = [];
   if (upgrade.shape === 'track') {
-    shape = t('upgrades.levelOf', { level: ROMAN[shown - 1], levels: ROMAN[upgrade.levels - 1] });
     done = 'upgrades.maxed';
-    const owns = next === null ? upgrade.levels - 1 : Math.max(1, next - 1);
-    notes.push({
-      text: t('upgrades.nowLevel', { level: ROMAN[owns - 1], effect: text(upgradeEffectKey(id), id, owns) }),
-      shown: next !== null && next > 1,
-    });
   } else if (upgrade.shape === 'timed') {
     const days = upgrade.days!;
     shape = tn('upgrades.timed', Math.round(days / B.daysPerMonth));
@@ -157,14 +151,23 @@ function UpgradeRow({ id, state, officeId, onBuy, onPolicy }: Omit<UpgradeListPr
     : monthly > 0 ? t('upgrades.monthlyOnly', { monthly: money(monthly) })
     : '';
 
+  const track = upgrade.shape === 'track';
+  // A whole track has no price left to pay; its last price stays as an invisible stand-in, keeping the row's width.
+  const costShown = !(track && next === null);
+
   return (
-    <li className={locked ? 'up-item is-locked' : 'up-item'}>
+    <li className={['up-item', locked && 'is-locked', track && 'is-track'].filter(Boolean).join(' ')}>
       <div className="up-main">
         <p className="up-name">
           <span className="up-title">{name}</span>
-          <span className="up-shape">{shape}</span>
+          {track ? <TrackPips levels={upgrade.levels} owned={(next ?? upgrade.levels + 1) - 1} />
+            : <span className="up-shape">{shape}</span>}
         </p>
-        <p className="up-effect">{text(upgradeEffectKey(id), id, shown)}</p>
+        {track ? (
+          <TrackLevels id={id} levels={upgrade.levels} next={next} />
+        ) : (
+          <p className="up-effect">{text(upgradeEffectKey(id), id, shown)}</p>
+        )}
         {notes.map((note) =>
           note.shown ? (
             <p key={note.text} className="up-note">
@@ -179,7 +182,11 @@ function UpgradeRow({ id, state, officeId, onBuy, onPolicy }: Omit<UpgradeListPr
         {error && <p className="error up-error" role="alert">{t(error)}</p>}
       </div>
       <div className="up-side">
-        <span className="up-cost num">{cost}</span>
+        {costShown ? (
+          <span className="up-cost num">{cost}</span>
+        ) : (
+          <span className="up-cost num is-placeholder" aria-hidden="true">{cost}</span>
+        )}
         {next === null ? (
           // A same-size stand-in for the Buy button, so buying never moves or resizes anything.
           <span ref={doneRef} className="btn btn-small is-bought" aria-disabled="true" tabIndex={-1}>
@@ -203,6 +210,61 @@ function UpgradeRow({ id, state, officeId, onBuy, onPolicy }: Omit<UpgradeListPr
         )}
       </div>
     </li>
+  );
+}
+
+/** A track's row of levels, "I ● II ○ III ○": the levels owned drawn filled. */
+function TrackPips({ levels, owned }: { levels: number; owned: number }) {
+  const { t } = useT();
+  return (
+    <span className="up-pips" role="img" aria-label={t('upgrades.levelsOwned', { owned, levels })}>
+      {ROMAN.slice(0, levels).map((roman, i) => (
+        <span key={roman} className={i < owned ? 'up-pip is-owned' : 'up-pip'}>
+          {roman}
+          <span className="up-pip-dot" />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * A track's levels, one line each: owned (the highest one acting "now"), the next one (its price and Buy sit beside
+ * the row), and later ones locked "after level N". Each line keeps every tag it can show stacked in one cell, the
+ * others invisible, so buying changes no line's width or wrapping and so never the row's height.
+ */
+function TrackLevels({ id, levels, next }: { id: UpgradeId; levels: number; next: number | null }) {
+  const { t } = useT();
+  const text = useUpgradeText();
+  const owned = (next ?? levels + 1) - 1;
+  return (
+    <ol className="up-levels">
+      {Array.from({ length: levels }, (_, i) => {
+        const level = i + 1;
+        const state = level <= owned ? 'is-owned' : level === next ? 'is-next' : 'is-locked';
+        const tags = [{ text: t('upgrades.levelNow'), shown: level === owned }];
+        if (level > 1) {
+          tags.push({ text: t('upgrades.afterLevel', { level: ROMAN[level - 2] }), shown: state === 'is-locked' });
+        }
+        return (
+          <li key={level} className={`up-level ${state}`} data-level={level}>
+            <span className="up-level-num">{ROMAN[i]}</span>
+            <span className="up-level-effect">{text(upgradeEffectKey(id), id, level)}</span>
+            <span className="up-level-tag">
+              {tags.map((tag) =>
+                tag.shown ? (
+                  <span key={tag.text}>{tag.text}</span>
+                ) : (
+                  <span key={tag.text} className="is-placeholder" aria-hidden="true">
+                    {tag.text}
+                  </span>
+                ),
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

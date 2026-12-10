@@ -129,7 +129,7 @@ These use plain business Chinese rather than forwarder jargon, and no market sou
 | Offices (phone tab: office switcher and departments) | 辦公室 | 办公室 | Replaces the 部門 / 部门 tab in M2. |
 | Launch (a product launches) | 推出 | 推出 | M3: launch cards. The mainland 上线 means a company going live on a system (CN-switch), so a vendor's launch stays 推出. |
 | Upgrade | 升級 | 升级 | M3: the Upgrades panel. |
-| Track level (I / II / III) | 第 I / II / III 級 | 第 I / II / III 级 | M3: track upgrades; only the next level shows. |
+| Track level (I / II / III) | 第 I / II / III 級 | 第 I / II / III 级 | M3: track upgrades; a track shows its whole row of levels. |
 | Policy (a company rule the player can switch off) | 政策 | 政策 | M3: Overtime, Discount pricing and Accept rush requests. |
 | Office equipment | 辦公設備 | 办公设备 | M3 upgrade (track). |
 | Espresso machine | 義式咖啡機 | 意式咖啡机 | M3 upgrade. Taiwan says 義式, the mainland 意式. |

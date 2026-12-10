@@ -2911,6 +2911,88 @@ kbd.kbd-combo,
 .up-error {
   margin: 4px 0 0;
 }
+/* A track: its row of levels beside the name ("I ● II ○ III ○"), then one line per level. */
+.up-pips {
+  display: inline-flex;
+  gap: 7px;
+  margin-left: 8px;
+  vertical-align: 1px;
+  font: 800 10.5px/1.6 var(--font-body);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.up-pip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.up-pip-dot {
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+}
+.up-pip.is-owned {
+  color: var(--good);
+}
+.up-pip.is-owned .up-pip-dot {
+  border-color: var(--good);
+  background: var(--good);
+}
+.up-levels {
+  display: grid;
+  gap: 1px;
+  margin: 3px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.up-level {
+  display: grid;
+  grid-template-columns: 2.2em minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: baseline;
+}
+.up-level-num {
+  font: 800 10.5px/1.6 var(--font-body);
+}
+.up-level.is-owned {
+  color: var(--good);
+}
+.up-level.is-next {
+  font-weight: 700;
+}
+.up-level.is-locked {
+  color: var(--muted);
+}
+/* Every tag a level can show sits in one cell, the inactive ones invisible, so the cell never changes width. */
+.up-level-tag {
+  display: grid;
+  justify-items: end;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.up-level-tag > * {
+  grid-area: 1 / 1;
+}
+.up-level-tag > .is-placeholder,
+.up-cost.is-placeholder {
+  visibility: hidden;
+}
+/* On a phone a track's levels take the row's whole width, with its price and Buy on a line under them. */
+@media (max-width: 480px) {
+  .up-item.is-track {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .up-item.is-track .up-side {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-4);
+    margin-top: 4px;
+  }
+}
 .up-side {
   display: flex;
   flex-direction: column;

@@ -1489,8 +1489,76 @@ describe('GameScreen: buying upgrades', () => {
   });
 
   const row = (dialog: HTMLElement, name: string) => within(dialog).getByText(name, { selector: '.up-title' }).closest('li')!;
+  /** A track's row of levels, as a screen reader names it, and the levels drawn filled. */
+  const levelsOwned = (item: HTMLElement) => within(item).getByRole('img').getAttribute('aria-label');
+  const filled = (item: HTMLElement) => [...item.querySelectorAll('.up-pip.is-owned')].map((p) => p.textContent);
+  /** One level's line in a track: owned, next or locked, and its visible text (stand-ins left out). */
+  const levelLine = (item: HTMLElement, level: number) => {
+    const line = item.querySelector<HTMLElement>(`.up-level[data-level="${level}"]`)!;
+    const parts = [...line.querySelectorAll(':scope > *, .up-level-tag > *')].filter(
+      (el) => !el.classList.contains('up-level-tag') && !el.classList.contains('is-placeholder'),
+    );
+    return {
+      state: ['is-owned', 'is-next', 'is-locked'].find((c) => line.classList.contains(c)),
+      text: parts.map((el) => el.textContent).filter(Boolean).join(' '),
+    };
+  };
+  const cost = (item: HTMLElement) => {
+    const el = item.querySelector('.up-cost')!;
+    return el.classList.contains('is-placeholder') ? null : el.textContent;
+  };
 
-  it('office upgrades buy for the office on screen and a track shows its next level', () => {
+  it('a track shows its whole row of levels: owned ones filled, the next with its price and Buy, later ones locked', () => {
+    stubWidth(false);
+    const store = createGameStore(threeOffices());
+    mount(store);
+    fireEvent.click(within(switcher()).getByRole('button', { name: 'Office upgrades' }));
+    const dialog = screen.getByRole('dialog', { name: 'Taipei office upgrades' });
+    const equipment = row(dialog, 'Office equipment');
+    // Nothing owned: I ○ II ○ III ○, level I next, II and III locked behind the level before each.
+    expect(within(equipment).getByRole('img').textContent).toBe('IIIIII');
+    expect(filled(equipment)).toEqual([]);
+    expect([1, 2, 3].map((l) => levelLine(equipment, l))).toEqual([
+      { state: 'is-next', text: 'I Staff +3% faster' },
+      { state: 'is-locked', text: 'II Staff +6% faster after level I' },
+      { state: 'is-locked', text: 'III Staff +10% faster after level II' },
+    ]);
+    expect(cost(equipment)).toBe('$2,000');
+    expect(within(equipment).getAllByRole('button', { name: 'Buy' })).toHaveLength(1);
+
+    fireEvent.click(within(equipment).getByRole('button', { name: 'Buy' }));
+    fireEvent.click(within(equipment).getByRole('button', { name: 'Buy' }));
+    // I ● II ● III ○: II acts now, III is next at $7,000.
+    expect(filled(equipment)).toEqual(['I', 'II']);
+    expect(levelsOwned(equipment)).toBe('2 of 3 levels owned');
+    expect([1, 2, 3].map((l) => levelLine(equipment, l))).toEqual([
+      { state: 'is-owned', text: 'I Staff +3% faster' },
+      { state: 'is-owned', text: 'II Staff +6% faster now' },
+      { state: 'is-next', text: 'III Staff +10% faster' },
+    ]);
+    expect(cost(equipment)).toBe('$7,000');
+
+    // The whole track: every level filled, "All levels ✓" in Buy's place, and no price left to pay.
+    fireEvent.click(within(equipment).getByRole('button', { name: 'Buy' }));
+    expect(store.getState().upgrades.map((u) => u.level)).toEqual([1, 2, 3]);
+    expect(filled(equipment)).toEqual(['I', 'II', 'III']);
+    expect(levelsOwned(equipment)).toBe('3 of 3 levels owned');
+    expect(levelLine(equipment, 3)).toEqual({ state: 'is-owned', text: 'III Staff +10% faster now' });
+    expect(within(equipment).queryByRole('button', { name: 'Buy' })).not.toBeInTheDocument();
+    expect(equipment.querySelector('.is-bought')).toHaveTextContent('All levels ✓');
+    expect(document.activeElement).toBe(equipment.querySelector('.is-bought'));
+    expect(cost(equipment)).toBeNull();
+
+    // The company website, a two-level track with monthly costs, shows the same way.
+    const website = row(dialog, 'Company website');
+    expect([1, 2].map((l) => levelLine(website, l))).toEqual([
+      { state: 'is-next', text: 'I Requests +10%' },
+      { state: 'is-locked', text: 'II Requests +20% after level I' },
+    ]);
+    expect(cost(website)).toBe('$3,000 + $150 / mo');
+  });
+
+  it('office upgrades buy for the office on screen and a track moves on to its next level', () => {
     stubWidth(false);
     const store = createGameStore(threeOffices());
     mount(store);
@@ -1502,18 +1570,19 @@ describe('GameScreen: buying upgrades', () => {
     expect(pressed('Pause')).toBe('true');
 
     const equipment = () => row(dialog, 'Office equipment');
-    expect(equipment()).toHaveTextContent('Level I of III');
-    expect(equipment()).toHaveTextContent('Staff +3% faster');
-    expect(equipment()).toHaveTextContent('$2,000');
+    expect(levelsOwned(equipment())).toBe('0 of 3 levels owned');
+    expect(levelLine(equipment(), 1)).toEqual({ state: 'is-next', text: 'I Staff +3% faster' });
+    expect(cost(equipment())).toBe('$2,000');
     fireEvent.click(within(equipment()).getByRole('button', { name: 'Buy' }));
     expect(store.getState().upgrades).toEqual([
       { upgradeId: 'officeEquipment', officeId: 'o90', level: 1, startDay: 10, endDay: null },
     ]);
     expect(store.getState().cash).toBe(1_000_000 - 2000);
-    // Only the next level shows, with the one owned noted under it (its line was kept, invisible, before).
-    expect(equipment()).toHaveTextContent('Level II of III');
-    expect(equipment()).toHaveTextContent('$4,000');
-    expect(within(equipment()).getByText('Now level I: Staff +3% faster')).not.toHaveClass('is-placeholder');
+    // Level I is owned and acting now; II is next, at its own price.
+    expect(levelsOwned(equipment())).toBe('1 of 3 levels owned');
+    expect(levelLine(equipment(), 1)).toEqual({ state: 'is-owned', text: 'I Staff +3% faster now' });
+    expect(levelLine(equipment(), 2)).toEqual({ state: 'is-next', text: 'II Staff +6% faster' });
+    expect(cost(equipment())).toBe('$4,000');
 
     // A single item turns its Buy into "Bought ✓"; a timed one into "Running" with the months left.
     const espresso = row(dialog, 'Espresso machine');
@@ -1537,7 +1606,7 @@ describe('GameScreen: buying upgrades', () => {
     fireEvent.click(officeButton('Taipei'));
     fireEvent.click(within(switcher()).getByRole('button', { name: 'Office upgrades' }));
     const taipei = screen.getByRole('dialog', { name: 'Taipei office upgrades' });
-    expect(row(taipei, 'Office equipment')).toHaveTextContent('Level I of III');
+    expect(levelsOwned(row(taipei, 'Office equipment'))).toBe('0 of 3 levels owned');
     expect(within(row(taipei, 'Espresso machine')).getByRole('button', { name: 'Buy' })).toBeEnabled();
   });
 

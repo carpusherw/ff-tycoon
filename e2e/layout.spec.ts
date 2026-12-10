@@ -788,3 +788,50 @@ test.describe('a huge fortune keeps every Money line on one line', () => {
     });
   }
 });
+
+test.describe("buying in the Office upgrades dialog never changes its height, and a track's levels stay one line", () => {
+  for (const [locale, lang] of LANGS) {
+    test.describe(locale, () => {
+      test.use({ locale });
+
+      for (const viewport of [LAPTOP, PHONE]) {
+        test.describe(`${viewport.width} px`, () => {
+          test.use({ viewport });
+
+          test('office equipment I to III, the website I and II, and the espresso machine', async ({ page }) => {
+            const game = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
+            game.cash = 1_000_000;
+            await seedSave(page, game);
+            await continuePaused(page);
+            await page.locator('.office-ups button').click();
+            const dialog = page.locator('.up-dialog');
+            await expect(dialog).toBeVisible();
+            await settle(page);
+            const item = (id: 'officeEquipment' | 'website' | 'espresso') =>
+              dialog.locator('.up-item').filter({ has: page.getByText(t(lang, `upgrade.${id}.name`), { exact: true }) });
+            const height = async () => (await dialog.boundingBox())!.height;
+            const start = await height();
+            const heights: number[] = [];
+
+            for (const id of ['officeEquipment', 'officeEquipment', 'officeEquipment', 'website', 'website', 'espresso'] as const) {
+              await item(id).getByRole('button', { name: t(lang, 'upgrades.buy') }).click();
+              await settle(page);
+              heights.push(await height());
+            }
+            for (const h of heights) {
+              expect(Math.abs(h - start), `${lang} heights ${start}, ${heights.join(', ')}`).toBeLessThanOrEqual(0.5);
+            }
+
+            // Both tracks are whole: every level filled, "All levels ✓", and each level's effect and tag one line.
+            for (const id of ['officeEquipment', 'website'] as const) {
+              await expect(item(id).locator('.up-pip:not(.is-owned)')).toHaveCount(0);
+              await expect(item(id).locator('.is-bought')).toHaveText(t(lang, 'upgrades.maxed'));
+              await expectEachOneLine(item(id).locator('.up-level-effect, .up-level-tag'), `${lang} ${id}`);
+            }
+            await expectNoSidewaysOverflow(page, `${lang} office upgrades`);
+          });
+        });
+      }
+    });
+  }
+});

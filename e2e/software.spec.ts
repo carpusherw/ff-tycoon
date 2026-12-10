@@ -109,13 +109,16 @@ test('a launch card, a switch to GoFreight FMS, an office upgrade and Overtime, 
   await page.getByRole('button', { name: 'Office upgrades' }).click();
   const officeUps = page.getByRole('dialog', { name: 'Shanghai office upgrades' });
   const equipment = officeUps.locator('.up-item').filter({ hasText: 'Office equipment' });
-  await expect(equipment.locator('.up-shape')).toHaveText('Level I of III');
+  const levels = equipment.getByRole('img');
+  await expect(levels).toHaveAttribute('aria-label', '0 of 3 levels owned');
+  await expect(equipment.locator('.up-level.is-next')).toHaveAttribute('data-level', '1');
   await expect(equipment.locator('.up-cost')).toHaveText('$2,000');
   const beforeEquipment = await cash(page);
   await equipment.getByRole('button', { name: 'Buy' }).click();
-  await expect(equipment.locator('.up-shape')).toHaveText('Level II of III');
+  await expect(levels).toHaveAttribute('aria-label', '1 of 3 levels owned');
+  await expect(equipment.locator('.up-pip.is-owned')).toHaveText(['I']);
+  await expect(equipment.locator('.up-level.is-next')).toHaveAttribute('data-level', '2');
   await expect(equipment.locator('.up-cost')).toHaveText('$4,000');
-  await expect(equipment.locator('.up-note:not(.is-placeholder)')).toHaveText('Now level I: Staff +3% faster');
   await expect(equipment.getByRole('button', { name: 'Buy' })).toBeEnabled();
   expect(await cash(page)).toBe(beforeEquipment - 2000);
   await officeUps.getByRole('button', { name: 'Close' }).click();
@@ -147,7 +150,7 @@ test('a launch card, a switch to GoFreight FMS, an office upgrade and Overtime, 
   await expect(software.locator('[data-product="legacyFms"] .sw-badge')).toHaveText('Available');
   await software.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Office upgrades' }).click();
-  await expect(equipment.locator('.up-shape')).toHaveText('Level II of III');
+  await expect(levels).toHaveAttribute('aria-label', '1 of 3 levels owned');
   await officeUps.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Upgrades', exact: true }).click();
   await expect(overtime).toHaveAttribute('aria-checked', 'true');
