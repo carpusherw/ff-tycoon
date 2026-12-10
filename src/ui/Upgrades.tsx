@@ -19,6 +19,7 @@ import { guideAttr } from './guide/GuideBubble';
 import { NewDot } from './guide/NewDot';
 import { Tooltip } from './Tooltip';
 import { useBackdropDismiss } from './useBackdropDismiss';
+import { useOpenPopover } from './openPopovers';
 import { useHoldHotkeys } from './useHotkeys';
 import { useModalKeys } from './useModalKeys';
 
@@ -449,6 +450,7 @@ export function DeptUpgrades({ state, officeId, dept, onBuy, onOpenSheet, fresh 
   };
   // The popover isn't modal; it holds the game's keys while it's open, as the "+N" staff list does.
   useHoldHotkeys(popover);
+  useOpenPopover(popover);
   // Measured before it's drawn, so it never shows misplaced or cut off (see `popoverPlace`), and again while it's
   // open whenever the window is resized, something scrolls the button, or the button or the list changes size (the
   // web font arriving, say). Its full height counts the rows a capped list scrolls past, so a measure that changes

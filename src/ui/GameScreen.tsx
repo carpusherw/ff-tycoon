@@ -24,6 +24,7 @@ import { tourSteps } from './guide/tour';
 import { HiringDialog } from './HiringDialog';
 import { HotkeyHelpDialog } from './HotkeyHelpDialog';
 import { NewsCardDialog } from './NewsCardDialog';
+import { OpenPopoverContext } from './openPopovers';
 import { HotkeyHoldContext, useHotkeys } from './useHotkeys';
 import { WorldMap } from './map/WorldMap';
 import { OfficeSwitcher, stepOffice } from './OfficeSwitcher';
@@ -117,13 +118,18 @@ export function GameScreen({
   // Popovers that hold the game's keys while open (the "+N" staff list), counted.
   const [holds, setHolds] = useState(0);
   const hold = useCallback((held: boolean) => setHolds((n) => n + (held ? 1 : -1)), []);
+  // Popovers open on the board (a department's upgrades, the "+N" staff list, a map pin's popup), counted: cards
+  // and the year report wait for them as for a dialog. Not the same set as `holds`: a pin's popup leaves the game's
+  // keys on, so Space still pauses.
+  const [popovers, setPopovers] = useState(0);
+  const popoverOpen = useCallback((open: boolean) => setPopovers((n) => n + (open ? 1 : -1)), []);
   // Once the run has ended the board is frozen under the end-of-run celebration: no dialogs, no keys, no clicks.
   const frozen = state.ended !== null;
   const hiringOpen = state.hiring !== null && !frozen;
   // A waiting news card (a GoFreight launch) pops up whatever the setting; with "Pause for big moments" on it has
   // stopped the clock. A year end with that setting on gets the year's report as a modal; old saves without a report
-  // keep the banner. Each waits for any other open dialog, and the report also for the cards, so only one dialog
-  // shows and listens for Escape at a time.
+  // keep the banner. Each waits for any other open dialog or popover, and the report also for the cards, so only one
+  // dialog shows and listens for Escape at a time.
   const upgradesShown = (upgradesOpen || officeUpgradesOpen) && !frozen;
   const shownSheet = narrow && !frozen ? sheetDept : null;
   const dialogOpen = hiringOpen || settingsOpen || helpOpen || softwareOpen || upgradesShown || shownSheet !== null;
@@ -137,13 +143,15 @@ export function GameScreen({
   // The last step points at the speed buttons, which can be clicked through it; the board stays live behind it.
   const tourPassThrough = tourShown && tourAt === tourGuide.length - 1;
   const otherOpen = dialogOpen || tourOpen;
-  const card = !frozen && !otherOpen ? (state.cards[0] ?? null) : null;
+  // A card or the report also waits for an open popover, which isn't modal, so the board stays live for it.
+  const waiting = otherOpen || popovers > 0;
+  const card = !frozen && !waiting ? (state.cards[0] ?? null) : null;
   // A note about a part that has just appeared is drawn as the guide bubble; any other card as the news card.
   const note = card?.kind === 'note' ? card : null;
   const newsCard = card && card.kind !== 'note' ? card : null;
   const lastReport = state.yearReports.at(-1) ?? null;
   const yearEnded = settings.autoPause && state.pauseReasons.includes('yearEnd');
-  const report = yearEnded && !frozen && !otherOpen && card === null ? lastReport : null;
+  const report = yearEnded && !frozen && !waiting && card === null ? lastReport : null;
   const modalOpen = otherOpen || report !== null || card !== null;
   const bannerReasons = state.pauseReasons.filter((r) => !(report && r === 'yearEnd') && !(card && r === 'news'));
   const { pauseFor } = clock;
@@ -391,7 +399,7 @@ export function GameScreen({
 
   return (
     // The screen is exactly the viewport's height, so growing queues scroll in place instead of moving the page.
-    <HotkeyHoldContext.Provider value={hold}>
+    <ScreenContexts hold={hold} popoverOpen={popoverOpen}>
       <div ref={rootRef} className={narrow ? 'game is-fixed-height is-narrow' : 'game is-fixed-height'} tabIndex={-1}>
         {/* Outside the board, which goes inert under dialogs and the end of the run; once frozen it sits above
             the celebration. Play goes on, and the next save that works clears it. */}
@@ -548,6 +556,23 @@ export function GameScreen({
           </>
         )}
       </div>
+    </ScreenContexts>
+  );
+}
+
+/** What the board's popovers report to the screen: holding the game's keys, and being open. */
+function ScreenContexts({
+  hold,
+  popoverOpen,
+  children,
+}: {
+  hold: (held: boolean) => void;
+  popoverOpen: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <HotkeyHoldContext.Provider value={hold}>
+      <OpenPopoverContext.Provider value={popoverOpen}>{children}</OpenPopoverContext.Provider>
     </HotkeyHoldContext.Provider>
   );
 }

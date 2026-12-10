@@ -20,6 +20,7 @@ import { oneDecimal, upgradeNameKey } from './format';
 import { guideAttr } from './guide/GuideBubble';
 import { Tooltip } from './Tooltip';
 import { ROMAN } from './Upgrades';
+import { useOpenPopover } from './openPopovers';
 import { DEPT_HOTKEYS, useHoldHotkeys } from './useHotkeys';
 
 /** Chip widths in px, set on the row as CSS variables so the fit below matches what is drawn. */
@@ -115,8 +116,9 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere }: 
   const ownerId = staff[0]?.isOwner ? staff[0].id : null;
   const listOpen = openId === ALL;
   const open = staff.find((e) => e.id === openId) ?? null;
-  // The list is a dialog of its own: the game's keys wait until it closes.
+  // The list is a dialog of its own: the game's keys, cards and the year report wait until it closes.
   useHoldHotkeys(listOpen);
+  useOpenPopover(listOpen);
 
   // Work here takes the first slot where the owner isn't, so it counts toward the two lines too.
   const fit = fitChips(

@@ -4,8 +4,9 @@ import { useHotkeys, type HotkeyMap } from './useHotkeys';
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Keyboard handling for a modal dialog while `open`: Escape calls `onEscape`, and Tab / Shift+Tab wrap
- * around inside `ref`. Listens on the document, so it still works when focus has fallen back to the page body.
+ * Keyboard handling for a modal dialog while `open`: Escape calls `onEscape` (unless something else handled it),
+ * and Tab / Shift+Tab wrap around inside `ref`. Listens on the document, so it still works when focus has fallen
+ * back to the page body.
  * `keys` are the dialog's own hotkeys (see `useHotkeys`); the game's hotkeys are off while a dialog is open.
  */
 export function useModalKeys(
@@ -24,6 +25,9 @@ export function useModalKeys(
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // An Esc something else has handled (a popover closing on it, which may be what let this dialog show) is
+        // spent: it doesn't close this dialog too.
+        if (e.defaultPrevented) return;
         e.preventDefault();
         escapeRef.current();
         return;

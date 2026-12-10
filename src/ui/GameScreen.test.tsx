@@ -2229,6 +2229,123 @@ describe('first-time guidance', () => {
     expect(note()).not.toBeInTheDocument();
     expect(document.activeElement).toBe(container.querySelector('.game'));
   });
+
+  describe('a note, a launch card and the year report wait behind an open popover', () => {
+    /** Adds `n` more Sales staff to the home office, so the row needs its "+N" chip. */
+    function crowdSales(s: GameState, n = 8) {
+      for (let i = 0; i < n; i++) {
+        s.employees.push({
+          id: `e-crowd-${i}`, name: 'Ravi', officeId: 'o1', dept: 'sales', isOwner: false, salary: 2400, hiredDay: 1,
+          speed: 0.8, capacity: 2, winRate: 0.3,
+        });
+      }
+      return s;
+    }
+    const sales = () => within(screen.getByRole('region', { name: 'Sales' }));
+    const mapPin = (port: PortId) =>
+      document.querySelector<SVGGElement>(`svg.world-map [role="button"][data-port="${port}"]`)!;
+    /** A port that's plain on seed 1's Taipei map: no office, no agent. */
+    const PLAIN: PortId = 'DUR';
+
+    const POPOVERS: [string, () => HTMLElement, (pop: HTMLElement) => void][] = [
+      [
+        'the Sales upgrades popover',
+        () => {
+          fireEvent.click(sales().getByRole('button', { name: 'Sales upgrades' }));
+          return screen.getByRole('dialog', { name: 'Sales upgrades' });
+        },
+        (pop) => fireEvent.keyDown(pop, { key: 'Escape' }),
+      ],
+      [
+        'the "+N" staff list',
+        () => {
+          fireEvent.click(sales().getByRole('button', { name: /^Show all \d+ staff$/ }));
+          return screen.getByRole('dialog', { name: 'Sales staff' });
+        },
+        () => fireEvent.click(sales().getByRole('button', { name: /^Show all \d+ staff$/ })),
+      ],
+      [
+        'a map pin popup',
+        () => {
+          fireEvent.keyDown(mapPin(PLAIN), { key: 'Enter', code: 'Enter' });
+          return screen.getByRole('dialog', { name: 'Durban' });
+        },
+        (pop) => fireEvent.click(within(pop).getByRole('button', { name: 'Close' })),
+      ],
+    ];
+
+    it.each(POPOVERS)('a due note waits behind %s and shows when it closes; the clock still stops on its day', (_, open, close) => {
+      vi.useFakeTimers();
+      stubWidth(false);
+      const store = createGameStore(crowdSales(guidedGame(89, ['deptUpgrades'])));
+      const taken = [...store.getState().offices, ...store.getState().agents].map((x) => x.portId);
+      expect(taken).not.toContain(PLAIN);
+      mount(store);
+      fireEvent.click(screen.getByRole('button', { name: '1×' }));
+      const pop = open();
+      playTo(store, 90);
+      expect(store.getState().cards).toEqual([{ kind: 'note', part: 'officeUpgrades' }]);
+      expect(note()).not.toBeInTheDocument();
+      expect(screen.getAllByRole('dialog')).toEqual([pop]);
+      // "Pause for big moments" is on: the note stopped the clock on its day, drawn or not.
+      expect(store.getState().pauseReasons).toContain('news');
+      expect(pressed('Pause')).toBe('true');
+
+      close(pop);
+      expect(pop).not.toBeInTheDocument();
+      expect(note()).toHaveTextContent(NOTE_TEXT.officeUpgrades);
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    });
+
+    it('with "Pause for big moments" off, a launch card waits behind a pin popup while the game runs on', () => {
+      vi.useFakeTimers();
+      stubWidth(false);
+      const store = createGameStore(gameOnDay(733));
+      mount(store, { ...baseSettings, autoPause: false });
+      fireEvent.click(screen.getByRole('button', { name: '1×' }));
+      const pop = POPOVERS[2][1]();
+      act(() => {
+        vi.advanceTimersByTime(B.dayMs * 3);
+      });
+      expect(store.getState().cards.map((c) => c.kind)).toEqual(['launch']);
+      expect(screen.getAllByRole('dialog')).toEqual([pop]);
+      const day = store.getState().day;
+      act(() => {
+        vi.advanceTimersByTime(B.dayMs * 2);
+      });
+      expect(store.getState().day).toBeGreaterThan(day);
+
+      POPOVERS[2][2](pop);
+      expect(screen.getByRole('dialog', { name: 'New software: GoFreight FMS' })).toBeInTheDocument();
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    });
+
+    it('the year report waits behind the "+N" staff list', () => {
+      stubWidth(false);
+      const store = createGameStore(crowdSales(gameOnDay(359)));
+      mount(store);
+      const pop = POPOVERS[1][1]();
+      act(() => store.update((s) => {
+        Object.assign(s, pausedAtYearEnd(REPORT), { employees: s.employees });
+      }));
+      expect(screen.getAllByRole('dialog')).toEqual([pop]);
+      POPOVERS[1][2](pop);
+      expect(screen.getAllByRole('dialog').map((d) => d.querySelector('h2')?.textContent)).toEqual(['Year 1 report']);
+    });
+
+    it('a popover that goes away while open lets the note through: the phone\'s "+N" list when the tab changes', () => {
+      stubWidth(true);
+      const store = createGameStore(crowdSales(guidedGame(90, ['deptUpgrades'])));
+      mount(store);
+      const pop = POPOVERS[1][1]();
+      noteFor(store, 'officeUpgrades');
+      expect(note()).not.toBeInTheDocument();
+      // Leaving the Offices tab takes the list away with the board.
+      fireEvent.click(screen.getByRole('tab', { name: 'Log' }));
+      expect(pop).not.toBeInTheDocument();
+      expect(note()).toHaveTextContent(NOTE_TEXT.officeUpgrades);
+    });
+  });
 });
 
 describe('the guided tour', () => {

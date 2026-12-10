@@ -145,6 +145,34 @@ test('day 60 brings department upgrades with a note, then a dot until opened', a
   await expect(hiring).toContainText('Recruiter partnership');
 });
 
+test('a note waits behind an open popover, and no popover opens over a note', async ({ page }) => {
+  await seedSave(page, guidedGame(88));
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Continue your company' }).click();
+  await page.getByRole('button', { name: '1×' }).click();
+  await page.getByRole('button', { name: 'Sales upgrades' }).click();
+  const pop = page.getByRole('dialog', { name: 'Sales upgrades' });
+  await expect(pop).toBeVisible();
+
+  // Day 90 brings office upgrades and stops the clock, but its note waits while the popover is open.
+  await expect.poll(() => dayShown(page), { timeout: 6000 }).toBe(90);
+  await expect(page.getByRole('button', { name: 'Pause' })).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(500);
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(pop).toBeVisible();
+
+  await pop.press('Escape');
+  const note = page.getByRole('dialog', { name: 'New' });
+  await expect(note).toContainText('New: office upgrades.');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+
+  // With the note up, a real click on the Sales upgrades button opens nothing.
+  const box = (await page.getByRole('button', { name: 'Sales upgrades' }).boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(pop).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
 

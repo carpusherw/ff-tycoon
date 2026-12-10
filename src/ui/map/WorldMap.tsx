@@ -19,6 +19,7 @@ import type { GameState } from '../../rules/types';
 import { PORTS, route, type PortId } from '../../rules/world';
 import { guideAttr } from '../guide/GuideBubble';
 import { BoatIcon } from '../Icons';
+import { useOpenPopover } from '../openPopovers';
 import { useMediaQuery } from '../useMediaQuery';
 import {
   dotsUnderHeads,
@@ -342,6 +343,8 @@ export function WorldMap({
   const [popPort, setPopPort] = useState<PortId | null>(null);
   // Once its port has an office of the player's own, a popup has nothing left to offer.
   const shownPort = popPort && !officeAt.has(popPort) ? popPort : null;
+  // Cards and the year report wait while it's open.
+  useOpenPopover(shownPort !== null);
   const focusNext = useRef<PortId | null>(null);
   const hitR = hitRadius(compact, scale);
   const allPorts = Object.keys(PORTS) as PortId[];
