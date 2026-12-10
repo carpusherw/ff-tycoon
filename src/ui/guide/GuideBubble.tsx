@@ -97,14 +97,6 @@ function placeAround(a: Box, bw: number, bh: number, width: number, height: numb
   return { ...at(side), side, clear: clear !== undefined };
 }
 
-/** How far a placed bubble is from a target, along the side it sits on. */
-function edgeDistance(r: Box, p: Box & { side: Side }): number {
-  if (p.side === 'top') return p.y + p.h - r.y;
-  if (p.side === 'bottom') return r.y + r.h - p.y;
-  if (p.side === 'left') return r.x - (p.x + p.w);
-  return p.x - (r.x + r.w);
-}
-
 /**
  * How `r`, an element's box, sits within every ancestor that clips its overflow (the phone's map strip, a list that
  * scrolls): `none` when it's scrolled wholly out of sight, `part` when it's cut, else `whole`.
@@ -158,17 +150,13 @@ function measure(targets: readonly GuideTargetId[], bubble: HTMLElement, width: 
   const bh = bubble.offsetHeight;
   const others = found.map((f) => f.box);
   let pick = placeAround(anchor, bw, bh, width, height, others);
-  let point = anchor;
   if (!pick.clear) {
-    // No side of the anchor leaves every target uncovered: sit beside all of them, and point at the nearest one.
+    // No side of the anchor leaves every target uncovered: sit beside all of them, still pointing at the anchor.
     const x = Math.min(...others.map((r) => r.x));
     const y = Math.min(...others.map((r) => r.y));
     const all = { x, y, w: Math.max(...others.map((r) => r.x + r.w)) - x, h: Math.max(...others.map((r) => r.y + r.h)) - y };
     const around = placeAround(all, bw, bh, width, height, others);
-    if (around.clear) {
-      pick = around;
-      point = [...others].sort((p, q) => edgeDistance(p, around) - edgeDistance(q, around))[0];
-    }
+    if (around.clear) pick = around;
   }
   return {
     width,
@@ -180,8 +168,8 @@ function measure(targets: readonly GuideTargetId[], bubble: HTMLElement, width: 
       x: round1(pick.x),
       y: round1(pick.y),
       side: pick.side,
-      ax: round1(clamp(point.x + point.w / 2 - pick.x, ARROW_INSET, bw - ARROW_INSET)),
-      ay: round1(clamp(point.y + point.h / 2 - pick.y, ARROW_INSET, bh - ARROW_INSET)),
+      ax: round1(clamp(anchor.x + anchor.w / 2 - pick.x, ARROW_INSET, bw - ARROW_INSET)),
+      ay: round1(clamp(anchor.y + anchor.h / 2 - pick.y, ARROW_INSET, bh - ARROW_INSET)),
     },
   };
 }

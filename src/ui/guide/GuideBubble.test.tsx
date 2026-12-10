@@ -120,6 +120,41 @@ describe('GuideBubble', () => {
     expect(bubble.querySelector('.guide-arrow')).not.toBeNull();
   });
 
+  it('when no side of the first target is clear, it sits beside them all and still points at the first', () => {
+    vi.stubGlobal('innerWidth', 375);
+    vi.stubGlobal('innerHeight', 812);
+    bubbleSize();
+    render(
+      <>
+        <button type="button" {...guideAttr('ownerChip')}>
+          You
+        </button>
+        <button type="button" {...guideAttr('workHere')}>
+          Work here
+        </button>
+        <button type="button" {...guideAttr('workHere')}>
+          Work here
+        </button>
+        <Bubble targets={['ownerChip', 'workHere']} />
+      </>,
+    );
+    const [chip, above, below] = document.querySelectorAll('[data-guide]');
+    // A narrow screen: the chip sits between two others, so a bubble above or below it would cover one.
+    place(chip, 20, 400, 80, 30);
+    place(above, 200, 250, 100, 30);
+    place(below, 250, 560, 100, 30);
+    fireEvent(window, new Event('resize'));
+
+    const bubble = screen.getByRole('dialog');
+    // Above all three, 14 px clear of the top ring, kept 10 px from the screen's edges...
+    expect(bubble).toHaveAttribute('data-side', 'top');
+    expect(parseFloat(bubble.style.top)).toBe(245 - 14 - 120);
+    const left = parseFloat(bubble.style.left);
+    expect(left).toBe(15);
+    // ...with its arrow over the chip's middle, not over another target.
+    expect(parseFloat(bubble.style.getPropertyValue('--ax'))).toBe(60 - left);
+  });
+
   it('a pin scrolled out of its strip, even partly, gets no ring; the map it sits in keeps its own', () => {
     bubbleSize();
     render(
