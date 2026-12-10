@@ -18,8 +18,8 @@ const FORM_KEYS: Record<Extract<NewsCard, { kind: 'launch' }>['form'], MsgKey> =
 
 export interface NewsCardDialogProps {
   state: GameState;
-  /** The card to show; null keeps the dialog closed. */
-  card: NewsCard | null;
+  /** The card to show; null keeps the dialog closed. A note is the guide bubble's, never this dialog's. */
+  card: Exclude<NewsCard, { kind: 'note' }> | null;
   /** "Pause for big moments": on, the card has stopped the clock; off, the game keeps running under it. */
   autoPause: boolean;
   /** See software: the caller puts the card away and opens the software screen. */
@@ -62,8 +62,7 @@ export function NewsCardDialog({ state, card, autoPause, onSee, onLater, onClose
   useModalKeys(open, dialogRef, onLater);
   const backdrop = useBackdropDismiss(onLater);
 
-  // A note about a part of the screen that has just appeared is shown by the guide bubble, never here.
-  if (!card || card.kind === 'note') return null;
+  if (!card) return null;
 
   /** What a product does and costs, in one line. */
   const facts = (id: GoFreightId) =>

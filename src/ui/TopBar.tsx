@@ -8,6 +8,8 @@ import { nextDayEffects, type EffectTable } from '../rules/effects';
 import { cashFlowPerMonth } from '../rules/money';
 import type { GameState } from '../rules/types';
 import { fixedOne, signedMoney, yearOfDay } from './format';
+import { guideAttr } from './guide/GuideBubble';
+import { NewDot } from './guide/NewDot';
 import { BoatIcon, GearIcon, KeyboardIcon } from './Icons';
 import { Tooltip } from './Tooltip';
 import { UpgradesButton } from './Upgrades';
@@ -30,6 +32,9 @@ export interface TopBarProps {
   onSoftware?: () => void;
   /** Opens the company upgrades and policies; the Upgrades button is left out without it. */
   onUpgrades?: () => void;
+  /** The Software and Upgrades buttons have just appeared: each carries the new dot. */
+  softwareFresh?: boolean;
+  upgradesFresh?: boolean;
 }
 
 /** `hotkey` is the key's ARIA name; Space's shown name is translated. */
@@ -59,6 +64,8 @@ export function TopBar({
   onHelp,
   onSoftware,
   onUpgrades,
+  softwareFresh = false,
+  upgradesFresh = false,
 }: TopBarProps) {
   const { t, tx, money, lang } = useT();
   const net = cashFlowPerMonth(state, fx ?? nextDayEffects(state)).net;
@@ -91,7 +98,7 @@ export function TopBar({
             day: <span className="num-day">{state.day}</span>,
           })}
         </b>
-        <div className="speed" role="group" aria-label={t('speed.label')}>
+        <div className="speed" role="group" aria-label={t('speed.label')} {...guideAttr('speed')}>
           {SPEEDS.map(({ value, key, action, hotkey, glyph }) => (
             <Tooltip key={value} text={t(action)} keys={[hotkey]}>
               <button
@@ -127,17 +134,31 @@ export function TopBar({
         <div className="top-btns">
           {onSoftware && (
             <Tooltip text={t('software.title')} keys={['W']}>
-              <button type="button" className="btn btn-soft btn-small sw-btn" aria-keyshortcuts="W" onClick={onSoftware}>
+              <button
+                type="button"
+                className={softwareFresh ? 'btn btn-soft btn-small sw-btn has-dot' : 'btn btn-soft btn-small sw-btn'}
+                aria-keyshortcuts="W"
+                onClick={onSoftware}
+                {...guideAttr('software')}
+              >
                 {t('software.title')}
+                {softwareFresh && <NewDot />}
               </button>
             </Tooltip>
           )}
-          {onUpgrades && <UpgradesButton onClick={onUpgrades} />}
+          {onUpgrades && <UpgradesButton onClick={onUpgrades} fresh={upgradesFresh} />}
         </div>
       )}
       {onHelp && (
         <Tooltip text={t('hotkey.title')} keys={['?', '/']} className="tip-gear tip-help">
-          <button type="button" className="gear help-btn" aria-label={t('hotkey.title')} aria-keyshortcuts="? /" onClick={onHelp}>
+          <button
+            type="button"
+            className="gear help-btn"
+            aria-label={t('hotkey.title')}
+            aria-keyshortcuts="? /"
+            onClick={onHelp}
+            {...guideAttr('shortcuts')}
+          >
             <KeyboardIcon />
           </button>
         </Tooltip>

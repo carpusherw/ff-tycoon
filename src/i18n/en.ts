@@ -515,6 +515,9 @@ export const en = {
   'settings.tutorial': 'Tutorial',
   'settings.tutorialHint':
     'Shows the next new game around and brings in upgrades and software step by step. Turning it off shows everything now.',
+  // M3.5 first-time guidance (Task 5): a note's button, and the note's name and the dot's for screen readers.
+  'guide.gotIt': 'Got it',
+  'guide.new': 'New',
 } as const;
 
 export type MsgKey = keyof typeof en;

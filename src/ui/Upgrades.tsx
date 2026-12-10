@@ -15,6 +15,8 @@ import { UPGRADE_IDS, UPGRADES, type UpgradeId } from '../rules/catalog';
 import type { DeptKey, GameState, Result } from '../rules/types';
 import { canBuyUpgrade, nextLevel, upgradeCost, upgradeParams } from '../rules/upgrades';
 import { DEPT_KEYS, upgradeEffectKey, upgradeNameKey } from './format';
+import { guideAttr } from './guide/GuideBubble';
+import { NewDot } from './guide/NewDot';
 import { Tooltip } from './Tooltip';
 import { useBackdropDismiss } from './useBackdropDismiss';
 import { useHoldHotkeys } from './useHotkeys';
@@ -353,13 +355,20 @@ export function CompanyUpgrades({ state, onBuy, onPolicy }: { state: GameState; 
   );
 }
 
-/** The top bar's Upgrades button: company items and policies, key U. */
-export function UpgradesButton({ onClick }: { onClick: () => void }) {
+/** The top bar's Upgrades button: company items and policies, key U. `fresh`: it has just appeared (the new dot). */
+export function UpgradesButton({ onClick, fresh = false }: { onClick: () => void; fresh?: boolean }) {
   const { t } = useT();
   return (
     <Tooltip text={t('upgrades.buttonTip')} keys={[UPGRADES_HOTKEY]} className="top-btn">
-      <button type="button" className="btn btn-soft btn-small" aria-keyshortcuts={UPGRADES_HOTKEY} onClick={onClick}>
+      <button
+        type="button"
+        className={fresh ? 'btn btn-soft btn-small has-dot' : 'btn btn-soft btn-small'}
+        aria-keyshortcuts={UPGRADES_HOTKEY}
+        onClick={onClick}
+        {...guideAttr('companyUpgrades')}
+      >
         {t('upgrades.button')}
+        {fresh && <NewDot />}
       </button>
     </Tooltip>
   );
@@ -375,6 +384,12 @@ export interface DeptUpgradesProps {
    * the screen shows as a modal outside the board. Without it the button opens a popover under itself.
    */
   onOpenSheet?: (dept: DeptKey) => void;
+  /** The button has just appeared: it carries the new dot. */
+  fresh?: boolean;
+  /** Called when its popover or sheet opens. */
+  onSeen?: () => void;
+  /** The one button the department upgrades note points at (`data-guide="deptUpgrades"`). */
+  guided?: boolean;
 }
 
 /** Where a department's popover sits against its button, and the most it may be tall (it scrolls past that). */
@@ -417,9 +432,10 @@ const deptStyle = (dept: DeptKey) =>
  * A department header's Upgrades button: a popover with its items on the laptop, or (with `onOpenSheet`) the
  * phone's bottom sheet. Renders nothing for a department with no header items.
  */
-export function DeptUpgrades({ state, officeId, dept, onBuy, onOpenSheet }: DeptUpgradesProps) {
+export function DeptUpgrades({ state, officeId, dept, onBuy, onOpenSheet, fresh = false, onSeen, guided = false }: DeptUpgradesProps) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
+  const dotId = useId();
   const wrapRef = useRef<HTMLSpanElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
@@ -488,14 +504,21 @@ export function DeptUpgrades({ state, officeId, dept, onBuy, onOpenSheet }: Dept
         <button
           ref={buttonRef}
           type="button"
-          className="btn btn-soft btn-small"
+          className={fresh ? 'btn btn-soft btn-small has-dot' : 'btn btn-soft btn-small'}
           data-dept-ups={dept}
           aria-label={title}
+          aria-describedby={fresh ? dotId : undefined}
           aria-expanded={onOpenSheet ? undefined : popover}
           aria-haspopup="dialog"
-          onClick={() => (onOpenSheet ? onOpenSheet(dept) : setOpen((v) => !v))}
+          onClick={() => {
+            if (onOpenSheet || !open) onSeen?.();
+            if (onOpenSheet) onOpenSheet(dept);
+            else setOpen((v) => !v);
+          }}
+          {...(guided ? guideAttr('deptUpgrades') : {})}
         >
           {t('upgrades.button')}
+          {fresh && <NewDot id={dotId} />}
         </button>
       </Tooltip>
       {popover && (

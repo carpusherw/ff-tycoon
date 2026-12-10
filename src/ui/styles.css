@@ -3167,3 +3167,155 @@ kbd.kbd-combo,
 .final-year .amt {
   white-space: nowrap;
 }
+
+/* ===== First-time guidance (M3.5): the guide bubble, its outline and dimming, and the new dot ===== */
+
+/* Over the whole screen, above the dialogs' backdrop and under tooltips. It takes every click, so nothing behind it
+   can be pressed; with `is-pass` (tour step 6) only the catcher does, which has a hole over the anchor. */
+.guide-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+.guide-layer.is-pass {
+  pointer-events: none;
+}
+/* The dimming, with one hole per outlined target: the rest fades toward the page background, so in both themes
+   it reads as "set aside", not as a dialog. */
+.guide-dim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.guide-dim path {
+  fill: color-mix(in srgb, var(--bg) 74%, transparent);
+  fill-rule: evenodd;
+}
+.guide-dim .guide-catch {
+  fill: transparent;
+  pointer-events: visiblePainted;
+}
+/* The outline: an accent ring with a soft brand halo, a little outside the target so it never hides its edge. */
+.guide-ring {
+  position: absolute;
+  box-sizing: border-box;
+  border: 3px solid var(--accent);
+  border-radius: 16px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 32%, transparent);
+  pointer-events: none;
+}
+/* The agent pins inside the lit map get their own round ring that breathes, so the eye finds them. */
+.guide-ring.is-round {
+  animation: guide-breathe 1.8s ease-in-out infinite;
+}
+@keyframes guide-breathe {
+  50% {
+    box-shadow: 0 0 0 9px color-mix(in srgb, var(--brand) 0%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-ring.is-round {
+    animation: none;
+  }
+}
+
+/* The bubble: a card in the brand border, like the hiring dialog, with an arrow toward its target. */
+.guide-bubble {
+  position: absolute;
+  box-sizing: border-box;
+  width: 340px;
+  max-width: calc(100% - 20px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-color: var(--brand);
+  border-radius: 20px;
+  outline: none;
+  text-align: left;
+  pointer-events: auto;
+}
+/* No target on screen: in the middle, without an arrow. */
+.guide-bubble.is-centered {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.guide-text {
+  color: var(--text);
+  font: 600 14px/1.5 var(--font-body);
+}
+.guide-text p {
+  margin: 0;
+}
+.guide-text b {
+  font-weight: 800;
+}
+.guide-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+.guide-actions .btn {
+  min-width: 76px;
+}
+.guide-arrow {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  background: var(--panel);
+  border: var(--border) solid var(--brand);
+  transform: rotate(45deg);
+}
+.guide-bubble[data-side='bottom'] .guide-arrow {
+  top: -9px;
+  left: calc(var(--ax) - 8px);
+  border-right: 0;
+  border-bottom: 0;
+}
+.guide-bubble[data-side='top'] .guide-arrow {
+  bottom: -9px;
+  left: calc(var(--ax) - 8px);
+  border-left: 0;
+  border-top: 0;
+}
+.guide-bubble[data-side='right'] .guide-arrow {
+  left: -9px;
+  top: calc(var(--ay) - 8px);
+  border-right: 0;
+  border-top: 0;
+}
+.guide-bubble[data-side='left'] .guide-arrow {
+  right: -9px;
+  top: calc(var(--ay) - 8px);
+  border-left: 0;
+  border-bottom: 0;
+}
+/* The phone: the same anchored bubble, a little tighter. */
+.game.is-narrow .guide-bubble {
+  padding: 12px 14px;
+}
+.game.is-narrow .guide-text {
+  font-size: 13.5px;
+}
+
+/* The "new" dot on a button that has just appeared, until it's opened once: the late badge's red. */
+.has-dot {
+  position: relative;
+}
+.new-dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 11px;
+  height: 11px;
+  box-sizing: border-box;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  background: var(--bad);
+  pointer-events: none;
+}

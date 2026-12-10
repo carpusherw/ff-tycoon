@@ -3,6 +3,7 @@ import { useT } from '../i18n/I18nProvider';
 import type { MsgKey } from '../i18n';
 import { B } from '../rules/balance';
 import { customerName } from '../rules/chain';
+import type { GuideTargetId } from '../rules/guidance';
 import { isDueSoon } from '../rules/deadlines';
 import { effectsOn, nextDayEffects, rollSizeOf, workloadOf, type EffectTable } from '../rules/effects';
 import { overheadTag } from '../rules/overhead';
@@ -10,6 +11,7 @@ import { byUrgency } from '../rules/work';
 import { DEPTS, type DeptKey, type GameState, type Task } from '../rules/types';
 import { PORTS, type PortId } from '../rules/world';
 import { DEPT_KEYS, fixedOne } from './format';
+import { guideAttr } from './guide/GuideBubble';
 import { DeptIcon, PersonIcon } from './Icons';
 import { Combo, Kbd } from './Kbd';
 import { signedPct, StaffRow } from './StaffRow';
@@ -49,6 +51,10 @@ export interface DepartmentBoardProps {
   onBuyUpgrade?: BuyUpgrade;
   /** On the phone: opens a department's upgrades as the screen's bottom sheet, instead of a popover. */
   onOpenDeptUpgrades?: (dept: DeptKey) => void;
+  /** The headers' Upgrades buttons have just appeared: they carry the new dot. */
+  upgradesFresh?: boolean;
+  /** Called when any department's upgrades open. */
+  onUpgradesSeen?: () => void;
   hireError?: HireError | null;
   /** Each task list scrolls inside its column; otherwise the page around it scrolls. Tabs always scroll. */
   scrollTasks?: boolean;
@@ -112,7 +118,7 @@ export function DepartmentBoard(props: DepartmentBoardProps) {
   const shared: BoardShared = { labelOf, table, workOf, rollSize: rollSizeOf(table) };
   if (layout === 'tabs') return <DeptTabs {...props} {...shared} />;
   return (
-    <div className="depts">
+    <div className="depts" {...guideAttr('departments')}>
       {DEPTS.map((dept) => (
         <DeptColumn key={dept} dept={dept} {...props} {...shared} />
       ))}
@@ -153,7 +159,7 @@ function DeptTabs(props: BoardShared & DepartmentBoardProps) {
 
   return (
     <>
-      <div className="dept-tabs" role="tablist" aria-label={t('dept.tabsLabel')} onKeyDown={onKeyDown}>
+      <div className="dept-tabs" role="tablist" aria-label={t('dept.tabsLabel')} onKeyDown={onKeyDown} {...guideAttr('departments')}>
         {DEPTS.map((dept) => (
           <DeptTab
             key={dept}
@@ -174,6 +180,9 @@ function DeptTabs(props: BoardShared & DepartmentBoardProps) {
     </>
   );
 }
+
+/** The phone's department tabs a guide bubble can point at (tour step 3: where Work here is). */
+const GUIDE_TABS: Partial<Record<DeptKey, GuideTargetId>> = { ops: 'deptTabOps', accounting: 'deptTabAccounting' };
 
 /** One department tab. A double-click or double-tap also moves the owner there. */
 function DeptTab({
@@ -211,6 +220,7 @@ function DeptTab({
       aria-selected={selected}
       aria-controls={selected ? panelId : undefined}
       tabIndex={selected ? 0 : -1}
+      {...(GUIDE_TABS[dept] ? guideAttr(GUIDE_TABS[dept]) : {})}
       onMouseDown={double.onMouseDown}
       onClick={(e) => {
         onSelect();
@@ -243,6 +253,8 @@ function DeptColumn({
   onHire,
   onBuyUpgrade,
   onOpenDeptUpgrades,
+  upgradesFresh,
+  onUpgradesSeen,
   hireError,
   scrollTasks,
   layout = 'columns',
@@ -296,6 +308,10 @@ function DeptColumn({
                 dept={dept}
                 onOpenSheet={layout === 'tabs' ? onOpenDeptUpgrades : undefined}
                 onBuy={onBuyUpgrade}
+                fresh={upgradesFresh}
+                onSeen={onUpgradesSeen}
+                // The note points at one button, as drawn: the first column's, or on the phone the one on screen.
+                guided={layout === 'tabs' || dept === DEPTS[0]}
               />
             )}
             <Tooltip
@@ -309,6 +325,7 @@ function DeptColumn({
                 // An open session would be charged again and replaced, so no second job ad while one is open.
                 disabled={state.hiring !== null}
                 data-hire-dept={dept}
+                {...(ownerHere ? guideAttr('hire') : {})}
                 aria-keyshortcuts={shift.join('+')}
                 onClick={() => onHire(dept)}
               >

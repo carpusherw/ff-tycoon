@@ -497,14 +497,17 @@ export const zhHans: Record<MsgKey, string> = {
   'report.software': '软件（订阅）',
   'report.upgrades': '升级（购买、每月费用、数据迁移费与提前终止费）',
   'pop.rentSoftware': '每月房租 +{rent} · 每月软件 +{software}',
-  // M3.5 first-time guidance (Task 3). Drafts until the mockup review.
-  'guide.note.deptUpgrades': '新功能：部门升级。花小钱让一个部门更快或更省钱。每个部门都有自己的清单。',
-  'guide.note.officeUpgrades': '新功能：办公室升级。给这个办公室每个人的设备与营销。',
-  'guide.note.companyUpgrades': '新功能：全公司升级与政策。政策不用花钱，但会用一样东西换另一样。',
-  'guide.note.software': '新功能：软件。有了货代系统，公司变大时文书工作也不会拖慢你。',
+  // M3.5 first-time guidance (Task 3; wording from the owner's mockup review).
+  'guide.note.deptUpgrades': '新功能：部门升级。花小钱让一个部门做得更快或更省钱。每个部门各有一份清单。',
+  'guide.note.officeUpgrades': '新功能：办公室升级。设备和营销，这个办公室的每个人都受益。',
+  'guide.note.companyUpgrades': '新功能：全公司升级与政策。政策不花钱，但有得必有失。',
+  'guide.note.software': '新功能：软件。公司变大时，货代系统能让文书工作不拖慢你。',
   'error.notYet': '这项还没开放。',
   // M3.5 the Tutorial setting (Task 4).
   'setup.tutorial': '带我熟悉一下（新手教程）',
   'settings.tutorial': '新手教程',
   'settings.tutorialHint': '下一局新游戏会先带你熟悉画面，升级和软件也会一步步出现。关掉的话，所有功能马上全部出现。',
+  // M3.5 first-time guidance (Task 5): a note's button, and the note's name and the dot's for screen readers.
+  'guide.gotIt': '知道了',
+  'guide.new': '新功能',
 };

@@ -497,14 +497,17 @@ export const zhHant: Record<MsgKey, string> = {
   'report.software': '軟體（訂閱）',
   'report.upgrades': '升級（購買、每月費用、資料轉換費與提前解約金）',
   'pop.rentSoftware': '每月房租 +{rent} · 每月軟體 +{software}',
-  // M3.5 first-time guidance (Task 3). Drafts until the mockup review.
-  'guide.note.deptUpgrades': '新功能：部門升級。花小錢讓一個部門更快或更省錢。每個部門都有自己的清單。',
-  'guide.note.officeUpgrades': '新功能：辦公室升級。給這間辦公室每個人的設備與行銷。',
-  'guide.note.companyUpgrades': '新功能：全公司升級與政策。政策不用花錢，但會用一樣東西換另一樣。',
-  'guide.note.software': '新功能：軟體。有了貨代管理系統，公司變大時文書作業也不會拖慢你。',
+  // M3.5 first-time guidance (Task 3; wording from the owner's mockup review).
+  'guide.note.deptUpgrades': '新功能：部門升級。花小錢讓一個部門做得更快或更省錢。每個部門各有一份清單。',
+  'guide.note.officeUpgrades': '新功能：辦公室升級。設備和行銷，這間辦公室的每個人都受惠。',
+  'guide.note.companyUpgrades': '新功能：全公司升級與政策。政策不花錢，但有得必有失。',
+  'guide.note.software': '新功能：軟體。公司變大時，貨代管理系統能讓文書工作不拖慢你。',
   'error.notYet': '這項還沒開放。',
   // M3.5 the Tutorial setting (Task 4).
   'setup.tutorial': '帶我認識一下（新手教學）',
   'settings.tutorial': '新手教學',
   'settings.tutorialHint': '下一場新遊戲會先帶你認識畫面，升級和軟體也會一步步出現。關掉的話，所有功能馬上全部出現。',
+  // M3.5 first-time guidance (Task 5): a note's button, and the note's name and the dot's for screen readers.
+  'guide.gotIt': '知道了',
+  'guide.new': '新功能',
 };

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Speed } from '../app/clock';
 import type { Settings } from '../app/persistence';
 import { useGameState, type GameStore } from '../app/store';
@@ -8,6 +8,7 @@ import type { MsgKey } from '../i18n';
 import { nextDayEffects } from '../rules/effects';
 import { endGuidance } from '../rules/guidance';
 import type { UpgradeId } from '../rules/catalog';
+import { GUIDE_NOTES, isFresh, isRevealed, markSeen, revealPart, type GuidePart, type GuideTargetId } from '../rules/guidance';
 import { dismissCard } from '../rules/software';
 import { moveOwner, startHiring } from '../rules/staff';
 import type { DeptKey } from '../rules/types';
@@ -15,6 +16,9 @@ import { buyUpgrade, setPolicy } from '../rules/upgrades';
 import { PORTS, type PortId } from '../rules/world';
 import { runAction } from './actions';
 import { DepartmentBoard, type HireError } from './DepartmentBoard';
+import { GuideBubble, guideAttr } from './guide/GuideBubble';
+import { NewDot } from './guide/NewDot';
+import { GUIDE_PLACES, type PhoneTab } from './guide/places';
 import { HiringDialog } from './HiringDialog';
 import { HotkeyHelpDialog } from './HotkeyHelpDialog';
 import { NewsCardDialog } from './NewsCardDialog';
@@ -55,8 +59,7 @@ export interface GameScreenProps {
   onSaved?: (ok: boolean) => void;
 }
 
-type Tab = 'offices' | 'money' | 'log';
-const TABS: { id: Tab; key: MsgKey }[] = [
+const TABS: { id: PhoneTab; key: MsgKey }[] = [
   { id: 'offices', key: 'tab.offices' },
   { id: 'money', key: 'tab.money' },
   { id: 'log', key: 'tab.log' },
@@ -95,7 +98,7 @@ export function GameScreen({
   const [chosenOfficeId, setViewedOfficeId] = useState(ownerOfficeId);
   const viewedOfficeId = state.offices.some((o) => o.id === chosenOfficeId) ? chosenOfficeId : ownerOfficeId;
   // The phone's section tab and department tab live here, so a job ad's outcome can bring its department on screen.
-  const [phoneTab, setPhoneTab] = useState<Tab>('offices');
+  const [phoneTab, setPhoneTab] = useState<PhoneTab>('offices');
   const [deptTab, setDeptTab] = useState<DeptKey>(() => state.employees.find((e) => e.isOwner)?.dept ?? 'sales');
   /** Puts an office's department on screen: that office, and on the phone the Offices tab and that department. */
   const reveal = useCallback((officeId: string, dept: DeptKey) => {
@@ -123,6 +126,9 @@ export function GameScreen({
   const shownSheet = narrow && !frozen ? sheetDept : null;
   const otherOpen = hiringOpen || settingsOpen || helpOpen || softwareOpen || upgradesShown || shownSheet !== null;
   const card = !frozen && !otherOpen ? (state.cards[0] ?? null) : null;
+  // A note about a part that has just appeared is drawn as the guide bubble; any other card as the news card.
+  const note = card?.kind === 'note' ? card : null;
+  const newsCard = card && card.kind !== 'note' ? card : null;
   const lastReport = state.yearReports.at(-1) ?? null;
   const yearEnded = settings.autoPause && state.pauseReasons.includes('yearEnd');
   const report = yearEnded && !frozen && !otherOpen && card === null ? lastReport : null;
@@ -195,7 +201,14 @@ export function GameScreen({
   const { resume } = clock;
   const putCardAway = useCallback(
     (see: boolean) => {
-      store.update(dismissCard);
+      store.update((s) => {
+        dismissCard(s);
+        // See software shows a Software still hidden, already opened: no note, no dot.
+        if (see) {
+          revealPart(s, 'software', { note: false });
+          markSeen(s, 'software');
+        }
+      });
       if (see) setSoftwareOpen(true);
       if (autoPause && store.getState().pauseReasons.length === 0) resume();
     },
@@ -211,6 +224,46 @@ export function GameScreen({
     [store],
   );
   const policy = useCallback((id: UpgradeId, on: boolean) => runAction(store, (s) => setPolicy(s, id, on)), [store]);
+
+  // First-time guidance: the parts still hidden, and the new dot, which goes the first time its part is opened.
+  const shown = (part: GuidePart) => isRevealed(state, part);
+  const fresh = (part: GuidePart) => isFresh(state, part);
+  const seen = useCallback(
+    (part: GuidePart) => {
+      if (isFresh(store.getState(), part)) store.update((s) => markSeen(s, part));
+    },
+    [store],
+  );
+  const openSoftware = () => {
+    seen('software');
+    setSoftwareOpen(true);
+  };
+  const openUpgrades = () => {
+    seen('companyUpgrades');
+    setUpgradesOpen(true);
+  };
+  const openOfficeUpgrades = () => {
+    seen('officeUpgrades');
+    setOfficeUpgradesOpen(true);
+  };
+  const deptUpgradesSeen = useCallback(() => seen('deptUpgrades'), [seen]);
+  /** On the phone, puts a guide target on screen: its tab, and for the owner's chip or Hire the owner's department. */
+  const showTarget = useCallback(
+    (target: GuideTargetId) => {
+      const place = GUIDE_PLACES[target];
+      if (!place) return;
+      setPhoneTab(place.tab);
+      const owner = place.dept === 'owner' ? store.getState().employees.find((e) => e.isOwner) : undefined;
+      if (owner) reveal(owner.officeId, owner.dept);
+    },
+    [store, reveal],
+  );
+  const noteGuide = note ? GUIDE_NOTES.find((n) => n.part === note.part) : undefined;
+  // Before the bubble measures, so it finds its button there.
+  useLayoutEffect(() => {
+    if (narrow && noteGuide) showTarget(noteGuide.target);
+  }, [narrow, noteGuide, showTarget]);
+  const putNoteAway = () => putCardAway(false);
 
   const play = (v: Speed) => () => {
     if (!clock.locked) clock.setSpeed(v);
@@ -247,9 +300,10 @@ export function GameScreen({
     'shift+a': () => hireHere('accounting'),
     '[': stepTo(-1),
     ']': stepTo(1),
-    w: () => setSoftwareOpen(true),
     '?': () => setHelpOpen(true),
-    u: () => setUpgradesOpen(true),
+    // A hidden part's key does nothing.
+    ...(shown('software') ? { w: openSoftware } : {}),
+    ...(shown('companyUpgrades') ? { u: openUpgrades } : {}),
   });
 
   const viewedPort = state.offices.find((o) => o.id === viewedOfficeId)?.portId;
@@ -261,11 +315,19 @@ export function GameScreen({
       officeId={viewedOfficeId}
       onSelect={setViewedOfficeId}
       actions={
-        <Tooltip text={officeUpgradesTitle} className="office-ups">
-          <button type="button" className="btn btn-soft btn-small" onClick={() => setOfficeUpgradesOpen(true)}>
-            {t('upgrades.officeButton')}
-          </button>
-        </Tooltip>
+        shown('officeUpgrades') && (
+          <Tooltip text={officeUpgradesTitle} className="office-ups">
+            <button
+              type="button"
+              className={fresh('officeUpgrades') ? 'btn btn-soft btn-small has-dot' : 'btn btn-soft btn-small'}
+              onClick={openOfficeUpgrades}
+              {...guideAttr('officeUpgrades')}
+            >
+              {t('upgrades.officeButton')}
+              {fresh('officeUpgrades') && <NewDot />}
+            </button>
+          </Tooltip>
+        )
       }
     />
   );
@@ -276,8 +338,10 @@ export function GameScreen({
       officeId={viewedOfficeId}
       onWorkHere={workHere}
       onHire={hireHere}
-      onBuyUpgrade={buy}
+      onBuyUpgrade={shown('deptUpgrades') ? buy : undefined}
       onOpenDeptUpgrades={setSheetDept}
+      upgradesFresh={fresh('deptUpgrades')}
+      onUpgradesSeen={deptUpgradesSeen}
       hireError={hireError}
       scrollTasks={!narrow}
       layout={narrow ? 'tabs' : 'columns'}
@@ -285,7 +349,7 @@ export function GameScreen({
       onDeptTab={setDeptTab}
     />
   );
-  const sections: Record<Tab, ReactNode> = {
+  const sections: Record<PhoneTab, ReactNode> = {
     offices: (
       <>
         {switcher}
@@ -318,8 +382,10 @@ export function GameScreen({
             onSettings={() => setSettingsOpen(true)}
             gearRef={gearRef}
             onHelp={touchOnly ? undefined : () => setHelpOpen(true)}
-            onSoftware={() => setSoftwareOpen(true)}
-            onUpgrades={() => setUpgradesOpen(true)}
+            onSoftware={shown('software') ? openSoftware : undefined}
+            onUpgrades={shown('companyUpgrades') ? openUpgrades : undefined}
+            softwareFresh={fresh('software')}
+            upgradesFresh={fresh('companyUpgrades')}
           />
           {/* The end-of-run overlay carries the message, so the banner steps aside. */}
           {!frozen && <PauseBanner reasons={bannerReasons} onResume={clock.resume} />}
@@ -368,14 +434,37 @@ export function GameScreen({
             />
             <NewsCardDialog
               state={state}
-              card={card}
+              card={newsCard}
               autoPause={settings.autoPause}
               onSee={() => putCardAway(true)}
               onLater={() => putCardAway(false)}
               onClosed={focusRoot}
             />
+            {note && noteGuide && (
+              <GuideBubble
+                key={note.part}
+                targets={[noteGuide.target]}
+                label={t('guide.new')}
+                onEscape={putNoteAway}
+                keys={{ enter: putNoteAway }}
+                onClosed={focusRoot}
+                actions={
+                  <button type="button" className="btn" onClick={putNoteAway}>
+                    {t('guide.gotIt')}
+                  </button>
+                }
+              >
+                <NoteText text={t(noteGuide.textKey)} />
+              </GuideBubble>
+            )}
             <YearReportDialog report={report} onContinue={clock.resume} onClosed={focusRoot} />
-            <HotkeyHelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} onClosed={focusRoot} />
+            <HotkeyHelpDialog
+              open={helpOpen}
+              onClose={() => setHelpOpen(false)}
+              onClosed={focusRoot}
+              showSoftware={shown('software')}
+              showUpgrades={shown('companyUpgrades')}
+            />
             <UpgradesDialog
               open={upgradesOpen}
               title={t('upgrades.companyTitle')}
@@ -420,12 +509,37 @@ export function GameScreen({
   );
 }
 
-function PhoneTabs({ sections, tab, onTab: setTab }: { sections: Record<Tab, ReactNode>; tab: Tab; onTab: (tab: Tab) => void }) {
+/** A note's text, its first sentence ("New: department upgrades.") in bold. */
+function NoteText({ text }: { text: string }) {
+  const lead = /^(.+?(?:\.(?=\s)|。))(.*)$/su.exec(text);
+  return (
+    <p>
+      {lead ? (
+        <>
+          <b>{lead[1]}</b>
+          {lead[2]}
+        </>
+      ) : (
+        text
+      )}
+    </p>
+  );
+}
+
+function PhoneTabs({
+  sections,
+  tab,
+  onTab: setTab,
+}: {
+  sections: Record<PhoneTab, ReactNode>;
+  tab: PhoneTab;
+  onTab: (tab: PhoneTab) => void;
+}) {
   const { t } = useT();
   const board = tab === 'offices';
   const base = useId();
-  const tabId = (id: Tab) => `${base}-tab-${id}`;
-  const panelId = (id: Tab) => `${base}-panel-${id}`;
+  const tabId = (id: PhoneTab) => `${base}-tab-${id}`;
+  const panelId = (id: PhoneTab) => `${base}-panel-${id}`;
 
   const onKeyDown = (e: KeyboardEvent) => {
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;

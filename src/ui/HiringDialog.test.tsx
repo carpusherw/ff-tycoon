@@ -3,6 +3,7 @@ import { getStorage, loadGame, saveGame } from '../app/persistence';
 import { createGameStore, type GameStore } from '../app/store';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { nextDayEffects, salaryOf } from '../rules/effects';
+import { endTour, revealPart } from '../rules/guidance';
 import { createGame } from '../rules/newGame';
 import { hireCandidate, startHiring } from '../rules/staff';
 import type { DeptKey } from '../rules/types';
@@ -63,6 +64,26 @@ describe('HiringDialog', () => {
     fireEvent.keyDown(document.body, { key: '4', code: 'Digit4' });
     expect(store.getState().employees.at(-1)!.name).toBe(fourth.name);
     expect(candSlots()).toHaveLength(4);
+  });
+
+  it('before department upgrades appear a roll has three slots and no offers row', () => {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+    endTour(s);
+    s.day = 30;
+    startHiring(s, nextDayEffects(s), 'o1', 'ops');
+    const store = createGameStore(s);
+    const { unmount } = mount(store);
+    const dialog = screen.getByRole('dialog', { name: 'Hiring · Operations' });
+    expect(candSlots()).toHaveLength(3);
+    expect(within(dialog).queryByRole('heading', { name: 'Upgrades' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('Recruiter partnership')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('Job board account')).not.toBeInTheDocument();
+    unmount();
+
+    // On the day they appear, the offers come with them.
+    act(() => store.update((d) => revealPart(d, 'deptUpgrades', { note: true })));
+    mount(store);
+    expect(within(screen.getByRole('dialog', { name: 'Hiring · Operations' })).getByText('Recruiter partnership')).toBeInTheDocument();
   });
 
   it('a short re-roll shows the job board price it would charge', () => {
