@@ -286,6 +286,13 @@ export function GameScreen({
     if (tourOpen && clock.speed !== 0) store.update(endTour);
   }, [tourOpen, clock.speed, store]);
   const skipTour = useCallback(() => store.update(endTour), [store]);
+  // The tour's first step names the starter agents, so on the phone their pins come onto the map strip with the office.
+  const agentsStep = tourShown && narrow && tourGuide[tourAt].id === 'map';
+  const agentPorts = useMemo(
+    () => state.agents.map((a) => a.portId).filter((p): p is PortId => p in PORTS),
+    [state.agents],
+  );
+  const keepInView = agentsStep ? agentPorts : undefined;
 
   const play = (v: Speed) => () => {
     if (!clock.locked) clock.setSpeed(v);
@@ -422,6 +429,7 @@ export function GameScreen({
                 onSelectOffice={showOffice}
                 onOfficeOpened={showOffice}
                 popupVariant="sheet"
+                keepInView={keepInView}
               />
               <PhoneTabs sections={sections} tab={phoneTab} onTab={setPhoneTab} />
             </main>

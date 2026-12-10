@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createGameStore, useGameState, type GameStore } from '../../app/store';
 import { t, type Lang } from '../../i18n';
 import { I18nProvider } from '../../i18n/I18nProvider';
-import { openOffice, signAgent } from '../../rules/network';
+import { addAgent, openOffice, signAgent } from '../../rules/network';
 import { createGame } from '../../rules/newGame';
 import type { GameState, Shipment, ShipmentStatus } from '../../rules/types';
 import { HOME_PORTS, PORTS, route, type PortId } from '../../rules/world';
@@ -491,6 +491,41 @@ describe('WorldMap phone strip', () => {
     expect(centred('SIN')).toBeCloseTo(xOnStrip('SIN') - 170);
     expect(centred('RTM')).toBe(0);
     expect(centred('NYC')).toBe(260);
+  });
+
+  it('with ports to keep in view, the strip moves just enough to show them, and back to the office without', () => {
+    const scrollTo = phoneStrip();
+    // Taipei's company with one agent in Hamburg, at the map's left end: centred on Taipei, Hamburg is off screen.
+    const store = createGameStore(richGame());
+    store.update((s) => {
+      s.agents = [];
+      addAgent(s, 'HAM');
+    });
+    expect(xOnStrip('HAM')).toBeLessThan(centred('TPE'));
+    const { container, rerender } = mountLive(store, { compact: true, keepInView: ['HAM'] });
+    const strip = container.querySelector<HTMLElement>('.map-strip')!;
+    const left = strip.scrollLeft;
+    expect(left).toBeLessThan(centred('TPE'));
+    for (const port of ['HAM', 'TPE'] as PortId[]) {
+      expect(xOnStrip(port) - 16, port).toBeGreaterThanOrEqual(left);
+      expect(xOnStrip(port) + 16, port).toBeLessThanOrEqual(left + 340);
+    }
+
+    // Without them it's centred on the office again, gliding there.
+    rerender(
+      <I18nProvider lang="en">
+        <LiveMap store={store} compact />
+      </I18nProvider>,
+    );
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: centred('TPE'), behavior: 'smooth' });
+
+    // Ports already in view move nothing.
+    rerender(
+      <I18nProvider lang="en">
+        <LiveMap store={store} compact keepInView={['SGN']} />
+      </I18nProvider>,
+    );
+    expect(strip.scrollLeft).toBeCloseTo(centred('TPE'));
   });
 
   it('switching office under reduced motion jumps instead of gliding', () => {

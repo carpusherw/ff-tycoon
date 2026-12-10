@@ -17,6 +17,7 @@ import { PORTS, type PortId } from '../rules/world';
 import css from './styles.css?raw';
 import { focusVisibleLikeChromium } from './focusVisibleLikeChromium';
 import { GameScreen } from './GameScreen';
+import { project } from './map/projection';
 
 const NARROW = '(max-width: 768px)';
 const baseSettings: Settings = { lang: 'en', theme: 'system', autoPause: true, tutorial: false };
@@ -2234,6 +2235,7 @@ describe('the guided tour', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   const tutorialOn: Settings = { ...baseSettings, tutorial: true };
@@ -2416,6 +2418,30 @@ describe('the guided tour', () => {
     view.unmount();
     mount(store, tutorialOn);
     expect(stepName()).toBe('Step 1 of 6');
+  });
+
+  it("on the phone, step 1 brings the starter agents' pins onto the map strip; step 2 centres the office again", () => {
+    stubWidth(true);
+    // A 340 px window onto a 600 px map, as a 375 px phone draws it.
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(340);
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(600);
+    const xOnStrip = (port: PortId) => (project(PORTS[port].lon, PORTS[port].lat)[0] / 1000) * 600;
+    const centredOnTaipei = xOnStrip('TPE') - 170;
+    // Taipei with agents in Hamburg (off the left edge when the strip centres Taipei) and Ho Chi Minh City.
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+    s.agents = [];
+    addAgent(s, 'HAM');
+    addAgent(s, 'SGN');
+    expect(xOnStrip('HAM') - 16).toBeLessThan(centredOnTaipei);
+    mount(createGameStore(s), tutorialOn);
+    const strip = document.querySelector<HTMLElement>('.map-strip')!;
+    expect(stepName()).toBe('Step 1 of 6');
+    for (const port of ['HAM', 'SGN', 'TPE'] as PortId[]) {
+      expect(xOnStrip(port) - 16, port).toBeGreaterThanOrEqual(strip.scrollLeft);
+      expect(xOnStrip(port) + 16, port).toBeLessThanOrEqual(strip.scrollLeft + 340);
+    }
+    next();
+    expect(strip.scrollLeft).toBeCloseTo(centredOnTaipei);
   });
 
   it("on the phone, step 3 outlines the owner's chip and the Ops and Accounting tabs, on the owner's department tab", () => {
