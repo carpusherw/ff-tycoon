@@ -275,6 +275,9 @@ function m3Fixtures(): Record<string, GameState> {
 export function buildSaveFixtures(): Record<string, GameState> {
   const fresh = newGame(1, 'TPE');
 
+  // A new game with the tutorial on, saved before the tour was finished.
+  const tour = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+
   const early = newGame(2, 'SHA');
   playTo(early, 3);
   hireInto(early, 'ops');
@@ -303,6 +306,7 @@ export function buildSaveFixtures(): Record<string, GameState> {
 
   return {
     'day-0000-new-game': fixture(fresh, 0),
+    'day-0000-tour': fixture(tour, 0, ['needs the tour pending', (s) => s.guidance?.tourPending === true]),
     'day-0040-staff-hired': fixture(early, 40),
     'day-0150-hiring-open': fixture(hiringOpen, 150),
     'day-0360-year-end': fixture(yearEnd, 360),

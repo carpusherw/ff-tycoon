@@ -1,5 +1,6 @@
 import type { MsgKey } from '../i18n/en';
 import type { GoFreightId, ProductId, UpgradeId } from './catalog';
+import type { GuidePart } from './guidance';
 export type Mode = 'easy' | 'normal' | 'hardcore';
 export type DeptKey = 'sales' | 'ops' | 'accounting';
 export const DEPTS: readonly DeptKey[] = ['sales', 'ops', 'accounting'];
@@ -82,12 +83,21 @@ export interface Subscription { productId: ProductId; startDay: number; endDay: 
  */
 export interface OwnedUpgrade { upgradeId: UpgradeId; officeId: string | null; level: number; startDay: number;
   endDay: number | null }
-/** A card waiting for the player: a GoFreight launch, or what launched while an older save was away. */
+/**
+ * A card waiting for the player: a GoFreight launch, what launched while an older save was away, or the note for a
+ * part of the screen that has just appeared.
+ */
 export type NewsCard =
   | { kind: 'launch'; productId: GoFreightId; form: 'news' | 'agent' | 'customer' | 'tradeShow';
       params: Record<string, string> }
-  | { kind: 'away'; productIds: GoFreightId[] };
-export interface GameState { version: 3; seed: number; rngState: number; mode: Mode; day: number; cash: number;
+  | { kind: 'away'; productIds: GoFreightId[] }
+  | { kind: 'note'; part: GuidePart };
+/**
+ * First-time guidance for a run with the tutorial on. `revealed` lists the parts that have appeared, in the order
+ * they appeared; `fresh` the ones still carrying the "new" dot.
+ */
+export interface Guidance { tourPending: boolean; revealed: GuidePart[]; fresh: GuidePart[] }
+export interface GameState { version: 4; seed: number; rngState: number; mode: Mode; day: number; cash: number;
   nextId: number; offices: Office[]; agents: Agent[]; employees: Employee[]; customers: Customer[];
   shipments: Shipment[]; tasks: Task[]; hiring: HiringSession | null; log: LogEntry[];
   pauseReasons: PauseReason[]; ended: null | { reason: 'completed' | 'bankrupt'; day: number };
@@ -96,4 +106,6 @@ export interface GameState { version: 3; seed: number; rngState: number; mode: M
   subscriptions: Subscription[]; upgrades: OwnedUpgrade[]; cards: NewsCard[];
   /** Whether the first-time spreadsheet overhead log line has fired. */ overheadNoticed: boolean;
   /** The day spreadsheet overhead starts ramping in for a save carried over from M2; null for a new game. */
-  overheadRampFrom: number | null }
+  overheadRampFrom: number | null;
+  /** Null with the tutorial off or for a save from before guidance: every part shows, with no notes. */
+  guidance: Guidance | null }

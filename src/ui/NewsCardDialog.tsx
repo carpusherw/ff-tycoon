@@ -62,7 +62,8 @@ export function NewsCardDialog({ state, card, autoPause, onSee, onLater, onClose
   useModalKeys(open, dialogRef, onLater);
   const backdrop = useBackdropDismiss(onLater);
 
-  if (!card) return null;
+  // A note about a part of the screen that has just appeared is shown by the guide bubble, never here.
+  if (!card || card.kind === 'note') return null;
 
   /** What a product does and costs, in one line. */
   const facts = (id: GoFreightId) =>

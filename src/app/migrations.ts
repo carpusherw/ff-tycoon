@@ -7,7 +7,7 @@ import { arrayOf, candidate, dept, isRecord, str } from './saveGuards';
  * The format of the saved game. Any change to `GameState`'s shape bumps it, adds a step to `migrations` and a new
  * fixture folder under `__fixtures__/saves/` (see AGENTS.md). `GameState['version']` must be bumped with it.
  */
-export const CURRENT_SAVE_VERSION = 3;
+export const CURRENT_SAVE_VERSION = 4;
 
 type SaveRecord = Record<string, unknown>;
 type Step = (s: SaveRecord) => unknown;
@@ -133,8 +133,17 @@ function noSoftwareYet(s: SaveRecord): SaveRecord {
   };
 }
 
+/**
+ * Version 3 → 4: a run saved before first-time guidance existed has no guidance, so every part of the screen shows,
+ * with no tour, notes or "new" dots. It draws no random numbers, so `rngState` and the run that follows stay as they
+ * were.
+ */
+function noGuidance(s: SaveRecord): SaveRecord {
+  return { ...s, guidance: null };
+}
+
 /** Upgrade steps for every past save version: step N takes a version-N save to version N + 1. */
-export const migrations: Record<number, Step> = { 1: namedAgentsAndLocalCharges, 2: noSoftwareYet };
+export const migrations: Record<number, Step> = { 1: namedAgentsAndLocalCharges, 2: noSoftwareYet, 3: noGuidance };
 
 /** A hiring session exactly as saved before hired slots existed: no `hired`, and every other part well formed. */
 function isPreSlotsHiringSession(h: unknown): boolean {

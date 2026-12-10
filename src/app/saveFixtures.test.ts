@@ -38,8 +38,9 @@ describe('golden save fixtures', () => {
     const s = loadGame(storageWith(raw));
     expect(s).not.toBeNull();
     expect(s!.version).toBe(CURRENT_SAVE_VERSION);
-    // As the player pressing Resume on a save paused at a year end.
+    // As the player pressing Resume on a save paused at a year end, and finishing the tour of a save made during it.
     s!.pauseReasons = [];
+    if (s!.guidance) s!.guidance.tourPending = false;
     expect(() => {
       for (let i = 0; i < 30; i++) stepDay(s!);
     }).not.toThrow();
