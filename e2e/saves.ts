@@ -125,9 +125,9 @@ export function savedGame(day: number): GameState {
   return s;
 }
 
-/** A first-time player's Taipei company (seed 1, the tutorial on), on day 0 with its tour still to take. */
-export function tourGame(): GameState {
-  const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+/** A first-time player's Taipei company (seed 1 unless given, the tutorial on), on day 0 with its tour still to take. */
+export function tourGame(seed = 1): GameState {
+  const s = createGame({ seed, homePortId: 'TPE', mode: 'normal', tutorial: true });
   pruneState(s);
   return s;
 }

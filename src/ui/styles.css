@@ -909,6 +909,15 @@ body {
   margin: 0 auto;
   border-radius: 0;
 }
+/* Tour step 1, when the starter agents can't share the strip's window with the office: the whole map at the strip's
+   width, in the middle of the strip's usual height (set on it), on the sea. */
+.map-strip.is-fitted {
+  display: flex;
+  align-items: center;
+}
+.map-strip.is-fitted .world-map {
+  width: 100%;
+}
 /* On the phone the tag sits at the bottom left, beside the legend: the band under the southernmost port, where it
    never covers a pin wherever the strip is scrolled (at the top it hid Europe's pins). */
 .map-card.is-compact .map-tag {

@@ -1071,24 +1071,59 @@ test.describe('on a phone, tour step 1', () => {
     await expect(page.getByRole('dialog', { name: 'Step 1 of 5' })).toBeVisible();
     await settle(page);
     // The strip may still be gliding into place.
-    await expect(async () => {
-      const { strip, office, agents } = await page.evaluate(() => {
-        const box = (el: Element) => {
-          const r = el.getBoundingClientRect();
-          return { left: r.left, right: r.right };
-        };
-        return {
-          strip: box(document.querySelector('.map-strip')!),
-          office: [...document.querySelectorAll('[data-testid="pin-office"] .pin-shape')].map(box),
-          agents: [...document.querySelectorAll('[data-guide="agentPin"]')].map(box),
-        };
-      });
-      expect(office).toHaveLength(1);
-      expect(agents).toHaveLength(2);
-      for (const [what, pin] of [office[0], ...agents].map((p, i) => [i === 0 ? 'office' : `agent ${i}`, p] as const)) {
-        expect(pin.left, `${what} pin's left edge`).toBeGreaterThanOrEqual(strip.left);
-        expect(pin.right, `${what} pin's right edge`).toBeLessThanOrEqual(strip.right);
-      }
-    }).toPass({ timeout: 3000 });
+    await expect(async () => expectPinsInStrip(page)).toPass({ timeout: 3000 });
+    expect(await page.locator('.map-strip').getAttribute('class')).toBe('map-strip');
+  });
+
+  test("agents too far apart to share the strip's window: the whole map fits in it, at the strip's height", async ({ page }) => {
+    // Taipei, seed 6: agents in New York and Genoa, near the map's two ends.
+    const game = tourGame(6);
+    expect(game.agents.map((a) => a.portId).sort()).toEqual(['GOA', 'NYC']);
+    await seedSave(page, game);
+    await page.goto('./');
+    await page.getByRole('button', { name: 'Continue your company' }).click();
+    await expect(page.getByRole('dialog', { name: 'Step 1 of 5' })).toBeVisible();
+    await settle(page);
+    await expectPinsInStrip(page);
+    const fitted = await page.evaluate(() => {
+      const strip = document.querySelector('.map-strip')!;
+      return { scrolls: strip.scrollWidth > strip.clientWidth, height: strip.getBoundingClientRect().height };
+    });
+    expect(fitted.scrolls).toBe(false);
+    await expectNoSidewaysOverflow(page, 'step 1');
+
+    // The next step: the close view again, centred on Taipei, at the same height.
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByRole('dialog', { name: 'Step 2 of 5' })).toBeVisible();
+    const close = await page.evaluate(() => {
+      const strip = document.querySelector('.map-strip')!;
+      return { scrolls: strip.scrollWidth > strip.clientWidth, height: strip.getBoundingClientRect().height };
+    });
+    expect(close.scrolls).toBe(true);
+    expect(close.height).toBeCloseTo(fitted.height, 1);
+    await expectNoSidewaysOverflow(page, 'step 2');
   });
 });
+
+/** The office pin and every agent pin (their heads) are whole and inside the map strip. */
+async function expectPinsInStrip(page: Page): Promise<void> {
+  const { strip, office, agents } = await page.evaluate(() => {
+    const box = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    };
+    return {
+      strip: box(document.querySelector('.map-strip')!),
+      office: [...document.querySelectorAll('[data-testid="pin-office"] .pin-shape')].map(box),
+      agents: [...document.querySelectorAll('[data-guide="agentPin"]')].map(box),
+    };
+  });
+  expect(office).toHaveLength(1);
+  expect(agents).toHaveLength(2);
+  for (const [what, pin] of [office[0], ...agents].map((p, i) => [i === 0 ? 'office' : `agent ${i}`, p] as const)) {
+    expect(pin.left, `${what} pin's left edge`).toBeGreaterThanOrEqual(strip.left);
+    expect(pin.right, `${what} pin's right edge`).toBeLessThanOrEqual(strip.right);
+    expect(pin.top, `${what} pin's top edge`).toBeGreaterThanOrEqual(strip.top);
+    expect(pin.bottom, `${what} pin's bottom edge`).toBeLessThanOrEqual(strip.bottom);
+  }
+}

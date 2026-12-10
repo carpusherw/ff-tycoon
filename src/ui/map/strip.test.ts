@@ -11,8 +11,9 @@ const pin = (left: number, labelRight = left + 18): StripPin => ({
   whole: { left, right: Math.max(left + 18, labelRight) },
 });
 const TAIPEI = pin(236, 300);
-const scroll = (keep: StripPin[], office: StripPin = TAIPEI, centred = 75) =>
+const strip = (keep: StripPin[], office: StripPin = TAIPEI, centred = 75) =>
   stripScroll({ centred, office, keep, view: VIEW, max: MAX, margin: MARGIN });
+const scroll = (keep: StripPin[], office: StripPin = TAIPEI, centred = 75) => strip(keep, office, centred).left;
 /** Whether a span is inside the window at `left`, `MARGIN` from either edge. */
 const clear = (s: Span, left: number) => s.left >= left + MARGIN && s.right <= left + VIEW - MARGIN;
 /** Whether a span is on screen at all at `left`. */
@@ -62,7 +63,7 @@ describe('stripScroll', () => {
     // The review's case: only 20 shows all three, and the margin can't be kept there.
     const office = { head: { left: 70, right: 80 }, whole: { left: 70, right: 80 } };
     const keep = [20, 110].map((l) => ({ head: { left: l, right: l + 10 }, whole: { left: l, right: l + 10 } }));
-    expect(stripScroll({ centred: 25, office, keep, view: 100, max: 100, margin: 16 })).toBe(20);
+    expect(stripScroll({ centred: 25, office, keep, view: 100, max: 100, margin: 16 }).left).toBe(20);
   });
 
   it('gives up the margin, the office\'s too, before it gives up a pin', () => {
@@ -124,10 +125,28 @@ describe('stripScroll', () => {
           best.left < 0 || (d >= 0 ? r[d] > best.rank[d] : Math.abs(left - centred) < Math.abs(best.left - centred));
         if (better) best = { left, rank: r };
       }
-      const got = scroll(keep, office, centred);
-      expect(rank(office, keep, got), `strip ${i}`).toEqual(best.rank);
-      expect(Math.abs(got - centred), `strip ${i}`).toBe(Math.abs(best.left - centred));
+      const got = strip(keep, office, centred);
+      expect(rank(office, keep, got.left), `strip ${i}`).toEqual(best.rank);
+      expect(Math.abs(got.left - centred), `strip ${i}`).toBe(Math.abs(best.left - centred));
+      // It fits when some position shows the office's head and every kept head.
+      expect(got.fits, `strip ${i}`).toBe(best.rank[0] === keep.length);
     }
+  });
+
+  it("reports whether the office's head and every kept pin's head fit on screen together", () => {
+    // They fit: the scrolled view as today.
+    expect(strip([])).toEqual({ left: 75, fits: true });
+    expect(strip([pin(49, 130)])).toEqual({ left: 33, fits: true });
+    // A pin whose label can't fit beside the office still fits: only heads count.
+    expect(strip([pin(49, 420)]).fits).toBe(true);
+    // Heads that just fit, the office's at one edge and the pin's at the other; one px further apart, they don't.
+    expect(strip([pin(558)])).toEqual({ left: 236, fits: true });
+    expect(strip([pin(559)]).fits).toBe(false);
+    const east = pin(400);
+    expect(strip([pin(78)], east, 245).fits).toBe(true);
+    expect(strip([pin(77)], east, 245).fits).toBe(false);
+    // Pins on both sides that each fit alone don't fit together.
+    expect(strip([pin(30), pin(450)]).fits).toBe(false);
   });
 
   it('stops at both ends of the strip', () => {

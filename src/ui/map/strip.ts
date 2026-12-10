@@ -27,6 +27,12 @@ export interface StripScrollInput {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi));
 
+/** Where the strip scrolls, and whether that shows the office's head and every kept pin's head together. */
+export interface StripView {
+  left: number;
+  fits: boolean;
+}
+
 /** A closed range of scroll positions; empty when `lo > hi`. */
 interface Range {
   lo: number;
@@ -42,9 +48,10 @@ interface Range {
  *
  * The positions that show a span (with or without the margin) form a range, so the best positions are where the
  * most of these ranges overlap: a set bounded by range ends, 0 and `max`. The best position closest to `centred` is
- * `centred` itself or one of those bounds, so trying each finds it exactly.
+ * `centred` itself or one of those bounds, so trying each finds it exactly. It fits when that position shows every
+ * kept head: no other position does better.
  */
-export function stripScroll({ centred, office, keep, view, max, margin }: StripScrollInput): number {
+export function stripScroll({ centred, office, keep, view, max, margin }: StripScrollInput): StripView {
   const range = (s: Span, pad: number): Range => ({ lo: s.right + pad - view, hi: s.left - pad });
   const holds = (r: Range, left: number) => left >= r.lo && left <= r.hi;
   const officeShown = range(office.head, 0);
@@ -68,5 +75,6 @@ export function stripScroll({ centred, office, keep, view, max, margin }: StripS
       (diff >= 0 ? score[diff] > best.score[diff] : Math.abs(left - home) < Math.abs(best.left - home));
     if (better) best = { left, score };
   }
-  return best?.left ?? home;
+  if (!best) return { left: home, fits: keep.length === 0 };
+  return { left: best.left, fits: best.score[0] === keep.length };
 }

@@ -76,6 +76,12 @@ export interface WorldMapProps {
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 const COMPACT_SCALE = 1.8;
+/**
+ * Pin size on the phone strip while it shows the whole map fitted to its width, about 0.57 as wide as the close view
+ * at 375 px: drawn bigger on it, the pins keep about three quarters of their size on screen, which leaves their
+ * labels room to show.
+ */
+const FITTED_SCALE = 2.4;
 /** Half a pin head's width in map units at scale 1: its 15-unit focus circle at 0.85, which a guide ring rings. */
 const PIN_HALF_WIDTH = 12.75;
 /** Room kept between a pin brought into view on the phone strip and the strip's edge, in px. */
@@ -170,7 +176,15 @@ export function WorldMap({
 }: WorldMapProps) {
   const { t, tn } = useT();
   const reducedMotion = useMediaQuery(REDUCED_MOTION);
-  const k = compact ? COMPACT_SCALE : 1;
+  const viewedPort = state.offices.find((o) => o.id === viewedOfficeId)?.portId;
+  // Ports the phone strip keeps in view with the office, as a key (empty with none).
+  const keepPorts = compact && keepInView ? keepInView.filter((p) => isPort(p) && p !== viewedPort) : [];
+  const keepPortsKey = keepPorts.length > 0 ? [viewedPort, ...keepPorts].join(' ') : '';
+  // When no scroll position shows the office's pin and every kept pin, the strip draws the whole map fitted to its
+  // width, at its usual height, for as long as those ports are kept.
+  const [fit, setFit] = useState<{ key: string; height: number } | null>(null);
+  const fitted = keepPortsKey !== '' && fit?.key === keepPortsKey;
+  const k = compact ? (fitted ? FITTED_SCALE : COMPACT_SCALE) : 1;
   const wavesId = `waves-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const shipEls = useRef(new Map<string, { move: SVGGElement; turn: SVGGElement }>());
   const cardRef = useRef<HTMLElement>(null);
@@ -455,8 +469,8 @@ export function WorldMap({
   }
 
   // The phone strip centres the office on screen: at once when the map is first drawn, then gliding to each office
-  // switched to (a jump under reduced motion). Pins to keep in view move it just enough to show them too.
-  const viewedPort = state.offices.find((o) => o.id === viewedOfficeId)?.portId;
+  // switched to (a jump under reduced motion). Pins to keep in view move it just enough to show them too, or, when
+  // they can't share its window with the office, fit the whole map in it.
   // Each pin's head, and the head with its label, in map units; the key changes when one moves (a label is measured
   // again once the font is in).
   const stripPin = (port: PortId): StripPin => {
@@ -466,17 +480,24 @@ export function WorldMap({
     const whole = box ? { left: Math.min(head.left, box.x), right: Math.max(head.right, box.x + box.w) } : head;
     return { head, whole };
   };
-  const keepPins = compact && keepInView ? keepInView.filter((p) => isPort(p) && p !== viewedPort).map(stripPin) : [];
+  const keepPins = keepPorts.map(stripPin);
   const officePin = isPort(viewedPort) ? stripPin(viewedPort) : null;
   const pinKey = (p: StripPin | null) =>
     p ? [p.head.left, p.whole.left, p.whole.right].map((v) => v.toFixed(1)).join(':') : '';
   const keepKey = keepPins.length > 0 ? [officePin, ...keepPins].map(pinKey).join(' ') : '';
   const centred = useRef(false);
+  const wasFitted = useRef(false);
   const reducedMotionRef = useRef(reducedMotion);
   reducedMotionRef.current = reducedMotion;
   useLayoutEffect(() => {
     const strip = stripRef.current;
     if (!strip || !isPort(viewedPort)) return;
+    if (fitted) {
+      centred.current = true;
+      wasFitted.current = true;
+      strip.scrollTo({ left: 0, behavior: 'instant' });
+      return;
+    }
     const [x] = at(viewedPort);
     // Map units to px along the strip.
     const px = (u: number) => ((u - MAP_VIEW.x) / MAP_VIEW.w) * strip.scrollWidth;
@@ -488,21 +509,28 @@ export function WorldMap({
       const toPx = (sp: Span): Span => ({ left: px(sp.left), right: px(sp.right) });
       const onStrip = (p: StripPin): StripPin => ({ head: toPx(p.head), whole: toPx(p.whole) });
       const office = onStrip(officePin);
-      left = stripScroll({ centred: left, office, keep: keepPins.map(onStrip), view, max, margin: KEEP_MARGIN });
+      const shown = stripScroll({ centred: left, office, keep: keepPins.map(onStrip), view, max, margin: KEEP_MARGIN });
+      if (!shown.fits) {
+        setFit({ key: keepPortsKey, height: strip.getBoundingClientRect().height });
+        return;
+      }
+      left = shown.left;
     }
-    const behavior = centred.current && !reducedMotionRef.current ? 'smooth' : 'instant';
+    // Back from the fitted map, which changed the map's size at once, it jumps too.
+    const behavior = centred.current && !wasFitted.current && !reducedMotionRef.current ? 'smooth' : 'instant';
     centred.current = true;
+    wasFitted.current = false;
     strip.scrollTo({ left, behavior });
     // The pins are read through `keepKey`, which changes whenever they do (and stays empty with nothing to keep, so
     // the office-centred strip runs exactly as before).
-  }, [viewedOfficeId, viewedPort, keepKey]);
+  }, [viewedOfficeId, viewedPort, keepKey, fitted]);
 
   // Under reduced motion ships still move, but a day at a time.
   const nowFraction = reducedMotion ? 0 : fraction();
 
   return (
     <section ref={cardRef} className={compact ? 'card map-card is-compact' : 'card map-card'} {...guideAttr('map')}>
-      <MapStrip on={compact} stripRef={stripRef}>
+      <MapStrip on={compact} stripRef={stripRef} fitHeight={fitted ? fit.height : null}>
         <svg
           ref={svgRef}
           className="world-map"
@@ -719,10 +747,22 @@ export function WorldMap({
 }
 
 /** On the phone, the map sits in a strip that scrolls sideways; on a laptop it's drawn straight into the card. */
-function MapStrip({ on, stripRef, children }: { on: boolean; stripRef: RefObject<HTMLDivElement | null>; children: ReactNode }) {
+function MapStrip({
+  on,
+  stripRef,
+  fitHeight,
+  children,
+}: {
+  on: boolean;
+  stripRef: RefObject<HTMLDivElement | null>;
+  /** The strip's height while it shows the whole map fitted to its width (the height it had before); null otherwise. */
+  fitHeight: number | null;
+  children: ReactNode;
+}) {
   if (!on) return children;
+  const fitted = fitHeight !== null;
   return (
-    <div ref={stripRef} className="map-strip">
+    <div ref={stripRef} className={fitted ? 'map-strip is-fitted' : 'map-strip'} style={fitted ? { height: fitHeight } : undefined}>
       {children}
     </div>
   );
