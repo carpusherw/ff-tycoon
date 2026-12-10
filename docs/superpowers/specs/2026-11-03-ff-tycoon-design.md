@@ -1,8 +1,8 @@
 # FF Tycoon — Game Design
 
-- **Date:** 2026-11-03 (revised 2026-12-04)
-- **Status:** Milestone 1 shipped 2026-11-05 and Milestone 2 on 2026-11-27; the game is live at <https://carpusherw.github.io/ff-tycoon/>. Milestone 3 (software and GoFreight, §11) was built on 2026-12-04 and waits for the owner's play-test. Later milestones are planned (§19).
-- **Tracking:** [#1](https://github.com/carpusherw/ff-tycoon/issues/1) (design), [#3](https://github.com/carpusherw/ff-tycoon/issues/3) (Milestone 1 build), [#9](https://github.com/carpusherw/ff-tycoon/issues/9) (Milestone 2 build), [#11](https://github.com/carpusherw/ff-tycoon/issues/11) (Milestone 3 build)
+- **Date:** 2026-11-03 (revised 2026-12-10)
+- **Status:** Milestone 1 shipped 2026-11-05 and Milestone 2 on 2026-11-27; the game is live at <https://carpusherw.github.io/ff-tycoon/>. Milestone 3 (software and GoFreight, §11) shipped on 2026-12-10. Next is Milestone 3.5, first-time guidance (§16), designed on 2026-12-10. Later milestones are planned (§19).
+- **Tracking:** [#1](https://github.com/carpusherw/ff-tycoon/issues/1) (design), [#3](https://github.com/carpusherw/ff-tycoon/issues/3) (Milestone 1 build), [#9](https://github.com/carpusherw/ff-tycoon/issues/9) (Milestone 2 build), [#11](https://github.com/carpusherw/ff-tycoon/issues/11) (Milestone 3 build), [#24](https://github.com/carpusherw/ff-tycoon/issues/24) (Milestone 3.5 build)
 - **Visual style:** [`2026-11-04-visual-style.md`](2026-11-04-visual-style.md), the owner's pick: "Cozy tycoon" in GoFreight green.
 - **Reference mockup:** [`docs/mockups/2026-11-03-game-screen-v1.html`](../../mockups/2026-11-03-game-screen-v1.html). It's a throwaway that shows the map, departments and upgrade panel. Open it in a browser. Its numbers and art are placeholders, and it's out of date in several ways:
   - it calls tasks "jobs" and workload "M/D";
@@ -578,7 +578,7 @@ The formula shape is a **(design call)**. The weights are builder tuning.
 
 **Task cards** show the task's name, its due label (§5), and progress as "1.5 / 3" with a bar. Each employee chip shows how many of their capacity slots are in use (e.g. "3/4"). **(design call)**
 
-**Settings** sit **behind the gear** in the top bar, in a dialog **(owner)**: language, theme (follow the browser / light / dark), pause at each year end, and New game (asks to confirm first). *M3:* "Pause at each year end" is renamed **"Pause for big moments"** (重大時刻暫停 / 重大时刻暂停) **(owner)**, with the hint "Year-end reports, news cards, hiring and the software and upgrade screens pause the game."
+**Settings** sit **behind the gear** in the top bar, in a dialog **(owner)**: language, theme (follow the browser / light / dark), pause at each year end, and New game (asks to confirm first). A Tutorial switch is *planned (M3.5 First-time guidance, #24)*; see First-time guidance below. *M3:* "Pause at each year end" is renamed **"Pause for big moments"** (重大時刻暫停 / 重大时刻暂停) **(owner)**, with the hint "Year-end reports, news cards, hiring and the software and upgrade screens pause the game."
 
 **Keyboard shortcuts** **(owner asked; bindings are builder, approved by the owner)**. Keys are physical keys, the same in every language, and they're ignored while typing in a form field or when combined with Ctrl / Cmd / Alt:
 
@@ -623,6 +623,115 @@ Tab is left alone so it keeps moving keyboard focus. There's no key for expandin
 **Auto-pause** on Easy and Normal for important moments: event warnings, loan warnings, a customer about to leave, the end of a year, and the hiring screen. **(design call)** The player can switch it off. **On Hardcore the clock never pauses on its own** (§13). **(owner)** *M1:* the clock pauses at each year end (with the yearly report) and holds while the hiring dialog is open, both controlled by the "Pause at each year end" setting (on by default). Bankruptcy and the end of the run always stop the clock. The other moments come with their features.
 
 *M3:* the setting is now "Pause for big moments" (above). With it on, launch cards pause the game too, and the Software, Upgrades and Office upgrades dialogs hold the clock while open, like hiring **(builder: "like hiring" read from the owner's words)**. With it off, cards still pop up and nothing holds the clock. **Launch cards** show the product, its effect and its price, with **Later** (or Esc) and **See software**, which opens the Software dialog. Only one dialog shows at a time: a card waits for an open dialog, and a year report waits for the card.
+
+### First-time guidance — *Planned (M3.5 First-time guidance, [#24](https://github.com/carpusherw/ff-tycoon/issues/24))*
+
+**Why:** by Milestone 3 the main screen shows everything at once, and a first-time player has no help beyond button tooltips. M4 adds more departments, so guidance is built first; later milestones then only add their own notes. **(owner)**
+
+**Who it's for:** a forwarder (§1). They know what a quote, a shipment and an agent are, and the map, "Money this month" and the "What happened" log read fine to them. What they don't know is **how to run the departments** and **the game's controls**: speed and shortcut keys. **(owner)** So guidance teaches the screen and never explains the freight business.
+
+**Goals**
+- A first-time player gets through the first minutes knowing where work arrives, how to move the owner, how to hire, and how to run the clock.
+- The screen starts smaller and grows as the player gets used to it.
+- A returning player loses no more than one click to it.
+
+**Non-goals**
+- Explaining freight terms.
+- One-time tip cards for moments such as the first late task or the first payroll. The owner chose pointing bubbles and hidden parts instead (see Approaches). **(owner)**
+- A handbook page or a slideshow before play.
+- Replaying the tour in the middle of a run. Its lines are written for day 0 ("You're the only employee for now"). It may come later if players ask.
+- Writing the guidance for M4 and later features now. Each later milestone writes its own (see "Later milestones" below).
+
+**Anti-goals**
+- **A player gets stuck in it.** Every bubble can be skipped or closed with one key or one click.
+- **A hidden part the player needs right now.** Nothing the log or a tag talks about may be out of reach (see the overhead rule below).
+- **It reads like an ad.** No bubble names GoFreight or any product; the Software note says "a freight management system".
+- **It nags.** Each bubble shows once per run.
+
+#### Approaches
+
+1. **Bubbles that point at the real screen** (a guided opening). It shows where things are, which is exactly what the player is missing. It costs the most to build, because a bubble must follow its button on both the laptop and the phone layout.
+2. **One-time tip cards** when something first happens, reusing the news card. Cheap, but a card that says "click Work here" without showing where is weak for the department problem.
+3. **Hide parts until they matter.** A calmer first screen; it changes the tests and what old saves must do.
+
+**The owner picked 1 and 3 together**, and dropped 2. **(owner)**
+
+For *when* a hidden part appears, a trigger from play ("a department first falls behind") was tried and dropped. In 600 simulated first years, a player who never moves had a late task by day 21 (median), while one who moves and hires had none in year 1 in 94% of runs, so the same button would appear anywhere from week 3 to never. **Fixed days** give every player the same pace. **(owner)**
+
+#### The guided opening
+
+A new game with the tutorial on (see "Who gets it") opens paused on day 0 with a series of **six bubbles**. Each bubble points at one part of the real screen, which is outlined while the rest dims.
+
+| # | Points at | Says (English source; final wording at the mockup review) |
+|---|---|---|
+| 1 | The map, with the starter agents' pins outlined | "This is your network. The blue pins are your {n} starter agents, so you can already ship to and from their countries. Later, click any port to sign an agent or open an office." |
+| 2 | The three department columns | "Every shipment moves through your departments as tasks: the quote in Sales, the booking and arrival in Operations, the invoice in Accounting. Staff pick tasks up on their own." |
+| 3 | The owner's chip and a Work here button | "You're the only employee for now. You work in one department at a time, and tasks in the others wait. A quote that waits too long is lost, and other late tasks cost a fee. Move with Work here, or press S, O or A." |
+| 4 | A Hire button | "When a department can't keep up, hire. A job ad costs $800 and brings 3 candidates." |
+| 5 | The keyboard-shortcuts button | "Most buttons have a key. Hover a button to see it, or press ? for the whole list." |
+| 6 | The speed buttons | "The clock is paused. Press Space or 1× to start. A day takes one second; 3× and 5× go faster, and Space pauses again." |
+
+- **The map comes first, and says the game starts with agents.** **(owner)** The count comes from the game ({n} is 2 on Normal, §10), and the prices and the candidate count come from the balance numbers.
+- **Steps 1–5 move with Next and Back**; the screen behind them can't be clicked. The owner starts in Sales, where the first quotes arrive, and a player who tried Work here during the tour would start the run in the wrong department, so nothing is changed by the tour. **(design call)**
+- **Step 6 ends the tour by doing:** the speed buttons and the speed keys work, and starting the clock closes the bubble. The bubble's own button reads "Start" and does the same. This is why the clock step is last. **(design call)**
+- **Skip tutorial** is on every bubble. It closes the tour and leaves the game paused on day 0. It skips the opening only: the hidden parts below still appear on their days. **(design call)**
+- **Keys:** Enter or → for Next, ← for Back, Esc for Skip tutorial. The game's own shortcuts are off during the tour, except Space, 1, 3 and 5 on step 6.
+- **The tour always holds the clock**, whatever "Pause for big moments" says, because the player chose it by leaving the tutorial on. **(design call)**
+- **Phone layout:** the tour switches to the tab and department sub-tab that hold what it points at. **Touch-only devices**, which have no shortcuts button (whatever their width): the wording says "tap" and leaves out keys, and step 5 is left out, so the tour has five steps. **(builder)**
+- **Reloading mid-tour** starts the tour again from step 1. **(builder)**
+- Each bubble is a dialog for screen readers and keyboard users: focus moves into it and stays there, and it follows the color tokens, both themes and the reduced-motion setting.
+
+#### Parts that start hidden
+
+In a game with the tutorial on, **Software and all three kinds of upgrades start hidden** **(owner)** and appear in a fixed order on fixed days **(owner)**:
+
+| Day | What appears | The note says |
+|---|---|---|
+| 60 (end of month 2) | The **Upgrades** button in every department header, and the hiring dialog's two offers (the recruiter and the job board account) | "New: department upgrades. Small buys that make one department faster or cheaper. Each department has its own list." |
+| 90 (end of month 3) | The **Office upgrades** button | "New: office upgrades. Equipment and marketing for everyone in this office." |
+| 120 (end of month 4) | The company **Upgrades** button (U) | "New: company upgrades and policies. A policy has no price, but trades one thing for another." |
+| 360 (end of year 1) | The **Software** button (W) | "New: Software. A freight management system keeps paperwork from slowing you down as you grow." |
+
+- **The order runs small to big:** a department item is the simplest buy, an office item works the same way for everyone in the office, and company policies with their trade-offs are the hardest to judge. Software comes last because spreadsheet overhead rarely shows in year 1 (§11). **(owner)**
+- **Pace:** at 1× a month is 30 real seconds, so the three upgrade buttons arrive after about 1, 1½ and 2 minutes of play, and Software after 6.
+- **The overhead rule:** if any office shows the "Spreadsheet overhead" tag before day 360, Software appears that day, so the log never tells the player about "an FMS" they can't buy. **(design call)**
+- **How a part arrives:** the day's month-end finishes, then a bubble points at the new button with the note and one button, **Got it** (Enter or Esc). It behaves like a launch card (above) and shares its queue: with "Pause for big moments" on it pauses the game, with it off it shows without pausing, it waits its turn behind any open dialog, and on day 360 the year report waits for it. **(design call)**
+- **A "new" dot** sits on a button that has just appeared until the player opens it once. **(design call)**
+- **While a part is hidden:** its button isn't drawn, its key (W or U) does nothing, and the shortcut list leaves its row out. A hidden upgrade or product can't be bought by any other route. The department header keeps Hire in the same place, and the office row shows only once it has something to show (two offices, or the Office upgrades button). **(builder)**
+- **The hiring dialog's offers** appear with the department upgrades because they are bought the same way, one small item at a time. Until then a roll has 3 slots and no offers row. **(design call)**
+- **A launch card's "See software" button** shows Software if it's still hidden. Nothing in M3 needs this, since GoFreight FMS launches in year 3, but Easy mode (M6) launches GoFreight from the start.
+- Which parts have appeared is part of the run and is saved with it.
+
+#### Who gets it
+
+- **Settings** gain a **Tutorial** switch. **(design call)**
+  - It decides how the *next* new game starts.
+  - It starts **on** for a browser that has never played. A browser that already holds anything from the game when M3.5 first loads (a save, a backup or stored settings) starts with it **off**. Some earlier players leave no trace and will look new; they can untick it on the setup screen.
+  - Switching it **off** during a run makes every hidden part appear at once, without notes. Switching it back **on** during a run hides nothing again. Settings can't be opened during the tour; Skip tutorial is the way out of it.
+- **The setup screen** shows the same switch as a checkbox above the city list, "Show me around (tutorial)", so a returning player can turn it off before starting. **(design call)**
+- **Once a player has finished year 1 with the tutorial on**, the switch turns itself off for the next new game, since they have seen every part appear. They can tick it again. **(design call)**
+- **Old saves** (format 3 and earlier) open with every part visible and no tour. **(design call)**
+
+#### Later milestones
+
+**Every later milestone includes guidance for what it adds.** **(owner)** Its design says, for each new part of the screen and each new mechanic:
+- whether it starts hidden, and when it appears: a fixed day, or a moment in play;
+- the note that introduces it, and what the note points at.
+
+For example, in M4 the moment the player can first open a specialist department gets a note that points at where to do it. The details belong to M4's design.
+
+So M3.5 builds the notes to be reused: a note is what it points at, its text and when it shows, and "when" can be a day or a moment in play. M3.5 itself uses days and the overhead rule. Adding a note in a later milestone should need no new machinery. With the Tutorial switch off, no note shows and nothing new starts hidden.
+
+#### Words
+
+New player-facing words, for the owner to confirm at the mockup review **(design call)**: Tutorial 新手教學 / 新手教程, Skip tutorial 跳過教學 / 跳过教程, Next 下一步, Back 上一步, Start 開始 / 开始, Got it 知道了, New 新功能. They're added to the glossary once confirmed.
+
+#### Left to the builder
+
+- The bubble's look: its arrow, the outline and dimming, where it sits so it never covers what it points at, and how it moves between steps. The owner reviews it in a mockup before the screens are built, as in M3.
+- How the guidance state is stored in the save, and how the tour, the notes, launch cards and the year report share one queue.
+- How the existing tests start their games. Most expect every button from day 1 and can start with the tutorial off; the tutorial path gets its own unit and end-to-end tests.
+- Save format 4: a migration from 3, new fixtures, and the same 1,500,000-character budget (see Saving).
 
 ### Saving **(owner: no lost progress; details builder)**
 - **One save slot**, autosaved to `localStorage`: at every month change, when the player pauses, and when the tab is hidden or closed. The setup screen offers Continue, or a city to start a new run. **(design call)** If storage isn't available, the game still runs and just doesn't save.
@@ -751,10 +860,13 @@ Plan: [`2026-11-27-m3-software.md`](../plans/2026-11-27-m3-software.md). Scope i
 
 The roadmap and the milestone order live in [GitHub milestones](https://github.com/carpusherw/ff-tycoon/milestones), with one scope issue each. The order may change there without editing this doc; the *Planned (…)* markers above name the milestone and its issue.
 
-- **M4 Specialist departments & satisfaction:** [#10](https://github.com/carpusherw/ff-tycoon/issues/10), blocked by #11 (§6, §7, §9, and the customer portal from §11).
+- **M3.5 First-time guidance:** [#24](https://github.com/carpusherw/ff-tycoon/issues/24), next (§16). The owner added it on 2026-12-10, before M4: the screen had become too much for a first-time player, and M4 adds more to it. **(owner)**
+- **M4 Specialist departments & satisfaction:** [#10](https://github.com/carpusherw/ff-tycoon/issues/10), blocked by #11 and #24 (§6, §7, §9, and the customer portal from §11).
 - **M5 Staff depth & loans:** [#12](https://github.com/carpusherw/ff-tycoon/issues/12), independent (§8, §14).
 - **M6 Market events & modes:** [#13](https://github.com/carpusherw/ff-tycoon/issues/13), blocked by #10 and #11 (§12, §13).
 - **M7 Balance & polish:** [#14](https://github.com/carpusherw/ff-tycoon/issues/14), blocked by all of the above.
+
+From M4 on, every milestone's design includes the guidance for what it adds (§16, First-time guidance). **(owner)**
 
 The owner swapped M3 and M4 on 2026-11-27, so GoFreight arrives sooner. Until Pricing opens, RMS speeds up Sales; the customer portal waits for Customer Service and satisfaction. **(owner)**
 
