@@ -343,8 +343,6 @@ export function WorldMap({
   const [popPort, setPopPort] = useState<PortId | null>(null);
   // Once its port has an office of the player's own, a popup has nothing left to offer.
   const shownPort = popPort && !officeAt.has(popPort) ? popPort : null;
-  // Cards and the year report wait while it's open.
-  useOpenPopover(shownPort !== null);
   const focusNext = useRef<PortId | null>(null);
   const hitR = hitRadius(compact, scale);
   const allPorts = Object.keys(PORTS) as PortId[];
@@ -368,6 +366,8 @@ export function WorldMap({
       return null;
     });
   }, []);
+  // Cards and the year report wait while it's open; the screen may close it to bring them up.
+  useOpenPopover(shownPort !== null, () => close(true));
 
   const activate = (port: PortId) => {
     const officeId = officeAt.get(port);

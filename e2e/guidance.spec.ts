@@ -160,6 +160,8 @@ test('a note waits behind an open popover, and no popover opens over a note', as
   await page.waitForTimeout(500);
   await expect(page.getByRole('dialog')).toHaveCount(1);
   await expect(pop).toBeVisible();
+  // The banner says why the game is paused.
+  await expect(page.locator('.pause-banner')).toContainText('News for your company. Have a look, then play on.');
 
   await pop.press('Escape');
   const note = page.getByRole('dialog', { name: 'New' });

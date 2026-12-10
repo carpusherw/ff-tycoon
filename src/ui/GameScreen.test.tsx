@@ -2320,6 +2320,98 @@ describe('first-time guidance', () => {
       expect(screen.getAllByRole('dialog')).toHaveLength(1);
     });
 
+    describe('nothing the player does while one waits clears its pause or loses it', () => {
+      /** The pause banner (a pin's popup has a status line of its own), and its Resume. */
+      const banner = () => document.querySelector<HTMLElement>('.pause-banner')!;
+      const resumeButton = () => within(banner()).getByRole('button', { name: 'Resume' });
+      /** Every way to play, except Space and Resume: the speed keys and the speed buttons. */
+      function tryToPlay() {
+        for (const key of ['1', '3', '5']) fireEvent.keyDown(document.body, { key, code: `Digit${key}` });
+        for (const name of ['1×', '3×', '5×']) fireEvent.click(screen.getByRole('button', { name }));
+      }
+
+      it.each(POPOVERS)('a note behind %s: the speed keys and buttons do nothing; Space or Resume brings the note up, paused', (kind, open) => {
+        vi.useFakeTimers();
+        stubWidth(false);
+        const store = createGameStore(crowdSales(guidedGame(89, ['deptUpgrades'])));
+        mount(store);
+        fireEvent.click(screen.getByRole('button', { name: '1×' }));
+        const pop = open();
+        playTo(store, 90);
+        tryToPlay();
+        act(() => {
+          vi.advanceTimersByTime(B.dayMs * 3);
+        });
+        expect(store.getState().day).toBe(90);
+        expect(store.getState().pauseReasons).toEqual(['news']);
+        expect(pop).toBeInTheDocument();
+        // The banner says why the game is paused.
+        expect(banner()).toHaveTextContent('News for your company. Have a look, then play on.');
+
+        // Space: the pin's popup leaves the game's keys on; the other two hold them, so Space does nothing there.
+        fireEvent.keyDown(document.body, { key: ' ', code: 'Space' });
+        if (kind !== 'a map pin popup') {
+          expect(pop).toBeInTheDocument();
+          fireEvent.click(resumeButton());
+        }
+        expect(pop).not.toBeInTheDocument();
+        expect(note()).toHaveTextContent(NOTE_TEXT.officeUpgrades);
+        expect(store.getState().pauseReasons).toEqual(['news']);
+        expect(pressed('Pause')).toBe('true');
+        act(() => {
+          vi.advanceTimersByTime(B.dayMs * 3);
+        });
+        expect(store.getState().day).toBe(90);
+
+        // Got it plays on.
+        fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+        expect(pressed('1×')).toBe('true');
+      });
+
+      it.each(POPOVERS)('the year report behind %s is never lost: Resume brings it up', (_, open) => {
+        vi.useFakeTimers();
+        stubWidth(false);
+        const store = createGameStore(crowdSales(gameOnDay(359)));
+        mount(store);
+        fireEvent.click(screen.getByRole('button', { name: '1×' }));
+        const pop = open();
+        playTo(store, 360);
+        expect(store.getState().pauseReasons).toContain('yearEnd');
+        tryToPlay();
+        fireEvent.keyDown(document.body, { key: ' ', code: 'Space' });
+        if (pop.isConnected) fireEvent.click(resumeButton());
+        expect(pop).not.toBeInTheDocument();
+        expect(screen.getAllByRole('dialog').map((d) => d.querySelector('h2')?.textContent)).toEqual(['Year 1 report']);
+        expect(store.getState().pauseReasons).toContain('yearEnd');
+        expect(store.getState().day).toBe(360);
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(pressed('1×')).toBe('true');
+      });
+
+      it('with "Pause for big moments" off nothing holds the clock: Space pauses and plays, and the note shows on close', () => {
+        vi.useFakeTimers();
+        stubWidth(false);
+        const store = createGameStore(guidedGame(89, ['deptUpgrades']));
+        mount(store, { ...baseSettings, autoPause: false });
+        fireEvent.click(screen.getByRole('button', { name: '1×' }));
+        const pop = POPOVERS[2][1]();
+        playTo(store, 90);
+        expect(store.getState().cards).toEqual([{ kind: 'note', part: 'officeUpgrades' }]);
+        act(() => {
+          vi.advanceTimersByTime(B.dayMs * 2);
+        });
+        expect(store.getState().day).toBeGreaterThan(90);
+        fireEvent.keyDown(document.body, { key: ' ', code: 'Space' });
+        expect(pressed('Pause')).toBe('true');
+        expect(pop).toBeInTheDocument();
+        fireEvent.keyDown(document.body, { key: ' ', code: 'Space' });
+        expect(pressed('1×')).toBe('true');
+        POPOVERS[2][2](pop);
+        expect(note()).toHaveTextContent(NOTE_TEXT.officeUpgrades);
+      });
+    });
+
     it('the year report waits behind the "+N" staff list', () => {
       stubWidth(false);
       const store = createGameStore(crowdSales(gameOnDay(359)));

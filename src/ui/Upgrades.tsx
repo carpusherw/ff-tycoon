@@ -450,7 +450,7 @@ export function DeptUpgrades({ state, officeId, dept, onBuy, onOpenSheet, fresh 
   };
   // The popover isn't modal; it holds the game's keys while it's open, as the "+N" staff list does.
   useHoldHotkeys(popover);
-  useOpenPopover(popover);
+  useOpenPopover(popover, close);
   // Measured before it's drawn, so it never shows misplaced or cut off (see `popoverPlace`), and again while it's
   // open whenever the window is resized, something scrolls the button, or the button or the list changes size (the
   // web font arriving, say). Its full height counts the rows a capped list scrolls past, so a measure that changes

@@ -118,11 +118,20 @@ export function GameScreen({
   // Popovers that hold the game's keys while open (the "+N" staff list), counted.
   const [holds, setHolds] = useState(0);
   const hold = useCallback((held: boolean) => setHolds((n) => n + (held ? 1 : -1)), []);
-  // Popovers open on the board (a department's upgrades, the "+N" staff list, a map pin's popup), counted: cards
-  // and the year report wait for them as for a dialog. Not the same set as `holds`: a pin's popup leaves the game's
-  // keys on, so Space still pauses.
+  // Popovers open on the board (a department's upgrades, the "+N" staff list, a map pin's popup), each with a way to
+  // close it: cards and the year report wait for them as for a dialog. Not the same set as `holds`: a pin's popup
+  // leaves the game's keys on, so Space still pauses.
+  const popoverClosers = useRef(new Set<() => void>());
   const [popovers, setPopovers] = useState(0);
-  const popoverOpen = useCallback((open: boolean) => setPopovers((n) => n + (open ? 1 : -1)), []);
+  const popoverOpen = useCallback((close: () => void) => {
+    const closers = popoverClosers.current;
+    closers.add(close);
+    setPopovers(closers.size);
+    return () => {
+      closers.delete(close);
+      setPopovers(closers.size);
+    };
+  }, []);
   // Once the run has ended the board is frozen under the end-of-run celebration: no dialogs, no keys, no clicks.
   const frozen = state.ended !== null;
   const hiringOpen = state.hiring !== null && !frozen;
@@ -153,6 +162,10 @@ export function GameScreen({
   const yearEnded = settings.autoPause && state.pauseReasons.includes('yearEnd');
   const report = yearEnded && !frozen && !waiting && card === null ? lastReport : null;
   const modalOpen = otherOpen || report !== null || card !== null;
+  // A card or report held back only by popovers. Its pause stands: the player's way to play on (Space, the banner's
+  // Resume) puts the popovers away instead, so it comes up with the clock still stopped.
+  const heldBack =
+    !frozen && !otherOpen && popovers > 0 && (state.cards.length > 0 || (yearEnded && lastReport !== null));
   const bannerReasons = state.pauseReasons.filter((r) => !(report && r === 'yearEnd') && !(card && r === 'news'));
   const { pauseFor } = clock;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -305,6 +318,12 @@ export function GameScreen({
   const play = (v: Speed) => () => {
     if (!clock.locked) clock.setSpeed(v);
   };
+  // Resume, unless a card or report waits behind popovers with its pause stopping the clock: then the popovers go,
+  // so it comes up, paused, and is dealt with first.
+  const playOn = () => {
+    if (!(heldBack && clock.locked)) return clock.resume();
+    for (const close of [...popoverClosers.current]) close();
+  };
   const moveTo = (dept: DeptKey) => () => {
     // Moving sends the owner's open tasks back to the queue, so the key for where they already are does nothing.
     const owner = store.getState().employees.find((e) => e.isOwner);
@@ -319,7 +338,7 @@ export function GameScreen({
     space: () => {
       // A pause reason holding the clock is cleared the way the banner's Resume does it; either way
       // play comes back at the last speed played.
-      if (clock.locked) clock.resume();
+      if (clock.locked) playOn();
       else clock.setSpeed(clock.speed === 0 ? clock.lastSpeed : 0);
     },
     '1': play(1),
@@ -425,7 +444,7 @@ export function GameScreen({
             upgradesFresh={fresh('companyUpgrades')}
           />
           {/* The end-of-run overlay carries the message, so the banner steps aside. */}
-          {!frozen && <PauseBanner reasons={bannerReasons} onResume={clock.resume} />}
+          {!frozen && <PauseBanner reasons={bannerReasons} onResume={playOn} />}
           {narrow ? (
             <main className="game-main">
               <WorldMap
@@ -567,7 +586,7 @@ function ScreenContexts({
   children,
 }: {
   hold: (held: boolean) => void;
-  popoverOpen: (open: boolean) => void;
+  popoverOpen: (close: () => void) => () => void;
   children: ReactNode;
 }) {
   return (

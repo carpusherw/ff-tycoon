@@ -118,7 +118,10 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere }: 
   const open = staff.find((e) => e.id === openId) ?? null;
   // The list is a dialog of its own: the game's keys, cards and the year report wait until it closes.
   useHoldHotkeys(listOpen);
-  useOpenPopover(listOpen);
+  useOpenPopover(listOpen, () => {
+    setOpenId(null);
+    moreRef.current?.focus();
+  });
 
   // Work here takes the first slot where the owner isn't, so it counts toward the two lines too.
   const fit = fitChips(
