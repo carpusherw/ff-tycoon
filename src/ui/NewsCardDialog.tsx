@@ -99,7 +99,7 @@ export function NewsCardDialog({ state, card, autoPause, onSee, onLater, onClose
             <p className="confirm-note">{t('card.awayNote', { days: B.overhead.rampDays })}</p>
           </>
         )}
-        <p className="launch-clock">{t(autoPause ? 'card.paused' : 'card.running')}</p>
+        {!autoPause && <p className="launch-clock">{t('card.running')}</p>}
         <div className="confirm-actions">
           <button type="button" className="btn btn-soft" onClick={onLater}>
             {t('card.later')}

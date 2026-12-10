@@ -1260,7 +1260,7 @@ describe('GameScreen: software and launch cards', () => {
     const card = screen.getByRole('dialog', { name: 'New software: GoFreight FMS' });
     expect(card).toHaveTextContent('Startup GoFreight launches a cloud FMS.');
     expect(card).toHaveTextContent('$600 / office / mo');
-    expect(card).toHaveTextContent('The clock is paused.');
+    expect(card).not.toHaveTextContent('The clock is paused');
     expect(card.contains(document.activeElement)).toBe(true);
     expect(pressed('Pause')).toBe('true');
     expect(screen.queryByText('News for your company. Have a look, then play on.')).not.toBeInTheDocument();
@@ -1319,6 +1319,23 @@ describe('GameScreen: software and launch cards', () => {
     expect(card).toHaveTextContent('GoFreight FMS: Ops and Accounting: +3 open tasks per person');
     expect(card).toHaveTextContent('GoFreight RMS: Sales 25% faster and win chance +5 points · $500 / office / mo');
     expect(card).toHaveTextContent('Spreadsheet overhead comes in gently over the next 90 days.');
+    expect(card).not.toHaveTextContent('The clock is paused');
+  });
+
+  it('no launch card says the clock is paused, in any form, for any product', () => {
+    const products = ['gofreightFms', 'gofreightRms', 'gofreightAi'] as const;
+    const forms = ['news', 'agent', 'customer', 'tradeShow'] as const;
+    for (const productId of products) {
+      for (const form of forms) {
+        cleanup();
+        const card: NewsCard = { kind: 'launch', productId, form, params: { agent: 'Quaybristle Cargo', city: 'HAM', customer: 'Brightwell Trading' } };
+        mount(createGameStore(launchWaiting([card])));
+        const dialog = screen.getByRole('dialog', { name: /^New software: / });
+        expect(dialog).toHaveTextContent('See software');
+        expect(dialog).not.toHaveTextContent('The clock is paused');
+        expect(dialog.querySelector('.launch-clock')).toBeNull();
+      }
+    }
   });
 
   it('the card and the year report never show at once', () => {

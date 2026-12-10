@@ -433,7 +433,6 @@ export const en = {
   'card.form.customer': 'A customer says',
   'card.form.tradeShow': 'At the trade show',
   'card.awayNote': 'Your company still runs on spreadsheets. Spreadsheet overhead comes in gently over the next {days} days.',
-  'card.paused': 'The clock is paused.',
   'card.running': '“Pause for big moments” is off, so the game keeps running.',
   'card.see': 'See software',
   'card.later': 'Later',

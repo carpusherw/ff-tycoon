@@ -431,7 +431,6 @@ export const zhHans: Record<MsgKey, string> = {
   'card.form.customer': '客户说',
   'card.form.tradeShow': '在展会上',
   'card.awayNote': '你的公司还在用电子表格。维护电子表格的隐性成本会在接下来 {days} 天慢慢出现。',
-  'card.paused': '时间已暂停。',
   'card.running': '“重大时刻暂停”已关闭，游戏照常进行。',
   'card.see': '看看软件',
   'card.later': '稍后',

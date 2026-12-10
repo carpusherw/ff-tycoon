@@ -58,7 +58,7 @@ test('a launch card, a switch to GoFreight FMS, an office upgrade and Overtime, 
   // The launch card holds the clock and leads to the software screen.
   const card = page.getByRole('dialog', { name: 'New software: GoFreight FMS' });
   await expect(card).toBeVisible();
-  await expect(card).toContainText('The clock is paused.');
+  await expect(card).not.toContainText('The clock is paused');
   await card.getByRole('button', { name: 'See software' }).click();
   await expect(card).toBeHidden();
   const software = page.getByRole('dialog', { name: 'Software', exact: true });

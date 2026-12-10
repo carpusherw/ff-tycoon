@@ -431,7 +431,6 @@ export const zhHant: Record<MsgKey, string> = {
   'card.form.customer': '客戶說',
   'card.form.tradeShow': '在展覽上',
   'card.awayNote': '你的公司還在用試算表。維護試算表的隱形成本會在接下來 {days} 天慢慢出現。',
-  'card.paused': '時間已暫停。',
   'card.running': '「重大時刻暫停」已關閉，遊戲照常進行。',
   'card.see': '看看軟體',
   'card.later': '稍後',
