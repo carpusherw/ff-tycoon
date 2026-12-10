@@ -500,6 +500,15 @@ export const en = {
   'report.software': 'Software (subscriptions)',
   'report.upgrades': 'Upgrades (purchases, monthly costs, migration and early-exit fees)',
   'pop.rentSoftware': '+{rent} / mo rent · +{software} / mo software',
+  // M3.5 first-time guidance (Task 3): the note for each part that starts hidden, and the refusal while it's hidden.
+  'guide.note.deptUpgrades':
+    'New: department upgrades. Small buys that make one department faster or cheaper. Each department has its own list.',
+  'guide.note.officeUpgrades': 'New: office upgrades. Equipment and marketing for everyone in this office.',
+  'guide.note.companyUpgrades':
+    'New: company upgrades and policies. A policy has no price, but trades one thing for another.',
+  'guide.note.software':
+    'New: Software. A freight management system keeps paperwork from slowing you down as you grow.',
+  'error.notYet': "That isn't available yet.",
 } as const;
 
 export type MsgKey = keyof typeof en;

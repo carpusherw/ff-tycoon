@@ -1,5 +1,6 @@
 import { B } from './balance';
 import { UPGRADES, type UpgradeId } from './catalog';
+import { isRevealed, partOfUpgrade } from './guidance';
 import { addLog } from './log';
 import type { GameState, OwnedUpgrade, Result } from './types';
 
@@ -106,8 +107,9 @@ export function upgradesFit(s: GameState): boolean {
   return true;
 }
 
-/** Whether the next level of `id` can be bought in that place now. */
+/** Whether the next level of `id` can be bought in that place now; never while its part of the screen is hidden. */
 export function canBuyUpgrade(s: GameState, id: UpgradeId, officeId: string | null): Result {
+  if (!isRevealed(s, partOfUpgrade(id))) return { ok: false, reason: 'error.notYet' };
   if (!rightPlace(s, id, officeId)) return { ok: false, reason: 'error.wrongPlace' };
   const unlock = UPGRADES[id].unlockOffices;
   if (unlock !== undefined && s.offices.length < unlock) return { ok: false, reason: 'error.locked' };

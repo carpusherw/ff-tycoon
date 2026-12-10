@@ -1,6 +1,7 @@
 import { B } from './balance';
 import { PRODUCTS, type ProductId } from './catalog';
 import { foldEffects } from './effects';
+import { endTour, revealPart } from './guidance';
 import { newId } from './ids';
 import { monthEnd } from './money';
 import { openOffice } from './network';
@@ -104,6 +105,19 @@ describe('GoFreight launches', () => {
 });
 
 describe('subscriptions', () => {
+  it("hidden Software can't be subscribed", () => {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+    endTour(s);
+    expect(canSubscribe(s, 'legacyFms')).toEqual({ ok: false, reason: 'error.notYet' });
+    expect(subscribe(s, 'legacyFms')).toEqual({ ok: false, reason: 'error.notYet' });
+    expect(s.subscriptions).toEqual([]);
+
+    revealPart(s, 'software', { note: false });
+    expect(subscribe(s, 'legacyFms')).toEqual({ ok: true });
+    expect(newGame().guidance).toBeNull();
+    expect(canSubscribe(newGame(), 'legacyFms')).toEqual({ ok: true });
+  });
+
   it('a first FMS costs nothing up front, has a 14-day cut-over and is billed per office at the month end', () => {
     const s = newGame();
     secondOffice(s);

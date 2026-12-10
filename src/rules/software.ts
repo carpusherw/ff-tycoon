@@ -1,6 +1,7 @@
 import { B } from './balance';
 import { AI_PARENTS, CATEGORY_OF, PRODUCTS, type Category, type GoFreightId, type ProductId } from './catalog';
 import type { EffectTable } from './effects';
+import { isRevealed } from './guidance';
 import { addLog } from './log';
 import { chance, pick, randInt } from './rng';
 import type { GameState, Mode, NewsCard, Result, Subscription } from './types';
@@ -206,6 +207,7 @@ export function subscribeCost(s: GameState, id: ProductId): SwitchCost {
 }
 
 export function canSubscribe(s: GameState, id: ProductId): Result {
+  if (!isRevealed(s, 'software')) return { ok: false, reason: 'error.notYet' };
   if (!isLaunched(s, id)) return { ok: false, reason: 'error.notLaunched' };
   if (openSubscriptionTo(s, id)) return { ok: false, reason: 'error.alreadySubscribed' };
   if (CATEGORY_OF[id] === 'ai' && !AI_PARENTS.some((p) => openSubscriptionTo(s, p))) {

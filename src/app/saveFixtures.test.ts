@@ -1,3 +1,4 @@
+import { endTour } from '../rules/guidance';
 import { stepDay } from '../rules/step';
 import { CURRENT_SAVE_VERSION } from './migrations';
 import { loadGame, SAVE_KEY } from './persistence';
@@ -34,13 +35,17 @@ describe('golden save fixtures', () => {
     }
   });
 
-  it.each(fixtures)('%s loads at the current version and plays on for 30 days', (_path, raw) => {
+  it.each(fixtures)('%s loads at the current version and plays on for 30 days', (path, raw) => {
     const s = loadGame(storageWith(raw));
     expect(s).not.toBeNull();
     expect(s!.version).toBe(CURRENT_SAVE_VERSION);
-    // As the player pressing Resume on a save paused at a year end, and finishing the tour of a save made during it.
+    // As the player finishing the tour of the save made during it: it loads mid-tour, and nothing else does.
+    if (path.endsWith('/day-0000-tour.json')) {
+      expect(s!.guidance).toEqual({ tourPending: true, revealed: [], fresh: [] });
+      endTour(s!);
+    }
+    // As the player pressing Resume on a save paused at a year end.
     s!.pauseReasons = [];
-    if (s!.guidance) s!.guidance.tourPending = false;
     expect(() => {
       for (let i = 0; i < 30; i++) stepDay(s!);
     }).not.toThrow();

@@ -12,7 +12,8 @@ import {
   overheadTag,
 } from './overhead';
 import { stepDay } from './step';
-import type { GameState, Shipment, ShipmentStatus, Task } from './types';
+import { ship } from './testShips';
+import type { GameState, Task } from './types';
 import { progressTasks } from './work';
 
 function newGame(): GameState {
@@ -24,23 +25,6 @@ function newGame(): GameState {
 /** A second office in Singapore, added by hand so the main random stream isn't touched. */
 function secondOffice(s: GameState): void {
   s.offices.push({ id: 'o2', portId: 'SIN', regionId: 'SG', rent: 2000 });
-}
-
-let shipmentNo = 0;
-
-/** `n` of Acme Toys' shipments sold by `officeId` (TPE → SIN), all at `status`. None ever lands on its own. */
-function ship(s: GameState, n: number, status: ShipmentStatus = 'atSea', over: Partial<Shipment> = {}): Shipment[] {
-  const out: Shipment[] = [];
-  for (let i = 0; i < n; i++) {
-    const sh: Shipment = { id: `w${(shipmentNo += 1)}`, kind: 'sale', customerId: 'c1', sellingOfficeId: 'o1',
-      direction: 'export', fromPortId: 'TPE', toPortId: 'SIN', origin: { kind: 'office', officeId: 'o1' },
-      destination: { kind: 'agent', agentId: 'a1' }, status, margin: 1000, agentShare: 0, localCharges: 0,
-      chargesPaid: false, departDay: null, arriveDay: null, agentReadyDay: null, arrived: false, paid: false,
-      arrivalDone: false, ...over };
-    s.shipments.push(sh);
-    out.push(sh);
-  }
-  return out;
 }
 
 function addTask(s: GameState, id: string, over: Partial<Task> = {}): Task {
