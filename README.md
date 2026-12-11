@@ -1,6 +1,6 @@
 # FF Tycoon
 
-A short management game for the browser: you run a freight forwarding company for ten years.
+A short management game where you run a freight forwarding company for ten years. See how much you can earn!
 
 **Play it:** <https://carpusherw.github.io/ff-tycoon/>
 
