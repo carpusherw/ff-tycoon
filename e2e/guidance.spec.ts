@@ -145,6 +145,27 @@ test('day 60 brings department upgrades with a note, then a dot until opened', a
   await expect(hiring).toContainText('Recruiter partnership');
 });
 
+test('a held Enter puts a note away without pressing the speed button behind it', async ({ page }) => {
+  await seedSave(page, guidedGame(58));
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Continue your company' }).click();
+  // The 1× button keeps keyboard focus while the 5 key sets the speed.
+  await page.getByRole('button', { name: '1×' }).click();
+  await page.keyboard.press('5');
+  const note = page.getByRole('dialog', { name: 'New' });
+  await expect(note).toBeVisible();
+
+  // The first press puts the note away, and focus goes back to 1×. The key is still down, so it repeats there.
+  await page.keyboard.down('Enter');
+  await expect(note).toBeHidden();
+  await expect(page.getByRole('button', { name: '1×' })).toBeFocused();
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(page.getByRole('button', { name: '5×' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 test('a note waits behind an open popover, and no popover opens over a note', async ({ page }) => {
   await seedSave(page, guidedGame(88));
   await page.goto('./');

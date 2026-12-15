@@ -10,6 +10,7 @@ import { EndScreen } from '../ui/EndScreen';
 import { EndTransition } from '../ui/EndTransition';
 import { GameScreen } from '../ui/GameScreen';
 import { SetupScreen, type SetupScreenProps } from '../ui/SetupScreen';
+import { useSinglePress } from '../ui/useHotkeys';
 import {
   backupSave,
   clearGame,
@@ -73,6 +74,7 @@ export function App() {
   });
 
   useTheme(settings.theme);
+  useSinglePress();
 
   useEffect(() => {
     document.documentElement.lang = settings.lang;

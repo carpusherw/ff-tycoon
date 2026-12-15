@@ -86,6 +86,22 @@ export function useHotkeys(enabled: boolean, keys: HotkeyMap): void {
 }
 
 /**
+ * A held Enter presses a control once: the key's repeats are cancelled there. Otherwise they land on whatever takes
+ * focus next. A dialog closed by Enter hands focus back to the control behind it, and the repeat would press that
+ * one too: the 1× button, say, or Hire.
+ */
+export function useSinglePress(): void {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!e.repeat || e.key !== 'Enter') return;
+      if (e.target instanceof Element && e.target.closest(CONTROL)) e.preventDefault();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+}
+
+/**
  * How a popover inside the screen (the "+N" staff list) turns the game's keys off while it's open, as a
  * modal dialog does. The screen counts the holds; the default does nothing.
  */

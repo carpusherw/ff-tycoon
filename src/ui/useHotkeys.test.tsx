@@ -8,7 +8,7 @@ import { B } from '../rules/balance';
 import { createGame } from '../rules/newGame';
 import type { YearReport } from '../rules/types';
 import { GameScreen } from './GameScreen';
-import { hotkeyOf } from './useHotkeys';
+import { hotkeyOf, useSinglePress } from './useHotkeys';
 
 const baseSettings: Settings = { lang: 'en', theme: 'system', autoPause: true, tutorial: false };
 
@@ -748,5 +748,43 @@ describe('hotkeyOf', () => {
     const editable = document.createElement('div');
     editable.setAttribute('contenteditable', 'true');
     expect(hotkeyOf(event({ key: 's', code: 'KeyS' }, editable))).toBeNull();
+  });
+});
+
+describe('useSinglePress', () => {
+  function Page() {
+    useSinglePress();
+    return (
+      <>
+        <button type="button">Go</button>
+        <p tabIndex={0}>Text</p>
+        <textarea aria-label="Notes" />
+      </>
+    );
+  }
+  // `fireEvent` returns false when the event's default action was cancelled.
+  const held = (el: Element, init: KeyboardEventInit = { key: 'Enter', code: 'Enter' }) =>
+    fireEvent.keyDown(el, { ...init, repeat: true });
+
+  it('a held Enter presses a control once: its repeats are cancelled', () => {
+    render(<Page />);
+    const button = screen.getByRole('button', { name: 'Go' });
+    expect(fireEvent.keyDown(button, { key: 'Enter', code: 'Enter' })).toBe(true);
+    expect(held(button)).toBe(false);
+  });
+
+  it('leaves other held keys, and Enter away from a control, alone', () => {
+    render(<Page />);
+    expect(held(screen.getByRole('button', { name: 'Go' }), { key: ' ', code: 'Space' })).toBe(true);
+    expect(held(screen.getByText('Text'))).toBe(true);
+    expect(held(screen.getByLabelText('Notes'))).toBe(true);
+  });
+
+  it('stops when the page that asked for it goes', () => {
+    const { unmount } = render(<Page />);
+    unmount();
+    const button = document.body.appendChild(document.createElement('button'));
+    expect(held(button)).toBe(true);
+    button.remove();
   });
 });
