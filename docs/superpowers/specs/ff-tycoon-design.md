@@ -1,8 +1,8 @@
 # FF Tycoon — Game Design
 
-- **Date:** 2026-11-03 (revised 2026-12-10)
-- **Status:** Milestone 1 shipped 2026-11-05 and Milestone 2 on 2026-11-27; the game is live at <https://carpusherw.github.io/ff-tycoon/>. Milestone 3 (software and GoFreight, §11) shipped on 2026-12-10. Milestone 3.5 (first-time guidance, §16) was designed and built on 2026-12-10. Later milestones are planned (§19).
-- **Tracking:** [#1](https://github.com/carpusherw/ff-tycoon/issues/1) (design), [#3](https://github.com/carpusherw/ff-tycoon/issues/3) (Milestone 1 build), [#9](https://github.com/carpusherw/ff-tycoon/issues/9) (Milestone 2 build), [#11](https://github.com/carpusherw/ff-tycoon/issues/11) (Milestone 3 build), [#24](https://github.com/carpusherw/ff-tycoon/issues/24) (Milestone 3.5 build)
+- **Date:** 2026-11-03 (revised 2026-12-15)
+- **Status:** Milestone 1 shipped 2026-11-05 and Milestone 2 on 2026-11-27; the game is live at <https://carpusherw.github.io/ff-tycoon/>. Milestone 3 (software and GoFreight, §11) shipped on 2026-12-10. Milestone 3.5 (first-time guidance, §16) was designed and built on 2026-12-10. Milestone 6 (market events, §12) was designed on 2026-12-15 and is the next to build. Later milestones are planned (§19).
+- **Tracking:** [#1](https://github.com/carpusherw/ff-tycoon/issues/1) (design), [#3](https://github.com/carpusherw/ff-tycoon/issues/3) (Milestone 1 build), [#9](https://github.com/carpusherw/ff-tycoon/issues/9) (Milestone 2 build), [#11](https://github.com/carpusherw/ff-tycoon/issues/11) (Milestone 3 build), [#24](https://github.com/carpusherw/ff-tycoon/issues/24) (Milestone 3.5 build), [#13](https://github.com/carpusherw/ff-tycoon/issues/13) (Milestone 6 build)
 - **Visual style:** [`2026-11-04-visual-style.md`](2026-11-04-visual-style.md), the owner's pick: "Cozy tycoon" in GoFreight green.
 - **Reference mockup:** [`docs/mockups/2026-11-03-game-screen-v1.html`](../../mockups/2026-11-03-game-screen-v1.html). It's a throwaway that shows the map, departments and upgrade panel. Open it in a browser. Its numbers and art are placeholders, and it's out of date in several ways:
   - it calls tasks "jobs" and workload "M/D";
@@ -75,7 +75,7 @@ FF Tycoon is a short, web-based **management** game in which the player runs a f
 ## 4. The run at a glance
 
 1. **Setup.** The player picks a difficulty mode (§13) and a city for their first office from a short list of major freight cities. **(owner)** The company starts with a bootstrap fund, the **owner as its only employee**, and a few **starter agents** in other countries, so shipping is possible from day one (§10). **How many starter agents depends on the difficulty.** **(owner)**
-   - *M1:* five cities (Taipei, Shanghai, Singapore, Los Angeles, Rotterdam), $60,000 starting cash, Normal mode only with 2 starter agents. The mode picker is *Planned (M6 Market events & modes, #13)*.
+   - *M1:* five cities (Taipei, Shanghai, Singapore, Los Angeles, Rotterdam), $60,000 starting cash, Normal mode only with 2 starter agents. The mode picker is *Planned (M6.5 Difficulty modes, #35)*.
 2. **Play.** In-game time runs day by day. The player can pause or speed up (except in Hardcore, §13). Tasks flow through the departments, staff work them automatically, and the player makes management decisions: hire, open departments, buy software, sign agents, open offices, take loans, and react to market events.
    - *M1:* the decisions are hiring and choosing which department the owner works in. *M2* adds signing agents, opening offices and choosing which office the owner works in (§10). The rest arrive with later milestones (§19).
 3. **End.** The run ends after **10 in-game years**, or earlier through bankruptcy. The end screen shows the company value breakdown and a "Book a demo" button (§15).
@@ -211,7 +211,7 @@ win chance = salesperson win rate × pricing factor  + RMS bonus + satisfaction 
 - Market events can change any of these (§12).
 - Clamp the result to a sensible range, such as 5–95%. **(builder)**
 
-*M1:* there's no Pricing department yet, so every quote uses the rough rate: **win chance = win rate × 0.6**, clamped to 5–95%. *M3:* **win chance = win rate × 0.6 + points**, clamped the same way. GoFreight RMS adds 5 points and the Discount pricing policy another 5; Mothbinder adds none (§11). The good rate and the satisfaction bonus come with M4 Specialist departments & satisfaction (#10), and event effects with M6 Market events & modes (#13).
+*M1:* there's no Pricing department yet, so every quote uses the rough rate: **win chance = win rate × 0.6**, clamped to 5–95%. *M3:* **win chance = win rate × 0.6 + points**, clamped the same way. GoFreight RMS adds 5 points and the Discount pricing policy another 5; Mothbinder adds none (§11). The good rate and the satisfaction bonus come with M4 Specialist departments & satisfaction (#10), and event effects with M6 Market events (#13).
 
 The top bar shows the company's overall quote win rate.
 
@@ -248,7 +248,7 @@ Stats grow with experience toward potential. **(owner: the idea of potential; th
 - An employee **stays in the department they were hired for.**
 - **Only the owner can move** between departments and offices. Early on, that's how a one-person company covers everything.
 - The owner isn't paid a salary. **(design call)**
-- The player can let an employee go, with a small one-off cost. **(design call)** The owner kept this for a later milestone. **(owner)** *Planned (M5 Staff depth & loans, #12).*
+- **Letting an employee go.** The player can let an employee go for a one-off cost of one month of their salary. Their open tasks go back to the queue with the progress made, and the owner can't be let go. **(design call)** The owner first kept this for M5, then moved it into M6 Market events on 2026-12-15, because it is the player's answer to a slump (§12). **(owner)** It's a **Let go** button on the employee's stats card, with a confirm step that shows the cost, the tasks going back and the monthly saving; the cost counts as salaries. **(design call; the look is a mockup question)** *Planned (M6 Market events, #13).*
 
 ## 9. Customers and satisfaction **(owner)**
 
@@ -259,7 +259,7 @@ Stats grow with experience toward potential. **(owner: the idea of potential; th
 - Many things move the score a few points. **Good service** (deadlines met, inquiries answered on time) raises it. **Bad service** (Ops or Customs penalties, ignored inquiries) lowers it. **At 0 the customer leaves.**
 - A higher score does two things: the customer **sends quote requests more often**, and quotes for them **win more easily** (the satisfaction bonus in §7). **(owner)**
 - The customer portal & tracking product (§11) cuts down inquiries and raises satisfaction faster.
-- **Rival forwarders:** a market event (§12) in which a competitor runs a price promotion. **Unhappy customers may leave for it, and happy ones stay.** This is a reason to keep satisfaction high, not just above zero. **(owner)**
+- **Rival forwarders:** a market event (§12; it arrives with M4, not with the other events) in which a competitor runs a price promotion. **Unhappy customers may leave for it, and happy ones stay.** This is a reason to keep satisfaction high, not just above zero. **(owner)**
 
 ## 10. Offices and agents **(owner)**
 
@@ -390,7 +390,7 @@ A small forwarder can run on spreadsheets and email, but a growing one can't. Tw
 GoFreight is a startup that enters the market after the established vendors. That's more realistic, and it turns "buy GoFreight" from an obvious click into a real decision.
 
 - **Launch years:** GoFreight FMS in **year 3**, RMS in **year 4**, AI in **year 6**. **(owner)** Each date moves by up to about two months at random, using the seeded RNG. **(design call)** The customer portal launches with M4 (#10). *M3:* days 721, 1081 and 1801, each moved by up to 60 days either way. The dates come from their own random stream, so they never change anything else in the run.
-- **Easy mode:** GoFreight products are on the list from the start. **(owner)** Until M6 adds the mode picker, every game is Normal and uses the launch years above. *M3:* the rules already do this for Easy, and tests use it.
+- **Easy mode:** GoFreight products are on the list from the start. **(owner)** Until M6.5 (#35) adds the mode picker, every game is Normal and uses the launch years above. *M3:* the rules already do this for Easy, and tests use it.
 - **Normal and Hardcore:** at the start the list offers only the rival vendors above. A growing company will probably need one of them early or mid-game to keep up. **(owner)**
 - **Each launch is an important moment** **(owner)**. The clock pauses (when "Pause for big moments" is on, §16), and a short card shows the news with **See software** and **Later**. With the setting off, the card still pops up and the game keeps running. **(owner, from the mockup review)** The card's form is picked at random **(owner)**:
   - news ("Startup GoFreight launches a cloud FMS");
@@ -398,7 +398,7 @@ GoFreight is a startup that enters the market after the established vendors. Tha
   - a customer's remark;
   - a meeting at the trade show, only while a trade-show booth is running.
 
-  Every form has the same effect; only the words change. M6's news ticker later carries the news text, and the pause rule stays.
+  Every form has the same effect; only the words change. M6's news ticker also carries the news text (§12); the card and the pause rule stay.
 - **Saves from M2** **(design call)**: a run saved before M3 loads with no software. Products whose launch date has passed are on the list at once, and one card lists them ("While you were away: GoFreight launched FMS and RMS"). Spreadsheet overhead and lost paperwork start gently over the first 90 days, so a returning player has time to buy an FMS instead of slowing down at once. *M3:* built as written; both rise in a straight line from nothing to full over those 90 days. A save paused at a year end shows the card first, then the report.
 
 ### Switching vendors **(owner)**
@@ -431,7 +431,7 @@ Every upgrade answers four questions **(owner)**:
 - **Where it's bought:** the office on screen, a department header, the hiring dialog, or company-wide. *M3:* the owner placed them at the mockup review: company items in the top bar's Upgrades dialog, office items behind the Office upgrades button, header items behind each department's Upgrades button, and hiring items under the candidates (§16).
 - **Cost:** a one-time price, a monthly cost added to the office's costs, both, or a lever traded away instead of money, such as faster staff who keep fewer tasks open.
 
-To avoid micromanagement, only a few upgrades are bought per office; the rest are company-wide. Rotating, limited-time offers are an M6 idea (§12).
+To avoid micromanagement, only a few upgrades are bought per office; the rest are company-wide. Rotating, limited-time offers were left out of M6 and are parked (§18).
 
 **Upgrades and software are costs, not assets.** Unlike signing an agent or opening an office, buying one doesn't add to company value (§15). It pays back only through more profit, which is what makes it an ROI decision, and a purchase late in the run is worth less. **(design call, from the owner's ROI framing)**
 
@@ -473,28 +473,129 @@ To avoid micromanagement, only a few upgrades are bought per office; the rest ar
 
 ## 12. Market events **(owner)**
 
-*Planned (M6 Market events & modes, #13).*
+*Designed with the owner on 2026-12-15 as the next milestone to build (M6 Market events, [#13](https://github.com/carpusherw/ff-tycoon/issues/13)); not built yet.* The look and the words are to be confirmed at the owner's mockup review ([`docs/mockups/m6-events.html`](../../mockups/m6-events.html)). Every number below is a placeholder for M7 Balance & polish (#14) and will live in `src/rules/balance.ts` (`B.events`).
 
 A random event system makes every run tell a different story and keeps the map alive.
 
-| Group | Examples | Game effect |
-|---|---|---|
-| Rates jump | Rate spike / peak season, fuel surcharge jump, carrier alliance reshuffle | Rates go stale quickly (a rough-rate factor is more likely), and quotes on old rates lose money or deals |
-| Routes disrupted | Conflict near a strait, canal drought, ship stuck in a canal, port strike, typhoon, Lunar New Year shutdown | **Ships visibly reroute or stop on the map**, transit gets longer, destination work and money come later, and more CS inquiries come in |
-| Demand swings | Tariff announcement (rush, then slump), pandemic (crash, boom, container shortage, rates up many times over), e-commerce boom | Request volume rises or falls, and rates move |
-| Company shocks | Carrier bankruptcy, cyberattack on a carrier, rival forwarder promotion (§9) | Emergency Ops work, frozen bookings, unhappy customers lost |
+**Why now:** after play-testing M3.5 the owner found the game already asks a lot of the player, and Specialist departments (M4) would add more to manage. Colleagues who saw the game mostly asked whether real-world events are in it. So events are built next, before M4. **(owner)**
 
-- **A news ticker gives warning** a week or two before most events, so a good player can prepare. **(design call)**
-- **Not every event is bad.** Surges reward players who have built capacity. Good events also exist. **(owner: probabilities of bad and good events vary by mode)**
-- **GoFreight products help fairly during events:** RMS refreshes rates during spikes, tracking and the portal cut inquiry floods during delays, and AI absorbs volume surges. **(design call)**
-- **Pacing:** about 3–5 events per in-game year on Normal, with at most one major crisis (such as a pandemic) per run. **(design call)**
-- **Wording is generic:** no real country names or sides for wars or tariffs (see the anti-goals).
-- **Rotating upgrade offers:** a few limited-time offers each month that disappear if skipped, such as a radio campaign or a discounted trade show. They belong with the events, not the permanent upgrade list (§11). **(owner, from the M3 brainstorm)**
-- Events are effects in the same list as software and upgrades (§11). **(design call)**
+**Goals**
+- The freight news a forwarder knows shows up in the run: a blocked canal, a strike, a tariff, a pandemic.
+- The map shows it: ships stop, queue or sail the long way round.
+- No new panel to manage. The player answers an event with what they already have: hiring, the policies (§11), and letting staff go (§8), which moves into this milestone for that reason. **(owner)**
+
+**Non-goals**
+- **Difficulty modes and the mode picker** (§13). They were split out to M6.5 Difficulty modes (#35); every game stays Normal. **(owner)**
+- **Rotating upgrade offers** (limited-time deals each month, an idea from the M3 brainstorm). Left out; parked in §18. **(owner)**
+- **Events that need M4:** a rival forwarder's promotion (needs satisfaction, §9), inquiry floods during delays (needs Customer Service), and rates going stale (needs Pricing). They arrive with M4 (#10). Until then a price event moves margin directly. **(owner)**
+- Events that ask the player to choose ("pay to reroute, or wait"). An event happens; the player's answer is in how they run the company.
+- Events that change demand on one lane only. Demand and price events act on the whole company.
+- A Lunar New Year shutdown (it's a calendar rule, not an event) and a carrier alliance reshuffle (it only makes sense with Pricing).
+- Loans (M5) and the run's story on the end screen (M7).
+
+**Anti-goals**
+- **It takes a political side** (§2). A tariff or a conflict never names a country or a side. A tariff is "a new round of tariffs" and acts on all trade; a conflict is "fighting near the southern Red Sea" and happens only there, never at a strait whose name would point at a country. Seas, canals and port cities are named, as the map already names them. **(design call)**
+- **It names a real company.** Carriers and ships in event text are made up (§2, and the agent guide). The stuck-ship headline keeps its Chinese pun as 運河大排長龍 / 运河大排长龙, without the carrier's name. **(owner)**
+- **A run ends on an event the player couldn't answer.** There are no loans yet (§14), so a slump is sized to be survivable by a company that sheds staff; the build checks this with simulated runs before the play-test. **(design call)**
+- **The news nags.** One card per event, never one per stage.
+
+### Approaches
+
+How a run decides which events happen, and when:
+
+1. **A schedule drawn in advance.** When a game starts, the run's events are drawn from their own random stream, as GoFreight's launch dates are (§11), and stored in the save. Pacing is guaranteed, and drawing them changes no other random result in the run. The cost: events can't react to how the player is doing.
+2. **A dice roll each day.** Simplest to write, but events clump or go missing for a year, and on the main random stream every roll would shift every other random result.
+3. **A fixed timeline written by hand.** Easy to tune and to demo, but every run tells the same story.
+
+**The owner picked 1.** **(owner)**
+
+- **What and when are drawn at the start; where is picked when the event is announced** **(design call)**. A port event picks among the ports the company uses (its offices' and agents' ports), a canal event prefers a canal the company's lanes pass through, and a ship event picks one of the company's ships at sea. The pick uses the events' own random stream, so it never changes anything else in the run. A ship event picks only among ships carrying a shipment the company sold, not ones it handles for an agent, and is dropped when it finds none. **(builder)**
+- **Pacing** **(design call)**: no event before day 180, then 3–5 a year, with at least 20 days between two announcements. The same event doesn't return within a year. About one event in ten is a fun one. The pandemic comes at most once a run, between years 3 and 8.
+- **An older save** draws its schedule when it's first loaded, with the first announcement at least 30 days later.
+
+### The events **(owner: the list)**
+
+22 events. "Warning" is how long before the start the news announces it; "none" events are accidents and start at once.
+
+**Routes and ports**
+
+| Event | Warning | Lasts | What happens |
+|---|---|---|---|
+| Ship stuck in a canal | none | 6–10 days | The Suez or Panama canal is closed. |
+| Canal drought | 14 days | 60–120 days | Ships using the Panama canal wait 3–6 days at its entrance. |
+| Conflict near a strait | 7 days | 120–240 days | The southern Red Sea is closed, so Asia–Europe ships sail round the Cape. |
+| Port strike | 10 days | 5–12 days | One port is closed. |
+| Port congestion | 7 days | 30–60 days | Every ship arriving at one port waits 3–6 days offshore. |
+| Typhoon | 3–5 days | 2–4 days | One or two neighbouring ports in East Asia are closed. |
+
+**Ships and carriers**
+
+| Event | Warning | Lasts | What happens |
+|---|---|---|---|
+| Ship accident (a fire, or boxes lost overboard) | none | — | One of your ships arrives 5–10 days late and needs an incident task. |
+| Pirates | none | — | One of your ships is held for 7–14 days and needs an incident task. The waters are real ones (the Gulf of Aden, the Strait of Malacca, the Gulf of Guinea) or, now and then, the Caribbean, and the ship is one whose path crosses them. |
+| Carrier bankruptcy | 7 days | — | Each of your ships at sea has a one-in-four chance of being stranded (at least one is, and at most six): 10–20 days late, with an incident task each. |
+| Cyberattack on a carrier | none | 4–8 days | Your offices' booking tasks make no progress, and their deadlines move by the same number of days. |
+
+**Demand and prices** (company-wide)
+
+| Event | Warning | Lasts | What happens |
+|---|---|---|---|
+| Peak season | 14 days | 60 days | Requests +30%, margin +15%. |
+| E-commerce boom | 14 days | 120 days | Requests +20%. |
+| Tariff | the announcement is the warning | rush 30–45 days, then slump 90–150 days | Requests +40% until the tariff takes effect, then −40%. One tariff in three is paused early, ending the slump; one in five is extended. The player isn't told which in advance. |
+| Fuel surcharge jump | 7 days | 60 days | Margin −15%. |
+| Rate war (too many ships) | 14 days | 150–210 days | Margin −20%. |
+| Pandemic (at most once a run) | 14 days | crash 75 days, then boom 180 days | Crash: requests −50%. Boom: requests +50%, margin ×2.5, and every port is congested. |
+
+**Fun** (about one event in ten)
+
+| Event | Warning | Lasts | What happens |
+|---|---|---|---|
+| Rubber duck spill | none | — | Boxes of bath toys go overboard: one of your ships arrives 3–5 days late and needs an incident task. |
+| Viral toy craze | 7 days | 21 days | Requests +50%. |
+| Seagulls take over the cranes | none | 2–3 days | One port is closed. |
+| Ghost ship | none | — | One of your ships goes silent and arrives 7 days late. Nothing to do but wait. |
+| Sea monster sighted in a strait | 3 days | 10–20 days | The Strait of Malacca is closed. |
+| Your company makes a trade magazine's cover | none | 30 days | Requests from new customers +25%. |
+
+How the pieces work:
+
+- **A closed canal or strait:** a ship takes whichever gets it there sooner, waiting at the entrance or sailing another way. So a stuck ship makes a queue at the canal, and a long conflict sends ships round the Cape. A ship already at sea turns from where it is. Where no other way exists, ships wait. **(design call)**
+- **A closed port:** ships bound for it wait offshore, and ships due to leave it wait in port. A ship held in port hasn't departed: its departure, and the invoice that goes out at departure (§5), wait until it sails. **(design call)**
+- **A late ship** pushes back whatever follows its arrival: the destination work, and the payment where the invoice follows arrival. Nothing else is charged for the delay; customer satisfaction arrives with M4.
+- **While a route is closed, new quotes on lanes that must detour are priced on the longer voyage**, since margin grows with days at sea (§7). Quotes already decided keep their price. **(design call)**
+- **An incident task** is an Operations task at the office that sold the shipment, named for the event. It is extra work only: the ship's delay is set by the event, and the task holds nothing else back. It has a deadline, and missing it costs the Operations late fee (§5). **(design call)**
+- **Demand and price events are effects** in the shared list (§11), so every number they change shows its cause wherever the screen already lists causes. Route, port and ship events act on the ships themselves.
+  - "Requests" means all three sources of work: new customers' requests, repeat requests, and the handling work agents send (§10). The magazine cover moves only the first. **(design call)**
+  - "Margin" means the profit on quotes decided while the event runs, as with Discount pricing (§11). Shipments already sold, handling fees and local charges don't change. **(design call)**
+- **During a cyberattack** the stalled bookings still take up their staff's open-task slots, and agents' own bookings carry on. **(builder)**
+- **The good and the bad:** surges reward a company that built capacity; slumps reward one that kept cash. Four of the 22 are plain good news, and the tariff and the pandemic each have a good half. **(owner: not every event is bad)**
+- **GoFreight products help by what they already do**, such as AI absorbing a surge. Event-specific help (RMS refreshing rates in a spike, the portal cutting inquiry floods) arrives with M4.
+
+### What the player sees
+
+- **The news ticker:** one line that shows announcements ("Dock workers at Rotterdam threaten to strike · in 10 days"), starts and ends, and GoFreight's launch news (§11; the launch card is unchanged). Clicking it (key **N**) opens the **news list**: what's coming, and what's happening now with its effect and days left. With nothing to say it shows a quiet line, so the layout never moves. **(design call; its place on screen is a mockup question)**
+- **One card per event** **(owner)**: the clock pauses when an event is announced, or when it starts if it has no warning. "Pause for big moments" (§16) switches the pause off, as for launch cards: the card still shows, and the game runs on. The card says what will happen, when, for exactly how long (only a tariff's length is unknown), and what it means for the company right now ("3 of your ships are heading for Rotterdam", or "None of your ships use this canal"). The owner chose this as a starting point, to review after the play-test.
+- A later stage (the start of an announced event, a tariff taking effect, the end) shows in the ticker and the log only.
+- **The map** marks the canal, strait or port with its name and days left. Waiting ships stop where they wait; rerouted ships follow their new path. A ship's tooltip says why it's late.
+- **The departments:** incident tasks appear in Operations like any task. During a cyberattack, Operations carries a tag such as "Carrier systems down · 5 d left", like the cut-over tag (§16).
+- **Phone:** the same ticker, and the news list opens as a bottom sheet.
+- **First-time guidance** (§16) **(design call)**: in a game with the tutorial on, the ticker starts hidden and appears on **day 150** with a note that points at it: "New: the news. From now on the market can turn: strikes, storms, booms and slumps. Most are announced here a week or two ahead." The first event comes after day 180. With the tutorial off, and in an older save, the ticker shows from the start. Letting staff go is not hidden; the first slump's card adds one line saying where to find it.
+
+### Left to the builder
+
+- **Each ship remembers its path** and how long it has been held, instead of the path being worked out from its two ports each time. This is the largest single piece of the build.
+- **Tests:** drawing the schedule changes no other random result, but once an event acts the run differs. So the existing tests start their games with events off, as they do with the tutorial, and events have their own tests.
+- **Save format 5:** the schedule, the events' random stream, what's active, and each ship's path. A format 4 save migrates, with new fixtures and the same size budget (§16, Saving).
+- The news list doesn't hold the clock, like a department's upgrades list.
+- Which line the ticker shows when several compete, and how long a line stays.
+- All text in three languages. Event names and headlines come from the mockup's copy table; the card texts follow its samples.
+- The simulated-run check behind the "couldn't answer" anti-goal, and the event numbers it settles.
 
 ## 13. Difficulty modes **(owner)**
 
-*M1 plays Normal only.* Easy, Hardcore and the mode picker are *planned (M6 Market events & modes, #13)*.
+*M1 plays Normal only.* Easy, Hardcore and the mode picker are *planned (M6.5 Difficulty modes, #35)*; they were split out of M6 on 2026-12-15 so events ship first. **(owner)**
 
 | Mode | Pace | Events | Starter agents | Clock |
 |---|---|---|---|---|
@@ -600,7 +701,7 @@ Tab is left alone so it keeps moving keyboard focus. There's no key for expandin
 
 **Phone** **(owner)**: the top bar, map and a bottom tab bar stay fixed and the active tab scrolls. The tabs are **Offices | Money | Log** (辦公室 / 办公室). Offices holds the office switcher and the department **sub-tabs, one per department** ("Sales · 4 tasks · 1 late"), opening on the owner's department, because stacking all three columns was unplayable. **(owner asked; sub-tabs builder)** In M1 the tabs were Departments | Hiring | Money | Log; the Hire buttons moved into the department headers in M2. Taps replace hovers. On the small phone map, only the offices, the agents (with their names) and ports with a ship at sea are labeled.
 
-**World map:** stylized continents, ports, office and agent pins, coverage by country or region, and **ships moving along real-ish sea routes**. During events, affected ships reroute or stop visibly. Clicking an office pin opens that office. **(owner: lively map; drawing approach is builder)** *M1:* an SVG map with 12 ports, the office and agent pins, and ships sailing at 750 km a day; hovering a ship shows its customer and route. Rerouting is *planned (M6 Market events & modes, #13)*.
+**World map:** stylized continents, ports, office and agent pins, coverage by country or region, and **ships moving along real-ish sea routes**. During events, affected ships reroute or stop visibly. Clicking an office pin opens that office. **(owner: lively map; drawing approach is builder)** *M1:* an SVG map with 12 ports, the office and agent pins, and ships sailing at 750 km a day; hovering a ship shows its customer and route. Rerouting is *planned (M6 Market events, #13)*; §12 says what the map shows during an event.
 
 *M2:* the map has **23 ports** (§10) and is where the player expands. **(owner, from the mockup review)**
 - **Pins and ports are buttons.** Each has a hit area at least 32 px across, and opens with a click, a tap or Enter, never Space, because Space always pauses or resumes.
@@ -710,7 +811,7 @@ In a game with the tutorial on, **Software and all three kinds of upgrades start
 - **A "new" dot** sits on a button that has just appeared until the player opens it once. **(design call)** The dot is red, the late badge's color, and sits at the far right of the tools row, so it's never next to the late badge at the left. **(owner, from the mockup review)** There's one dot per part: opening any department's Upgrades clears the dot on all three. **(builder)**
 - **While a part is hidden:** its button isn't drawn, its key (W or U) does nothing, and the shortcut list leaves its row out. A hidden upgrade or product can't be bought by any other route. The department header keeps Hire in the same place, and the office row shows only once it has something to show (two offices, or the Office upgrades button). **(builder)**
 - **The hiring dialog's offers** appear with the department upgrades because they are bought the same way, one small item at a time. Until then a roll has 3 slots and no offers row. **(design call)**
-- **A launch card's "See software" button** shows Software if it's still hidden. Nothing in M3 needs this, since GoFreight FMS launches in year 3, but Easy mode (M6) launches GoFreight from the start.
+- **A launch card's "See software" button** shows Software if it's still hidden. Nothing in M3 needs this, since GoFreight FMS launches in year 3, but Easy mode (M6.5) launches GoFreight from the start.
 - Which parts have appeared is part of the run and is saved with it.
 
 #### Who gets it
@@ -778,6 +879,7 @@ New player-facing words, confirmed at the owner's mockup review **(owner)**: Tut
 - A Documentation department. It was rejected for now because splitting it out of Ops adds work without benefit (§6).
 - Ad-hoc one-off partners for uncovered countries, with worse margins and more delays (§10).
 - More Hardcore rules (§13).
+- Rotating upgrade offers: a few limited-time offers each month that disappear if skipped, such as a radio campaign or a discounted trade show (from the M3 brainstorm). The owner left them out of M6 on 2026-12-15. **(owner)**
 - A "Restore backup" button for the backup save slot (§16). **(owner)**
 - Ending an agent contract (§10). The owner left it out of M2. **(owner)**
 
@@ -907,12 +1009,15 @@ Plan: [`2026-12-10-m3.5-guidance.md`](../plans/2026-12-10-m3.5-guidance.md). Sco
 The roadmap and the milestone order live in [GitHub milestones](https://github.com/carpusherw/ff-tycoon/milestones), with one scope issue each. The order may change there without editing this doc; the *Planned (…)* markers above name the milestone and its issue.
 
 - **M3.5 First-time guidance:** [#24](https://github.com/carpusherw/ff-tycoon/issues/24), built 2026-12-10 (§16, and above). The owner added it on 2026-12-10, before M4: the screen had become too much for a first-time player, and M4 adds more to it. **(owner)**
-- **M4 Specialist departments & satisfaction:** [#10](https://github.com/carpusherw/ff-tycoon/issues/10), blocked by #11 and #24 (§6, §7, §9, and the customer portal from §11).
-- **M5 Staff depth & loans:** [#12](https://github.com/carpusherw/ff-tycoon/issues/12), independent (§8, §14).
-- **M6 Market events & modes:** [#13](https://github.com/carpusherw/ff-tycoon/issues/13), blocked by #10 and #11 (§12, §13).
+- **M4 Specialist departments & satisfaction:** [#10](https://github.com/carpusherw/ff-tycoon/issues/10), blocked by #11 and #24 (§6, §7, §9, the customer portal from §11, and the three events that need it from §12).
+- **M5 Staff depth & loans:** [#12](https://github.com/carpusherw/ff-tycoon/issues/12), independent (§8, §14). Letting staff go moved from here to M6.
+- **M6 Market events:** [#13](https://github.com/carpusherw/ff-tycoon/issues/13), designed 2026-12-15 and **next to build** (§12, and letting staff go from §8).
+- **M6.5 Difficulty modes:** [#35](https://github.com/carpusherw/ff-tycoon/issues/35), blocked by #13 (§13).
 - **M7 Balance & polish:** [#14](https://github.com/carpusherw/ff-tycoon/issues/14), blocked by all of the above.
 
 From M4 on, every milestone's design includes the guidance for what it adds (§16, First-time guidance). **(owner)**
+
+The owner moved M6 ahead of M4 on 2026-12-15: the game already asks a lot of the player and M4 adds more to manage, while the people the owner showed it to mostly asked for real-world events. M6 was narrowed to events on Normal, and the difficulty modes became M6.5. The milestone names keep their numbers, so they no longer give the build order. **(owner: the order and the split; builder: keeping the names)**
 
 The owner swapped M3 and M4 on 2026-11-27, so GoFreight arrives sooner. Until Pricing opens, RMS speeds up Sales; the customer portal waits for Customer Service and satisfaction. **(owner)**
 
