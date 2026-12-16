@@ -33,7 +33,7 @@ function shipment(id: string, status: ShipmentStatus, fromPortId: string, toPort
     agentReadyDay: null,
     arrived: false,
     paid: false,
-    arrivalDone: false,
+    arrivalDone: false, voyage: null, readyDay: null,
   };
 }
 

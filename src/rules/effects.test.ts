@@ -52,14 +52,14 @@ function secondOffice(s: GameState): string {
 
 function task(over: Partial<Task> = {}): Task {
   return { id: 't1', kind: 'booking', officeId: 'o1', dept: 'ops', shipmentId: 'sh1', workload: 2, progress: 0,
-    minDuration: 4, createdDay: 0, deadline: 10, assigneeId: null, late: false, ...over };
+    minDuration: 4, createdDay: 0, deadline: 10, assigneeId: null, late: false, what: null, ...over };
 }
 
 function shipment(origin: Shipment['origin'], destination: Shipment['destination']): Shipment {
   return { id: 'sh1', kind: 'sale', customerId: 'c1', sellingOfficeId: 'o1', direction: 'export', fromPortId: 'TPE',
     toPortId: 'SIN', origin, destination, status: 'origin', margin: 1000, agentShare: 0, localCharges: 300,
     chargesPaid: false, departDay: null, arriveDay: null, agentReadyDay: null, arrived: false, paid: false,
-    arrivalDone: false };
+    arrivalDone: false, voyage: null, readyDay: null };
 }
 
 /** The speed multiplier staff of `dept` at `officeId` get on `day`. */

@@ -81,7 +81,7 @@ export function App() {
 
   const startNewGame = useCallback(
     (homePortId: HomePortId) => {
-      const s = createGame({ seed: Date.now() >>> 0, homePortId, mode: 'normal', tutorial: settings.tutorial });
+      const s = createGame({ seed: Date.now() >>> 0, homePortId, mode: 'normal', tutorial: settings.tutorial, events: true });
       onSaved(saveGame(getStorage(), s));
       setScreen({ kind: 'game', store: createGameStore(s) });
     },

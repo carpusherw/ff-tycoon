@@ -1,4 +1,5 @@
 import { B } from './balance';
+import { drawSchedule } from './marketEvents';
 import { createGame } from './newGame';
 import { nextFloat } from './rng';
 import { HOME_PORTS, PORTS, REGIONS, type PortId } from './world';
@@ -62,6 +63,18 @@ describe('createGame', () => {
     expect(on.guidance).toEqual({ tourPending: true, revealed: [], fresh: [] });
     // Turning the tutorial on draws nothing.
     expect(on.rngState).toBe(off.rngState);
+  });
+
+  it('a new game has no events unless asked, and drawing them leaves rngState as it was', () => {
+    const opts = { seed: 5, homePortId: 'TPE', mode: 'normal' } as const;
+    const off = createGame(opts);
+    const on = createGame({ ...opts, events: true });
+    expect(off.events).toBeNull();
+    expect(createGame({ ...opts, events: false }).events).toBeNull();
+    expect(on.events).toEqual({ ...drawSchedule(5), live: [], news: [], tipShown: false });
+    expect(on.events!.schedule.length).toBeGreaterThan(0);
+    expect(on.rngState).toBe(off.rngState);
+    expect({ ...on, events: null }).toEqual(off);
   });
 
   it('is reproducible', () => {

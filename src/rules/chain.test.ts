@@ -50,7 +50,7 @@ function addShipment(s: GameState, customer: Customer, direction: Shipment['dire
     agentReadyDay: null,
     arrived: false,
     paid: false,
-    arrivalDone: false,
+    arrivalDone: false, voyage: null, readyDay: null,
   };
   s.shipments.push(shipment);
   return shipment;
@@ -83,7 +83,7 @@ function addOfficeShipment(s: GameState, customer: Customer, direction: Shipment
     agentReadyDay: null,
     arrived: false,
     paid: false,
-    arrivalDone: false,
+    arrivalDone: false, voyage: null, readyDay: null,
   };
   s.shipments.push(shipment);
   return shipment;
@@ -495,7 +495,7 @@ describe('task chain', () => {
       agentReadyDay: null,
       arrived: false,
       paid: false,
-      arrivalDone: false,
+      arrivalDone: false, voyage: null, readyDay: null,
     };
     s.shipments.push(shipment);
     expect(customerName(s, shipment)).toBe(agent.name);

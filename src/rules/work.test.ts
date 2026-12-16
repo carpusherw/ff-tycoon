@@ -26,7 +26,7 @@ function addTask(s: GameState, id: string, over: Partial<Task> = {}): Task {
     createdDay: 0,
     deadline: 10,
     assigneeId: null,
-    late: false,
+    late: false, what: null,
     ...over,
   };
   s.tasks.push(task);

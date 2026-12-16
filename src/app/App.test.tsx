@@ -432,7 +432,7 @@ describe('App', () => {
     function guidedSaveOn(day: number): void {
       const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
       endTour(s);
-      s.guidance!.revealed = ['deptUpgrades', 'officeUpgrades', 'companyUpgrades', 'software'];
+      s.guidance!.revealed = ['deptUpgrades', 'officeUpgrades', 'companyUpgrades', 'software', 'news'];
       s.day = day;
       s.cash = 10_000_000;
       saveGame(localStorage, s);

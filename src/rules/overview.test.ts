@@ -21,7 +21,7 @@ function addEmployee(s: GameState, id: string, officeId: string, dept: DeptKey):
 function addTask(s: GameState, id: string, officeId: string, dept: DeptKey, deadline: number, late = false): void {
   const t: Task = {
     id, kind: dept === 'sales' ? 'quote' : dept === 'ops' ? 'booking' : 'invoice', officeId, dept, shipmentId: 'sh1',
-    workload: 2, progress: 0, minDuration: 1, createdDay: 0, deadline, assigneeId: null, late,
+    workload: 2, progress: 0, minDuration: 1, createdDay: 0, deadline, assigneeId: null, late, what: null,
   };
   s.tasks.push(t);
 }

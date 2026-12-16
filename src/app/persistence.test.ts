@@ -1,4 +1,5 @@
 import { nextDayEffects } from '../rules/effects';
+import { drawSchedule } from '../rules/marketEvents';
 import { AGENT_NAMES } from '../rules/names';
 import { createGame } from '../rules/newGame';
 import { pruneState } from '../rules/prune';
@@ -52,7 +53,10 @@ function asVersion1(s: GameState): Record<string, any> {
     delete sh.kind;
     delete sh.localCharges;
     delete sh.chargesPaid;
+    delete sh.voyage;
+    delete sh.readyDay;
   }
+  for (const t of old.tasks) delete t.what;
   delete old.yearTotals.expansion;
   for (const r of old.yearReports) delete r.expansion;
   // Version 1 kept a list of delivery days and one revenue entry per invoice, and M1 had no local charges.
@@ -61,7 +65,9 @@ function asVersion1(s: GameState): Record<string, any> {
   if (s.stats.revenue.some((r) => r.charges !== 0)) throw new Error('version 1 had no local charges');
   old.stats.revenue = s.stats.revenue.map((r) => ({ day: r.day, amount: r.invoices }));
   for (const c of old.customers) c.payments = [];
-  for (const key of ['subscriptions', 'upgrades', 'cards', 'overheadNoticed', 'overheadRampFrom']) delete old[key];
+  for (const key of ['subscriptions', 'upgrades', 'cards', 'overheadNoticed', 'overheadRampFrom', 'guidance', 'events']) {
+    delete old[key];
+  }
   if (old.hiring) delete old.hiring.rollSize;
   for (const totals of [old.yearTotals, ...old.yearReports]) {
     delete totals.software;
@@ -225,9 +231,11 @@ describe('persistence', () => {
       const loaded = loadGame(storage);
       expect(loaded).not.toBeNull();
       expect(loaded!.hiring).toBeNull();
-      // The v2 → v3 step starts the M3 fields afresh: the overhead ramps in from the save's day, not yet noticed.
+      // The v2 → v3 step starts the M3 fields afresh: the overhead ramps in from the save's day, not yet noticed. The
+      // v4 → v5 step draws the run's market events from 30 days on.
+      const events = { ...drawSchedule(s.seed, Math.max(s.day + 30, 180)), live: [], news: [], tipShown: false };
       expect(loaded).toEqual({ ...s, hiring: null, agents: namedAsMigrated(s), overheadNoticed: false,
-        overheadRampFrom: s.day });
+        overheadRampFrom: s.day, events });
     });
 
     it('still rejects a pre-fix session that is itself corrupt', () => {

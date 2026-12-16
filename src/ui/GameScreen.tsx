@@ -157,7 +157,8 @@ export function GameScreen({
   const card = !frozen && !waiting ? (state.cards[0] ?? null) : null;
   // A note about a part that has just appeared is drawn as the guide bubble; any other card as the news card.
   const note = card?.kind === 'note' ? card : null;
-  const newsCard = card && card.kind !== 'note' ? card : null;
+  // An event card has no dialog until the news UI is built (M6 Task 8).
+  const newsCard = card && (card.kind === 'launch' || card.kind === 'away') ? card : null;
   const lastReport = state.yearReports.at(-1) ?? null;
   const yearEnded = settings.autoPause && state.pauseReasons.includes('yearEnd');
   const report = yearEnded && !frozen && !waiting && card === null ? lastReport : null;

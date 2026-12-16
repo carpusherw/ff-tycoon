@@ -9,6 +9,7 @@ import type {
   Guidance,
   HiredSlot,
   HiringSession,
+  Hold,
   LogEntry,
   Mode,
   Msg,
@@ -21,12 +22,23 @@ import type {
   Subscription,
   Task,
   TaskKind,
+  Voyage,
   YearReport,
   YearStart,
   YearTotals,
 } from '../rules/types';
+import { B } from '../rules/balance';
 import { CATEGORY_OF, PRODUCT_IDS, UPGRADE_IDS, type GoFreightId, type ProductId } from '../rules/catalog';
 import { GUIDE_PARTS } from '../rules/guidance';
+import {
+  EVENT_IDS,
+  type GateId,
+  type MarketEvent,
+  type MarketEvents,
+  type NewsLine,
+  type ScheduledEvent,
+  type WatersId,
+} from '../rules/marketEvents';
 import { upgradesFit } from '../rules/upgrades';
 import { CURRENT_SAVE_VERSION } from './migrations';
 import { arrayOf, bool, candidate, dept, isRecord, nullOr, num, oneOf, shape, str, type Guard } from './saveGuards';
@@ -40,7 +52,9 @@ export { isRecord } from './saveGuards';
  */
 
 const mode = oneOf<Mode>({ easy: true, normal: true, hardcore: true });
-const taskKind = oneOf<TaskKind>({ quote: true, booking: true, arrival: true, invoice: true, charges: true });
+const taskKind = oneOf<TaskKind>({
+  quote: true, booking: true, arrival: true, invoice: true, charges: true, incident: true,
+});
 const shipmentStatus = oneOf<ShipmentStatus>({
   quoting: true, lost: true, origin: true, atSea: true, destination: true, done: true,
 });
@@ -53,6 +67,9 @@ const productId = idIn(PRODUCT_IDS);
 const upgradeId = idIn(UPGRADE_IDS);
 const goFreightId = oneOf<GoFreightId>({ gofreightFms: true, gofreightRms: true, gofreightAi: true });
 const guidePart = idIn(GUIDE_PARTS);
+const eventId = idIn(EVENT_IDS);
+const gateId = oneOf<GateId>({ suez: true, panama: true, redSea: true, malacca: true });
+const watersId = oneOf<WatersId>({ aden: true, malacca: true, guinea: true, caribbean: true });
 
 const dayRevenue = shape<DayRevenue>({ day: num, invoices: num, charges: num });
 const dayDeliveries = shape<DayDeliveries>({ day: num, count: num });
@@ -76,23 +93,33 @@ const endRef: Guard = (v) =>
   isRecord(v) &&
   ((v.kind === 'office' && str(v.officeId)) || (v.kind === 'agent' && str(v.agentId)));
 
+const msgParams: Guard = (v) =>
+  v === undefined || (isRecord(v) && Object.values(v).every((p) => str(p) || num(p)));
+const msg = shape<Msg>({ key: str, params: msgParams });
+
+/** A point on a course: a port or waypoint id, or a pair of map coordinates. */
+const coursePoint: Guard = (v) => str(v) || (Array.isArray(v) && v.length === 2 && v.every(num));
+const hold = shape<Hold>({
+  since: num, fromKm: num, atKm: num, until: num, place: nullOr(str), eventId: nullOr(str),
+});
+const voyage = shape<Voyage>({
+  path: nullOr(arrayOf(coursePoint)), speed: num, dueDay: num, hold: nullOr(hold), waited: arrayOf(str),
+  causes: arrayOf(eventId),
+});
+
 const shipment = shape<Shipment>({
   id: str, kind: oneOf({ sale: true, handling: true }), customerId: nullOr(str), sellingOfficeId: nullOr(str),
   direction: oneOf({ export: true, import: true }),
   fromPortId: str, toPortId: str, origin: endRef, destination: endRef, status: shipmentStatus,
   margin: num, agentShare: num, localCharges: num, chargesPaid: bool,
   departDay: nullOr(num), arriveDay: nullOr(num), agentReadyDay: nullOr(num),
-  arrived: bool, paid: bool, arrivalDone: bool,
+  arrived: bool, paid: bool, arrivalDone: bool, voyage: nullOr(voyage), readyDay: nullOr(num),
 });
 
 const task = shape<Task>({
   id: str, kind: taskKind, officeId: str, dept, shipmentId: str, workload: num, progress: num,
-  minDuration: num, createdDay: num, deadline: num, assigneeId: nullOr(str), late: bool,
+  minDuration: num, createdDay: num, deadline: num, assigneeId: nullOr(str), late: bool, what: nullOr(msg),
 });
-
-const msgParams: Guard = (v) =>
-  v === undefined || (isRecord(v) && Object.values(v).every((p) => str(p) || num(p)));
-const msg = shape<Msg>({ key: str, params: msgParams });
 const logEntry = shape<LogEntry>({ day: num, tone: oneOf({ good: true, bad: true, info: true }), msg });
 
 const ended = nullOr(
@@ -127,8 +154,24 @@ const awayCard = shape<Extract<NewsCard, { kind: 'away' }>>({
   kind: (v) => v === 'away', productIds: arrayOf(goFreightId),
 });
 const noteCard = shape<Extract<NewsCard, { kind: 'note' }>>({ kind: (v) => v === 'note', part: guidePart });
-const newsCard: Guard = (v) => launchCard(v) || awayCard(v) || noteCard(v);
+const eventCard = shape<Extract<NewsCard, { kind: 'event' }>>({
+  kind: (v) => v === 'event', event: eventId, head: msg, body: msg, you: msg, tip: bool,
+});
+const newsCard: Guard = (v) => launchCard(v) || awayCard(v) || noteCard(v) || eventCard(v);
 const guidance = shape<Guidance>({ tourPending: bool, revealed: arrayOf(guidePart), fresh: arrayOf(guidePart) });
+
+const scheduledEvent = shape<ScheduledEvent>({ event: eventId, day: num });
+const marketEvent = shape<MarketEvent>({
+  id: str, event: eventId, announcedDay: num, startDay: num, endDay: num, turnDay: nullOr(num),
+  twist: nullOr(shape<NonNullable<MarketEvent['twist']>>({ kind: oneOf({ paused: true, extended: true }), day: num })),
+  gate: nullOr(gateId), waters: nullOr(watersId), portIds: arrayOf(str), shipmentIds: arrayOf(str),
+  ship: nullOr(str), carrier: nullOr(str), form: (v) => v === 1 || v === 2,
+});
+const newsLine = shape<NewsLine>({ day: num, untilDay: num, msg });
+const marketEvents = shape<MarketEvents>({
+  rngState: num, schedule: arrayOf(scheduledEvent), live: arrayOf(marketEvent), news: arrayOf(newsLine),
+  tipShown: bool,
+});
 
 const gameState = shape<GameState>({
   version: (v) => v === CURRENT_SAVE_VERSION,
@@ -139,7 +182,7 @@ const gameState = shape<GameState>({
   // Required: a version-1 save from before year reports existed is rejected, and the player starts fresh.
   yearReports: arrayOf(yearReport), yearStart, yearTotals,
   subscriptions: arrayOf(subscription), upgrades: arrayOf(ownedUpgrade), cards: arrayOf(newsCard),
-  overheadNoticed: bool, overheadRampFrom: nullOr(num), guidance: nullOr(guidance),
+  overheadNoticed: bool, overheadRampFrom: nullOr(num), guidance: nullOr(guidance), events: nullOr(marketEvents),
 });
 
 /**
@@ -188,6 +231,30 @@ function guidanceFits(s: GameState): boolean {
   );
 }
 
+/**
+ * The schedule's days rise and are still to come. Pirates may wait up to `waitDays` for one of the player's ships in
+ * their waters, so a pirates entry stays while it waits; its day is when the wait began.
+ */
+function scheduleFits(s: GameState): boolean {
+  const schedule = s.events?.schedule ?? [];
+  const waitFrom = s.day - B.events.pirates.waitDays;
+  return schedule.every(
+    (e, i) => (i === 0 || e.day > schedule[i - 1].day) && e.day > (e.event === 'pirates' ? waitFrom : s.day),
+  );
+}
+
+/**
+ * Each shipment's event fields fit its status: a ship is held only at sea and waits in a closed port only at its
+ * origin. A task has a headline exactly when it's an incident.
+ */
+function voyagesFit(s: GameState): boolean {
+  return (
+    s.shipments.every(
+      (sh) => (!sh.voyage?.hold || sh.status === 'atSea') && (sh.readyDay === null || sh.status === 'origin'),
+    ) && s.tasks.every((t) => (t.what !== null) === (t.kind === 'incident'))
+  );
+}
+
 /** The ids of `records`, or null when two of them share one. */
 function idsOf(records: readonly { id: string }[]): Set<string> | null {
   const ids = new Set(records.map((r) => r.id));
@@ -206,6 +273,8 @@ function linksHold(s: GameState): boolean {
   const customers = idsOf(s.customers);
   const shipments = idsOf(s.shipments);
   if (!offices || !agents || !employees || !customers || !shipments || !idsOf(s.tasks)) return false;
+  const live = s.events?.live ?? [];
+  if (!idsOf(live) || !live.every((e) => e.shipmentIds.every((id) => shipments.has(id)))) return false;
   // A lost quote drops its prospect at once and the shipment at the next month end, so a finished shipment's
   // customer can be gone; nothing reads it any more.
   const finished = (sh: Shipment) => sh.status === 'done' || sh.status === 'lost';
@@ -231,6 +300,8 @@ function linksHold(s: GameState): boolean {
     upgradesFit(s) &&
     subscriptionsFit(s) &&
     guidanceFits(s) &&
+    scheduleFits(s) &&
+    voyagesFit(s) &&
     // The news pause waits for the player to look at a card.
     (!s.pauseReasons.includes('news') || s.cards.length > 0)
   );

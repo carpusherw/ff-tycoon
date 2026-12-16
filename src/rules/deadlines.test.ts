@@ -36,7 +36,7 @@ function setup(): { s: GameState; customer: Customer; shipment: Shipment } {
     agentReadyDay: null,
     arrived: false,
     paid: false,
-    arrivalDone: false,
+    arrivalDone: false, voyage: null, readyDay: null,
   };
   s.shipments.push(shipment);
   return { s, customer, shipment };

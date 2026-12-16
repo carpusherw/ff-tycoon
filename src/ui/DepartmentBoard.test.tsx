@@ -13,7 +13,7 @@ import css from './styles.css?raw';
 const game = () => createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
 
 const DEPT_OF: Record<TaskKind, DeptKey> = {
-  quote: 'sales', booking: 'ops', arrival: 'ops', invoice: 'accounting', charges: 'accounting',
+  quote: 'sales', booking: 'ops', arrival: 'ops', invoice: 'accounting', charges: 'accounting', incident: 'ops',
 };
 
 let seq = 0;
@@ -44,7 +44,7 @@ function addTask(s: GameState, kind: TaskKind, over: Partial<Task> = {}): Task {
     agentReadyDay: null,
     arrived: false,
     paid: false,
-    arrivalDone: false,
+    arrivalDone: false, voyage: null, readyDay: null,
   });
   const task: Task = {
     id: `t9${seq}`,
@@ -58,7 +58,7 @@ function addTask(s: GameState, kind: TaskKind, over: Partial<Task> = {}): Task {
     createdDay: s.day,
     deadline: s.day + 5,
     assigneeId: null,
-    late: false,
+    late: false, what: null,
     ...over,
   };
   s.tasks.push(task);

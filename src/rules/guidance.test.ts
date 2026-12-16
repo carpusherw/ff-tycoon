@@ -63,14 +63,17 @@ const launch: NewsCard = { kind: 'launch', productId: 'gofreightFms', form: 'new
 
 describe('the guide notes', () => {
   it('one note per part, in the order the parts appear, on the days from balance', () => {
-    expect(GUIDE_NOTES.map((n) => n.part)).toEqual([...GUIDE_PARTS]);
+    // The news ticker's note comes with the events' life (M6 Task 4); until then the part stays hidden.
+    expect(GUIDE_NOTES.map((n) => n.part)).toEqual(GUIDE_PARTS.filter((p) => p !== 'news'));
     expect(GUIDE_NOTES.map((n) => [n.part, n.textKey, n.target])).toEqual([
       ['deptUpgrades', 'guide.note.deptUpgrades', 'deptUpgrades'],
       ['officeUpgrades', 'guide.note.officeUpgrades', 'officeUpgrades'],
       ['companyUpgrades', 'guide.note.companyUpgrades', 'companyUpgrades'],
       ['software', 'guide.note.software', 'software'],
     ]);
-    expect(B.guidance.revealDay).toEqual({ deptUpgrades: 60, officeUpgrades: 90, companyUpgrades: 120, software: 360 });
+    expect(B.guidance.revealDay).toEqual({
+      deptUpgrades: 60, officeUpgrades: 90, companyUpgrades: 120, software: 360, news: 150,
+    });
     expect(GUIDE_NOTES.map((n) => n.when.filter((w) => 'day' in w))).toEqual([
       [{ day: 60 }], [{ day: 90 }], [{ day: 120 }], [{ day: 360 }],
     ]);
@@ -104,10 +107,10 @@ describe('parts that start hidden', () => {
 
   it('every part is hidden until its day, then shows with a new dot', () => {
     const s = guided();
-    expect(GUIDE_PARTS.map((p) => isRevealed(s, p))).toEqual([false, false, false, false]);
+    expect(GUIDE_PARTS.map((p) => isRevealed(s, p))).toEqual([false, false, false, false, false]);
     playAnswering(s, 89);
-    expect(GUIDE_PARTS.map((p) => isRevealed(s, p))).toEqual([true, false, false, false]);
-    expect(GUIDE_PARTS.map((p) => isFresh(s, p))).toEqual([true, false, false, false]);
+    expect(GUIDE_PARTS.map((p) => isRevealed(s, p))).toEqual([true, false, false, false, false]);
+    expect(GUIDE_PARTS.map((p) => isFresh(s, p))).toEqual([true, false, false, false, false]);
     playAnswering(s, 360);
     expect(s.guidance!.revealed).toEqual(['deptUpgrades', 'officeUpgrades', 'companyUpgrades', 'software']);
   });

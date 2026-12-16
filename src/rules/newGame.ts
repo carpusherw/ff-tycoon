@@ -1,16 +1,22 @@
 import { B } from './balance';
 import { newId } from './ids';
+import { drawSchedule } from './marketEvents';
 import { addAgent } from './network';
 import type { GameState, Mode } from './types';
 import { randInt } from './rng';
 import { PORTS, REGIONS, type HomePortId, type PortId } from './world';
 import { emptyYearTotals } from './yearReport';
 
-/** A new run. With `tutorial` on (off unless given), the tour is pending and the guided parts start hidden. */
-export function createGame(opts: { seed: number; homePortId: HomePortId; mode: Mode; tutorial?: boolean }): GameState {
-  const { seed, homePortId, mode, tutorial = false } = opts;
+/**
+ * A new run. With `tutorial` on (off unless given), the tour is pending and the guided parts start hidden. With
+ * `events` on (off unless given) the run's market events are drawn from their own stream, so the main one is the same.
+ */
+export function createGame(opts: {
+  seed: number; homePortId: HomePortId; mode: Mode; tutorial?: boolean; events?: boolean;
+}): GameState {
+  const { seed, homePortId, mode, tutorial = false, events = false } = opts;
   const s: GameState = {
-    version: 4,
+    version: 5,
     seed,
     rngState: seed,
     mode,
@@ -37,6 +43,7 @@ export function createGame(opts: { seed: number; homePortId: HomePortId; mode: M
     overheadNoticed: false,
     overheadRampFrom: null,
     guidance: tutorial ? { tourPending: true, revealed: [], fresh: [] } : null,
+    events: events ? { ...drawSchedule(seed), live: [], news: [], tipShown: false } : null,
   };
 
   // The office is created first so its id is always `o1`.

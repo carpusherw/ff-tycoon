@@ -102,7 +102,7 @@ const hireButton = (dept: string) =>
   within(screen.getByRole('region', { name: dept })).getByRole('button', { name: 'Hire · $800' });
 
 const DEPT_OF: Record<TaskKind, DeptKey> = {
-  quote: 'sales', booking: 'ops', arrival: 'ops', invoice: 'accounting', charges: 'accounting',
+  quote: 'sales', booking: 'ops', arrival: 'ops', invoice: 'accounting', charges: 'accounting', incident: 'ops',
 };
 
 let seq = 0;
@@ -117,11 +117,11 @@ function addTaskAt(s: GameState, officeId: string, kind: TaskKind, deadline = s.
     fromPortId: office.portId, toPortId: 'LAX', origin: { kind: 'office', officeId },
     destination: { kind: 'agent', agentId: agent.id }, status: 'quoting', margin: 1000, agentShare: 250,
     localCharges: 0, chargesPaid: false, departDay: null, arriveDay: null, agentReadyDay: null, arrived: false,
-    paid: false, arrivalDone: false,
+    paid: false, arrivalDone: false, voyage: null, readyDay: null,
   });
   s.tasks.push({
     id: `t9${seq}`, kind, officeId, dept: DEPT_OF[kind], shipmentId: `s9${seq}`, workload: 2, progress: 0,
-    minDuration: 1, createdDay: s.day, deadline, assigneeId: null, late: false,
+    minDuration: 1, createdDay: s.day, deadline, assigneeId: null, late: false, what: null,
   });
 }
 

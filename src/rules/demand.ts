@@ -43,6 +43,8 @@ function createRequest(s: GameState, fx: EffectTable, customer: Customer, office
     arrived: false,
     paid: false,
     arrivalDone: false,
+    voyage: null,
+    readyDay: null,
   };
   s.shipments.push(shipment);
   createTask(s, fx, 'quote', shipment, office.id);

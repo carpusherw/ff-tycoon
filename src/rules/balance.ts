@@ -17,6 +17,8 @@ export const B = {
     arrival: { workload: [1, 2], minDuration: 3, deadlineDays: 8 },
     invoice: { workload: [0.5, 1], minDuration: 1, deadlineDays: 5 },
     charges: { workload: [0.5, 1], minDuration: 1, deadlineDays: 5 },
+    /** An Operations task a market event adds at the office that sold the ship's shipment (§12). */
+    incident: { workload: [2, 3], minDuration: 3, deadlineDays: 8 },
   },
 
   /** A task is "due soon" in the last share of its own deadline window (at least its last day). */
@@ -133,7 +135,35 @@ export const B = {
    * First-time guidance (§16): the day each hidden part appears in a game with the tutorial on. Software also
    * appears the first day the spreadsheet overhead tag shows (`overhead.noticeable`).
    */
-  guidance: { revealDay: { deptUpgrades: 60, officeUpgrades: 90, companyUpgrades: 120, software: 360 } },
+  guidance: { revealDay: { deptUpgrades: 60, officeUpgrades: 90, companyUpgrades: 120, software: 360, news: 150 } },
+
+  /**
+   * Market events (§12). Placeholders for #14; ranges are inclusive days. `firstHalfYear` and `perYear` are how many
+   * events a schedule holds in days `firstDay`–360 and in each later year; `minGap` the fewest days between two
+   * announcements, `sameEventGap` before one returns, `quietEnd` the run's last days with none announced and
+   * `oldSaveDelay` how long an older save waits for its first. `pandemicYears` are the years one may come in.
+   */
+  events: {
+    firstDay: 180, firstHalfYear: [1, 3], perYear: [3, 5], minGap: 20, sameEventGap: 360, funShare: 0.1,
+    quietEnd: 30, oldSaveDelay: 30, pandemicYears: [3, 8], news: { over: 5, launch: 10 },
+    offshoreKm: 250, queueDays: [3, 6],
+    stuck: { lasts: [6, 10] }, drought: { warning: [14, 14], lasts: [60, 120] },
+    conflict: { warning: [7, 7], lasts: [120, 240] }, strike: { warning: [10, 10], lasts: [5, 12] },
+    congestion: { warning: [7, 7], lasts: [30, 60] }, typhoon: { warning: [3, 5], lasts: [2, 4] },
+    gulls: { lasts: [2, 3] }, monster: { warning: [3, 3], lasts: [10, 20] },
+    accident: { late: [5, 10] }, duck: { late: [3, 5] }, ghost: { late: [7, 7] },
+    pirates: { late: [7, 14], waitDays: 10, caribbeanShare: 0.25 },
+    bankrupt: { warning: [7, 7], late: [10, 20], share: 0.25, max: 6 },
+    cyber: { lasts: [4, 8] },
+    peak: { warning: [14, 14], lasts: [60, 60], requests: 1.3, margin: 1.15 },
+    ecom: { warning: [14, 14], lasts: [120, 120], requests: 1.2 },
+    tariff: { rush: [30, 45], slump: [90, 150], rushRequests: 1.4, slumpRequests: 0.6,
+      pausedShare: 1 / 3, pausedAt: [0.3, 0.7], extendedShare: 0.2, extendedBy: [30, 60] },
+    fuel: { warning: [7, 7], lasts: [60, 60], margin: 0.85 },
+    rateWar: { warning: [14, 14], lasts: [150, 210], margin: 0.8 },
+    pandemic: { warning: [14, 14], crash: 75, boom: 180, crashRequests: 0.5, boomRequests: 1.5, boomMargin: 2.5 },
+    toy: { warning: [7, 7], lasts: [21, 21], requests: 1.5 }, cover: { lasts: [30, 30], newRequests: 1.25 },
+  },
 
   /** The lowest each lever goes, whatever the effects on it. */
   effects: { minCapacity: 1, minDurationFloor: 1, minDeadlineDays: 2, minLateFee: 0 },

@@ -19,7 +19,7 @@ const FORM_KEYS: Record<Extract<NewsCard, { kind: 'launch' }>['form'], MsgKey> =
 export interface NewsCardDialogProps {
   state: GameState;
   /** The card to show; null keeps the dialog closed. A note is the guide bubble's, never this dialog's. */
-  card: Exclude<NewsCard, { kind: 'note' }> | null;
+  card: Extract<NewsCard, { kind: 'launch' | 'away' }> | null;
   /** "Pause for big moments": on, the card has stopped the clock; off, the game keeps running under it. */
   autoPause: boolean;
   /** See software: the caller puts the card away and opens the software screen. */

@@ -11,6 +11,7 @@ import { nextDayEffects } from '../src/rules/effects';
 import { fixedMonthlyCosts } from '../src/rules/money';
 import { coveredRegions, openOffice, signAgent } from '../src/rules/network';
 import { endTour } from '../src/rules/guidance';
+import { drawSchedule } from '../src/rules/marketEvents';
 import { createGame } from '../src/rules/newGame';
 import { overheadAdd } from '../src/rules/overhead';
 import { pruneState } from '../src/rules/prune';
@@ -306,6 +307,13 @@ export function buildSaveFixtures(): Record<string, GameState> {
   const secondOffice = newGame(1, 'SHA');
   playTo(secondOffice, 1500);
 
+  // A run with market events, as the app starts one. Nothing acts on the schedule yet (M6 Task 4 regenerates this
+  // fixture from a real run), so the state carries the schedule as an older save's would be drawn from day 301: no
+  // event is due on the day it was saved, nor in the 30 days the fixture test plays on.
+  const withEvents = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', events: true });
+  playTo(withEvents, 300);
+  withEvents.events = { ...drawSchedule(1, 301), live: [], news: [], tipShown: false };
+
   // Seed 2: seed 3 goes bankrupt before day 2000 under the M2 rules.
   const late = newGame(2, 'RTM');
   playTo(late, 2000);
@@ -322,6 +330,10 @@ export function buildSaveFixtures(): Record<string, GameState> {
     ]),
     'day-0040-staff-hired': fixture(early, 40),
     'day-0150-hiring-open': fixture(hiringOpen, 150),
+    'day-0300-events': fixture(withEvents, 300, [
+      'needs events on, with nothing due before day 331',
+      (s) => s.events !== null && s.events.schedule.length > 0 && s.events.schedule[0].day > 330,
+    ]),
     'day-0360-year-end': fixture(yearEnd, 360),
     'day-0500-agents-signed': fixture(agentsSigned, 500, [
       'no agent signed after the start',

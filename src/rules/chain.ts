@@ -24,6 +24,7 @@ export function createTask(s: GameState, fx: EffectTable, kind: TaskKind, shipme
     deadline: s.day + deadlineDaysOf(fx, officeId, kind),
     assigneeId: null,
     late: false,
+    what: null,
   };
   s.tasks.push(task);
   return task;

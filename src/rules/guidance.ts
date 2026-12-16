@@ -10,7 +10,7 @@ import type { GameState } from './types';
  * offers. With `guidance` null (the tutorial off, or a save from before guidance) every part shows, with no notes.
  * Nothing here draws a random number.
  */
-export const GUIDE_PARTS = ['deptUpgrades', 'officeUpgrades', 'companyUpgrades', 'software'] as const;
+export const GUIDE_PARTS = ['deptUpgrades', 'officeUpgrades', 'companyUpgrades', 'software', 'news'] as const;
 export type GuidePart = (typeof GUIDE_PARTS)[number];
 
 /** What a bubble can point at: plain ids the UI puts in `data-guide` attributes. */

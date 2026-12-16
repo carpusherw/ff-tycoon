@@ -41,6 +41,7 @@ const TASK_NAMES: Record<TaskKind, MsgKey> = {
   arrival: 'taskName.arrival',
   invoice: 'taskName.invoice',
   charges: 'taskName.charges',
+  incident: 'taskName.incident',
 };
 
 /** An upgrade's name and effect keys; the types check every upgrade has both. */
