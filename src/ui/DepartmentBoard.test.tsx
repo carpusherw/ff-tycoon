@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { I18nProvider } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
 import { effectTable, nextDayEffects, type ActiveEffect } from '../rules/effects';
+import { daysLeft } from '../rules/eventStep';
+import type { MarketEvent } from '../rules/marketEvents';
 import { createGame } from '../rules/newGame';
 import { winChance } from '../rules/sales';
 import { dismissCard } from '../rules/software';
@@ -1206,44 +1208,73 @@ describe('DepartmentBoard: market events', () => {
       return { n: tag ? Number(/· (\d+) d left$/.exec(tag.textContent!)![1]) : 0, look };
     };
 
+    let attack: MarketEvent | undefined;
     const seen: number[] = [];
-    // From the evening before the attack until two days after it.
+    let before = { progress: held.progress, arrival: arrival.progress, left: held.deadline - s.day,
+      queued: queued.deadline - s.day };
+    // Each day from the one before the attack until two after it: play it, then look at the board that evening.
     for (let day = 399; day <= 410; day++) {
+      if (day > 399) {
+        stepDay(s);
+        while (s.cards.length > 0) dismissCard(s);
+      }
+      attack ??= s.events!.live.find((ev) => ev.event === 'cyber');
       const here = tonight('o1');
       const there = tonight('o2');
       // The same in every office.
       expect(there.n).toBe(here.n);
       seen.push(here.n);
+      // The tag counts the event's days as the ticker and the map do: its length on its first day, 1 on its last.
+      const acting = attack !== undefined && attack.startDay <= s.day && s.day <= attack.endDay;
+      expect(here.n).toBe(acting ? daysLeft(attack!, s.day) : 0);
       // Every booking looks held exactly while the tag shows, assigned or queued; an arrival never does.
       for (const look of [...here.look, ...there.look]) expect(look.held).toBe(look.kind === 'Booking' && here.n > 0);
       expect(here.look.find((l) => l.kind === 'Booking')!.due).toBe(`due in ${held.deadline - s.day}d`);
 
-      const before = { progress: held.progress, arrival: arrival.progress, left: held.deadline - s.day,
+      if (day > 399) {
+        // The tag shows on exactly the days the bookings stalled, the first and the last included.
+        const stalled = held.progress === before.progress;
+        expect(stalled).toBe(here.n > 0);
+        // A stalled booking, assigned or queued, keeps its days left; otherwise a day goes by.
+        expect(held.deadline - s.day).toBe(stalled ? before.left : before.left - 1);
+        expect(queued.deadline - s.day).toBe(stalled ? before.queued : before.queued - 1);
+        // Only bookings stall: the arrival moves on every day.
+        expect(arrival.progress).toBeGreaterThan(before.arrival);
+      }
+      before = { progress: held.progress, arrival: arrival.progress, left: held.deadline - s.day,
         queued: queued.deadline - s.day };
-      stepDay(s);
-      while (s.cards.length > 0) dismissCard(s);
-      const stalled = held.progress === before.progress;
-      // A tag tonight means tomorrow's bookings stall, and no tag means they move on, but for the attack's first day:
-      // a surprise acts the day it's announced.
-      if (day !== 399) expect(stalled).toBe(here.n > 0);
-      // A stalled booking, assigned or queued, keeps its days left; otherwise a day goes by.
-      expect(held.deadline - s.day).toBe(stalled ? before.left : before.left - 1);
-      expect(queued.deadline - s.day).toBe(stalled ? before.queued : before.queued - 1);
-      // Only bookings stall: the arrival moves on every day.
-      expect(arrival.progress).toBeGreaterThan(before.arrival);
     }
-    // Announced on day 400: that evening the tag counts the days still to stall, one fewer each evening, and it's gone
-    // the evening of the last.
-    const ev = s.events!.news.find((line) => line.msg.key === 'news.over');
-    expect(ev).toBeDefined();
-    const length = seen.filter((n) => n > 0).length;
+    // Announced and started on day 400; one fewer each evening down to 1 on its last day, and gone the day after.
+    expect(attack).toBeDefined();
+    const length = attack!.endDay - attack!.startDay + 1;
+    expect(attack!.startDay).toBe(400);
+    expect(length).toBeGreaterThanOrEqual(B.events.cyber.lasts[0]);
+    expect(length).toBeLessThanOrEqual(B.events.cyber.lasts[1]);
     expect(seen).toEqual([0, ...Array.from({ length }, (_, i) => length - i), ...Array(11 - length).fill(0)]);
-    // An attack lasts 4 to 8 days: its first was played before the tag could show.
-    expect(length + 1).toBeGreaterThanOrEqual(B.events.cyber.lasts[0]);
-    expect(length + 1).toBeLessThanOrEqual(B.events.cyber.lasts[1]);
     // Held is greyed as a waiting task, and dashed like the tag, so it doesn't rest on the grey alone.
     expect(css).toMatch(/\.task\.is-held \{[^}]*border-style: dashed;/);
     expect(css).toMatch(/\.fx-tag\.is-carrier \{[^}]*border: 1px dashed var\(--bad\);/);
+  });
+
+  it('two cyberattacks at once show one tag, with the larger count', () => {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', events: true });
+    s.day = 402;
+    const attack = (id: string, startDay: number, endDay: number, carrier: string): MarketEvent => ({
+      id, event: 'cyber', announcedDay: startDay, startDay, endDay, turnDay: null, twist: null, gate: null,
+      waters: null, portIds: [], shipmentIds: [], ship: null, carrier, form: 1,
+    });
+    // One in its last two days, one just begun.
+    const first = attack('ev1', 397, 403, 'Blue Gull Lines');
+    const second = attack('ev2', 402, 407, 'Tidewick Lines');
+    s.events!.live.push(first, second);
+    addTask(s, 'booking');
+    mount(s);
+    const tags = within(column('Operations')).getAllByText(/^Carrier systems down/);
+    expect(tags).toHaveLength(1);
+    expect(daysLeft(first, s.day)).toBe(2);
+    expect(daysLeft(second, s.day)).toBe(6);
+    expect(tags[0]).toHaveTextContent('Carrier systems down · 6 d left');
+    expect(column('Operations').querySelector('.task')).toHaveClass('is-held');
   });
 
   it('an effect from an event is named for it wherever causes are listed', () => {

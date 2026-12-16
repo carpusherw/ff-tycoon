@@ -5,7 +5,8 @@ import { B } from '../rules/balance';
 import { customerName } from '../rules/chain';
 import type { GuideTargetId } from '../rules/guidance';
 import { isDueSoon } from '../rules/deadlines';
-import { effectsOn, nextDayEffects, progressOf, rollSizeOf, workloadOf, type EffectTable } from '../rules/effects';
+import { effectsOn, nextDayEffects, rollSizeOf, workloadOf, type EffectTable } from '../rules/effects';
+import { daysLeft } from '../rules/eventStep';
 import { overheadTag } from '../rules/overhead';
 import { byUrgency } from '../rules/work';
 import { DEPTS, type DeptKey, type GameState, type Task } from '../rules/types';
@@ -85,6 +86,21 @@ interface BoardShared {
   workOf: (task: Task) => number;
   /** Candidates a job ad rolls now (the recruiter adds one). */
   rollSize: number;
+  /** Days left of a carrier's cyberattack acting on the day on screen, the larger of two; null with none. */
+  carrierDays: number | null;
+}
+
+/**
+ * Days left of the cyberattack acting on the day on screen (`startDay ≤ day ≤ endDay`), counted as the ticker and the
+ * map count an event's days: its length on its first day, 1 on its last. Two at once give the larger count.
+ */
+function carrierDaysLeft(state: GameState): number | null {
+  let most: number | null = null;
+  for (const ev of state.events?.live ?? []) {
+    if (ev.event !== 'cyber' || state.day < ev.startDay || state.day > ev.endDay) continue;
+    most = Math.max(most ?? 0, daysLeft(ev, state.day));
+  }
+  return most;
 }
 
 /** The office's staff and tasks in one department, and whether the owner works there. */
@@ -124,7 +140,7 @@ export function DepartmentBoard(props: DepartmentBoardProps) {
     const shipmentById = new Map(state.shipments.map((sh) => [sh.id, sh]));
     return (task: Task) => workloadOf(table, task, shipmentById.get(task.shipmentId));
   }, [state, table]);
-  const shared: BoardShared = { labelOf, table, workOf, rollSize: rollSizeOf(table) };
+  const shared: BoardShared = { labelOf, table, workOf, rollSize: rollSizeOf(table), carrierDays: carrierDaysLeft(state) };
   if (layout === 'tabs') return <DeptTabs {...props} {...shared} />;
   return (
     <div className="depts" {...guideAttr('departments')}>
@@ -272,6 +288,7 @@ function DeptColumn({
   table,
   workOf,
   rollSize,
+  carrierDays,
 }: { dept: DeptKey } & BoardShared & DepartmentBoardProps) {
   const { t, tn, tx, money } = useT();
   const { staff, tasks, late, ownerHere } = deptOf(state, officeId, dept);
@@ -279,12 +296,7 @@ function DeptColumn({
   const overhead = overheadTag(table, officeId);
   const cutovers = effectsOn(table, 'speed', { officeId, dept }).filter((e) => e.source.kind === 'cutover');
   // A carrier's cyberattack stalls every office's bookings (Operations' tasks), so only Operations carries its tag.
-  const carrierDown =
-    dept === 'ops'
-      ? effectsOn(table, 'progress', { officeId, dept, kind: 'booking' }).find(
-          (e) => e.source.kind === 'event' && e.source.event === 'cyber',
-        )
-      : undefined;
+  const carrierDown = dept === 'ops' ? carrierDays : null;
   // Every task is shown; the list scrolls inside the column.
   tasks.sort(byUrgency);
   const headingId = `dept-${dept}`;
@@ -351,7 +363,7 @@ function DeptColumn({
             </Tooltip>
           </span>
         </div>
-        {(overhead !== null || cutovers.length > 0 || carrierDown) && (
+        {(overhead !== null || cutovers.length > 0 || carrierDown !== null) && (
           <div className="dept-extras">
             {overhead !== null && (
               <span className="fx-tag is-overhead">{t('dept.overheadTag', { pct: Math.round(overhead * 100) })}</span>
@@ -362,11 +374,8 @@ function DeptColumn({
                 {t('dept.cutoverTag', { pct: signedPct(e.amount), n: (e.untilDay ?? table.day) - table.day + 1 })}
               </span>
             ))}
-            {carrierDown && (
-              <span className="fx-tag is-carrier">
-                {/* Days left counted as the cut-over's: the played days still stalled, the next one included. */}
-                {t('dept.carrierDownTag', { n: (carrierDown.untilDay ?? table.day) - table.day + 1 })}
-              </span>
+            {carrierDown !== null && (
+              <span className="fx-tag is-carrier">{t('dept.carrierDownTag', { n: carrierDown })}</span>
             )}
           </div>
         )}
@@ -404,7 +413,7 @@ function DeptColumn({
               progress={task.progress}
               workload={workOf(task)}
               waiting={task.assigneeId === null}
-              held={progressOf(table, task) === 0}
+              held={carrierDays !== null && task.kind === 'booking'}
             />
           ))}
         </ul>
@@ -420,7 +429,7 @@ interface TaskCardProps extends TaskText {
   progress: number;
   workload: number;
   waiting: boolean;
-  /** It makes no progress on the next played day (a carrier's cyberattack), and its deadline moves with the days. */
+  /** A booking during a carrier's cyberattack, on the same days as the tag: it waits, and its deadline moves with the days. */
   held: boolean;
 }
 
