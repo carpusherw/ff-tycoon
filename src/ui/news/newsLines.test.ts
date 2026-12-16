@@ -1,7 +1,6 @@
 import { formatMoney, t, tn, type Lang } from '../../i18n';
 import type { I18n } from '../../i18n/I18nProvider';
 import { B } from '../../rules/balance';
-import { daysLeft } from '../../rules/eventStep';
 import type { EventId } from '../../rules/marketEvents';
 import { createGame } from '../../rules/newGame';
 import { dismissCard } from '../../rules/software';
@@ -181,18 +180,25 @@ describe('tickerLines and newsGroups', () => {
     const ev = live(s)[0];
     expect(tickerLines(en, s)[0].when).toBe(tn('en', 'news.inDays', ev.startDay - s.day));
     while (s.day < ev.startDay) play(s);
-    const counts: number[] = [];
+    // Each running day's row, and the ticker's timing, which always matches it.
+    const days = new Map<number, { when: string | null; detail: string | null }>();
     while (live(s).length > 0) {
-      const n = counts.length < ev.turnDay! - ev.startDay ? ev.turnDay! - s.day : daysLeft(ev, s.day);
-      expect(newsGroups(en, s).now[0].when).toBe(tn('en', 'news.daysLeft', n));
-      expect(tickerLines(en, s)[0].when).toBe(tn('en', 'news.daysLeft', n));
-      counts.push(n);
+      const row = newsGroups(en, s).now[0];
+      expect(tickerLines(en, s)[0].when, `day ${s.day}`).toBe(row.when);
+      days.set(s.day, { when: row.when, detail: row.detail });
       play(s);
     }
-    const crash = ev.turnDay! - ev.startDay;
-    expect(counts.slice(0, crash)).toEqual(Array.from({ length: crash }, (_, i) => crash - i));
-    const boom = ev.endDay - ev.turnDay! + 1;
-    expect(counts.slice(crash)).toEqual(Array.from({ length: boom }, (_, i) => boom - i));
+    const { crash, boom } = E.pandemic;
+    expect([ev.turnDay! - ev.startDay, ev.endDay - ev.turnDay! + 1]).toEqual([crash, boom]);
+    const crashRow = { detail: 'Requests −50%' };
+    const boomRow = { detail: 'Requests +50% and margin +150%' };
+    expect(days.get(ev.startDay)).toEqual({ ...crashRow, when: '75 days left' });
+    expect(days.get(ev.turnDay! - 1)).toEqual({ ...crashRow, when: '1 day left' });
+    expect(days.get(ev.turnDay!)).toEqual({ ...boomRow, when: '180 days left' });
+    expect(days.get(ev.endDay)).toEqual({ ...boomRow, when: '1 day left' });
+    // Every day between counts down by one.
+    const counts = [...days.values()].map((d) => Number(/\d+/.exec(d.when!)![0]));
+    expect(counts).toEqual([...Array.from({ length: crash }, (_, i) => crash - i), ...Array.from({ length: boom }, (_, i) => boom - i)]);
   });
 
   it('with events off, or nothing to say, there are no lines and no rows', () => {
