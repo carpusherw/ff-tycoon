@@ -3321,7 +3321,8 @@
           "params": {
             "event": "strike"
           }
-        }
+        },
+        "eventId": "ev1387"
       }
     ],
     "tipShown": false

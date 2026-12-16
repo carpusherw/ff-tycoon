@@ -454,15 +454,10 @@ function prepare(s: GameState, event: EventId): Announced | null {
 
 const toneOf = (event: EventId): LogEntry['tone'] => (GOOD.includes(event) ? 'good' : 'bad');
 
-/** A news line from today through `untilDay`, newest first. */
-function addNews(s: GameState, untilDay: number, msg: Msg): void {
-  s.events!.news.unshift({ day: s.day, untilDay, msg });
-}
-
-/** A line in the log and in the news. */
-function tell(s: GameState, tone: LogEntry['tone'], untilDay: number, msg: Msg): void {
+/** A line in the log, and in the news from today through `untilDay` (newest first), naming the event that wrote it. */
+function tell(s: GameState, ev: MarketEvent, tone: LogEntry['tone'], untilDay: number, msg: Msg): void {
   addLog(s, tone, msg);
-  addNews(s, untilDay, msg);
+  s.events!.news.unshift({ day: s.day, untilDay, msg, eventId: ev.id });
 }
 
 /** The last day an event's first line stays in the news: until it starts, turns or ends. */
@@ -515,18 +510,18 @@ function announce(s: GameState, a: Announced): void {
   s.cards.push({ kind: 'event', event: ev.event, head: a.head, body: a.body, you: a.you, tip });
   if (!s.pauseReasons.includes('news')) s.pauseReasons.push('news');
   if (ev.startDay === s.day) begin(s, ev, a.late === undefined ? undefined : { what: a.head, late: a.late });
-  tell(s, toneOf(ev.event), firstLineUntil(ev), a.head);
+  tell(s, ev, toneOf(ev.event), firstLineUntil(ev), a.head);
 }
 
 /** A warned event's first day. */
 function start(s: GameState, ev: MarketEvent): void {
   if (ev.event === 'bankrupt') {
     begin(s, ev);
-    tell(s, 'bad', ev.endDay, { key: 'ev.bankrupt.head2', params: { carrier: ev.carrier! } });
+    tell(s, ev, 'bad', ev.endDay, { key: 'ev.bankrupt.head2', params: { carrier: ev.carrier! } });
     return;
   }
   begin(s, ev);
-  tell(s, toneOf(ev.event), ev.turnDay !== null ? ev.turnDay - 1 : ev.endDay, {
+  tell(s, ev, toneOf(ev.event), ev.turnDay !== null ? ev.turnDay - 1 : ev.endDay, {
     key: 'news.started',
     params: { event: ev.event },
   });
@@ -534,13 +529,14 @@ function start(s: GameState, ev: MarketEvent): void {
 
 /** The second half's first day: a tariff takes effect, the pandemic's boom begins. */
 function turn(s: GameState, ev: MarketEvent): void {
-  if (ev.event === 'tariff') tell(s, 'bad', ev.endDay, { key: 'ev.tariff.start' });
-  else tell(s, 'good', ev.endDay, { key: 'ev.pandemic.boom' });
+  if (ev.event === 'tariff') tell(s, ev, 'bad', ev.endDay, { key: 'ev.tariff.start' });
+  else tell(s, ev, 'good', ev.endDay, { key: 'ev.pandemic.boom' });
 }
 
-/** Drops the news lines that run until a tariff's end, which its twist has just moved. */
-function dropTariffLines(s: GameState): void {
-  s.events!.news = s.events!.news.filter((l) => l.msg.key !== 'ev.tariff.start' && l.msg.key !== 'ev.tariff.extended');
+/** Drops this tariff's news lines that run until its end, which its twist has just moved. */
+function dropTariffLines(s: GameState, ev: MarketEvent): void {
+  s.events!.news = s.events!.news.filter(
+    (l) => l.eventId !== ev.id || (l.msg.key !== 'ev.tariff.start' && l.msg.key !== 'ev.tariff.extended'));
 }
 
 /**
@@ -548,13 +544,13 @@ function dropTariffLines(s: GameState): void {
  * `extendedBy` days, drawn now. Until this day nothing in the state but `twist` says either is coming.
  */
 function applyTwist(s: GameState, ev: MarketEvent): void {
-  dropTariffLines(s);
+  dropTariffLines(s, ev);
   if (ev.twist!.kind === 'paused') {
     ev.endDay = s.day - 1;
-    tell(s, 'good', s.day + E.news.over - 1, { key: 'ev.tariff.paused' });
+    tell(s, ev, 'good', s.day + E.news.over - 1, { key: 'ev.tariff.paused' });
   } else {
     ev.endDay += draw(s.events!, E.tariff.extendedBy);
-    tell(s, 'bad', ev.endDay, { key: 'ev.tariff.extended' });
+    tell(s, ev, 'bad', ev.endDay, { key: 'ev.tariff.extended' });
   }
 }
 
@@ -564,7 +560,7 @@ function end(s: GameState, ev: MarketEvent): void {
   events.live = events.live.filter((e) => e !== ev);
   if (SHIP_EVENTS.includes(ev.event) || ev.event === 'bankrupt') return;
   if (ev.twist?.kind === 'paused' && ev.twist.day === s.day) return;
-  tell(s, 'info', s.day + E.news.over - 1, { key: 'news.over', params: { event: ev.event } });
+  tell(s, ev, 'info', s.day + E.news.over - 1, { key: 'news.over', params: { event: ev.event } });
 }
 
 /** Announces the schedule's events due today. Pirates without a ship wait for one, up to `waitDays`. */

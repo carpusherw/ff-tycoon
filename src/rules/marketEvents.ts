@@ -67,8 +67,11 @@ export interface MarketEvent {
   form: 1 | 2;
 }
 
-/** A line in the news ticker, shown from `day` to `untilDay`. */
-export interface NewsLine { day: number; untilDay: number; msg: Msg }
+/**
+ * A line in the news ticker, shown from `day` to `untilDay`. `eventId` is the event that wrote it, kept after the event
+ * has left `live` (its "over" or "paused" line); null for a GoFreight launch.
+ */
+export interface NewsLine { day: number; untilDay: number; msg: Msg; eventId: string | null }
 
 /** A run's events: their own random stream, the ones still to come, the ones announced and running, and the news. */
 export interface MarketEvents {

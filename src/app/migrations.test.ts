@@ -592,7 +592,12 @@ describe('migrateSave', () => {
         tasks: [task()],
         events: events({
           live: [live()],
-          news: [{ day: 210, untilDay: 220, msg: { key: 'ev.pirates.name' } }],
+          // A live event's line, the last line of one that has ended, and a launch.
+          news: [
+            { day: 210, untilDay: 220, msg: { key: 'ev.pirates.name' }, eventId: 'v1' },
+            { day: 209, untilDay: 213, msg: { key: 'news.over', params: { event: 'strike' } }, eventId: 'v0' },
+            { day: 205, untilDay: 214, msg: { key: 'card.news.gofreightFms' }, eventId: null },
+          ],
           schedule: [{ event: 'strike', day: 240 }],
           tipShown: true,
         }),
@@ -614,6 +619,14 @@ describe('migrateSave', () => {
       expect(isValidSave(at(215, { events: events({ live: [live({ shipmentIds: ['sh9'] })] }) }))).toBe(false);
       expect(isValidSave(at(215, { events: events({ live: [live(), live()] }) }))).toBe(false);
       expect(isValidSave(at(215, { events: events({ live: [live(), live({ id: 'v2' })] }) }))).toBe(true);
+    });
+
+    it('validation refuses a news line without its event id, or with one that is not a string', () => {
+      const line = { day: 210, untilDay: 220, msg: { key: 'ev.pirates.name' } };
+      for (const eventId of [undefined, 7, false]) {
+        expect(isValidSave(at(215, { events: events({ news: [{ ...line, eventId }] }) })), String(eventId)).toBe(false);
+      }
+      expect(isValidSave(at(215, { events: events({ news: [line] }) }))).toBe(false);
     });
 
     it('validation refuses a hold on a ship that is not at sea', () => {

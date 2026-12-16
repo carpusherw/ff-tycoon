@@ -167,7 +167,8 @@ const marketEvent = shape<MarketEvent>({
   gate: nullOr(gateId), waters: nullOr(watersId), portIds: arrayOf(str), shipmentIds: arrayOf(str),
   ship: nullOr(str), carrier: nullOr(str), form: (v) => v === 1 || v === 2,
 });
-const newsLine = shape<NewsLine>({ day: num, untilDay: num, msg });
+/** `eventId` may name an event that has left `live`: its last line outlasts it. */
+const newsLine = shape<NewsLine>({ day: num, untilDay: num, msg, eventId: nullOr(str) });
 const marketEvents = shape<MarketEvents>({
   rngState: num, schedule: arrayOf(scheduledEvent), live: arrayOf(marketEvent), news: arrayOf(newsLine),
   tipShown: bool,

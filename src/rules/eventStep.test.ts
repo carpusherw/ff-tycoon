@@ -148,7 +148,7 @@ describe('the life of an event', () => {
     if (lastsAsSuch && ev.twist?.kind !== 'paused') {
       const over = { key: 'news.over', params: { event } };
       expect(s.log).toContainEqual({ day: s.day, tone: 'info', msg: over });
-      expect(s.events!.news).toContainEqual({ day: s.day, untilDay: s.day + E.news.over - 1, msg: over });
+      expect(s.events!.news).toContainEqual({ day: s.day, untilDay: s.day + E.news.over - 1, msg: over, eventId: ev.id });
     }
     if (ev.twist?.kind === 'paused') expect(logged.get(s.day)).toContain('ev.tariff.paused');
     expect(isValidSave(JSON.parse(JSON.stringify(s)))).toBe(true);
@@ -384,7 +384,7 @@ describe('the life of an event', () => {
         expect(within(live(s)[0].endDay - original, E.tariff.extendedBy)).toBe(true);
         expect(today).toContain('ev.tariff.extended');
         expect(s.events!.news.filter((l) => l.msg.key.startsWith('ev.tariff'))).toEqual([
-          { day: s.day, untilDay: live(s)[0].endDay, msg: { key: 'ev.tariff.extended' } },
+          { day: s.day, untilDay: live(s)[0].endDay, msg: { key: 'ev.tariff.extended' }, eventId: ev.id },
         ]);
       }
     }
@@ -526,13 +526,15 @@ describe('what an event picks, closes and says', () => {
     play(s);
     const ev = live(s)[0];
     const head = { key: 'ev.strike.head', params: { port: ev.portIds[0] } };
-    expect(s.events!.news).toEqual([{ day: 400, untilDay: ev.startDay - 1, msg: head }]);
+    expect(s.events!.news).toEqual([{ day: 400, untilDay: ev.startDay - 1, msg: head, eventId: ev.id }]);
     play(s, ev.startDay - s.day);
     const started = { key: 'news.started', params: { event: 'strike' } };
-    expect(s.events!.news).toEqual([{ day: ev.startDay, untilDay: ev.endDay, msg: started }]);
+    expect(s.events!.news).toEqual([{ day: ev.startDay, untilDay: ev.endDay, msg: started, eventId: ev.id }]);
     play(s, ev.endDay + 1 - s.day);
     const over = { key: 'news.over', params: { event: 'strike' } };
-    expect(s.events!.news).toEqual([{ day: s.day, untilDay: s.day + E.news.over - 1, msg: over }]);
+    // Its last line names it after it has left `live`.
+    expect(live(s)).toEqual([]);
+    expect(s.events!.news).toEqual([{ day: s.day, untilDay: s.day + E.news.over - 1, msg: over, eventId: ev.id }]);
     play(s, E.news.over);
     expect(s.events!.news).toEqual([]);
 
@@ -540,15 +542,42 @@ describe('what an event picks, closes and says', () => {
     const stuck = withEvent('stuck');
     play(stuck);
     expect(stuck.events!.news).toEqual([
-      { day: 400, untilDay: live(stuck)[0].endDay, msg: { key: 'ev.stuck.head', params: { canal: live(stuck)[0].gate! } } },
+      { day: 400, untilDay: live(stuck)[0].endDay, msg: { key: 'ev.stuck.head', params: { canal: live(stuck)[0].gate! } },
+        eventId: live(stuck)[0].id },
     ]);
     const pandemic = withEvent('pandemic');
     play(pandemic);
     const p = live(pandemic)[0];
     play(pandemic, p.turnDay! - pandemic.day);
     expect(pandemic.events!.news).toEqual([
-      { day: p.turnDay, untilDay: p.endDay, msg: { key: 'ev.pandemic.boom' } },
+      { day: p.turnDay, untilDay: p.endDay, msg: { key: 'ev.pandemic.boom' }, eventId: p.id },
     ]);
+  });
+
+  it('two events announced close together that start the same day: each news line names its own event', () => {
+    const s = game(400);
+    fleet(s);
+    // A strike announced on day 400 and congestion on 403 both start on 410.
+    s.events!.schedule = [{ event: 'strike', day: 400 }, { event: 'congestion', day: 403 }];
+    const names = new Map<string, EventId>();
+    const seen: { day: number; key: string; event: EventId | undefined; eventId: string | null }[] = [];
+    for (let day = 400; day <= 500 && (day <= 410 || live(s).length > 0 || s.events!.news.length > 0); day++) {
+      play(s);
+      for (const e of live(s)) names.set(e.id, e.event);
+      for (const l of s.events!.news) if (l.day === s.day) seen.push({ day: s.day, key: l.msg.key, event: names.get(l.eventId!), eventId: l.eventId });
+    }
+    const [strike, congestion] = [...names.keys()];
+    expect([...names.values()]).toEqual(['strike', 'congestion']);
+    // Every line an event wrote names it, the ended ones too; the two starts are one line each.
+    expect(seen.every((l) => l.eventId !== null && names.has(l.eventId))).toBe(true);
+    expect(seen.filter((l) => l.day === 410)).toEqual([
+      { day: 410, key: 'news.started', event: 'congestion', eventId: congestion },
+      { day: 410, key: 'news.started', event: 'strike', eventId: strike },
+    ]);
+    expect(seen.filter((l) => l.key === 'ev.strike.head' || l.key === 'ev.congestion.head').map((l) => [l.day, l.event]))
+      .toEqual([[400, 'strike'], [403, 'congestion']]);
+    expect(seen.filter((l) => l.key === 'news.over').map((l) => l.event).sort()).toEqual(['congestion', 'strike']);
+    expect(isValidSave(JSON.parse(JSON.stringify(s)))).toBe(true);
   });
 
   it('a GoFreight launch is in the news for 10 days when events are on', () => {
@@ -557,7 +586,7 @@ describe('what an event picks, closes and says', () => {
     stepDay(s);
     expect(s.cards).toContainEqual(expect.objectContaining({ kind: 'launch', productId: 'gofreightFms' }));
     expect(s.events!.news).toEqual([
-      { day, untilDay: day + E.news.launch - 1, msg: { key: 'card.news.gofreightFms' } },
+      { day, untilDay: day + E.news.launch - 1, msg: { key: 'card.news.gofreightFms' }, eventId: null },
     ]);
     const off = game(day);
     off.events = null;
