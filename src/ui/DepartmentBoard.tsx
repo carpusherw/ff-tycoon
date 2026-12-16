@@ -452,13 +452,15 @@ const TaskCard = memo(function TaskCard({
   const progress = fixedOne(lang, Math.floor(done * 10) / 10);
   const pct = Math.min(100, (100 * done) / workload);
 
-  const classes = ['task', hot && 'is-hot', (waiting || held) && 'is-waiting', held && 'is-held'].filter(Boolean).join(' ');
+  // A held booking has a look of its own instead of the waiting one, and says so to a screen reader.
+  const classes = ['task', hot && 'is-hot', waiting && !held && 'is-waiting', held && 'is-held'].filter(Boolean).join(' ');
   return (
     <li className={classes}>
       <div className="task-title">
         {tag && <span className={tagKind ? `task-tag is-${tagKind}` : 'task-tag'}>{tag}</span>}
         {label}
       </div>
+      {held && <span className="sr-only">{t('task.held')}</span>}
       <div className="task-meta">
         <span className="bar" aria-hidden="true">
           <i style={{ width: `${Math.max(4, pct)}%` }} />

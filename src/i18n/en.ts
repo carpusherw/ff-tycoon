@@ -633,6 +633,8 @@ export const en = {
   'map.shipLate.other': '{ship} · {n} days late: {reason}',
   'map.shipWaiting': 'waiting at {place}',
   'dept.carrierDownTag': 'Carrier systems down · {n} d left',
+  // Read out on a booking held by a carrier's cyberattack (visually hidden).
+  'task.held': 'On hold: carrier systems down',
   'task.incidentTag': 'Incident',
   'task.incident': '{what} — {customer}',
   'taskName.incident': 'incident',

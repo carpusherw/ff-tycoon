@@ -594,6 +594,8 @@ export const zhHant: Record<MsgKey, string> = {
   'map.shipLate.other': '{ship} · 延誤 {n} 天：{reason}',
   'map.shipWaiting': '在{place}等候',
   'dept.carrierDownTag': '船公司系統當機 · 還有 {n} 天',
+  // Read out on a booking held by a carrier's cyberattack (visually hidden).
+  'task.held': '暫停中：船公司系統當機',
   'task.incidentTag': '異常',
   'task.incident': '{what} — {customer}',
   'taskName.incident': '異常處理',

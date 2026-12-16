@@ -1199,8 +1199,10 @@ describe('DepartmentBoard: market events', () => {
       const cards = [...column('Operations').querySelectorAll<HTMLElement>('.task')];
       const look = cards.map((li) => ({
         held: li.classList.contains('is-held'),
-        kind: li.textContent!.split(' · ')[0],
+        kind: li.querySelector('.task-title')!.textContent!.split(' · ')[0],
         due: li.querySelector('.due')!.textContent,
+        said: li.querySelector('.sr-only')?.textContent ?? null,
+        faded: li.classList.contains('is-waiting'),
       }));
       if (tag) expect(tag).toHaveClass('fx-tag', 'is-carrier');
       if (tag) expect(tag.parentElement).toHaveClass('dept-extras');
@@ -1228,7 +1230,12 @@ describe('DepartmentBoard: market events', () => {
       const acting = attack !== undefined && attack.startDay <= s.day && s.day <= attack.endDay;
       expect(here.n).toBe(acting ? daysLeft(attack!, s.day) : 0);
       // Every booking looks held exactly while the tag shows, assigned or queued; an arrival never does.
-      for (const look of [...here.look, ...there.look]) expect(look.held).toBe(look.kind === 'Booking' && here.n > 0);
+      for (const look of [...here.look, ...there.look]) {
+        expect(look.held).toBe(look.kind === 'Booking' && here.n > 0);
+        // A screen reader is told, on the same days; a held card never takes the queue's fade.
+        expect(look.said).toBe(look.held ? 'On hold: carrier systems down' : null);
+        if (look.held) expect(look.faded).toBe(false);
+      }
       expect(here.look.find((l) => l.kind === 'Booking')!.due).toBe(`due in ${held.deadline - s.day}d`);
 
       if (day > 399) {
@@ -1251,8 +1258,16 @@ describe('DepartmentBoard: market events', () => {
     expect(length).toBeGreaterThanOrEqual(B.events.cyber.lasts[0]);
     expect(length).toBeLessThanOrEqual(B.events.cyber.lasts[1]);
     expect(seen).toEqual([0, ...Array.from({ length }, (_, i) => length - i), ...Array(11 - length).fill(0)]);
-    // Held is greyed as a waiting task, and dashed like the tag, so it doesn't rest on the grey alone.
-    expect(css).toMatch(/\.task\.is-held \{[^}]*border-style: dashed;/);
+    // Held is greyed without fading any text: the page's background, a dashed muted edge, the muted title, a faded
+    // bar. A due-soon pill stays red but still.
+    const block = css.slice(css.indexOf('/* ===== Market events: the departments (M6)'));
+    expect(block).toMatch(/\.task\.is-held,\n\.task\.is-held\.is-hot \{\n  background: var\(--bg\);\n  border: var\(--border\) dashed var\(--muted\);\n\}/);
+    expect(block).toMatch(/\.task\.is-held \.task-title \{\n  color: var\(--muted\);\n\}/);
+    expect(block).toMatch(/\.task\.is-held \.bar i \{\n  opacity: 0\.4;\n\}/);
+    expect(block).toMatch(/\.task\.is-held \.due\.is-due \{\n  animation: none;\n\}/);
+    // The only fade is the bar's.
+    const ours = block.slice(0, block.indexOf('/* ===== First-time guidance'));
+    expect([...ours.matchAll(/([^{}]+)\{[^}]*opacity/g)].map((m) => m[1].trim())).toEqual(['.task.is-held .bar i']);
     expect(css).toMatch(/\.fx-tag\.is-carrier \{[^}]*border: 1px dashed var\(--bad\);/);
   });
 
@@ -1267,14 +1282,28 @@ describe('DepartmentBoard: market events', () => {
     const first = attack('ev1', 397, 403, 'Blue Gull Lines');
     const second = attack('ev2', 402, 407, 'Tidewick Lines');
     s.events!.live.push(first, second);
-    addTask(s, 'booking');
+    const booking = addTask(s, 'booking');
+    const soon = addTask(s, 'booking', { createdDay: s.day - 9, deadline: s.day + 1 });
+    const arrival = addTask(s, 'arrival');
     mount(s);
+    const card = (task: Task) =>
+      [...column('Operations').querySelectorAll<HTMLElement>('.task')].find((li) =>
+        li.querySelector('.task-title')!.textContent!.startsWith(`${task.kind === 'arrival' ? 'Arrival' : 'Booking'} · `) &&
+        li.querySelector('.due')!.textContent === (task === soon ? 'due soon' : 'due in 5d'))!;
+    // Held, queued or due soon alike; a due-soon pill keeps its red. A queued arrival keeps the queue's fade.
+    for (const task of [booking, soon]) {
+      expect(card(task)).toHaveClass('is-held');
+      expect(card(task)).not.toHaveClass('is-waiting');
+    }
+    expect(card(soon)).toHaveClass('is-hot');
+    expect(card(soon).querySelector('.due')).toHaveClass('is-due');
+    expect(card(arrival)).toHaveClass('is-waiting');
+    expect(card(arrival)).not.toHaveClass('is-held');
     const tags = within(column('Operations')).getAllByText(/^Carrier systems down/);
     expect(tags).toHaveLength(1);
     expect(daysLeft(first, s.day)).toBe(2);
     expect(daysLeft(second, s.day)).toBe(6);
     expect(tags[0]).toHaveTextContent('Carrier systems down · 6 d left');
-    expect(column('Operations').querySelector('.task')).toHaveClass('is-held');
   });
 
   it('an effect from an event is named for it wherever causes are listed', () => {
@@ -1294,8 +1323,8 @@ describe('DepartmentBoard: market events', () => {
     const lines = (card: HTMLElement, label: string) =>
       [...within(card).getByText(label, { selector: 'dt' }).nextElementSibling!.nextElementSibling!.querySelectorAll('li')]
         .map((li) => li.textContent);
-    const expectNamed = (card: HTMLElement, who: 'owner' | 'staff') => {
-      expect(lines(card, 'Speed')).toEqual([`${who === 'owner' ? '1.2' : '1.2'} on their own`, '+30% Peak season']);
+    const expectNamed = (card: HTMLElement) => {
+      expect(lines(card, 'Speed')).toEqual(['1.2 on their own', '+30% Peak season']);
       expect(lines(card, 'Capacity')).toEqual(['3 on their own', '+1 E-commerce boom']);
       expect(lines(card, 'Win chance')).toEqual(['27% base (rough rates)', '−5 points Tariff']);
       // No end date anywhere, the tariff's included.
@@ -1305,7 +1334,7 @@ describe('DepartmentBoard: market events', () => {
     // A person's card.
     const view = mount(s, vi.fn(), { fx });
     fireEvent.click(within(staffRow(column('Sales'))).getByRole('button', { name: /^Mei,/ }));
-    expectNamed(document.querySelector<HTMLElement>('.staff-pop')!, 'staff');
+    expectNamed(document.querySelector<HTMLElement>('.staff-pop')!);
     // The department headers tag only cut-overs, overhead and a carrier's attack, never these.
     for (const name of ['Sales', 'Operations', 'Accounting']) {
       expect(column(name).querySelector('.dept-extras')).toBeNull();
@@ -1318,7 +1347,7 @@ describe('DepartmentBoard: market events', () => {
     fireEvent.click(within(column('Sales')).getByRole('button', { name: /^Show all/ }));
     const list = screen.getByRole('dialog', { name: 'Sales staff' });
     const row = within(list).getByRole('heading', { name: 'Seller 12' }).closest('li')!;
-    expectNamed(row, 'staff');
+    expectNamed(row);
 
     // In Chinese too.
     cleanup();

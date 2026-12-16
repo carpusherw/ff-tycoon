@@ -37,8 +37,8 @@ const LINES = 2;
 const CARD_W = 280;
 /** The whole department's list scrolls past this height. */
 const LIST_H = 360;
-/** The list is never cut shorter than this (a few lines of stats), unless the window itself is. */
-const LIST_MIN_H = 120;
+/** The card or list is never cut shorter than this (a few lines of stats), unless the window itself is. */
+const POP_MIN_H = 120;
 
 function linesUsed(widths: number[], lineWidth: number, gap: number): number {
   let lines = 0;
@@ -165,9 +165,11 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
   // The list and a person's card float over the page next to the row, below it or above it as the department
   // Upgrades popover does (`popoverPlace`): measured, so the whole of it stays in the window, scrolling inside itself
   // where there isn't room. They follow the row when the window resizes or the page scrolls. When only their content
-  // grows (the Let go question), or the page scrolls while the question is open, they keep their side and scroll, so
-  // they don't jump across the row; only a resize chooses the side again then. The list is kept at least
-  // LIST_MIN_H tall: with less room than that on its side, it slides over the row rather than off the window.
+  // grows (the Let go question), or the page scrolls while the question is open, they keep their side while the whole
+  // of them fits there, so they don't jump across the row; when it no longer does they move to the other side if it
+  // fits there, and otherwise keep their side and scroll while it has POP_MIN_H of room, else take the roomier one.
+  // A resize always chooses again. Either is kept at least POP_MIN_H tall: with less room than that on its side, it
+  // slides over the row rather than off the window.
   const [place, setPlace] = useState<{ style: CSSProperties; capped: boolean }>({ style: {}, capped: false });
   const isOpen = openId !== null;
   useLayoutEffect(() => {
@@ -189,11 +191,23 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
         bottom: Math.max(row.bottom, room.top + POPOVER_EDGE - POPOVER_GAP),
         right: row.right,
       };
-      const next = popoverPlace(anchor, { width: row.width, height }, room, keepSide ? up : undefined);
+      const floor = Math.min(POP_MIN_H, height, room.bottom - room.top - 2 * POPOVER_EDGE);
+      // The side it keeps, if any: the one it's on while the whole of it fits there, or while neither side fits it
+      // whole and its own still has the floor's room.
+      let keepUp: boolean | undefined;
+      if (keepSide && up !== undefined) {
+        const below = room.bottom - POPOVER_EDGE - (anchor.bottom + POPOVER_GAP);
+        const above = anchor.top - POPOVER_GAP - POPOVER_EDGE - room.top;
+        const [own, other] = up ? [above, below] : [below, above];
+        if (height <= own || (height > other && own >= floor)) keepUp = up;
+      }
+      const next = popoverPlace(anchor, { width: row.width, height }, room, keepUp);
       up = next.up;
-      const floor = Math.min(LIST_MIN_H, height, room.bottom - room.top - 2 * POPOVER_EDGE);
-      const maxHeight = listOpen ? Math.min(LIST_H, Math.max(floor, next.maxHeight ?? LIST_H)) : next.maxHeight;
-      // Its edge next to the row, moved over the row only as far as a floored list needs to stay in the window.
+      const capTo = next.maxHeight === undefined ? undefined : Math.max(floor, next.maxHeight);
+      const maxHeight = listOpen ? Math.min(LIST_H, capTo ?? LIST_H) : capTo;
+      // Its edge next to the row, moved over the row only as far as a floored card or list needs to stay inside the
+      // room (`room.top + EDGE` to `room.bottom − EDGE`). Above the row that edge is a CSS `bottom`, measured from the
+      // window's foot.
       const shown = Math.min(height, maxHeight ?? height);
       const style: CSSProperties = {
         position: 'fixed',
@@ -203,7 +217,10 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
         ...(next.up
           ? {
               top: 'auto',
-              bottom: Math.min(window.innerHeight - anchor.top + POPOVER_GAP, room.bottom - POPOVER_EDGE - shown),
+              bottom: Math.min(
+                window.innerHeight - anchor.top + POPOVER_GAP,
+                window.innerHeight - (room.top + POPOVER_EDGE) - shown,
+              ),
             }
           : { top: Math.min(anchor.bottom + POPOVER_GAP, room.bottom - POPOVER_EDGE - shown), bottom: 'auto' }),
       };
@@ -214,7 +231,8 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
     };
     measure(false);
     const onMove = () => measure(false);
-    // Scrolling inside the list or card itself moves nothing; a page scroll keeps the side while the question is open.
+    // Scrolling inside the list or card itself moves nothing; a page scroll tries to keep the side while the question
+    // is open.
     const onScroll = (e: Event) => {
       if (!(e.target instanceof Node && pop.contains(e.target))) measure(pop.querySelector('.let-go-ask') !== null);
     };

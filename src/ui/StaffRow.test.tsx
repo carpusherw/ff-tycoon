@@ -272,7 +272,7 @@ describe("StaffRow: a person's card stays in the window while it asks to let the
     }
   });
 
-  it('a page scroll while it asks keeps the card on its side; a resize chooses the side again', () => {
+  it('a page scroll while it asks keeps the card on its side while it fits there, and never out of the window', () => {
     const { box, resized, scrollTo, resizeTo, restore } = layout(300);
     try {
       const { s } = salesWith(['Nora Quill']);
@@ -287,15 +287,71 @@ describe("StaffRow: a person's card stays in the window while it asks to let the
 
       fireEvent.click(screen.getByRole('button', { name: 'Let go · $3,200' }));
       resized();
-      expect(box(card).up).toBe(false);
-      // The page scrolls the row low with the question open: the card stays below, cut to the room left there.
-      scrollTo(600);
-      expect(box(card)).toEqual({ top: 646, bottom: 760, height: 114, up: false });
-      // A resize chooses again: above, whole.
+      // 450 px fits neither side (414 below, 286 above): it stays below, capped.
+      expect(box(card)).toEqual({ top: 346, bottom: 760, height: 414, up: false });
+      // Scrolled a little, still neither: it keeps its side (314 px) rather than jump to the roomier one (386).
+      scrollTo(400);
+      expect(box(card)).toEqual({ top: 446, bottom: 760, height: 314, up: false });
+      // Near the window's foot only 34 px are left below, and the whole card fits above: it moves there.
+      scrollTo(680);
+      expect(box(card)).toEqual({ top: 224, bottom: 674, height: 450, up: true });
+      // Lower still, the row half off screen: above, whole, inside the window.
+      scrollTo(760);
+      expect(box(card)).toEqual({ top: 304, bottom: 754, height: 450, up: true });
+      // Near the top only 26 px are left above: below, whole.
+      scrollTo(40);
+      expect(box(card)).toEqual({ top: 86, bottom: 536, height: 450, up: false });
+      // Scrolling across the window and back, it's always whole or at least 120 px, inside the window.
+      for (const top of [...Array.from({ length: 40 }, (_, k) => 780 - 20 * k), ...Array.from({ length: 40 }, (_, k) => 20 * k)]) {
+        scrollTo(top);
+        const b = box(card);
+        expect(b.top, `row at ${top}`).toBeGreaterThanOrEqual(8);
+        expect(b.bottom, `row at ${top}`).toBeLessThanOrEqual(760);
+        expect(b.height, `row at ${top}`).toBeGreaterThanOrEqual(120);
+      }
+      // A resize chooses again: with the row at 600, above, whole.
+      scrollTo(300);
       resizeTo(600);
       expect(box(card)).toEqual({ top: 600 - 6 - 450, bottom: 594, height: 450, up: true });
     } finally {
       restore();
+    }
+  });
+
+  it('in a short window the asking card takes the roomier side when its own falls under 120 px, or slides to stay in', () => {
+    const short = layout(330, 400);
+    try {
+      const { s } = salesWith(['Nora Quill']);
+      mountRow(s);
+      fireEvent.click(chip(/^Nora Quill/));
+      const card = document.querySelector<HTMLElement>('.staff-pop')!;
+      fireEvent.click(screen.getByRole('button', { name: 'Let go · $3,200' }));
+      short.resized();
+      // 16 px below, 316 above: above, capped.
+      expect(short.box(card)).toEqual({ top: 8, bottom: 324, height: 316, up: true });
+      // Neither fits and its own side still has 186 px: kept.
+      short.scrollTo(200);
+      expect(short.box(card)).toEqual({ top: 8, bottom: 194, height: 186, up: true });
+      // Its own side down to 106 px, the other 226: below.
+      short.scrollTo(120);
+      expect(short.box(card)).toEqual({ top: 166, bottom: 392, height: 226, up: false });
+    } finally {
+      short.restore();
+      cleanup();
+    }
+
+    // A 200 px window with the row in the middle: 66 px on either side. The card keeps 120 px and moves over its row.
+    const tiny = layout(80, 200);
+    try {
+      const { s } = salesWith(['Nora Quill']);
+      mountRow(s);
+      fireEvent.click(chip(/^Nora Quill/));
+      const card = document.querySelector<HTMLElement>('.staff-pop')!;
+      fireEvent.click(screen.getByRole('button', { name: 'Let go · $3,200' }));
+      tiny.resized();
+      expect(tiny.box(card)).toEqual({ top: 72, bottom: 192, height: 120, up: false });
+    } finally {
+      tiny.restore();
     }
   });
 

@@ -54,6 +54,8 @@ const TEXT_PAIRS: [text: string, background: string][] = [
 const CONTROL_PAIRS: [control: string, background: string][] = [
   ['accent', 'brand-soft'],
   ['accent', 'panel'],
+  // A held booking's dashed edge against the column around it.
+  ['muted', 'panel'],
 ];
 
 describe.each([

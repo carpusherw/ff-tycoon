@@ -3179,17 +3179,27 @@ kbd.kbd-combo,
 
 /* ===== Market events: the departments (M6) =====
    During a carrier's cyberattack every office's Operations carries a tag like the cut-over's, in the late red. Its
-   bookings look held: greyed as a task waiting in the queue, assigned or not and due soon or not, with a dashed edge
-   like the tag's so the look doesn't rest on the grey alone. An incident task's tag is drawn in the late red's tint. */
+   bookings look held, assigned or not: a greyed look of their own, not the queue's fade, so every word stays readable
+   (4.5:1 or more in both themes). The card takes the page's background and a dashed edge in the muted text color
+   (3:1 or more against the column), the title the muted text, and the bar fades; the due pill keeps its colors, and a
+   due-soon one stays red but still. An incident task's tag is drawn in the late red's tint. */
 .fx-tag.is-carrier {
   background: var(--bad-soft);
   border: 1px dashed var(--bad);
 }
-.task.is-held {
-  border-style: dashed;
-}
+.task.is-held,
 .task.is-held.is-hot {
-  opacity: 0.62;
+  background: var(--bg);
+  border: var(--border) dashed var(--muted);
+}
+.task.is-held .task-title {
+  color: var(--muted);
+}
+.task.is-held .bar i {
+  opacity: 0.4;
+}
+.task.is-held .due.is-due {
+  animation: none;
 }
 .task-tag.is-incident {
   background: var(--bad-soft);
