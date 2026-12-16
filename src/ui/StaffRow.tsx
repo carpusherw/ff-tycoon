@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { useT, type I18n } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
 import { PRODUCTS, UPGRADES } from '../rules/catalog';
@@ -37,6 +37,8 @@ const LINES = 2;
 const CARD_W = 280;
 /** The whole department's list scrolls past this height. */
 const LIST_H = 360;
+/** The list is never cut shorter than this (a few lines of stats), unless the window itself is. */
+const LIST_MIN_H = 120;
 
 function linesUsed(widths: number[], lineWidth: number, gap: number): number {
   let lines = 0;
@@ -163,7 +165,9 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
   // The list and a person's card float over the page next to the row, below it or above it as the department
   // Upgrades popover does (`popoverPlace`): measured, so the whole of it stays in the window, scrolling inside itself
   // where there isn't room. They follow the row when the window resizes or the page scrolls. When only their content
-  // grows (the Let go question) they keep their side and scroll, so they don't jump across the row.
+  // grows (the Let go question), or the page scrolls while the question is open, they keep their side and scroll, so
+  // they don't jump across the row; only a resize chooses the side again then. The list is kept at least
+  // LIST_MIN_H tall: with less room than that on its side, it slides over the row rather than off the window.
   const [place, setPlace] = useState<{ style: CSSProperties; capped: boolean }>({ style: {}, capped: false });
   const isOpen = openId !== null;
   useLayoutEffect(() => {
@@ -187,15 +191,21 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
       };
       const next = popoverPlace(anchor, { width: row.width, height }, room, keepSide ? up : undefined);
       up = next.up;
-      const maxHeight = listOpen ? Math.min(LIST_H, next.maxHeight ?? LIST_H) : next.maxHeight;
+      const floor = Math.min(LIST_MIN_H, height, room.bottom - room.top - 2 * POPOVER_EDGE);
+      const maxHeight = listOpen ? Math.min(LIST_H, Math.max(floor, next.maxHeight ?? LIST_H)) : next.maxHeight;
+      // Its edge next to the row, moved over the row only as far as a floored list needs to stay in the window.
+      const shown = Math.min(height, maxHeight ?? height);
       const style: CSSProperties = {
         position: 'fixed',
         left: row.left,
         width: listOpen ? row.width : Math.min(CARD_W, row.width),
         maxHeight,
         ...(next.up
-          ? { top: 'auto', bottom: window.innerHeight - anchor.top + POPOVER_GAP }
-          : { top: anchor.bottom + POPOVER_GAP, bottom: 'auto' }),
+          ? {
+              top: 'auto',
+              bottom: Math.min(window.innerHeight - anchor.top + POPOVER_GAP, room.bottom - POPOVER_EDGE - shown),
+            }
+          : { top: Math.min(anchor.bottom + POPOVER_GAP, room.bottom - POPOVER_EDGE - shown), bottom: 'auto' }),
       };
       const capped = maxHeight !== undefined && full > maxHeight;
       setPlace((prev) =>
@@ -204,9 +214,9 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
     };
     measure(false);
     const onMove = () => measure(false);
-    // Scrolling inside the list or card itself moves nothing.
+    // Scrolling inside the list or card itself moves nothing; a page scroll keeps the side while the question is open.
     const onScroll = (e: Event) => {
-      if (!(e.target instanceof Node && pop.contains(e.target))) measure(false);
+      if (!(e.target instanceof Node && pop.contains(e.target))) measure(pop.querySelector('.let-go-ask') !== null);
     };
     window.addEventListener('resize', onMove);
     document.addEventListener('scroll', onScroll, true);
@@ -219,15 +229,22 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
       ro?.disconnect();
     };
   }, [isOpen, listOpen, openId]);
-  // A card capped after its question opened scrolls to show the question and its buttons.
-  useLayoutEffect(() => {
+  // A card or list that scrolls brings the open question and its buttons into view: when the question opens (a list
+  // already at its full height stays as it is), and again when its growing card is capped. A question taller than
+  // the room shows its foot, where both buttons are.
+  const showAsk = useCallback(() => {
     const pop = listOpen ? listRef.current : cardRef.current;
     const ask = pop?.querySelector<HTMLElement>('.let-go-ask');
-    if (!pop || !ask || !place.capped) return;
-    const bottom = ask.offsetTop + ask.offsetHeight;
+    if (!pop || !ask || pop.scrollHeight <= pop.clientHeight) return;
+    const box = ask.getBoundingClientRect();
+    const top = box.top - pop.getBoundingClientRect().top - pop.clientTop + pop.scrollTop;
+    const bottom = top + box.height;
     if (bottom > pop.scrollTop + pop.clientHeight) pop.scrollTop = bottom - pop.clientHeight;
-    if (ask.offsetTop < pop.scrollTop && ask.offsetHeight <= pop.clientHeight) pop.scrollTop = ask.offsetTop;
-  }, [place, listOpen]);
+    if (top < pop.scrollTop && box.height <= pop.clientHeight) pop.scrollTop = top;
+  }, [listOpen]);
+  useLayoutEffect(() => {
+    if (place.capped) showAsk();
+  }, [place, showAsk]);
 
   // The card or list closes with them; where focus goes next is the board's call.
   const letGo = (employeeId: string) => {
@@ -326,7 +343,7 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
       {staff.length === 0 && <p className="dept-empty">{t('dept.empty')}</p>}
       {open && (
         <StaffCard id={popId} ref={cardRef} employee={open} fx={fx} style={place.style} capped={place.capped}>
-          <LetGo key={open.id} employee={open} state={state} fx={fx} onLetGo={letGo} />
+          <LetGo key={open.id} employee={open} state={state} fx={fx} onLetGo={letGo} onAsk={showAsk} />
         </StaffCard>
       )}
       {listOpen && (
@@ -343,7 +360,7 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
             {staff.map((e) => (
               <li key={e.id}>
                 <StaffStats employee={e} fx={fx} />
-                <LetGo employee={e} state={state} fx={fx} onLetGo={letGo} />
+                <LetGo employee={e} state={state} fx={fx} onLetGo={letGo} onAsk={showAsk} />
               </li>
             ))}
           </ul>
@@ -367,8 +384,10 @@ function StaffCard({ id, ref, employee, fx, style, capped, children }: { id: str
  * The foot of a person's card: "Let go · $X", then in its place the confirm step with the cost, the open tasks going
  * back (left out at 0) and the monthly saving. Cancel or Esc goes back to the button. Never on the owner's card.
  */
-function LetGo({ employee: e, state, fx, onLetGo }: { employee: Employee; state: GameState; fx: EffectTable;
-  onLetGo: (employeeId: string) => void }) {
+function LetGo({ employee: e, state, fx, onLetGo, onAsk }: { employee: Employee; state: GameState; fx: EffectTable;
+  onLetGo: (employeeId: string) => void;
+  /** The question has opened: the card or list around it brings it into view. */
+  onAsk: () => void }) {
   const { t, tn, money } = useT();
   const [asking, setAsking] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -381,10 +400,12 @@ function LetGo({ employee: e, state, fx, onLetGo }: { employee: Employee; state:
     setAsking(false);
   };
   useEffect(() => {
-    if (asking) cancelRef.current?.focus();
-    else if (backedOut.current) buttonRef.current?.focus();
+    if (asking) {
+      cancelRef.current?.focus();
+      onAsk();
+    } else if (backedOut.current) buttonRef.current?.focus();
     backedOut.current = false;
-  }, [asking]);
+  }, [asking, onAsk]);
   if (e.isOwner) return null;
   const cost = money(letGoCost(fx, e));
   const tasks = state.tasks.filter((x) => x.assigneeId === e.id).length;
@@ -416,7 +437,7 @@ function LetGo({ employee: e, state, fx, onLetGo }: { employee: Employee; state:
       </ul>
       <div className="confirm-actions">
         <button ref={cancelRef} type="button" className="btn btn-soft btn-small" onClick={back}>
-          {t('software.back')}
+          {t('staff.letGoNo')}
         </button>
         <button type="button" className="btn btn-small" onClick={() => onLetGo(e.id)}>
           {t('staff.letGoYes')}

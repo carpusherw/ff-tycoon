@@ -659,6 +659,27 @@ describe('GameScreen', () => {
     expect(document.activeElement).toBe(hireButton('Operations'));
   });
 
+  it("letting someone go leaves a refused job ad's reason on screen in another department", () => {
+    const s = gameOnDay(1);
+    s.cash = 100;
+    s.employees.push({ id: 'e90', name: 'Orrin Vale', officeId: 'o1', dept: 'ops', isOwner: false, salary: 2600,
+      hiredDay: 0, speed: 1, capacity: 3, winRate: 0 });
+    const store = createGameStore(s);
+    mount(store);
+    fireEvent.click(hireButton('Sales'));
+    const sales = screen.getByRole('region', { name: 'Sales' });
+    expect(within(sales).getByRole('alert')).toHaveTextContent("You can't afford that.");
+
+    // Letting go is allowed below zero, as the way out of a slump.
+    const ops = screen.getByRole('region', { name: 'Operations' });
+    fireEvent.click(within(ops).getByRole('button', { name: /^Orrin Vale/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Let go · $2,600' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Let go' }));
+    expect(store.getState().employees.map((e) => e.id)).not.toContain('e90');
+    expect(within(sales).getByRole('alert')).toHaveTextContent("You can't afford that.");
+    expect(within(ops).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it("switching office shows that office's tasks and staff only", () => {
     stubWidth(false);
     mount(createGameStore(threeOffices()));

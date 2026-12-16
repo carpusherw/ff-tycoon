@@ -603,6 +603,7 @@ export const zhHant: Record<MsgKey, string> = {
   'staff.letGoTasks.other': '手上的 {n} 項任務會回到佇列。',
   'staff.letGoSave': '之後每月省下 {cost}。',
   'staff.letGoYes': '資遣',
+  'staff.letGoNo': '取消',
   'log.letGo': '已資遣 {name}，支付 {amount}。',
   'error.cantLetGo': '現在無法資遣這位員工。',
   'guide.note.news': '新功能：新聞。從現在起，市場隨時可能變化：罷工、風暴、熱潮和低迷。大多數事件會提前一兩週在這裡預告。',

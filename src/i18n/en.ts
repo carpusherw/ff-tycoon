@@ -642,6 +642,7 @@ export const en = {
   'staff.letGoTasks.other': '{n} open tasks go back to the queue.',
   'staff.letGoSave': 'You save {cost} / mo.',
   'staff.letGoYes': 'Let go',
+  'staff.letGoNo': 'Cancel',
   'log.letGo': 'Let {name} go for {amount}.',
   'error.cantLetGo': 'That person can’t be let go right now.',
   'guide.note.news':
