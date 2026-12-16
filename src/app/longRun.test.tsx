@@ -94,7 +94,7 @@ const owns = (s: GameState, id: GoFreightId) => openSubscription(s, CATEGORY_OF[
 /**
  * The upgrades the stress player buys: every one bought in an office or one of its departments, except the demand
  * upgrades. Those are left out because the stress player has unlimited cash: with them it grows far past what any
- * real player can afford (R14).
+ * real player can afford.
  */
 const DEMAND_UPGRADES: readonly UpgradeId[] = ['website', 'tradeShow', 'marketing'];
 const OFFICE_UPGRADES = UPGRADE_IDS.filter((id) =>

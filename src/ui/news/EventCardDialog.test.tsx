@@ -3,6 +3,7 @@ import type { Lang } from '../../i18n';
 import { I18nProvider } from '../../i18n/I18nProvider';
 import type { NewsCard } from '../../rules/types';
 import { EventCardDialog } from './EventCardDialog';
+import { EventPicture } from './EventPicture';
 
 type EventCard = Extract<NewsCard, { kind: 'event' }>;
 
@@ -64,6 +65,53 @@ describe('EventCardDialog', () => {
     const card = screen.getByRole('dialog', { name: '油價飆漲，船公司加收燃油附加費' });
     expect(within(card).getByRole('button', { name: '知道了' })).toBeInTheDocument();
     expect(card).toHaveTextContent('點一下員工，就能在他的資料卡上資遣。');
+  });
+
+  it('gives focus back where it was when put away, without scrolling the page to it', () => {
+    const before = document.createElement('button');
+    document.body.append(before);
+    before.focus();
+    const view = (card: EventCard | null) => (
+      <I18nProvider lang="en">
+        <EventCardDialog card={card} autoPause onGotIt={vi.fn()} />
+      </I18nProvider>
+    );
+    const { rerender } = render(view(STRIKE));
+    const focus = vi.spyOn(before, 'focus');
+    rerender(view(null));
+    expect(document.activeElement).toBe(before);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    before.remove();
+  });
+
+  it("draws the picture of the headline it shows: an accident's boxes overboard, not its fire", () => {
+    const accident = (head: 'ev.accident.head' | 'ev.accident.head2'): EventCard => ({
+      kind: 'event',
+      event: 'accident',
+      head: { key: head, params: { ship: 'Puffin Bay' } },
+      body: { key: head === 'ev.accident.head2' ? 'card.accident2' : 'card.accident', params: { days: 6 } },
+      you: { key: 'news.you.ship', params: { ship: 'Puffin Bay', customer: 'Acme Toys' } },
+      tip: false,
+    });
+    const picture = (head: 'ev.accident.head' | 'ev.accident.head2') => {
+      const { container, unmount } = render(
+        <I18nProvider lang="en">
+          <EventCardDialog card={accident(head)} autoPause onGotIt={vi.fn()} />
+        </I18nProvider>,
+      );
+      const svg = container.ownerDocument.querySelector('svg.event-pic')!.outerHTML;
+      unmount();
+      return svg;
+    };
+    const alone = (head?: 'ev.accident.head2') => {
+      const { container, unmount } = render(<EventPicture event="accident" head={head} />);
+      const svg = container.querySelector('svg')!.outerHTML;
+      unmount();
+      return svg;
+    };
+    expect(picture('ev.accident.head2')).toBe(alone('ev.accident.head2'));
+    expect(picture('ev.accident.head')).toBe(alone());
+    expect(alone('ev.accident.head2')).not.toBe(alone());
   });
 
   it('renders nothing without a card', () => {

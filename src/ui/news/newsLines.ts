@@ -1,11 +1,11 @@
 import { listOf } from '../../i18n';
 import type { I18n } from '../../i18n/I18nProvider';
 import { B } from '../../rules/balance';
-import { daysLeft } from '../../rules/eventStep';
+import { daysLeft, whereOf } from '../../rules/eventStep';
 import type { MarketEvent, NewsLine } from '../../rules/marketEvents';
 import type { GameState } from '../../rules/types';
 import { PORTS, type PortId } from '../../rules/world';
-import { renderMsg } from '../format';
+import { renderMsg, whereText } from '../format';
 
 /**
  * What the news ticker and the news list say (§12, What the player sees). The ticker reads the run's news lines; the
@@ -79,13 +79,6 @@ function cities({ t, lang }: I18n, ev: MarketEvent): string {
   return listOf(lang, ev.portIds.filter((id): id is PortId => id in PORTS).map((id) => t(PORTS[id].cityKey)));
 }
 
-/** Where an event acts, in words: its canal or strait, its ports, its ship or its carrier; null for none. */
-function whereOf(i18n: I18n, ev: MarketEvent): string | null {
-  if (ev.gate) return i18n.t(`place.${ev.gate}`);
-  if (ev.portIds.length > 0) return cities(i18n, ev);
-  return ev.ship ?? ev.carrier;
-}
-
 /** What an event is doing now, in a few words, or null for an event whose effect is its timing alone. */
 function detailOf(i18n: I18n, s: GameState, ev: MarketEvent): string | null {
   const { t, lang } = i18n;
@@ -124,6 +117,8 @@ function detailOf(i18n: I18n, s: GameState, ev: MarketEvent): string | null {
       return effects([['margin', E.rateWar.margin]]);
     case 'tariff':
       return effects([['requests', s.day < ev.turnDay! ? E.tariff.rushRequests : E.tariff.slumpRequests]]);
+    case 'cyber':
+      return t('news.fx.bookings');
     case 'pandemic':
       return s.day < ev.turnDay!
         ? effects([['requests', E.pandemic.crashRequests]])
@@ -135,16 +130,16 @@ function detailOf(i18n: I18n, s: GameState, ev: MarketEvent): string | null {
 
 /**
  * The news list: what is coming, soonest first, with its first day and the days until then; and what is happening
- * now, newest first, with what it does and its timing, then the ticker's other lines (endings, GoFreight's launches)
- * with neither.
+ * now, newest first, with what it does and its timing, then GoFreight's launches from the ticker, with neither. An
+ * event that is over has no row.
  */
 export function newsGroups(i18n: I18n, s: GameState): { coming: NewsRow[]; now: NewsRow[] } {
   const events = s.events;
   if (!events) return { coming: [], now: [] };
   const title = (ev: MarketEvent) => {
-    const where = whereOf(i18n, ev);
+    const where = whereOf(ev);
     const name = i18n.t(`ev.${ev.event}.name`);
-    return where ? `${name} · ${where}` : name;
+    return where ? `${name} · ${whereText(i18n, where)}` : name;
   };
   const coming = events.live
     .filter((ev) => s.day < ev.startDay)
@@ -159,11 +154,10 @@ export function newsGroups(i18n: I18n, s: GameState): { coming: NewsRow[]; now: 
     .filter((ev) => ev.startDay <= s.day)
     .reverse()
     .map((ev) => ({ id: ev.id, title: title(ev), detail: detailOf(i18n, s, ev), when: runningWhen(i18n, s, ev, false) }));
-  // The ticker's lines with no live event behind them: endings and GoFreight's launches.
-  const liveIds = new Set(events.live.map((ev) => ev.id));
+  // GoFreight's launches, from the ticker. An event that is over has no row: the ticker and the log say so.
   const lines = showing(s);
   const others = tickerLines(i18n, s)
-    .filter((_, i) => lines[i].eventId === null || !liveIds.has(lines[i].eventId!))
+    .filter((_, i) => lines[i].eventId === null)
     .map((l) => ({ id: l.id, title: l.text, detail: null, when: null }));
   return { coming, now: [...now, ...others] };
 }

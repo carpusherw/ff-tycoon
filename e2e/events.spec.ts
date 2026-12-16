@@ -175,7 +175,7 @@ test('a strike is announced, pauses the game, closes the port on the map and end
   await playTo(page, ev.startDay);
   await expect(ticker(page)).toHaveAttribute(
     'aria-label',
-    tickerSays(`${t('en', 'news.started', { event: name })} · ${tn('en', 'news.daysLeft', lasts(ev))}`),
+    tickerSays(`${t('en', 'news.startedAt', { event: name, where: city })} · ${tn('en', 'news.daysLeft', lasts(ev))}`),
   );
   await expect(marker(page, port)).toHaveText(
     t('en', 'map.evMark', { what: t('en', 'news.fx.strike', { port: city }), n: lasts(ev) }),
@@ -185,10 +185,12 @@ test('a strike is announced, pauses the game, closes the port on the map and end
   await playTo(page, busiest.day);
   await expect.poll(() => shipsWaiting(page, city)).toBe(busiest.ships);
 
-  // The day after its last, it's over: the marker goes, the ticker says so, and no ship waits. Neither its start nor
-  // its end held the clock.
+  // The day after its last, it's over: the marker goes, the ticker and the log say so, naming the port, and no ship
+  // waits. Neither its start nor its end held the clock.
   await playTo(page, ev.endDay + 1);
-  await expect(ticker(page)).toHaveAttribute('aria-label', tickerSays(t('en', 'news.over', { event: name })));
+  const over = t('en', 'news.overAt', { event: name, where: city });
+  await expect(ticker(page)).toHaveAttribute('aria-label', tickerSays(over));
+  await expect(page.locator('.log-lines').getByText(over, { exact: true })).toBeVisible();
   await expect(marker(page, port)).toHaveCount(0);
   await expect.poll(() => shipsWaiting(page, city)).toBe(0);
   await expect(playing(page)).toHaveAttribute('aria-pressed', 'true');
@@ -306,8 +308,8 @@ test('a stuck ship makes a queue at the canal', async ({ page }) => {
 });
 
 test("an accident's task can be worked off in Operations", async ({ page }) => {
-  // Events' stream 1: the accident hits a ship still at sea, which its hold keeps one day longer than its delay
-  // (R35), so a count read from the event's dates would be one too many.
+  // Events' stream 1: the accident hits a ship still at sea, which its hold keeps one day longer than its delay, so a
+  // count read from the event's dates would be one too many.
   const game = eventGame('accident', { rngState: 1 });
   const s = played(game, 1);
   const ev = s.events!.live[0];
@@ -338,7 +340,7 @@ test("an accident's task can be worked off in Operations", async ({ page }) => {
   );
   await gotIt(card).click();
 
-  // The ticker, the list and the ship's tooltip give the delay the card promised (R35).
+  // The ticker, the list and the ship's tooltip give the delay the card promised.
   await expect(ticker(page)).toHaveAttribute('aria-label', tickerSays(`${head} · ${late}`));
   await expectListSays(page, `${t('en', 'ev.accident.name')} · ${ev.ship}`, late);
   await expect(page.locator(`[data-ship="${sh.id}"] > title`)).toContainText(
@@ -404,7 +406,7 @@ test('a tariff says when it takes effect, then that nobody knows how long', asyn
   const card = eventCard(page, head);
   await expect(card.locator('.launch-text')).toHaveText(t('en', 'card.tariff', { n: rush }));
   await gotIt(card).click();
-  // Through the rush the list and the ticker count down to the day it takes effect (R32): on its first day and its last.
+  // Through the rush the list and the ticker count down to the day it takes effect: on its first day and its last.
   for (const n of [rush, 1]) {
     await playTo(page, ev.turnDay! - n);
     await expect(ticker(page)).toHaveAttribute('aria-label', tickerSays(`${head} · ${tn('en', 'news.inDays', n)}`));
@@ -445,7 +447,13 @@ test('a cyberattack: the card, the ticker, the list and the Operations tag count
   }
   await playTo(page, ev.endDay + 1);
   await expect(tag).toHaveCount(0);
-  await expect(ticker(page)).toHaveAttribute('aria-label', tickerSays(t('en', 'news.over', { event: t('en', 'ev.cyber.name') })));
+  // Its end names it as the list did, carrier and all; the list itself no longer has a row for it.
+  const over = t('en', 'news.overAt', { event: t('en', 'ev.cyber.name'), where: ev.carrier! });
+  await expect(ticker(page)).toHaveAttribute('aria-label', tickerSays(over));
+  await ticker(page).click();
+  await expect(newsList(page).locator('.news-item')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.log-lines').getByText(over, { exact: true })).toBeVisible();
 });
 
 test("a strike: the card, the ticker, the list and the map's marker count the same days left", async ({ page }) => {
@@ -453,7 +461,7 @@ test("a strike: the card, the ticker, the list and the map's marker count the sa
   const ev = announced(game);
   const port = ev.portIds[0] as PortId;
   const city = t('en', PORTS[port].cityKey);
-  const started = t('en', 'news.started', { event: t('en', 'ev.strike.name') });
+  const started = t('en', 'news.startedAt', { event: t('en', 'ev.strike.name'), where: city });
 
   await open(page, game);
   await play(page, 1);
@@ -471,6 +479,30 @@ test("a strike: the card, the ticker, the list and the map's marker count the sa
     await expect(marker(page, port)).toHaveText(t('en', 'map.evMark', { what: t('en', 'news.fx.strike', { port: city }), n }));
     await expectListSays(page, `${t('en', 'ev.strike.name')} · ${city}`, tn('en', 'news.daysLeft', n));
   }
+});
+
+test('the news list stays under the ticker when the pause banner pushes the map down', async ({ page }) => {
+  const game = eventGame('strike');
+  await open(page, game);
+  await ticker(page).click();
+  const list = newsList(page);
+  await expect(list).toBeVisible();
+  const gap = async () => (await list.boundingBox())!.y - (await ticker(page).boundingBox())!.y;
+  const before = await gap();
+  const tickerTop = (await ticker(page).boundingBox())!.y;
+  // The strike is announced with the list open: its card waits for the list, and the banner saying why the game is
+  // paused comes above the map, moving the ticker down. The list follows it.
+  await play(page, 1);
+  await expect(page.locator('.pause-banner')).toBeVisible();
+  await expect(list).toBeVisible();
+  await expect.poll(async () => (await ticker(page).boundingBox())!.y).toBeGreaterThan(tickerTop + 20);
+  // The page's clock is held, so its frames come only as it runs: a few milliseconds of it, between looks.
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(20);
+      return gap();
+    })
+    .toBe(before);
 });
 
 test('a version-4 save opens with the ticker and no card', async ({ page }) => {

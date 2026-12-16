@@ -8,6 +8,7 @@ import { buyUpgrade } from '../src/rules/upgrades';
 import { COUNTRIES, PORTS, REGIONS, type PortId } from '../src/rules/world';
 import { project } from '../src/ui/map/projection';
 import {
+  cyberattackGame,
   eventGame,
   fullNetwork,
   fullStaff,
@@ -1396,7 +1397,7 @@ async function expectNothingUnderTicker(page: Page, what: string): Promise<void>
   }
 }
 
-test.describe("the news ticker covers no port's pin, spot or label (R30, R33)", () => {
+test.describe("the news ticker covers no port's pin, spot or label", () => {
   // The phone, laptop windows under 1024 px (where the map reaches higher), the first one at 1024 px and a laptop.
   for (const viewport of [PHONE, { width: 800, height: 700 }, { width: 1023, height: 700 }, { width: 1024, height: 768 }, LAPTOP]) {
     for (const [locale, lang] of LANGS) {
@@ -1414,6 +1415,31 @@ test.describe("the news ticker covers no port's pin, spot or label (R30, R33)", 
           await continuePaused(fresh);
           await expect(fresh.locator('.news-ticker')).toBeVisible();
           await expectNothingUnderTicker(fresh, `${lang}: a new game`);
+        });
+      });
+    }
+  }
+});
+
+test.describe('a cyberattack holds every booking without making the page taller than the game screen', () => {
+  for (const viewport of [LAPTOP, { width: 375, height: 667 }]) {
+    for (const [what, more] of [['a small company', 0], ['a big company, 80 more bookings in Operations', 80]] as const) {
+      test.describe(`${viewport.width}×${viewport.height}, ${what}`, () => {
+        test.use({ viewport });
+
+        test('with its Operations list on screen', async ({ page }) => {
+          await seedSave(page, cyberattackGame(more));
+          await continuePaused(page);
+          if (viewport.width < 500) await page.locator('.dept-tabs [role=tab]').nth(DEPTS.indexOf('ops')).click();
+          const held = page.locator('li.task.is-held');
+          await expect(held.first()).toBeAttached();
+          if (more > 0) expect(await held.count()).toBeGreaterThan(more);
+          await settle(page);
+          const { page: tall, screen } = await page.evaluate(() => ({
+            page: document.documentElement.scrollHeight,
+            screen: Math.ceil(document.querySelector('.game')!.getBoundingClientRect().height),
+          }));
+          expect(tall, 'the page is as tall as the game screen').toBeLessThanOrEqual(screen);
         });
       });
     }

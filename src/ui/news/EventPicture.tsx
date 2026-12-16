@@ -4,12 +4,14 @@ import type { EventId } from '../../rules/marketEvents';
 /**
  * One drawing per market event (§12), 420 × 140, shown full width under the event card's ribbon. No words in it,
  * so one set serves every language, and colors are tokens only, so it follows both themes. The style and the
- * first seven drawings come from docs/mockups/m6-events.html.
+ * first seven drawings come from docs/mockups/m6-events.html. An event with two headlines may have a drawing for
+ * each: `head`, the key of the headline the card shows, picks it (the accident's boxes lost in heavy seas).
  */
-export function EventPicture({ event }: { event: EventId }) {
+export function EventPicture({ event, head }: { event: EventId; head?: string }) {
+  const draw = (head !== undefined && HEAD_PICTURES[event]?.[head]) || PICTURES[event];
   return (
     <svg className="event-pic" viewBox="0 0 420 140" aria-hidden="true" focusable="false">
-      {PICTURES[event]()}
+      {draw()}
     </svg>
   );
 }
@@ -249,7 +251,50 @@ const FlyingGull = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => (
   </G>
 );
 
-// ---------- The 22 pictures ----------
+// ---------- The 22 pictures, and those of second headlines ----------
+
+/** A heavy sea's surface from x 0 to 420: swells `high` px tall, `long` px apart, their middle at `y`. */
+const swellPath = (y: number, high: number, long: number) =>
+  `M0,${y} ` + Array.from({ length: Math.ceil(420 / long) }, () => `q${long / 4},${-high} ${long / 2},0 q${long / 4},${high} ${long / 2},0`).join(' ');
+
+/** A box adrift: tilted, its lower part under a swell's crest. */
+function Adrift({ x, y, rot, f }: { x: number; y: number; rot: number; f: string }) {
+  return (
+    <G x={x} y={y} rot={rot}>
+      <R x={-14} y={-12} w={28} h={17} f={f} sw={1.5} />
+      <L d="M-7,-8 L-7,1 M0,-8 L0,1 M7,-8 L7,1" s="cargo-edge" w={1.1} />
+    </G>
+  );
+}
+
+const HEAD_PICTURES: Partial<Record<EventId, Record<string, () => ReactElement>>> = {
+  accident: {
+    // Heavy seas: a ship heeling on a tall swell, gaps in its top row, and the boxes it lost bobbing behind it.
+    'ev.accident.head2': () => (
+      <>
+        <Sky />
+        <G x={30} y={30} o={0.55}>
+          <Cloud x={0} y={0} s={1.2} f="muted" />
+        </G>
+        <Cloud x={300} y={24} s={0.9} />
+        <L d="M120,24 l26,-4 M136,36 l30,-5 M352,52 l24,-4" s="muted" w={2} o={0.6} />
+        <P d={`${swellPath(84, 34, 140)} L420,140 L0,140 Z`} f="sea" />
+        <Ship x={136} y={88} rot={-11} cells={[[-42, -30, 'cargo-1'], [-21, -30, 'cargo-2'], [0, -30, 'cargo-1'], [-42, -43, 'cargo-2']]} />
+        <Adrift x={250} y={84} rot={-18} f="sales" />
+        <Adrift x={304} y={98} rot={14} f="cargo-2" />
+        <Adrift x={372} y={88} rot={-8} f="cargo-1" />
+        <P d={`${swellPath(106, 22, 105)} L420,140 L0,140 Z`} f="sea" />
+        <L d={swellPath(106, 22, 105)} s="wave" w={2.5} />
+        {[[214, 72], [222, 64], [232, 70], [340, 84], [348, 78]].map(([x, y]) => (
+          <C key={`${x},${y}`} x={x} y={y} r={3} f="wave" />
+        ))}
+        {[0, 1, 2, 3].map((i) => (
+          <L key={i} d={`M${30 + i * 104},${128 - (i % 2) * 6} q7,-6 14,0 q7,6 14,0`} s="wave" w={2.5} />
+        ))}
+      </>
+    ),
+  },
+};
 
 const PICTURES: Record<EventId, () => ReactElement> = {
   stuck: () => (

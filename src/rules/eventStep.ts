@@ -392,7 +392,7 @@ function prepare(s: GameState, event: EventId): Announced | null {
         ev,
         head: { key: 'ev.bankrupt.head', params: { carrier: ev.carrier } },
         body: { key: 'card.bankrupt', params: { carrier: ev.carrier, n: n(), min, max } },
-        you: { key: plural('news.you.atSea', atSea), params: { n: atSea } },
+        you: atSea === 0 ? { key: 'news.you.atSeaNone' } : { key: plural('news.you.atSea', atSea), params: { n: atSea } },
       };
     }
     case 'cyber': {
@@ -403,7 +403,7 @@ function prepare(s: GameState, event: EventId): Announced | null {
         ev,
         head: { key: 'ev.cyber.head', params: { carrier: ev.carrier } },
         body: { key: 'card.cyber', params: { days: days() } },
-        you: { key: plural('news.you.bookings', bookings), params: { n: bookings } },
+        you: bookings === 0 ? { key: 'news.you.noBookings' } : { key: plural('news.you.bookings', bookings), params: { n: bookings } },
       };
     }
     case 'tariff': {
@@ -517,6 +517,23 @@ function announce(s: GameState, a: Announced): void {
   tell(s, ev, toneOf(ev.event), firstLineUntil(ev), a.head);
 }
 
+/**
+ * Where an event acts, as the news list names it after the event: its canal or strait (a gate id), its ports (port ids
+ * joined by commas), its ship or its carrier; null for an event that acts everywhere.
+ */
+export function whereOf(ev: MarketEvent): string | null {
+  if (ev.gate) return ev.gate;
+  if (ev.portIds.length > 0) return ev.portIds.join(',');
+  return ev.ship ?? ev.carrier;
+}
+
+/** A start or an end in the news: the event, then where, as the news list names it. */
+function stageMsg(ev: MarketEvent, stage: 'started' | 'over'): Msg {
+  const where = whereOf(ev);
+  if (where === null) return { key: `news.${stage}`, params: { event: ev.event } };
+  return { key: `news.${stage}At`, params: { event: ev.event, where } };
+}
+
 /** A warned event's first day. */
 function start(s: GameState, ev: MarketEvent): void {
   if (ev.event === 'bankrupt') {
@@ -525,10 +542,7 @@ function start(s: GameState, ev: MarketEvent): void {
     return;
   }
   begin(s, ev);
-  tell(s, ev, toneOf(ev.event), ev.turnDay !== null ? ev.turnDay - 1 : ev.endDay, {
-    key: 'news.started',
-    params: { event: ev.event },
-  });
+  tell(s, ev, toneOf(ev.event), ev.turnDay !== null ? ev.turnDay - 1 : ev.endDay, stageMsg(ev, 'started'));
 }
 
 /** The second half's first day: a tariff takes effect, the pandemic's boom begins. */
@@ -565,7 +579,7 @@ function end(s: GameState, ev: MarketEvent): void {
   // Ship events hold their ship and none of them lasts as such, so they end without a line.
   if (SHIP_EVENTS.includes(ev.event) || ev.event === 'bankrupt') return;
   if (ev.twist?.kind === 'paused' && ev.twist.day === s.day) return;
-  tell(s, ev, 'info', s.day + E.news.over - 1, { key: 'news.over', params: { event: ev.event } });
+  tell(s, ev, 'info', s.day + E.news.over - 1, stageMsg(ev, 'over'));
 }
 
 /** Announces the schedule's events due today. Pirates without a ship wait for one, up to `waitDays`. */

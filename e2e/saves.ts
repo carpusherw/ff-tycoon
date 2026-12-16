@@ -168,6 +168,25 @@ export function eventGame(event: EventId, opts: { rngState?: number } = {}): Gam
 }
 
 /**
+ * The careful player's company on the first day of a carrier's cyberattack, its card put away, with `more` extra
+ * bookings in its home Operations (copies of one it has, under new ids), for layout checks only: every booking then
+ * looks held.
+ */
+export function cyberattackGame(more = 0): GameState {
+  const s = eventGame('cyber');
+  stepDay(s);
+  while (s.cards.length > 0) dismissCard(s);
+  s.pauseReasons = [];
+  if (!s.events!.live.some((ev) => ev.event === 'cyber' && ev.startDay === s.day)) throw new Error('no cyberattack today');
+  const home = s.offices[0].id;
+  const model = s.tasks.find((t) => t.kind === 'booking' && t.officeId === home);
+  if (!model) throw new Error('no booking at the home office to copy');
+  for (let i = 0; i < more; i++) s.tasks.push({ ...model, id: newId(s, 't'), assigneeId: null, progress: 0 });
+  pruneState(s);
+  return s;
+}
+
+/**
  * Like `eventGame`, the first save where `holds` (a test's premise, checked with the rules) does: day 400 on the
  * run's own stream first, then streams 1 to 4, then each later day up to day 460 the same way. A test whose premise
  * hangs on one draw (how long a strike's warning is, how many ships meet a closure) then survives a change of

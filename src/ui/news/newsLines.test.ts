@@ -81,21 +81,23 @@ describe('tickerLines and newsGroups', () => {
       [strikeHead, 'in 7 days'],
     ]);
 
-    // Running: "has started" and the days left, counted to its end.
+    // Running: "started", under the title the list gives it, and the days left, counted to its end.
     while (s.day < strike.startDay) play(s);
     const left = strike.endDay - s.day + 1;
-    expect(tickerLines(en, s).find((l) => l.text === 'Port strike has started')?.when).toBe(`${left} days left`);
+    expect(tickerLines(en, s).find((l) => l.text === `Port strike · ${city}: started`)?.when).toBe(`${left} days left`);
     const strikeRow = newsGroups(en, s).now.find((r) => r.id === strike.id);
     expect(strikeRow).toEqual({ id: strike.id, title: `Port strike · ${city}`, detail: `${city}: strike`, when: `${left} days left` });
 
-    // Over: its last line, with no timing, and nothing left coming or running for it.
+    // Over: its last line in the ticker, with no timing; the list has no row for it, under "Now" or anywhere.
     while (live(s).some((e) => e.id === strike.id)) play(s);
-    expect(tickerLines(en, s)).toContainEqual({ id: expect.any(String), text: 'Port strike is over', when: null });
-    expect(newsGroups(en, s).coming.concat(newsGroups(en, s).now).some((r) => r.id === strike.id)).toBe(false);
+    expect(tickerLines(en, s)).toContainEqual({ id: expect.any(String), text: `Port strike · ${city}: over`, when: null });
+    const rows = [...newsGroups(en, s).coming, ...newsGroups(en, s).now];
+    expect(rows.some((r) => r.id === strike.id || r.title.includes('Port strike'))).toBe(false);
 
     // A GoFreight launch: its line, no timing, newest first.
     s.events!.news.unshift({ day: s.day, untilDay: s.day + E.news.launch - 1, msg: { key: 'card.news.gofreightFms' }, eventId: null });
     expect(tickerLines(en, s)[0]).toEqual({ id: expect.any(String), text: 'Startup GoFreight launches a cloud FMS.', when: null });
+    expect(newsGroups(en, s).now).toContainEqual({ id: expect.any(String), title: 'Startup GoFreight launches a cloud FMS.', detail: null, when: null });
     // Ids are unique, so React can key the lines.
     const ids = tickerLines(en, s).map((l) => l.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -165,6 +167,16 @@ describe('tickerLines and newsGroups', () => {
       { id: p.id, title: 'Peak season', detail: 'Requests +30% and margin +15%', when: '60 days left' },
     ]);
     expect(newsGroups(i18n('zh-Hant'), peak).now[0].detail).toBe('詢價 +30% 和每票毛利 +15%');
+  });
+
+  it("a cyberattack's row says what it does, in the words its card uses", () => {
+    const s = game(400, [{ event: 'cyber', day: 400 }]);
+    play(s);
+    const ev = live(s)[0];
+    const row = { id: ev.id, title: `Cyberattack on a carrier · ${ev.carrier}`, when: `${ev.endDay - s.day + 1} days left` };
+    expect(newsGroups(en, s).now).toEqual([{ ...row, detail: 'Booking tasks make no progress' }]);
+    expect(newsGroups(i18n('zh-Hant'), s).now[0].detail).toBe('訂艙任務卡住不動');
+    expect(newsGroups(i18n('zh-Hans'), s).now[0].detail).toBe('订舱任务卡住不动');
   });
 
   it('a tariff never shows how long its slump will last, or that it will be paused or extended', () => {

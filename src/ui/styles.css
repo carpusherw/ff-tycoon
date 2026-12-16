@@ -3188,6 +3188,11 @@ kbd.kbd-combo,
   background: var(--bad-soft);
   border: 1px dashed var(--bad);
 }
+/* Positioned, so its hidden "on hold" text stays inside the card: left to the page, it would stretch the page to the
+   whole list's height. */
+.task.is-held {
+  position: relative;
+}
 .task.is-held,
 .task.is-held.is-hot {
   background: var(--bg);

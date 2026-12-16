@@ -45,7 +45,8 @@ function NewsPopover({ state, open, tickerRef, onClose }: PartProps) {
     tickerRef.current?.focus();
   };
   useOpenPopover(open, onClose);
-  // Under the ticker, from its left end, kept inside the screen; a list taller than the room left scrolls.
+  // Under the ticker, from its left end, kept inside the screen; a list taller than the room left scrolls. Placed
+  // again whenever the ticker moves.
   const [place, setPlace] = useState<CSSProperties>({ visibility: 'hidden' });
   useLayoutEffect(() => {
     const pop = ref.current;
@@ -64,9 +65,21 @@ function NewsPopover({ state, open, tickerRef, onClose }: PartProps) {
     measure();
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, true);
+    // The ticker also moves without a resize or a scroll: the pause banner coming above the map pushes it down.
+    let at = '';
+    let frame = 0;
+    const follow = () => {
+      const r = ticker.getBoundingClientRect();
+      const now = `${r.left},${r.bottom}`;
+      if (at && now !== at) measure();
+      at = now;
+      frame = requestAnimationFrame(follow);
+    };
+    follow();
     return () => {
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
+      cancelAnimationFrame(frame);
       setPlace({ visibility: 'hidden' });
     };
   }, [open, tickerRef]);

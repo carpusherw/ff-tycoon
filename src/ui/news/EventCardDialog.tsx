@@ -39,14 +39,14 @@ export function EventCardDialog({ card, autoPause, onGotIt, onClosed }: EventCar
         before.current = active instanceof HTMLElement && active !== document.body ? active : null;
       }
       wasOpen.current = true;
-      dialogRef.current?.focus();
+      dialogRef.current?.focus({ preventScroll: true });
     } else if (wasOpen.current) {
       wasOpen.current = false;
       const back = before.current;
       before.current = null;
       // A dialog that opened as this one closed (the year report, a launch card) has already taken focus.
       if (document.activeElement?.closest('[role="dialog"]')) return;
-      if (back?.isConnected) back.focus();
+      if (back?.isConnected) back.focus({ preventScroll: true });
       else onClosed?.();
     }
   }, [card, onClosed]);
@@ -64,7 +64,7 @@ export function EventCardDialog({ card, autoPause, onGotIt, onClosed }: EventCar
             <h2 id={titleId}>{renderMsg(i18n, card.head)}</h2>
           </div>
         </div>
-        <EventPicture event={card.event} />
+        <EventPicture event={card.event} head={card.head.key} />
         <p className="launch-form">{t('card.form.news')}</p>
         <p className="launch-text">{renderMsg(i18n, card.body)}</p>
         <div className="launch-facts news-you">

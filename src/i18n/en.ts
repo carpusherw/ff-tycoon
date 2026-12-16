@@ -544,7 +544,8 @@ export const en = {
   // docs/mockups/m6-events.html. Every game number is a param: `{n}` is days until an event starts, `{days}` how long
   // it lasts or how late a ship is, `{min}`–`{max}` a range of days, `{pct}`, `{requests}` and `{margin}` signed
   // percentages. `{port}` and `{ports}` are cities, `{place}` and `{canal}` a place.* name, `{waters}` pirates' waters,
-  // `{event}` an ev.<id>.name, `{effects}` news.fx.* phrases joined with listOf().
+  // `{event}` an ev.<id>.name, `{effects}` news.fx.* phrases joined with listOf(), `{where}` where an event acts as the
+  // news list names it (a place, cities, a ship or a carrier).
   'news.title': 'News',
   'news.quiet': 'No news today.',
   'news.inDays.one': 'in {n} day',
@@ -559,14 +560,17 @@ export const en = {
   'news.lateBy.one': 'Late by {n} day',
   'news.lateBy.other': 'Late by {n} days',
   'news.unknownEnd': 'nobody knows how long',
-  'news.started': '{event} has started',
-  'news.over': '{event} is over',
+  'news.started': '{event}: started',
+  'news.startedAt': '{event} · {where}: started',
+  'news.over': '{event}: over',
+  'news.overAt': '{event} · {where}: over',
   'news.fx.requests': 'requests {pct}',
   'news.fx.newRequests': 'new customers {pct}',
   'news.fx.margin': 'margin {pct}',
   'news.fx.closed': '{place} closed',
   'news.fx.strike': '{port}: strike',
   'news.fx.queue': 'ships wait {min}–{max} days at {place}',
+  'news.fx.bookings': 'Booking tasks make no progress',
   'hotkey.news': 'Show the news',
   'news.forYou': 'For you',
   'news.you.heading.one': '{n} of your ships is heading for {port}.',
@@ -580,10 +584,12 @@ export const en = {
   'news.you.effects': '{effects} in every office.',
   'news.you.ship': 'The {ship} carries {customer}’s cargo: an incident task is waiting in Operations.',
   'news.you.shipOnly': 'The {ship} carries {customer}’s cargo. There’s nothing to do but wait.',
-  'news.you.atSea.one': 'You have {n} ship at sea. It may be one of theirs.',
-  'news.you.atSea.other': 'You have {n} ships at sea. Some of them may be theirs.',
+  'news.you.atSea.one': '{n} of your ships at sea could be theirs.',
+  'news.you.atSea.other': '{n} of your ships at sea could be theirs.',
+  'news.you.atSeaNone': 'None of your ships at sea can be theirs.',
   'news.you.bookings.one': '{n} booking can’t move until the systems are back.',
   'news.you.bookings.other': '{n} bookings can’t move until the systems are back.',
+  'news.you.noBookings': 'You have no bookings open now. New ones can’t move until the systems are back.',
   'news.letGoTip': 'You can let staff go from their card.',
   'card.stuck':
     'The {canal} is closed from today, for {days} days. Each ship either waits at the entrance or sails round Africa, whichever gets it there sooner.',
@@ -607,7 +613,7 @@ export const en = {
   'card.bankrupt':
     '{carrier} goes bankrupt in {n} days. Its ships still at sea then are stranded for {min} to {max} days, and each one carrying your cargo needs an incident task.',
   'card.cyber':
-    'From today, for {days} days, no booking can go through. Booking tasks in every office make no progress, and their deadlines move back {days} days.',
+    'From today, for {days} days, no booking can go through. Booking tasks in every office make no progress, and their deadlines move {days} days later.',
   'card.peak':
     'Peak season starts in {n} days and lasts {days} days. Space gets tight: more requests come in, and every shipment earns more.',
   'card.ecom': 'In {n} days online shopping takes off, and for {days} days more requests come in.',

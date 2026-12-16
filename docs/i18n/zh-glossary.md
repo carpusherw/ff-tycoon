@@ -251,9 +251,10 @@ The words the event cards, the news ticker and list, the map and letting go use,
 | N days left | 還有 N 天 | 还有 N 天 | Also on the map's markers. |
 | takes effect in N days | N 天後生效 | N 天后生效 | A tariff, before it takes effect. |
 | nobody knows how long | 沒人知道會持續多久 | 谁也说不准会持续多久 | A tariff, once it has taken effect. |
-| {event} has started / is over | {event}開始了 / {event}結束了 | {event}开始了 / {event}结束了 | Ticker and log. |
+| {event} · {where}: started / over | {event} · {where}：已開始 / 已結束 | {event} · {where}：已开始 / 已结束 | Ticker and log. The event's title as the news list gives it, its place included; an event that acts everywhere has no place ({event}：已開始 / {event}：已开始). |
 | requests / new customers / margin (an event's effect) | 詢價 / 新客戶 / 每票毛利 | 询价 / 新客户 / 每票毛利 | Uses the Request for quote and Margin per shipment rows. |
 | {place} closed | {place}關閉 | {place}关闭 | The list and the map's markers. |
+| Booking tasks make no progress (a cyberattack's row in the list) | 訂艙任務卡住不動 | 订舱任务卡住不动 | The card's own words. |
 | For you (the card's line about the company) | 對你的影響 | 对你的影响 | |
 | You can let staff go from their card. (the first slump's tip) | 點一下員工，就能在他的資料卡上資遣。 | 点一下员工，就能在他的资料卡上辞退。 | |
 | New: the news. … (the day-150 note) | 新功能：新聞。… | 新功能：新闻。… | Opens like the M3.5 notes, with 新功能. |

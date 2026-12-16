@@ -16,4 +16,22 @@ describe('EventPicture', () => {
       unmount();
     }
   });
+
+  it("the accident's second headline, boxes lost in heavy seas, has a picture of its own; the first keeps the fire", () => {
+    const drawn = (props: Parameters<typeof EventPicture>[0]) => {
+      const { container, unmount } = render(<EventPicture {...props} />);
+      const html = container.innerHTML;
+      unmount();
+      return html;
+    };
+    const fire = drawn({ event: 'accident' });
+    expect(drawn({ event: 'accident', head: 'ev.accident.head' })).toBe(fire);
+    const overboard = drawn({ event: 'accident', head: 'ev.accident.head2' });
+    expect(overboard).not.toBe(fire);
+    expect(overboard).toMatch(/viewBox="0 0 420 140"/);
+    expect(overboard).not.toMatch(/<text|#|rgb\(/);
+    for (const event of EVENT_IDS) expect(drawn({ event }), event).not.toBe(overboard);
+    // Another event's headline changes nothing.
+    expect(drawn({ event: 'duck', head: 'ev.accident.head2' })).toBe(drawn({ event: 'duck' }));
+  });
 });

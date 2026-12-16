@@ -1,7 +1,7 @@
 import { isValidSave } from '../app/validateSave';
 import { carefulRun } from '../../scripts/save-fixtures';
 import { B } from './balance';
-import { closuresOn, createIncidentTask, daysLeft, stepEvents } from './eventStep';
+import { closuresOn, createIncidentTask, daysLeft, stepEvents, whereOf } from './eventStep';
 import { foldEffects } from './effects';
 import { EVENT_IDS, type EventId, type MarketEvent, type WatersId } from './marketEvents';
 import { createGame } from './newGame';
@@ -146,11 +146,16 @@ describe('the life of an event', () => {
     expect(cardsSeen).toBe(1);
 
     if (ev.startDay > ev.announcedDay) {
-      expect(logged.get(ev.startDay)).toContain(event === 'bankrupt' ? 'ev.bankrupt.head2' : 'news.started');
+      const started = event === 'bankrupt' ? 'ev.bankrupt.head2' : whereOf(ev) ? 'news.startedAt' : 'news.started';
+      expect(logged.get(ev.startDay)).toContain(started);
     }
     const lastsAsSuch = !['accident', 'duck', 'ghost', 'pirates', 'bankrupt'].includes(event);
     if (lastsAsSuch && ev.twist?.kind !== 'paused') {
-      const over = { key: 'news.over', params: { event } };
+      // Named as the news list names it: the event, then where, for an event that acts somewhere.
+      const where = whereOf(ev);
+      const over = where ? { key: 'news.overAt', params: { event, where } } : { key: 'news.over', params: { event } };
+      expect(['stuck', 'drought', 'conflict', 'strike', 'congestion', 'typhoon', 'gulls', 'monster', 'cyber'].includes(event))
+        .toBe(where !== null);
       expect(s.log).toContainEqual({ day: s.day, tone: 'info', msg: over });
       expect(s.events!.news).toContainEqual({ day: s.day, untilDay: s.day + E.news.over - 1, msg: over, eventId: ev.id });
     }
@@ -323,6 +328,19 @@ describe('the life of an event', () => {
     empty.events!.schedule = [{ event: 'drought', day: 400 }];
     stepDay(empty);
     expect(eventCards(empty)[0].you).toEqual({ key: 'news.you.none', params: { place: 'panama' } });
+  });
+
+  it('a bankruptcy or a cyberattack with nothing of yours to hit says so instead of counting none', () => {
+    const bankrupt = game(400);
+    bankrupt.events!.schedule = [{ event: 'bankrupt', day: 400 }];
+    stepDay(bankrupt);
+    expect(eventCards(bankrupt)[0].you).toEqual({ key: 'news.you.atSeaNone' });
+
+    const cyber = game(400);
+    expect(cyber.tasks.some((t) => t.kind === 'booking')).toBe(false);
+    cyber.events!.schedule = [{ event: 'cyber', day: 400 }];
+    stepDay(cyber);
+    expect(eventCards(cyber)[0].you).toEqual({ key: 'news.you.noBookings' });
   });
 
   it('a ship event takes only sold ships and is dropped with none at sea', () => {
@@ -651,10 +669,10 @@ describe('what an event picks, closes and says', () => {
     const head = { key: 'ev.strike.head', params: { port: ev.portIds[0] } };
     expect(s.events!.news).toEqual([{ day: 400, untilDay: ev.startDay - 1, msg: head, eventId: ev.id }]);
     play(s, ev.startDay - s.day);
-    const started = { key: 'news.started', params: { event: 'strike' } };
+    const started = { key: 'news.startedAt', params: { event: 'strike', where: ev.portIds.join(',') } };
     expect(s.events!.news).toEqual([{ day: ev.startDay, untilDay: ev.endDay, msg: started, eventId: ev.id }]);
     play(s, ev.endDay + 1 - s.day);
-    const over = { key: 'news.over', params: { event: 'strike' } };
+    const over = { key: 'news.overAt', params: { event: 'strike', where: ev.portIds.join(',') } };
     // Its last line names it after it has left `live`.
     expect(live(s)).toEqual([]);
     expect(s.events!.news).toEqual([{ day: s.day, untilDay: s.day + E.news.over - 1, msg: over, eventId: ev.id }]);
@@ -694,12 +712,12 @@ describe('what an event picks, closes and says', () => {
     // Every line an event wrote names it, the ended ones too; the two starts are one line each.
     expect(seen.every((l) => l.eventId !== null && names.has(l.eventId))).toBe(true);
     expect(seen.filter((l) => l.day === 410)).toEqual([
-      { day: 410, key: 'news.started', event: 'congestion', eventId: congestion },
-      { day: 410, key: 'news.started', event: 'strike', eventId: strike },
+      { day: 410, key: 'news.startedAt', event: 'congestion', eventId: congestion },
+      { day: 410, key: 'news.startedAt', event: 'strike', eventId: strike },
     ]);
     expect(seen.filter((l) => l.key === 'ev.strike.head' || l.key === 'ev.congestion.head').map((l) => [l.day, l.event]))
       .toEqual([[400, 'strike'], [403, 'congestion']]);
-    expect(seen.filter((l) => l.key === 'news.over').map((l) => l.event).sort()).toEqual(['congestion', 'strike']);
+    expect(seen.filter((l) => l.key === 'news.overAt').map((l) => l.event).sort()).toEqual(['congestion', 'strike']);
     expect(isValidSave(JSON.parse(JSON.stringify(s)))).toBe(true);
   });
 

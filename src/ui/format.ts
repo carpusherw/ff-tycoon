@@ -82,7 +82,8 @@ function effectsText({ lang, t }: I18n, value: string): string {
  * Renders a log message in the current language: money-like params as money, port-id params as their cities (a
  * `port` or `ports` param may hold several, joined by commas), a task-kind `task` param as the task's name, an
  * upgrade-id `upgrade` param as the upgrade's name, a gate or waters id (`place`, `canal`, `waters`) as the place's
- * name, an event id `event` as the event's name, and a card's `effects` as a list of effect phrases.
+ * name, an event id `event` as the event's name, a card's `effects` as a list of effect phrases, and an event's
+ * `where` as the news list names it.
  */
 export function renderMsg(i18n: I18n, msg: Msg): string {
   const { t, money } = i18n;
@@ -97,9 +98,19 @@ export function renderMsg(i18n: I18n, msg: Msg): string {
     else if (PLACE_PARAMS.has(name) && Object.hasOwn(PLACES, value)) params[name] = t(`place.${value as GateId | WatersId}`);
     else if (name === 'event' && EVENT_IDS.includes(value as EventId)) params[name] = t(`ev.${value as EventId}.name`);
     else if (name === 'effects' && typeof value === 'string') params[name] = effectsText(i18n, value);
+    else if (name === 'where' && typeof value === 'string') params[name] = whereText(i18n, value);
     else params[name] = value;
   }
   return t(msg.key, params);
+}
+
+/**
+ * Where an event acts, as `whereOf` gives it, in words: a gate's name, port ids as their cities, or a ship's or
+ * carrier's name as it is.
+ */
+export function whereText(i18n: I18n, value: string): string {
+  if (Object.hasOwn(PLACES, value)) return i18n.t(`place.${value as GateId | WatersId}`);
+  return portList(i18n, value);
 }
 
 /** Port ids joined by commas as their cities, joined the way the language writes a list. */

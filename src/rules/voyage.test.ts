@@ -210,7 +210,7 @@ describe('voyages', () => {
     const sh = sail(s, 'TPE', 'RTM', [conflict]);
     expect(sh.voyage!.path).toContain('capeAgulhas');
     expect(sh.voyage!.path).not.toContain('babElMandeb');
-    // Across the Pacific and through Panama would be 34 days, but this trade never uses Panama (R18).
+    // Across the Pacific and through Panama would be 34 days, but this trade never uses Panama.
     expect(sh.voyage!.path).not.toContain('panamaW');
     expect(transitDays('TPE', 'RTM')).toBe(26);
     expect(sh.arriveDay).toBeGreaterThanOrEqual(34);
@@ -343,7 +343,7 @@ describe('voyages', () => {
         }
       }
     }
-    // Every lane through the strait takes Sunda: none of them is allowed through Panama instead (R18).
+    // Every lane through the strait takes Sunda: none of them is allowed through Panama instead.
     expect(other).toEqual([]);
     expect(sunda).toBeGreaterThan(150);
   });
