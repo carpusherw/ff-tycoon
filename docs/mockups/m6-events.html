@@ -3697,6 +3697,15 @@ body.mock-page {
    Everything below this line is new; the rules above are the shipped game's (M3.5 included). Colors are tokens only. */
 
 /* The ticker: one line of news, a pill like the map's ships tag, with the News badge in the accent green. */
+/* An event's picture: full width under the card's ribbon, wordless, drawn in the map's colors. */
+.event-pic {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-inner);
+  border: var(--border) solid var(--line);
+  margin-bottom: var(--space-4);
+}
 .news-ticker {
   display: flex;
   align-items: center;
@@ -4126,7 +4135,7 @@ window.__WORDS__ = {"app.title": ["FF Tycoon", "FF Tycoon", "FF Tycoon"], "setup
     'news.you.none': ['None of your ships use the {canal}.', '你的船都不走{canal}。', '你的船都不经过{canal}。'],
     'news.letGoTip': ['You can let staff go from their card.', '點一下員工，就能在他的資料卡上{verb}。', '点一下员工，就能在他的资料卡上{verb}。'],
     'card.strike': [
-      '{port} closes for a strike in {n} days, for 8 days. Ships bound for it wait offshore, and ships due to leave wait in port.',
+      '{port} closes in {n} days for an 8-day strike. Ships bound for it wait offshore, and ships due to leave wait in port.',
       '{port}港 {n} 天後因罷工關閉，停擺 8 天。要進港的船會在外海等候，要出港的船則留在港內。',
       '{port}港 {n} 天后因罢工关闭，停摆 8 天。要进港的船在锚地等候，要离港的船则留在港内。',
     ],
@@ -4271,8 +4280,10 @@ window.__WORDS__ = {"app.title": ["FF Tycoon", "FF Tycoon", "FF Tycoon"], "setup
   let lang = Math.max(0, LANGS.indexOf(store.get('lang', 'en')));
   let theme = store.get('theme', 'light');
   // Open questions. Frames that aren't an A / B comparison follow the plan (A); Q4 has no plan, so frames show A.
-  const QS = ['q1', 'q2', 'q3', 'q4'];
+  const QS = ['q1', 'q2', 'q3', 'q4', 'q5'];
   const OPT = { q1: 'a', q2: 'a', q3: 'a', q4: 'a' };
+  // The owner's answers in the comments on round 1 (2026-12-16). Q3 is still open.
+  const DECIDED = { q1: 'a', q2: 'a', q4: 'a' };
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const word = (k, li = lang) => (W[k] ? W[k][li] : k);
@@ -4605,11 +4616,77 @@ window.__WORDS__ = {"app.title": ["FF Tycoon", "FF Tycoon", "FF Tycoon"], "setup
     duck: () => ({ head: H.duck(), body: t('card.duck'), you: t('card.duck.you', { ship: SHIP2, customer: 'Snorkablo Swimwear' }) }),
     rateWar: () => ({ head: H.rateWar(), body: t('card.rateWar'), you: t('card.rateWar.you'), tip: t('news.letGoTip', { verb: verb() }) }),
   };
+  // ---------- Event pictures ----------
+  // One drawing per event, 420 x 140, with no words in it, so one set serves every language. Colors are tokens only.
+  const px = {
+    r: (x, y, w, h, f, rx = 2, more = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" style="fill:var(--${f})" ${more}/>`,
+    c: (x, y, r, f, more = '') => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:var(--${f})" ${more}/>`,
+    p: (d, f, more = '') => `<path d="${d}" style="fill:var(--${f})" ${more}/>`,
+    l: (d, s, w = 3) => `<path d="${d}" style="fill:none;stroke:var(--${s});stroke-width:${w};stroke-linecap:round;stroke-linejoin:round"/>`,
+    g: (x, y, s, rot, inner) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">${inner}</g>`,
+  };
+  const picSky = () => px.r(0, 0, 420, 140, 'brand-soft', 0);
+  const picSea = (y) => px.r(0, y, 420, 140 - y, 'sea', 0)
+    + [0, 1, 2, 3, 4, 5, 6].map((i) => px.l(`M${12 + i * 62},${y + 14 + (i % 2) * 14} q7,-6 14,0 q7,6 14,0`, 'wave', 2.5)).join('');
+  const picCloud = (x, y, s = 1) => px.g(x, y, s, 0, px.c(0, 0, 12, 'cloud') + px.c(14, -6, 15, 'cloud') + px.c(30, 0, 11, 'cloud') + px.r(-4, 0, 38, 11, 'cloud', 5));
+  const picBoxes = (cells) => cells.map(([x, y, f]) => px.r(x, y, 19, 12, f, 2, 'stroke-width="1.5" stroke="var(--cargo-edge)"')).join('');
+  // A ship seen from the side; (0, 0) is the middle of its waterline.
+  const picShip = (x, y, s = 1, rot = 0, cells = null) => px.g(x, y, s, rot,
+    picBoxes(cells ?? [[-42, -30, 'cargo-1'], [-21, -30, 'cargo-2'], [0, -30, 'cargo-1'], [-42, -43, 'cargo-2'], [-21, -43, 'sales']])
+    + px.r(27, -48, 19, 31, 'cabin', 3, 'stroke-width="1.5" stroke="var(--cargo-edge)"') + px.r(31, -42, 11, 6, 'agent', 1)
+    + px.p('M-60,-18 L60,-18 L49,8 L-49,8 Z', 'hull', 'stroke="var(--cargo-edge)" stroke-width="2" stroke-linejoin="round"'));
+  // A ship seen from above, bow to the right.
+  const picTop = (x, y, s = 1, rot = 0) => px.g(x, y, s, rot,
+    px.p('M-50,-13 L34,-13 Q52,-8 56,0 Q52,8 34,13 L-50,13 Z', 'hull', 'stroke="var(--cargo-edge)" stroke-width="2" stroke-linejoin="round"')
+    + px.r(-45, -9, 13, 18, 'cabin', 2) + [-27, -11, 5, 21].map((a, i) => px.r(a, -9, 13, 8, i % 2 ? 'cargo-2' : 'cargo-1', 1) + px.r(a, 1, 13, 8, i % 2 ? 'sales' : 'cargo-2', 1)).join(''));
+  const picCrane = (x, y, s = 1) => px.g(x, y, s, 0, px.l('M-18,0 L-18,-72 M18,0 L18,-72 M-18,-34 L18,-34 M-18,-34 L18,-72', 'ops', 5)
+    + px.l('M-72,-74 L34,-74 M0,-94 L-60,-74 M0,-94 L30,-74 M0,-94 L0,-74', 'ops', 5) + px.l('M-48,-72 L-48,-48', 'cargo-edge', 2));
+  const picWorker = (x, y, f, sign) => px.g(x, y, 1, 0, px.r(-7, -20, 14, 20, f, 5) + px.c(0, -27, 7, 'sand') + px.p('M-8,-28 A8,8 0 0 1 8,-28 Z', 'star')
+    + (sign ? px.l('M8,-12 L13,-46', 'tree-trunk', 3) + px.r(0, -64, 27, 20, 'panel', 3, 'stroke="var(--cargo-edge)" stroke-width="2"') + px.l('M13,-59 L13,-53 M13,-49 L13,-48.5', 'bad', 3.5) : ''));
+  const picDuck = (x, y, s = 1, flip = false) => `<g transform="translate(${x} ${y}) scale(${flip ? -s : s} ${s})">`
+    + px.p('M-19,-4 Q-21,-15 -12,-11 Q-4,-16 2,-13 L14,-13 Q21,-4 12,4 Q-2,9 -13,4 Z', 'star') + px.c(9, -18, 9.5, 'star')
+    + px.p('M17,-20 L27,-17 L17,-13 Z', 'ops') + px.c(11, -20, 1.8, 'cargo-edge') + px.l('M-9,-5 Q-3,1 4,-5', 'ops', 2) + '</g>';
+  const PICS = {
+    strike: () => picSky() + picCloud(150, 30) + picSea(92) + picShip(84, 102, 0.8) + px.r(206, 96, 214, 44, 'sand', 0) + px.r(206, 96, 214, 6, 'tree-trunk', 0)
+      + picCrane(378, 98, 0.92) + picWorker(232, 122, 'agent', true) + picWorker(268, 126, 'sales', true) + picWorker(304, 121, 'accounting', true) + picWorker(336, 127, 'brand', false),
+    stuck: () => px.r(0, 0, 420, 140, 'sand', 0) + px.r(0, 40, 420, 60, 'sea', 0) + px.l('M0,40 L420,40 M0,100 L420,100', 'tree-trunk', 3)
+      + [30, 92, 340, 396].map((x, i) => px.l(`M${x},${i % 2 ? 64 : 80} q6,-5 12,0 q6,5 12,0`, 'wave', 2.5)).join('')
+      + picTop(34, 70, 0.55) + picTop(106, 70, 0.55) + picTop(176, 70, 0.55) + picTop(284, 70, 1.12, 52)
+      + px.g(348, 128, 1, 0, px.r(-14, -10, 28, 9, 'cargo-edge', 4) + px.r(-9, -24, 17, 15, 'ops', 3) + px.l('M-8,-18 L-22,-30 L-30,-16', 'ops', 4))
+      + px.c(52, 18, 8, 'tree') + px.c(64, 22, 6, 'tree-2') + px.c(206, 122, 7, 'tree') + px.c(392, 20, 8, 'tree-2'),
+    drought: () => picSky() + px.c(346, 34, 20, 'star') + [0, 45, 90, 135, 180, 225, 270, 315].map((a) => px.g(346, 34, 1, a, px.l('M27,0 L35,0', 'star', 4))).join('')
+      + px.p('M0,56 L92,56 L112,140 L0,140 Z', 'sand') + px.p('M420,56 L328,56 L308,140 L420,140 Z', 'sand')
+      + px.p('M106,114 L314,114 L308,140 L112,140 Z', 'sea') + px.l('M97,76 L108,76 M101,92 L112,92 M323,76 L312,76 M319,92 L308,92', 'tree-trunk', 3)
+      + px.l('M20,74 L34,88 L28,104 M34,88 L52,92 M60,112 L72,124 M372,78 L386,92 L380,110 M386,92 L402,96', 'tree-trunk', 2.5)
+      + picShip(210, 119, 1.05, 0, [[-42, -30, 'cargo-1'], [-21, -30, 'cargo-2']]),
+    tariff: () => picSky() + picCloud(36, 34) + px.r(0, 108, 420, 32, 'land', 0)
+      + picBoxesBig([[34, 78, 'cargo-1'], [90, 78, 'cargo-2'], [34, 48, 'sales'], [146, 78, 'sales']])
+      + px.r(236, 60, 14, 50, 'text', 3) + [0, 1, 2, 3, 4, 5].map((i) => px.r(248 + i * 24, 66, 24, 10, i % 2 ? 'cabin' : 'bad', 1)).join('')
+      + px.c(326, 46, 30, 'star', 'stroke="var(--ops)" stroke-width="4"') + px.l('M315,58 L337,34', 'cargo-edge', 5) + px.c(316, 38, 4.5, 'cargo-edge') + px.c(336, 54, 4.5, 'cargo-edge'),
+    pandemic: () => picSky() + picCloud(300, 30) + picSea(104) + px.r(0, 98, 250, 42, 'land', 0)
+      + px.p('M24,98 L24,56 L52,40 L52,56 L80,40 L80,56 L108,40 L108,98 Z', 'accounting') + px.r(120, 46, 12, 52, 'accounting', 1)
+      + px.r(44, 70, 44, 28, 'panel', 2) + px.l('M46,77 L86,77 M46,84 L86,84 M46,91 L86,91', 'line', 2.5)
+      + px.p('M150,98 L150,62 L214,62 L214,98 Z', 'sales') + px.p('M144,62 L182,44 L220,62 Z', 'bad') + px.r(164, 74, 36, 24, 'panel', 2) + px.l('M166,80 L198,80 M166,87 L198,87', 'line', 2.5)
+      + px.l('M176,82 a6,6 0 0 1 12,0', 'text', 3) + px.r(173, 82, 18, 14, 'star', 3) + px.l('M60,80 a6,6 0 0 1 12,0', 'text', 3) + px.r(57, 80, 18, 14, 'star', 3)
+      + picShip(334, 116, 0.8, 0, []) + px.l('M300,118 L300,134 M293,129 Q300,138 307,129', 'text', 3),
+    duck: () => picSky() + picCloud(40, 28) + picCloud(206, 22, 0.8) + picSea(78) + picShip(322, 88, 0.95, -5)
+      + px.g(244, 92, 1, 24, px.r(-12, -9, 26, 16, 'cargo-2', 2, 'stroke="var(--cargo-edge)" stroke-width="1.5"'))
+      + picDuck(52, 100, 1.15) + picDuck(112, 122, 1.35) + picDuck(152, 94, 0.8, true) + picDuck(196, 122, 1.05) + picDuck(266, 124, 1.2, true) + picDuck(24, 130, 0.9) + picDuck(352, 126, 1) + picDuck(398, 116, 0.8, true),
+    rateWar: () => picSky() + picCloud(330, 26) + picSea(84) + picShip(250, 88, 0.62, 0, []) + picShip(348, 90, 0.62, 0, []) + picShip(202, 108, 0.74, 0, []) + picShip(312, 111, 0.74, 0, [])
+      + picShip(252, 131, 0.86, 0, []) + picShip(372, 133, 0.86, 0, []) + px.r(0, 96, 128, 44, 'sand', 0) + px.r(0, 96, 128, 6, 'tree-trunk', 0)
+      + px.r(76, 80, 26, 17, 'cargo-1', 2, 'stroke="var(--cargo-edge)" stroke-width="1.5"')
+      + px.g(40, 44, 1, 0, px.p('M-24,-20 L12,-20 L28,0 L12,20 L-24,20 Z', 'bad') + px.c(15, 0, 3.5, 'panel') + px.l('M-8,-11 L-8,9 M-15,2 L-8,10 L-1,2', 'on-bad', 4)),
+  };
+  function picBoxesBig(cells) {
+    return cells.map(([x, y, f]) => px.r(x, y, 54, 30, f, 3, 'stroke="var(--cargo-edge)" stroke-width="2"') + px.l([1, 2, 3, 4].map((i) => `M${x + i * 11},${y + 6} L${x + i * 11},${y + 24}`).join(' '), 'cargo-edge', 1.2)).join('');
+  }
+  const eventPic = (id) => (PICS[id] ? `<svg class="event-pic" viewBox="0 0 420 140" aria-hidden="true" focusable="false">${PICS[id]()}</svg>` : '');
+
   function newsCard(id) {
     const c = CARDS[id]();
     return `<div class="card small-dialog" role="dialog" aria-modal="true" aria-label="${esc(c.head)}">
       <div class="ribbon"><div class="ribbon-text"><h2>${esc(c.head)}</h2></div></div>
-      <p class="launch-form">${esc(t('card.form.news'))}</p><p class="launch-text">${esc(c.body)}</p>
+      ${eventPic(id)}<p class="launch-form">${esc(t('card.form.news'))}</p><p class="launch-text">${esc(c.body)}</p>
       <div class="launch-facts news-you"><b>${esc(t('news.forYou'))}</b>${esc(c.you)}</div>
       ${c.tip ? `<p class="confirm-note">${esc(c.tip)}</p>` : ''}
       <div class="confirm-actions"><button type="button" class="btn">${esc(t('guide.gotIt'))}</button></div></div>`;
@@ -4834,17 +4911,19 @@ window.__WORDS__ = {"app.title": ["FF Tycoon", "FF Tycoon", "FF Tycoon"], "setup
     q2: ['An event that touches nothing of yours', 'For example, a drought at a canal none of your lanes use.',
       'It still raises its card and pauses, as for any event (the plan, the owner’s rule as stated)', 'It shows in the ticker and the log only', 5],
     q3: ['How the ticker changes lines', 'When several lines wait (the “+2”).',
-      'One still line that swaps every few seconds (the plan)', 'A scrolling line, like a TV ticker (still under reduced motion)', 2],
+      'One still line that swaps every few seconds (the plan)', 'A scrolling line, like a TV ticker', 2],
     q4: ['The Chinese word for “Let go”', 'The button and the confirm step say it; the first slump’s card names it too.',
       '資遣 / 辞退', '解僱 / 解雇', 13],
+    q5: ['A picture for each event (new in round 2)', 'The owner’s idea: a picture makes the card more fun. Seven are drawn, one for each card on this page.',
+      'Every event gets its own picture in this style', 'A different style, or no pictures', 3],
   };
   function questionsBox() {
     const items = QS.map((q, i) => {
       const [title, why, a, b, sec] = QTEXT[q];
-      const opt = (v, label) => `<div class="mock-opt"><b>${v.toUpperCase()}</b> ${esc(label)}</div>`;
+      const opt = (v, label) => `<div class="mock-opt${DECIDED[q] === v ? ' is-chosen' : ''}"><b>${v.toUpperCase()}</b> ${esc(label)}${DECIDED[q] === v ? ' <span class="mock-chosen">Chosen</span>' : ''}</div>`;
       return `<li><b>Q${i + 1}. ${esc(title)}</b><p>${esc(why)} See <a href="#s${sec}">section ${sec}</a>.</p><div class="mock-ab">${opt('a', a)}${opt('b', b)}</div></li>`;
     }).join('');
-    return `<section class="mock-questions" aria-labelledby="mq"><h2 id="mq">Questions for the owner</h2><ol>${items}</ol></section>`;
+    return `<section class="mock-questions" aria-labelledby="mq"><h2 id="mq">Questions for the owner: Q3 and Q5 are open</h2><ol>${items}</ol></section>`;
   }
 
   const fig = (cap, html, cls) => `<figure class="mock-fig${cls ? ' ' + cls : ''}" style="margin:0"><figcaption class="mock-cap">${cap}</figcaption>${html}</figure>`;
@@ -4940,18 +5019,19 @@ window.__WORDS__ = {"app.title": ["FF Tycoon", "FF Tycoon", "FF Tycoon"], "setup
       section(2, 'The ticker with news', [
         'An announcement reads as its headline and when it starts: “Dock workers at Rotterdam threaten to strike · in 10 days”. An active event shows its days left instead.',
         '“+2” says two more lines are waiting. Clicking the ticker, or pressing N, opens the news list (section 8).',
-        `<span class="mock-q">Q3</span>: ${qa} (the plan) shows one still line and swaps to the next every few seconds. ${qb} scrolls all the lines past like a TV ticker, and stands still under reduced motion. The two swatches below move.`,
+        `<span class="mock-q">Q3</span>: ${qa} (the plan) shows one still line and swaps to the next every few seconds. ${qb} scrolls all the lines past like a TV ticker. For players whose device is set to reduce motion (an accessibility setting), neither one moves.`,
       ], fig('Laptop · 1280 × 800 · day 204', gameDevice('laptop', 'strikeNews'), 'is-grow') + gap
         + row(fig('<b>Q3 A</b> one still line that swaps (the plan)', tickerSwatch('swap'), 'is-half'), fig('<b>Q3 B</b> a scrolling line', tickerSwatch('scroll'), 'is-half'))),
       section(3, 'The card for an announced event: a port strike', [
         'One card per event, when it is announced: the news card the game already uses for launches. The headline sits in the ribbon; two sentences say what, when and for how long.',
+        '<span class="mock-q">Q5</span>: each event has its own picture under the headline (new in round 2). It has no words, so one drawing serves every language, and it follows the light and dark themes.',
         '“For you” says what it means for your company right now. One button: Got it (Enter or Esc).',
         'The clock pauses here when “Pause for big moments” is on. With it off the card still shows, the game runs on, and the card adds the game’s line “Pause for big moments is off, so the game keeps running.”',
         'The strike starting, and ending, shows only in the ticker and the log.',
       ], fig('Laptop · 1280 × 800 · paused', gameDevice('laptop', 'strikeCard', { card: 'strike' }), 'is-grow')),
       section(4, 'The card for an event with no warning: a ship stuck in a canal', [
         'Accidents aren’t announced. The card appears the day the event starts, over the map that already shows it (section 6).',
-        'The card is the same for every event; only its text changes.',
+        'The card is the same for every event; only its picture and text change.',
       ], fig('Laptop · 1280 × 800 · paused', gameDevice('laptop', 'stuckCard', { card: 'stuck' }), 'is-grow')),
       section(5, 'An event that touches nothing of yours (Q2)', [
         'A drought at the Panama Canal, which none of your lanes use. The card says so in its For you line.',
@@ -5014,7 +5094,7 @@ window.__WORDS__ = {"app.title": ["FF Tycoon", "FF Tycoon", "FF Tycoon"], "setup
         'Made-up names: the ships Marigold Star and Puffin Bay, the carrier Bluewake Lines, the toy Wobblo, the agent Tulipwhistle Shipping.',
       ], copyTable()),
     ];
-    return `${bar}<div class="mock-wrap"><p class="mock-intro">Round 1. Static frames of the real screen at 1280 × 800 and 375 × 740 with the new parts drawn in; buttons do nothing. The page chrome is in English; the language switch changes the game’s text. Sections are numbered.</p>
+    return `${bar}<div class="mock-wrap"><p class="mock-intro">Round 2. Static frames of the real screen at 1280 × 800 and 375 × 740 with the new parts drawn in; buttons do nothing. The page chrome is in English; the language switch changes the game’s text. Sections are numbered.</p>
       ${questionsBox()}${secs.join('')}</div>`;
   }
 

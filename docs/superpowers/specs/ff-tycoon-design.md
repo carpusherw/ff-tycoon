@@ -248,7 +248,7 @@ Stats grow with experience toward potential. **(owner: the idea of potential; th
 - An employee **stays in the department they were hired for.**
 - **Only the owner can move** between departments and offices. Early on, that's how a one-person company covers everything.
 - The owner isn't paid a salary. **(design call)**
-- **Letting an employee go.** The player can let an employee go for a one-off cost of one month of their salary. Their open tasks go back to the queue with the progress made, and the owner can't be let go. **(design call)** The owner first kept this for M5, then moved it into M6 Market events on 2026-12-15, because it is the player's answer to a slump (§12). **(owner)** It's a **Let go** button on the employee's stats card, with a confirm step that shows the cost, the tasks going back and the monthly saving; the cost counts as salaries. **(design call; the look is a mockup question)** *Planned (M6 Market events, #13).*
+- **Letting an employee go.** The player can let an employee go for a one-off cost of one month of their salary. Their open tasks go back to the queue with the progress made, and the owner can't be let go. **(design call)** The owner first kept this for M5, then moved it into M6 Market events on 2026-12-15, because it is the player's answer to a slump (§12). **(owner)** It's a **Let go** button on the employee's stats card, with a confirm step that shows the cost, the tasks going back and the monthly saving; the cost counts as salaries. **(design call)** In Chinese, "Let go" is 資遣 / 辞退. **(owner, from the mockup review)** *Planned (M6 Market events, #13).*
 
 ## 9. Customers and satisfaction **(owner)**
 
@@ -473,7 +473,7 @@ To avoid micromanagement, only a few upgrades are bought per office; the rest ar
 
 ## 12. Market events **(owner)**
 
-*Designed with the owner on 2026-12-15 as the next milestone to build (M6 Market events, [#13](https://github.com/carpusherw/ff-tycoon/issues/13)); not built yet.* The look and the words are to be confirmed at the owner's mockup review ([`docs/mockups/m6-events.html`](../../mockups/m6-events.html)). Every number below is a placeholder for M7 Balance & polish (#14) and will live in `src/rules/balance.ts` (`B.events`).
+*Designed with the owner on 2026-12-15 as the next milestone to build (M6 Market events, [#13](https://github.com/carpusherw/ff-tycoon/issues/13)); not built yet.* The owner reviewed the first round of the mockup on 2026-12-16 ([`docs/mockups/m6-events.html`](../../mockups/m6-events.html)); how the ticker changes lines, and the style of the event pictures, are still open. Every number below is a placeholder for M7 Balance & polish (#14) and will live in `src/rules/balance.ts` (`B.events`).
 
 A random event system makes every run tell a different story and keeps the map alive.
 
@@ -575,8 +575,9 @@ How the pieces work:
 
 ### What the player sees
 
-- **The news ticker:** one line that shows announcements ("Dock workers at Rotterdam threaten to strike · in 10 days"), starts and ends, and GoFreight's launch news (§11; the launch card is unchanged). Clicking it (key **N**) opens the **news list**: what's coming, and what's happening now with its effect and days left. With nothing to say it shows a quiet line, so the layout never moves. **(design call; its place on screen is a mockup question)**
-- **One card per event** **(owner)**: the clock pauses when an event is announced, or when it starts if it has no warning. "Pause for big moments" (§16) switches the pause off, as for launch cards: the card still shows, and the game runs on. The card says what will happen, when, for exactly how long (only a tariff's length is unknown), and what it means for the company right now ("3 of your ships are heading for Rotterdam", or "None of your ships use this canal"). The owner chose this as a starting point, to review after the play-test.
+- **The news ticker:** one line that shows announcements ("Dock workers at Rotterdam threaten to strike · in 10 days"), starts and ends, and GoFreight's launch news (§11; the launch card is unchanged). Clicking it (key **N**) opens the **news list**: what's coming, and what's happening now with its effect and days left. With nothing to say it shows a quiet line, so the layout never moves. It's a strip along the top edge of the map card, so it takes no height from the departments. **(owner, from the mockup review)**
+- **One card per event** **(owner)**: the clock pauses when an event is announced, or when it starts if it has no warning. "Pause for big moments" (§16) switches the pause off, as for launch cards: the card still shows, and the game runs on. The card says what will happen, when, for exactly how long (only a tariff's length is unknown), and what it means for the company right now ("3 of your ships are heading for Rotterdam", or "None of your ships use this canal"). An event that touches nothing of the company's still gets its card and its pause. **(owner, from the mockup review)** The owner chose this as a starting point, to review after the play-test.
+- **A picture on every card,** under the headline, to make the events more fun. **(owner)** Each of the 22 events has its own, drawn in the game's colors so it follows both themes, with no words in it so one drawing serves every language. The mockup draws seven as samples. **(design call: the style, to be confirmed)**
 - A later stage (the start of an announced event, a tariff taking effect, the end) shows in the ticker and the log only.
 - **The map** marks the canal, strait or port with its name and days left. Waiting ships stop where they wait; rerouted ships follow their new path. A ship's tooltip says why it's late.
 - **The departments:** incident tasks appear in Operations like any task. During a cyberattack, Operations carries a tag such as "Carrier systems down · 5 d left", like the cut-over tag (§16).
