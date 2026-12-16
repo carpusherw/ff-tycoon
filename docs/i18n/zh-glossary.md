@@ -49,6 +49,20 @@ Added for the software terms (M3). Most come from software buyers' writing rathe
 - CN-margin: 人人都是产品经理 on per-shipment profit in forwarder software (单票利润、单票毛利) — https://www.woshipm.com/share/6342496.html
 - CN-terms: architect.pub on SaaS payment, renewal and termination terms (到期、续约、提前终止费) — https://architect.pub/saas-agreements-101-payment-renewal-and-termination-terms-part-2
 
+Added for the market-event terms (M6), on 2026-12-16. Most are freight news rather than forwarders' own speech, because these words reach a forwarder's office through the news:
+
+- TW-strike: 旺得富 (中時) on the 2022 port strikes in the US and Europe and the queues they caused (罷工、港口壅堵) — https://wantrich.chinatimes.com/news/20220725900014-420101
+- TW-peak: 中央社 on carriers adding a peak-season surcharge (旺季、旺季附加費) — https://www.cna.com.tw/news/afe/202406150031.aspx
+- TW-baf: 工商時報 on a carrier's emergency fuel surcharge (燃油附加費) — https://www.ctee.com.tw/news/20260724700184-439901
+- TW-war: 工商時報 on carriers cutting rates to win cargo before the Lunar New Year (運價戰) — https://www.ctee.com.tw/news/20260124700064-430503
+- TW-layoff: 勞動部 on severance pay (資遣、資遣費) — https://www.mol.gov.tw/1607/28162/28296/81778/81793/81935/
+- CN-jam: C.H. Robinson's mainland market update (港口拥堵、罢工) — https://www.chrobinson.com/zh-cn/resources/insights-and-advisories/north-america-freight-insights/dec-2024-freight-market-update/key-freight-service-updates/ocean/
+- CN-peak: a forwarder's guide to peak-season surcharges (旺季) — https://www.sino-shipping.com/zh/sea-freight-from-china/costs/peak-season-baf-surcharges/
+- CN-baf: a forwarder's guide to BAF, CAF and THC (燃油附加费) — https://www.sino-shipping.com/zh/freight-costs-from-china/sea-costs/baf-caf-thc-surcharges-explained/
+- CN-war: 每日经济新闻 on the 2021 ocean freight price war (价格战) — https://www.nbd.com.cn/articles/2021-10-15/1946866.html
+- CN-exc: 人人都是产品经理 on exception handling in forwarder software (异常管理、甩柜、延误滞港) — https://www.woshipm.com/pd/6342499.html
+- CN-fire: a law firm's page on compensation when letting an employee go (辞退员工) — https://www.huichenglawyer.com/pufaku/214870.html
+
 ## Industry terms
 
 | Concept | zh-Hant (Taiwan) | Source | zh-Hans (mainland) | Source | Note |
@@ -100,6 +114,13 @@ Added for the software terms (M3). Most come from software buyers' writing rathe
 | Lost paperwork | 文件遺失 | no source found; 文件 as in the Documentation row | 文件丢失 | CN-lost「海运提单丢失」 | M3: the lost-task log line. **Owner's choice** (M3 mockup review), replacing 单据丢失. |
 | Profit per shipment | 每票利潤 | TW-ptt「booking的淨利」 counts profit per booking | 每票利润 | CN-margin「单票利润」 | M3: the FMS + RMS combo card (each shipment earns more). Unlike 損益 / 盈亏 (Profit), this one is never negative. **Owner's choice** (M3 mockup review): 每票 in both languages, replacing 单票利润. |
 | Margin per shipment | 每票毛利 | no source found; TW-ptt counts 淨利 per booking | 每票毛利 | CN-fx「单票毛利」; CN-margin「单票毛利」 | M3: the margin lever (Discount pricing's −10%, the combo's +6%). 毛利 is what a shipment earns over its freight cost, before office costs. **Owner's choice** (M3 mockup review): 每票 in both languages, replacing 单票毛利. |
+| Strike (port) | 罷工 | TW-strike「港口工人罷工」 | 罢工 | CN-jam | M6: the port strike event (港口罷工 / 港口罢工) and its news line. |
+| Port congestion | 港口壅塞（口語「塞港」） | TW-strike writes 港口壅堵; no page found with 壅塞 | 港口拥堵 | CN-jam | M6: the congestion event. 港口壅塞 is the mockup's copy, which the owner approved; Taiwan news writes 壅塞 and 壅堵 alike. |
+| Peak season | 旺季 | TW-peak「旺季附加費」 | 旺季 | CN-peak | M6: the peak season event. |
+| Fuel surcharge | 燃油附加費（BAF） | TW-baf「緊急燃油附加費」 | 燃油附加费（BAF） | CN-baf | M6: the fuel surcharge event. Taiwan and mainland forwarders also say BAF; the game writes the Chinese. |
+| Rate war | 運價戰 | TW-war「運價戰升溫」 | 运价战 | CN-war says 价格战; no mainland page opened with 运价战 | M6: the rate war event. 运价战 is the mockup's copy; 价格战 is the wider word. |
+| Incident (an Operations task after a ship event) | 異常（異常任務；名詞「異常處理」） | no TW source found | 异常（异常任务；名词「异常处理」） | CN-exc「异常管理」 | M6: the task tag 異常 / 异常 and the task name 異常處理 / 异常处理. CN-exc lists 延误滞港 among a forwarder's 异常. |
+| Let go (an employee) | 資遣 | TW-layoff「資遣費」 | 辞退 | CN-fire「辞退员工」 | M6: the Let go button, its confirm step and log line. **Owner's choice** (M6 mockup review, form A), over 解僱 / 解雇. 資遣 is Taiwan's labour-law word for letting someone go with severance, as the game charges a month's salary. |
 
 ## Other game wording
 
@@ -170,6 +191,8 @@ These use plain business Chinese rather than forwarder jargon, and no market sou
 CN-flow, CN-sino, CN-hr, CN-ops, TW-ad and TW-op were opened and the quoted phrases read directly. TW-iv, TW-tc, TW-one, TW-lc, TW-yang, CN-cut, CN-lp and CN-cost are cited from search-result excerpts and were not opened one by one. No 104人力銀行 listing page could be fetched; 職缺 is 104's own site vocabulary.
 
 All M3 sources (TW-ithome to CN-terms) were downloaded on 2026-11-28 and every quoted phrase was found in the page text. Their contexts differ from a forwarder's office: TW-exit and CN-exit are phone and broadband plans, TW-cio and CN-switch are ERP projects outside forwarding, TW-down and CN-down are airports and air freight, TW-trade is trading companies, TW-pr is a vendor's press release, TW-erp and CN-price are vendor pages, and CN-fx, CN-rate and CN-margin promote products. TW-ptt is from 2016. No public page was found where Taiwan forwarders name their FMS or RMS, or for either market's word for a contract anniversary, spreadsheet overhead, or (in Taiwan) lost paperwork and margin per shipment. The owner chose the wording for those rows in the M3 mockup review; they say "no source found" and **Owner's choice**.
+
+The M6 sources (TW-strike to CN-fire) are cited from search-result excerpts on 2026-12-16 and were not opened one by one. TW-layoff and CN-fire are about labour law, not forwarding. No public page was found where Taiwan forwarders name an incident task.
 
 ## Where Taiwan mixes English
 
