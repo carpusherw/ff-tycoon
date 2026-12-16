@@ -379,17 +379,43 @@ body {
   gap: var(--space-5);
 }
 
-/* Fixed height: the screen is exactly the viewport, so growing queues never move the page. The top bar,
-   map and tabs keep their size; the rest of the height goes to the scroll areas. */
+/* Fixed height: the screen fills the window, and the rest of the height goes to the scroll areas (the task lists, the
+   log, the phone's Money and Log tabs), so growing queues scroll in place and never move the page. Each scroll area
+   keeps a floor and doesn't count its content (`contain: size`), so on a window too short for the top bar, map and
+   board plus the floors, the screen grows to just that height and the page scrolls; a list growing in it still
+   doesn't. svh, not dvh: when a phone's browser bars slide away as the page scrolls, nothing changes size. */
 .game.is-fixed-height {
-  height: 100vh;
-  height: 100dvh;
+  min-height: 100vh;
+  min-height: 100svh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   /* clip, where supported, also stops focus or script from scrolling the screen itself. */
   overflow: clip;
   padding-bottom: 14px;
+  /* A task list's floor is two task cards whose titles take this many lines; laptop columns between the phone
+     layout and 1200 px are narrow, so their titles wrap more. */
+  --title-lines: 2;
+}
+@media (min-width: 769px) and (max-width: 1199px) {
+  .game.is-fixed-height {
+    --title-lines: 3;
+  }
+}
+@media (min-width: 769px) and (max-width: 999px) {
+  .game.is-fixed-height {
+    --title-lines: 5;
+  }
+}
+/* A finger on a list that can't scroll further, or at all, scrolls the page; the page itself never bounces or
+   reloads on a pull. */
+html:has(.game.is-fixed-height) {
+  overscroll-behavior-y: none;
+}
+.game.is-fixed-height .dept-tasks,
+.game.is-fixed-height .tab-panel,
+.game.is-fixed-height .log-lines {
+  overscroll-behavior-y: auto;
 }
 .game.is-fixed-height .game-body {
   flex: 1;
@@ -425,13 +451,20 @@ body {
 .game.is-fixed-height .dept {
   min-height: 0;
 }
+/* Two cards: each 45 px without its title, the gap between them, and the list's own padding. */
+.game.is-fixed-height .dept-tasks {
+  contain: size;
+  min-height: calc(2 * (45px + var(--title-lines) * 12.5px * 1.35) + var(--space-3) + 8px);
+}
 .game.is-fixed-height .side .log {
   flex: 1;
   min-height: 0;
 }
+/* About four log lines. */
 .game.is-fixed-height .side .log-lines {
   flex: 1;
-  min-height: 0;
+  contain: size;
+  min-height: 120px;
   max-height: none;
 }
 /* Phone: the open tab's panel is the one scroll area. */
@@ -446,6 +479,11 @@ body {
 }
 .game.is-fixed-height.is-narrow .log-lines {
   max-height: none;
+}
+/* Money and Log: room for the whole Money card and the panel's padding. */
+.game.is-fixed-height.is-narrow .tab-panel.scroll {
+  contain: size;
+  min-height: 286px;
 }
 /* Phone board: the department tabs and the column header stay put; the task list scrolls. */
 .game.is-fixed-height.is-narrow .tab-panel.is-board {
@@ -631,20 +669,6 @@ body {
 .dept-tab-late {
   color: var(--bad);
 }
-/* On a very short window the board would have no room left, so the page scrolls as before. */
-@media (max-height: 520px) {
-  .game.is-fixed-height {
-    height: auto;
-    overflow: visible;
-  }
-  .game.is-fixed-height .game-left .depts {
-    grid-template-rows: none;
-  }
-  .game.is-fixed-height .scroll {
-    overflow: visible;
-  }
-}
-
 /* A scroll area: thin themed scrollbar, and focusable so arrow keys scroll it. */
 .scroll {
   overflow-y: auto;
@@ -902,10 +926,10 @@ body {
 }
 /* Never taller than 40% of the screen (the map is 0.36 as tall as wide, so 40vh tall is 111.1vh wide): on a
    landscape phone 1.6× the width would push the tabs and board off screen. A map that ends up narrower than the
-   strip sits in its middle, in the sea. */
+   strip sits in its middle, in the sea. svh, so it keeps its size while the browser's bars slide away. */
 .map-strip .world-map {
   width: min(160vw, 111.1vh);
-  width: min(160vw, 111.1dvh);
+  width: min(160vw, 111.1svh);
   margin: 0 auto;
   border-radius: 0;
 }
@@ -3179,6 +3203,10 @@ kbd.kbd-combo,
 
 /* ===== First-time guidance (M3.5): the guide bubble, its outline and dimming, and the new dot ===== */
 
+/* A guide target scrolled into view keeps room for its outline. */
+[data-guide] {
+  scroll-margin: 10px;
+}
 /* Over the whole screen, above the dialogs' backdrop and under tooltips. It takes every click, so nothing behind it
    can be pressed; with `is-pass` (tour step 6) only the catcher does, which has a hole over the anchor. */
 .guide-layer {

@@ -421,7 +421,8 @@ export function GameScreen({
   };
 
   return (
-    // The screen is exactly the viewport's height, so growing queues scroll in place instead of moving the page.
+    // The screen fills the window (or, on a short one, just the height the board needs, and the page scrolls), so
+    // growing queues scroll in place instead of moving the page.
     <ScreenContexts hold={hold} popoverOpen={popoverOpen}>
       <div ref={rootRef} className={narrow ? 'game is-fixed-height is-narrow' : 'game is-fixed-height'} tabIndex={-1}>
         {/* Outside the board, which goes inert under dialogs and the end of the run; once frozen it sits above

@@ -69,7 +69,8 @@ const rectPath = ({ x, y, w, h }: Box) => `M${round1(x)},${round1(y)}h${round1(w
 
 /**
  * Where a bubble of `bw` × `bh` goes around `a` on a `width` × `height` screen: the side with the most room that
- * fits it and covers none of `others`; failing that, the side with the most room, which still leaves `a` clear.
+ * fits it and covers none of `others`; failing that, the side with the most room, which still leaves `a` clear as
+ * far as the screen allows: the bubble never leaves the screen, so it may cover the edge of a target too big for it.
  */
 function placeAround(a: Box, bw: number, bh: number, width: number, height: number, others: Box[]) {
   const room: Record<Side, number> = {
@@ -81,11 +82,11 @@ function placeAround(a: Box, bw: number, bh: number, width: number, height: numb
   const at = (side: Side) => {
     if (side === 'bottom' || side === 'top') {
       const x = clamp(a.x + a.w / 2 - bw / 2, EDGE, width - bw - EDGE);
-      const y = side === 'bottom' ? a.y + a.h + GAP : a.y - GAP - bh;
+      const y = clamp(side === 'bottom' ? a.y + a.h + GAP : a.y - GAP - bh, EDGE, height - bh - EDGE);
       return { x, y, w: bw, h: bh, fits: room[side] >= bh };
     }
     const y = clamp(a.y + a.h / 2 - bh / 2, EDGE, height - bh - EDGE);
-    const x = side === 'right' ? a.x + a.w + GAP : a.x - GAP - bw;
+    const x = clamp(side === 'right' ? a.x + a.w + GAP : a.x - GAP - bw, EDGE, width - bw - EDGE);
     return { x, y, w: bw, h: bh, fits: room[side] >= bw };
   };
   const sides = (Object.keys(room) as Side[]).sort((p, q) => room[q] - room[p]);
