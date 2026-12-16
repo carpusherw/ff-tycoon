@@ -204,26 +204,72 @@ describe('voyages', () => {
     expect(sh).toMatchObject({ status: 'destination', arriveDay: due, voyage: null });
   });
 
-  it('with the southern Red Sea shut for 200 days, Singapore to Rotterdam goes round the Cape', () => {
+  it('with the southern Red Sea shut for 200 days, Taipei to Rotterdam goes round the Cape', () => {
     const s = game();
     const conflict = gateShut('redSea', 0, 199, 'conflict');
-    const sh = sail(s, 'SIN', 'RTM', [conflict]);
+    const sh = sail(s, 'TPE', 'RTM', [conflict]);
     expect(sh.voyage!.path).toContain('capeAgulhas');
     expect(sh.voyage!.path).not.toContain('babElMandeb');
-    expect(transitDays('SIN', 'RTM')).toBe(21);
-    expect(sh.arriveDay).toBe(32);
-    expect(sh.voyage).toMatchObject({ dueDay: 21, causes: ['conflict'] });
-    play(s, 32, [conflict]);
+    // Across the Pacific and through Panama would be 34 days, but this trade never uses Panama (R18).
+    expect(sh.voyage!.path).not.toContain('panamaW');
+    expect(transitDays('TPE', 'RTM')).toBe(26);
+    expect(sh.arriveDay).toBeGreaterThanOrEqual(34);
+    expect(sh.arriveDay).toBeLessThanOrEqual(37);
+    expect(sh.voyage).toMatchObject({ dueDay: 26, causes: ['conflict'] });
+    play(s, sh.arriveDay!, [conflict]);
     expect(sh.status).toBe('destination');
-    expect(lateDays(sh)).toBe(11);
+    expect(lateDays(sh)).toBe(sh.arriveDay! - 26);
+
+    const sin = sail(game(), 'SIN', 'RTM', [conflict]);
+    expect(sin.voyage!.path).toContain('capeAgulhas');
+    expect(sin.arriveDay! - transitDays('SIN', 'RTM')).toBe(32 - 21);
   });
 
-  it('Taipei to Rotterdam takes the shorter way round the Red Sea, which on this map is Panama', () => {
+  it('a stuck ship at Suez sends Taipei to Rotterdam round the Cape when that beats the wait', () => {
+    // Shut until day 40: the wait would land after day 40, the Cape on day 37.
+    const long = sail(game(), 'TPE', 'RTM', [gateShut('suez', 0, 40)]);
+    expect(long.voyage!.path).toContain('capeAgulhas');
+    expect(long.voyage!.path).not.toContain('panamaW');
+    expect(gateSpots(long, 'suez')).toEqual([]);
+    expect(long.arriveDay).toBe(37);
+    // Shut until day 22: the ship waits at the entrance instead.
     const s = game();
-    const sh = sail(s, 'TPE', 'RTM', [gateShut('redSea', 0, 199, 'conflict')]);
-    expect(sh.voyage!.path).toContain('panamaW');
-    expect(sh.voyage!.path).not.toContain('babElMandeb');
-    expect(sh.arriveDay! - sh.departDay!).toBe(34);
+    const stuck = gateShut('suez', 0, 22);
+    const short = sail(s, 'TPE', 'RTM', [stuck]);
+    expect(short.voyage).toBeNull();
+    play(s, 60, [stuck]);
+    expect(short.status).toBe('destination');
+    expect(short.voyage!.path).toBeNull();
+    expect(short.arriveDay).toBeLessThan(37);
+    expect(short.arriveDay).toBeGreaterThan(22);
+  });
+
+  it('a lane that usually uses Panama finds another way when Panama is closed', () => {
+    const s = game();
+    const drought = gateShut('panama', 0, 400, 'stuck');
+    for (const [a, b] of [['SHA', 'NYC'], ['LAX', 'HOU'], ['RTM', 'ZLO']] as [PortId, PortId][]) {
+      expect(gateSpots({ ...sail(s, a, b), voyage: null }, 'panama')).not.toEqual([]);
+      const sh = sail(s, a, b, [drought]);
+      expect(gateSpots(sh, 'panama')).toEqual([]);
+      expect(sh.arriveDay! - s.day).toBeLessThan(80);
+    }
+  });
+
+  it('every lane still has a course with any one of the four gates closed', () => {
+    const s = game();
+    for (const gate of Object.keys(GATES) as GateId[]) {
+      const closure = gateShut(gate, 0, 999);
+      for (const a of PORT_IDS) {
+        for (const b of PORT_IDS) {
+          if (a === b) continue;
+          const sh = sail(s, a, b, [closure]);
+          expect(gateSpots(sh, gate), `${a}-${b} with ${gate} closed`).toEqual([]);
+          expect(sh.arriveDay! - s.day).toBeLessThan(100);
+          const usual = gateSpots({ ...sh, voyage: null }, 'panama').length > 0;
+          if (!usual) expect(gateSpots(sh, 'panama')).toEqual([]);
+        }
+      }
+    }
   });
 
   it('a ship already in the Indian Ocean turns from where it is', () => {
@@ -297,9 +343,9 @@ describe('voyages', () => {
         }
       }
     }
-    // Most take Sunda; a few lanes to the Americas are as quick across the Pacific.
+    // Every lane through the strait takes Sunda: none of them is allowed through Panama instead (R18).
+    expect(other).toEqual([]);
     expect(sunda).toBeGreaterThan(150);
-    expect(other.every((lane) => /HOU|NYC|ZLO|LAX|VAN|SSZ/.test(lane))).toBe(true);
   });
 
   it('a closed port holds ships offshore, and they land on the first open day', () => {

@@ -299,9 +299,9 @@ describe('generateRequests', () => {
       const europe = sh.fromPortId === 'RTM' || sh.toPortId === 'RTM';
       lanes.add(europe ? 'RTM' : 'LAX');
       if (europe) {
-        // Round the Red Sea this lane is 34 days instead of 26, each day worth perTransitDay.
+        // Round the Cape this lane is 37 days instead of 26, each day worth perTransitDay.
         expect(transitDays('TPE', 'RTM')).toBe(26);
-        expect(sh.margin / same.margin).toBeCloseTo((B.margin.base + B.margin.perTransitDay * 34) /
+        expect(sh.margin / same.margin).toBeCloseTo((B.margin.base + B.margin.perTransitDay * 37) /
           (B.margin.base + B.margin.perTransitDay * 26), 2);
       } else {
         expect(sh.margin).toBe(same.margin);

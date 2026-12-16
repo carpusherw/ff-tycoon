@@ -250,7 +250,10 @@ interface Turn {
   km: number;
 }
 
-/** The shortest way from where the ship is to its destination avoiding `avoid`: back to the last point or on. */
+/**
+ * The shortest way from where the ship is to its destination avoiding `avoid` (the closed gates, and Panama for a
+ * lane that doesn't use it): back to the last point or on.
+ */
 function bestTurn(sh: Shipment, c: Course, k: number, avoid: readonly GateId[]): Turn | null {
   const to = sh.toPortId as PortId;
   const dist = seaDistances(to, avoid);
@@ -319,10 +322,13 @@ function plan(
   const spots = gatesOn(c);
   // A ship inside a gate's own segment carries on through it.
   const inside = new Set(spots.filter((g) => g.exit < k && k < g.entry - EPS).map((g) => g.gate));
-  const avoid = [...new Set(closed.map((cl) => gateOf(cl)!))].filter((g) => !inside.has(g));
-  const ahead = spots.filter((g) => avoid.includes(g.gate) && k >= g.entry - EPS);
+  const shut = [...new Set(closed.map((cl) => gateOf(cl)!))].filter((g) => !inside.has(g));
+  const ahead = spots.filter((g) => shut.includes(g.gate) && k >= g.entry - EPS);
   if (ahead.length === 0) return keep;
   const waitArrive = keepArrival(sh, ahead, closed, day);
+  // A detour never goes through Panama unless the usual lane does: ships on other trades are too big for it.
+  const usesPanama = gatesOn(usualCourse(sh.fromPortId, sh.toPortId)).some((g) => g.gate === 'panama');
+  const avoid: GateId[] = usesPanama || shut.includes('panama') ? shut : [...shut, 'panama'];
   const turn = bestTurn(sh, c, k, avoid);
   if (!turn) return { ...keep, arrive: waitArrive };
   const days = daysFor(turn.km, B.ship.kmPerDay);
@@ -348,7 +354,8 @@ function choose(sh: Shipment, closures: readonly Closure[], day: number): boolea
 
 /**
  * Sails a ship from its port today (the caller has checked the port is open): it gets its usual arrival, then
- * chooses its course against today's closures. Nothing is recorded unless it turns.
+ * chooses its course against today's closures. Nothing is recorded unless it turns. A course chosen round closed
+ * gates never goes through Panama unless the ship's usual lane does.
  */
 export function departNow(s: GameState, sh: Shipment, closures: readonly Closure[]): void {
   sh.status = 'atSea';
