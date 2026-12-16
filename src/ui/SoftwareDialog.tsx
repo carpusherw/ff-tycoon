@@ -133,7 +133,7 @@ export function SoftwareDialog({ store, open, holdsClock = true, onClose, onClos
       before.current = null;
       // A dialog that opened as this one closed (the deferred year report) has already taken focus; leave it there.
       if (document.activeElement?.closest('[role="dialog"]')) return;
-      if (back?.isConnected) back.focus();
+      if (back?.isConnected) back.focus({ preventScroll: true });
       else onClosed?.();
     }
   }, [open, step, returnTo, onClosed]);

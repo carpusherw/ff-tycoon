@@ -394,3 +394,21 @@ export async function seedSave(page: Page, state: GameState): Promise<void> {
     [SAVE_KEY, JSON.stringify(state)],
   );
 }
+
+/**
+ * A Taipei company on the day its first Sales task comes in, with `n` waiting Sales tasks at home (copies of that one)
+ * and no others, for layout checks only: `crowdedSales(0)` and `crowdedSales(30)` differ only in that list.
+ */
+export function crowdedSales(n: number): GameState {
+  const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
+  const home = s.offices[0].id;
+  const first = () => s.tasks.find((t) => t.officeId === home && t.dept === 'sales');
+  while (!first()) {
+    if (s.day >= B.daysPerYear) throw new Error('no Sales task came in in a year');
+    stepDay(s);
+  }
+  const model = { ...first()!, assigneeId: null, progress: 0 };
+  s.tasks = Array.from({ length: n }, () => ({ ...model, id: newId(s, 't') }));
+  pruneState(s);
+  return s;
+}

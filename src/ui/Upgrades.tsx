@@ -315,7 +315,7 @@ export function UpgradesDialog({ open, title, onClose, onClosed, held, children 
       before.current = null;
       // A dialog that opened as this one closed (the deferred year report) has already taken focus; leave it there.
       if (document.activeElement?.closest('[role="dialog"]')) return;
-      if (back?.isConnected) back.focus();
+      if (back?.isConnected) back.focus({ preventScroll: true });
       else onClosed?.();
     }
   }, [open, onClosed]);
@@ -582,7 +582,7 @@ export function DeptUpgradesSheet({ dept, state, officeId, onBuy, onClose }: Dep
     } else if (last.current) {
       const back = document.querySelector<HTMLElement>(deptUpgradesButton(last.current));
       last.current = null;
-      back?.focus();
+      back?.focus({ preventScroll: true });
     }
   }, [dept]);
 

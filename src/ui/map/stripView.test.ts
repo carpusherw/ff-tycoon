@@ -19,9 +19,16 @@ function px(selector: string, prop: string): number {
   return Number(value);
 }
 
-/** The phone strip at a screen size: its map's width and height, and px per map unit, as the stylesheet draws it. */
+/**
+ * The phone strip at a screen size: its map's width and height, and px per map unit, as the stylesheet draws it. The
+ * rule gives the width twice, in vh for an older browser and then in svh, the one a browser that knows it keeps; on a
+ * screen whose bars don't move the two are one length, so both must carry the same numbers. The height is the window's.
+ */
 function strip(width: number, height: number) {
-  const [, vw, vh] = rule('.map-strip .world-map').match(/width:\s*min\(([\d.]+)vw,\s*([\d.]+)vh\)/)!;
+  const widths = [...rule('.map-strip .world-map').matchAll(/width:\s*min\(([\d.]+)vw,\s*([\d.]+)(s?vh)\)/g)];
+  expect(widths.map((m) => m[3])).toEqual(['vh', 'svh']);
+  expect(widths[1].slice(1, 3)).toEqual(widths[0].slice(1, 3));
+  const [, vw, vh] = widths[1];
   const w = Math.min((Number(vw) * width) / 100, (Number(vh) * height) / 100);
   const s = w / STRIP_VIEW.w;
   return { w, h: STRIP_VIEW.h * s, s };

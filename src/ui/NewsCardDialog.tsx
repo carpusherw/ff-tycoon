@@ -54,7 +54,7 @@ export function NewsCardDialog({ state, card, autoPause, onSee, onLater, onClose
       before.current = null;
       // A dialog that opened as this one closed (the software screen, the year report) has already taken focus.
       if (document.activeElement?.closest('[role="dialog"]')) return;
-      if (back?.isConnected) back.focus();
+      if (back?.isConnected) back.focus({ preventScroll: true });
       else onClosed?.();
     }
   }, [card, onClosed]);
