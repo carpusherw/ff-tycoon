@@ -1190,11 +1190,34 @@ async function expectKeysScroll(list: Locator): Promise<void> {
   expect(await page.evaluate(() => window.scrollY), 'the page stayed').toBe(before);
 }
 
-/** A finger on the screen at (`x`, `y`) moving up by `dy` px (down when negative), as a real touch scroll. */
+/**
+ * A finger put down at (`x`, `y`), moved up by `dy` px (down when negative) in ten steps a frame apart, held still
+ * and lifted, so the page doesn't fling on. The touches go in as touch events: Chromium's synthesized scroll gestures
+ * of the touch kind scroll nothing in headless Linux.
+ */
 async function swipe(page: Page, x: number, y: number, dy: number): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Input.synthesizeScrollGesture', { x, y, yDistance: -dy, gestureSourceType: 'touch' });
+  // The touches are stamped ahead of the clock, so a swipe sent right after another starts after that one's end.
+  let time = Math.max(Date.now() / 1000, (lastTouch.get(page) ?? 0) + 0.1);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at: number | null, after = 0.016) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: at === null ? [] : [{ x, y: at }],
+      timestamp: (time += after),
+    });
+  await touch('touchStart', y);
+  for (let i = 1; i <= 10; i++) await touch('touchMove', y - (dy * i) / 10);
+  await touch('touchMove', y - dy, 0.2);
+  await touch('touchEnd', null);
+  lastTouch.set(page, time);
   await cdp.detach();
+}
+const lastTouch = new WeakMap<Page, number>();
+
+/** The page's position once what was just done has been drawn: two frames later. */
+async function scrollYDrawn(page: Page): Promise<number> {
+  await settle(page);
+  return scrollY(page);
 }
 
 const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
@@ -1313,7 +1336,7 @@ test.describe('a short window: the page scrolls to every part of the board, and 
           expect(before, 'the page is scrolled down to the list').toBeGreaterThan(0);
           // The finger moves down the list: the page scrolls back up.
           await swipe(page, box.x + box.width / 2, box.y + 10, -Math.min(100, box.height - 20));
-          expect(await scrollY(page)).toBeLessThan(before);
+          await expect.poll(() => scrollY(page)).toBeLessThan(before);
         });
 
         test('a finger moving up a list of two tasks, which fits it exactly, scrolls the page down', async ({ page }) => {
@@ -1326,7 +1349,7 @@ test.describe('a short window: the page scrolls to every part of the board, and 
           const before = await scrollY(page);
           const box = (await list.boundingBox())!;
           await swipe(page, box.x + box.width / 2, Math.min(box.y + box.height, viewport.height) - 20, 40);
-          expect(await scrollY(page)).toBeGreaterThan(before);
+          await expect.poll(() => scrollY(page)).toBeGreaterThan(before);
         });
 
         test('a finger moving down a list of 30 tasks at its top scrolls the page up', async ({ page }) => {
@@ -1338,7 +1361,7 @@ test.describe('a short window: the page scrolls to every part of the board, and 
           expect(before, 'the page is scrolled down to the list').toBeGreaterThan(0);
           const box = (await list.boundingBox())!;
           await swipe(page, box.x + box.width / 2, box.y + 10, -Math.min(100, box.height - 20));
-          expect(await scrollY(page)).toBeLessThan(before);
+          await expect.poll(() => scrollY(page)).toBeLessThan(before);
           expect(await list.evaluate((el) => el.scrollTop), 'the list stayed at its top').toBe(0);
         });
       }
@@ -1424,13 +1447,14 @@ test.describe('the page stays put behind an open sheet or dialog', () => {
       const sheet = (await page.getByRole('dialog', { name: 'Shanghai' }).boundingBox())!;
       const dimY = ((await dimTop()) + sheet.y) / 2;
       await swipe(page, 187, dimY, 150);
-      await swipe(page, 187, dimY, -150);
-      await settle(page);
-      expect(await scrollY(page), 'the page stayed').toBe(at);
+      expect(await scrollYDrawn(page), 'the page stayed').toBe(at);
       expect(Math.abs((await dimTop()) - (await mapBottom())), 'dim area still at the map').toBeLessThanOrEqual(1);
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog', { name: 'Shanghai' })).toBeHidden();
       expect(await scrollY(page), 'the page where it was after closing').toBe(at);
+      // The control: with the sheet closed, the same swipe moves the page, and has once it has been drawn.
+      await swipe(page, 187, dimY, 150);
+      expect(await scrollYDrawn(page), 'the same swipe with no sheet open').toBeGreaterThan(at);
     });
 
     test('the department upgrades sheet: a swipe on the dark area moves nothing', async ({ page }) => {
@@ -1442,13 +1466,15 @@ test.describe('the page stays put behind an open sheet or dialog', () => {
       await settle(page);
       const at = await scrollY(page);
       expect(at, 'the page scrolled').toBeGreaterThan(0);
-      const top = (await sheet.boundingBox())!.y;
-      await swipe(page, 187, top / 2, 150);
-      await swipe(page, 187, top / 2, -150);
-      expect(await scrollY(page), 'the page stayed').toBe(at);
+      const darkY = (await sheet.boundingBox())!.y / 2;
+      await swipe(page, 187, darkY, -150);
+      expect(await scrollYDrawn(page), 'the page stayed').toBe(at);
       await page.keyboard.press('Escape');
       await expect(sheet).toBeHidden();
       expect(await scrollY(page), 'the page where it was after closing').toBe(at);
+      // The control: with the sheet closed, the same swipe moves the page, and has once it has been drawn.
+      await swipe(page, 187, darkY, -150);
+      expect(await scrollYDrawn(page), 'the same swipe with no sheet open').toBeLessThan(at);
     });
   });
 
@@ -1469,14 +1495,15 @@ test.describe('the page stays put behind an open sheet or dialog', () => {
       await settle(page);
       expect((await hire.boundingBox())!.x, 'no sideways jump').toBe(x);
       await page.mouse.move(40, 300);
-      await page.mouse.wheel(0, 400);
-      await page.mouse.wheel(0, -400);
-      await settle(page);
-      expect(await scrollY(page), 'the page stayed').toBe(at);
+      await page.mouse.wheel(0, 100);
+      expect(await scrollYDrawn(page), 'the page stayed').toBe(at);
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
       expect(await scrollY(page), 'the page where it was after closing').toBe(at);
       expect((await hire.boundingBox())!.x, 'no sideways jump after closing').toBe(x);
+      // The control: with the dialog closed, the same wheel moves the page, and has once it has been drawn.
+      await page.mouse.wheel(0, 100);
+      expect(await scrollYDrawn(page), 'the same wheel with no dialog open').toBeGreaterThan(at);
     });
   });
 });
