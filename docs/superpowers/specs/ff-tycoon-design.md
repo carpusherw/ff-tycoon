@@ -473,7 +473,7 @@ To avoid micromanagement, only a few upgrades are bought per office; the rest ar
 
 ## 12. Market events **(owner)**
 
-*Designed with the owner on 2026-12-15 as the next milestone to build (M6 Market events, [#13](https://github.com/carpusherw/ff-tycoon/issues/13)); not built yet.* The owner reviewed the first round of the mockup on 2026-12-16 ([`docs/mockups/m6-events.html`](../../mockups/m6-events.html)); how the ticker changes lines, and the style of the event pictures, are still open. Every number below is a placeholder for M7 Balance & polish (#14) and will live in `src/rules/balance.ts` (`B.events`).
+*Designed with the owner on 2026-12-15 as the next milestone to build (M6 Market events, [#13](https://github.com/carpusherw/ff-tycoon/issues/13)); not built yet.* The owner reviewed the first round of the mockup on 2026-12-16 ([`docs/mockups/m6-events.html`](../../mockups/m6-events.html)) and settled its last questions the same day. Every number below is a placeholder for M7 Balance & polish (#14) and will live in `src/rules/balance.ts` (`B.events`).
 
 A random event system makes every run tell a different story and keeps the map alive.
 
@@ -576,8 +576,9 @@ How the pieces work:
 ### What the player sees
 
 - **The news ticker:** one line that shows announcements ("Dock workers at Rotterdam threaten to strike · in 10 days"), starts and ends, and GoFreight's launch news (§11; the launch card is unchanged). Clicking it (key **N**) opens the **news list**: what's coming, and what's happening now with its effect and days left. With nothing to say it shows a quiet line, so the layout never moves. It's a strip along the top edge of the map card, so it takes no height from the departments. **(owner, from the mockup review)**
+  - **It scrolls like a TV ticker**, one line after another, and **stops while the mouse is over it**. A click anywhere on the strip opens the news list. **(owner, from the mockup review)** Keyboard focus stops it too, and it goes on from where it stopped. A touch screen has no hover; there a tap opens the list. For a player whose device asks for reduced motion it doesn't scroll: it shows one still line with a "+N" for the others. **(builder)**
 - **One card per event** **(owner)**: the clock pauses when an event is announced, or when it starts if it has no warning. "Pause for big moments" (§16) switches the pause off, as for launch cards: the card still shows, and the game runs on. The card says what will happen, when, for exactly how long (only a tariff's length is unknown), and what it means for the company right now ("3 of your ships are heading for Rotterdam", or "None of your ships use this canal"). An event that touches nothing of the company's still gets its card and its pause. **(owner, from the mockup review)** The owner chose this as a starting point, to review after the play-test.
-- **A picture on every card,** under the headline, to make the events more fun. **(owner)** Each of the 22 events has its own, drawn in the game's colors so it follows both themes, with no words in it so one drawing serves every language. The mockup draws seven as samples. **(design call: the style, to be confirmed)**
+- **A picture on every card,** under the headline, to make the events more fun. **(owner)** Each of the 22 events has its own, drawn in the game's colors so it follows both themes, with no words in it so one drawing serves every language. The mockup draws seven; the build draws the other 15 in the same style. **(owner: the style, from the mockup review)**
 - A later stage (the start of an announced event, a tariff taking effect, the end) shows in the ticker and the log only.
 - **The map** marks the canal, strait or port with its name and days left. Waiting ships stop where they wait; rerouted ships follow their new path. A ship's tooltip says why it's late.
 - **The departments:** incident tasks appear in Operations like any task. During a cyberattack, Operations carries a tag such as "Carrier systems down · 5 d left", like the cut-over tag (§16).
@@ -590,7 +591,7 @@ How the pieces work:
 - **Tests:** drawing the schedule changes no other random result, but once an event acts the run differs. So the existing tests start their games with events off, as they do with the tutorial, and events have their own tests.
 - **Save format 5:** the schedule, the events' random stream, what's active, and each ship's path. A format 4 save migrates, with new fixtures and the same size budget (§16, Saving).
 - The news list doesn't hold the clock, like a department's upgrades list.
-- Which line the ticker shows when several compete, and how long a line stays.
+- The order of the ticker's lines, how fast it scrolls, and how long a piece of news stays in it.
 - All text in three languages. Event names and headlines come from the mockup's copy table; the card texts follow its samples.
 - The simulated-run check behind the "couldn't answer" anti-goal, and the event numbers it settles.
 

@@ -3841,23 +3841,31 @@ body.mock-page {
     opacity: 0;
   }
 }
-/* Q3 B: a line that scrolls like a TV ticker; still under reduced motion. */
+/* Q3 B, the owner's choice: a line that scrolls like a TV ticker; still under reduced motion. */
 .news-line.is-scroll {
-  display: block;
+  gap: 0;
 }
+/* Two copies side by side, each at least as wide as the strip, so the loop has no gap or jump. */
 .news-track {
-  display: inline-flex;
-  animation: news-scroll 30s linear infinite;
+  display: flex;
+  flex: 0 0 auto;
+  min-width: 100%;
+  animation: news-scroll 26s linear infinite;
 }
 .news-track > span {
-  padding-right: 40px;
+  padding-right: 56px;
+}
+/* A mouse over the strip, or keyboard focus on it, stops the line. */
+.news-ticker:hover .news-track,
+.news-ticker:focus-visible .news-track {
+  animation-play-state: paused;
 }
 .news-track .news-when {
   margin-left: 6px;
 }
 @keyframes news-scroll {
   to {
-    transform: translateX(-50%);
+    transform: translateX(-100%);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -4279,11 +4287,11 @@ window.__WORDS__ = {"app.title": ["FF Tycoon", "FF Tycoon", "FF Tycoon"], "setup
   };
   let lang = Math.max(0, LANGS.indexOf(store.get('lang', 'en')));
   let theme = store.get('theme', 'light');
-  // Open questions. Frames that aren't an A / B comparison follow the plan (A); Q4 has no plan, so frames show A.
+  // Frames that aren't an A / B comparison follow the owner's answers.
   const QS = ['q1', 'q2', 'q3', 'q4', 'q5'];
-  const OPT = { q1: 'a', q2: 'a', q3: 'a', q4: 'a' };
-  // The owner's answers in the comments on round 1 (2026-12-16). Q3 is still open.
-  const DECIDED = { q1: 'a', q2: 'a', q4: 'a' };
+  const OPT = { q1: 'a', q2: 'a', q3: 'b', q4: 'a' };
+  // The owner's answers on rounds 1 and 2 (2026-12-16).
+  const DECIDED = { q1: 'a', q2: 'a', q3: 'b', q4: 'a', q5: 'a' };
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const word = (k, li = lang) => (W[k] ? W[k][li] : k);
@@ -4475,12 +4483,17 @@ window.__WORDS__ = {"app.title": ["FF Tycoon", "FF Tycoon", "FF Tycoon"], "setup
     if (!tk) return '';
     const val = (f) => (typeof f === 'function' ? f() : f);
     let line;
+    if (!mode && !tk.quiet) {
+      mode = 'scroll';
+      const main = [val(tk.text), val(tk.when)];
+      tk = { ...tk, lines: [main, ...TICKER_LINES().filter(([a]) => a !== main[0]).slice(0, tk.more || 0)] };
+    }
     if (tk.quiet) line = `<span class="news-line"><span class="news-text">${esc(t('news.quiet'))}</span></span>`;
     else if (mode === 'swap') {
       line = `<span class="news-line is-swap">${tk.lines.map(([a, b]) => `<span class="news-slot"><span class="news-text">${esc(a)}</span>${b ? `<span class="news-when">· ${esc(b)}</span>` : ''}</span>`).join('')}</span>`;
     } else if (mode === 'scroll') {
       const items = tk.lines.map(([a, b]) => `<span><span class="news-text">${esc(a)}</span>${b ? `<span class="news-when">· ${esc(b)}</span>` : ''}</span>`).join('');
-      line = `<span class="news-line is-scroll"><span class="news-track">${items}${items}</span></span>`;
+      line = `<span class="news-line is-scroll"><span class="news-track">${items}</span><span class="news-track" aria-hidden="true">${items}</span></span>`;
     } else {
       const when = val(tk.when);
       line = `<span class="news-line"><span class="news-text">${esc(val(tk.text))}</span>${when ? `<span class="news-when">· ${esc(when)}</span>` : ''}</span>`;
@@ -4911,7 +4924,7 @@ window.__WORDS__ = {"app.title": ["FF Tycoon", "FF Tycoon", "FF Tycoon"], "setup
     q2: ['An event that touches nothing of yours', 'For example, a drought at a canal none of your lanes use.',
       'It still raises its card and pauses, as for any event (the plan, the owner’s rule as stated)', 'It shows in the ticker and the log only', 5],
     q3: ['How the ticker changes lines', 'When several lines wait (the “+2”).',
-      'One still line that swaps every few seconds (the plan)', 'A scrolling line, like a TV ticker', 2],
+      'One still line that swaps every few seconds (the plan)', 'A scrolling line, like a TV ticker, that stops while the mouse is over it', 2],
     q4: ['The Chinese word for “Let go”', 'The button and the confirm step say it; the first slump’s card names it too.',
       '資遣 / 辞退', '解僱 / 解雇', 13],
     q5: ['A picture for each event (new in round 2)', 'The owner’s idea: a picture makes the card more fun. Seven are drawn, one for each card on this page.',
@@ -4923,7 +4936,7 @@ window.__WORDS__ = {"app.title": ["FF Tycoon", "FF Tycoon", "FF Tycoon"], "setup
       const opt = (v, label) => `<div class="mock-opt${DECIDED[q] === v ? ' is-chosen' : ''}"><b>${v.toUpperCase()}</b> ${esc(label)}${DECIDED[q] === v ? ' <span class="mock-chosen">Chosen</span>' : ''}</div>`;
       return `<li><b>Q${i + 1}. ${esc(title)}</b><p>${esc(why)} See <a href="#s${sec}">section ${sec}</a>.</p><div class="mock-ab">${opt('a', a)}${opt('b', b)}</div></li>`;
     }).join('');
-    return `<section class="mock-questions" aria-labelledby="mq"><h2 id="mq">Questions for the owner: Q3 and Q5 are open</h2><ol>${items}</ol></section>`;
+    return `<section class="mock-questions" aria-labelledby="mq"><h2 id="mq">Decided by the owner (2026-12-16)</h2><ol>${items}</ol></section>`;
   }
 
   const fig = (cap, html, cls) => `<figure class="mock-fig${cls ? ' ' + cls : ''}" style="margin:0"><figcaption class="mock-cap">${cap}</figcaption>${html}</figure>`;
@@ -5018,8 +5031,8 @@ window.__WORDS__ = {"app.title": ["FF Tycoon", "FF Tycoon", "FF Tycoon"], "setup
       ], row(fig('<b>A</b> on the map card’s top edge (the plan)', gameDevice('laptop', 'quiet', { force: { q1: 'a' } }), 'is-half'), fig('<b>B</b> its own row', gameDevice('laptop', 'quiet', { force: { q1: 'b' } }), 'is-half'))),
       section(2, 'The ticker with news', [
         'An announcement reads as its headline and when it starts: “Dock workers at Rotterdam threaten to strike · in 10 days”. An active event shows its days left instead.',
-        '“+2” says two more lines are waiting. Clicking the ticker, or pressing N, opens the news list (section 8).',
-        `<span class="mock-q">Q3</span>: ${qa} (the plan) shows one still line and swaps to the next every few seconds. ${qb} scrolls all the lines past like a TV ticker. For players whose device is set to reduce motion (an accessibility setting), neither one moves.`,
+        'When several lines wait, they follow each other. <b>Hovering stops the line</b> (so does keyboard focus), and it goes on from the same place afterwards. A click anywhere on the strip, or N, opens the news list (section 8).',
+        `<span class="mock-q">Q3</span>: ${qa} (the plan) shows one still line and swaps to the next every few seconds. ${qb} scrolls all the lines past like a TV ticker. For players whose device is set to reduce motion (an accessibility setting), the line stands still, with a “+2” for the lines that wait.`,
       ], fig('Laptop · 1280 × 800 · day 204', gameDevice('laptop', 'strikeNews'), 'is-grow') + gap
         + row(fig('<b>Q3 A</b> one still line that swaps (the plan)', tickerSwatch('swap'), 'is-half'), fig('<b>Q3 B</b> a scrolling line', tickerSwatch('scroll'), 'is-half'))),
       section(3, 'The card for an announced event: a port strike', [
@@ -5084,7 +5097,7 @@ window.__WORDS__ = {"app.title": ["FF Tycoon", "FF Tycoon", "FF Tycoon"], "setup
         'One button, Got it. With “Pause for big moments” on, the note pauses the game, as the other notes do.',
       ], fig('Laptop · 1280 × 800 · day 150', gameDevice('laptop', 'day150', { guide: { target: 'ticker', text: 'guide.note.news' } }), 'is-grow')),
       section(16, 'Phone (375 px): the ticker, a card, and the news list', [
-        'The same ticker, on the map strip’s top edge (Q1 A). A long headline is cut short with “…”; the when and “+2” always show.',
+        'The same ticker, on the map strip’s top edge (Q1 A). It scrolls, so a long headline is never cut short. There is no hover on a touch screen: a tap opens the news list, which shows every line.',
         'With Q1 A the strip covers the map’s top band, so pin labels would be placed clear of it, as they already are of the ships tag and the legend.',
         'Cards are the same dialog. The news list opens as a bottom sheet, like the upgrades list.',
       ], row(fig('The ticker', gameDevice('phone', 'strikeNews')), fig('A card', gameDevice('phone', 'strikeCard', { card: 'strike' })), fig('The news list', gameDevice('phone', 'newsList', { newsSheet: true })))),
@@ -5094,7 +5107,7 @@ window.__WORDS__ = {"app.title": ["FF Tycoon", "FF Tycoon", "FF Tycoon"], "setup
         'Made-up names: the ships Marigold Star and Puffin Bay, the carrier Bluewake Lines, the toy Wobblo, the agent Tulipwhistle Shipping.',
       ], copyTable()),
     ];
-    return `${bar}<div class="mock-wrap"><p class="mock-intro">Round 2. Static frames of the real screen at 1280 × 800 and 375 × 740 with the new parts drawn in; buttons do nothing. The page chrome is in English; the language switch changes the game’s text. Sections are numbered.</p>
+    return `${bar}<div class="mock-wrap"><p class="mock-intro">Round 3. Static frames of the real screen at 1280 × 800 and 375 × 740 with the new parts drawn in; buttons do nothing, but the ticker scrolls and stops under the mouse. The page chrome is in English; the language switch changes the game’s text. Sections are numbered.</p>
       ${questionsBox()}${secs.join('')}</div>`;
   }
 
