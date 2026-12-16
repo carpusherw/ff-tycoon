@@ -1,22 +1,25 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import v4Save from '../src/app/__fixtures__/saves/v4/day-0500-agents-signed.json' with { type: 'json' };
+import v4Save from '../src/app/__fixtures__/saves/v4/day-1500-second-office.json' with { type: 'json' };
 import { SAVE_KEY } from '../src/app/persistence';
 import { formatMoney, t, tn } from '../src/i18n';
 import { B } from '../src/rules/balance';
 import { customerName } from '../src/rules/chain';
 import { nextDayEffects } from '../src/rules/effects';
 import { letGoCost } from '../src/rules/letGo';
-import type { MarketEvent } from '../src/rules/marketEvents';
+import { drawSchedule, type MarketEvent } from '../src/rules/marketEvents';
 import { stepDay } from '../src/rules/step';
 import type { GameState } from '../src/rules/types';
+import { lateDays } from '../src/rules/voyage';
 import { PORTS, type PortId } from '../src/rules/world';
-import { eventGame, seedSave } from './saves';
+import { cash } from './money';
+import { eventGame, eventGameWhere, seedSave } from './saves';
 
 /**
  * Market events as a player meets them (§12): each test seeds a careful player's company with one event due the next
  * day, opens it with the page's clock held, and plays the game's days on that clock, so each check happens on the day
  * it names. What a test expects comes from the same save played on in Node with the rules, read through the words the
- * game says them in, so the numbers can change with the balance.
+ * game says them in, so the numbers can change with the balance. A test whose premise hangs on one draw finds a save
+ * where it holds (`eventGameWhere`).
  */
 
 const E = B.events;
@@ -24,6 +27,7 @@ const START = new Date('2027-01-01T00:00:00Z');
 /** The speed the tests play at, the game's fastest. */
 const SPEED = 5;
 const playing = (page: Page) => page.getByRole('button', { name: `${SPEED}×` });
+const paused = (page: Page) => page.getByRole('button', { name: 'Pause' });
 
 /** Opens the seeded save with the page's clock held, at 5×: the game's days pass only when `play` runs them. */
 async function open(page: Page, game: GameState): Promise<void> {
@@ -42,6 +46,12 @@ async function play(page: Page, days: number): Promise<void> {
   await page.clock.runFor((days * B.dayMs) / SPEED);
 }
 
+/** Plays on to day `to`, and checks the game is there. */
+async function playTo(page: Page, to: number): Promise<void> {
+  await play(page, to - Number(await day(page).textContent()));
+  await expect(day(page)).toHaveText(String(to));
+}
+
 const day = (page: Page) => page.locator('.num-day');
 const ticker = (page: Page) => page.locator('.news-ticker');
 /** The ticker's name: "News: " and its newest line. */
@@ -52,20 +62,35 @@ const eventCard = (page: Page, head: string) => page.getByRole('dialog', { name:
 const gotIt = (card: Locator) => card.getByRole('button', { name: t('en', 'guide.gotIt') });
 /** The map's marker at a port or a canal: its tags' text. */
 const marker = (page: Page, place: string) => page.locator(`.ev-mark[data-mark-for="${place}"] .ev-label`);
+/** The news list, the popover on the laptop or the sheet on the phone. */
+const newsList = (page: Page) => page.getByRole('dialog', { name: t('en', 'news.title') });
 /** A row of the news list, by its title. */
 const newsRow = (list: Locator, title: string) => {
   const exactly = new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
   return list.locator('.news-item').filter({ has: list.page().locator('b', { hasText: exactly }) });
 };
 
-/** `game` played on for `days` days by a player who puts every card away at once, as the page plays it. */
-function played(game: GameState, days: number): GameState {
-  const s = structuredClone(game);
+/** Opens the news list from the ticker, checks the timing its row `title` gives, and closes it with Esc. */
+async function expectListSays(page: Page, title: string, when: string): Promise<void> {
+  await ticker(page).click();
+  await expect(newsRow(newsList(page), title).locator('.is-left')).toHaveText(when);
+  await page.keyboard.press('Escape');
+  await expect(newsList(page)).toBeHidden();
+}
+
+/** Plays `s` on for `days` days as the page plays it for a player who puts every card away at once. */
+function playOn(s: GameState, days: number): void {
   for (let i = 0; i < days; i++) {
     stepDay(s);
     s.cards = [];
     s.pauseReasons = [];
   }
+}
+
+/** A copy of `game` played on for `days` days (`playOn`). */
+function played(game: GameState, days: number): GameState {
+  const s = structuredClone(game);
+  playOn(s, days);
   return s;
 }
 
@@ -79,11 +104,14 @@ function announced(game: GameState): MarketEvent {
 /** How many days an event acts: its card's "for n days", and the count every place starts from on its first day. */
 const lasts = (ev: MarketEvent) => ev.endDay - ev.startDay + 1;
 
-/** The ships the map shows waiting at `place` (a port or a gate id) on `day`, by the rules. */
+/**
+ * The ships the map says wait at `place` (a port or a gate id) today, by the rules: held there, and late, since only a
+ * late ship's tooltip gives its reason (a ship whose wait its spare days absorb sails on in its tooltip).
+ */
 function waitingAt(s: GameState, place: string): number {
   return s.shipments.filter((sh) => {
     const hold = sh.voyage?.hold;
-    return hold?.place === place && hold.since <= s.day && s.day <= hold.until;
+    return hold?.place === place && hold.since <= s.day && s.day <= hold.until && lateDays(sh) > 0;
   }).length;
 }
 
@@ -92,11 +120,17 @@ function busiestDay(game: GameState, place: string, from: number, to: number): {
   const s = played(game, from - game.day);
   let best = { day: s.day, ships: waitingAt(s, place) };
   while (s.day < to) {
-    stepDay(s);
+    playOn(s, 1);
     const ships = waitingAt(s, place);
     if (ships > best.ships) best = { day: s.day, ships };
   }
   return best;
+}
+
+/** Where the event `game` announces makes ships wait (its port or its gate), and the day the most of them do. */
+function busiestFor(game: GameState): { day: number; ships: number } {
+  const ev = announced(game);
+  return busiestDay(game, ev.gate ?? ev.portIds[0], ev.startDay, ev.endDay);
 }
 
 /** The ship tooltips on the map that say the ship waits at `place` (a city or a canal, in words). */
@@ -108,16 +142,22 @@ function shipsWaiting(page: Page, place: string): Promise<number> {
   );
 }
 
+/** The card holds the clock: three days run on the page's clock, and the game's day stays `on`. */
+async function expectHeld(page: Page, on: number): Promise<void> {
+  await expect(paused(page)).toHaveAttribute('aria-pressed', 'true');
+  await play(page, 3);
+  await expect(day(page)).toHaveText(String(on));
+}
+
 test('a strike is announced, pauses the game, closes the port on the map and ends', async ({ page }) => {
-  const game = eventGame('strike');
+  const game = eventGameWhere('strike', (g) => busiestFor(g).ships > 0, 'a ship of the company waits for the strike');
   const ev = announced(game);
   const port = ev.portIds[0] as PortId;
   const city = t('en', PORTS[port].cityKey);
   const name = t('en', 'ev.strike.name');
   const head = t('en', 'ev.strike.head', { port: city });
   const warning = ev.startDay - ev.announcedDay;
-  const busiest = busiestDay(game, port, ev.startDay, ev.endDay);
-  expect(busiest.ships, 'no ship of the company waits for the strike').toBeGreaterThan(0);
+  const busiest = busiestFor(game);
 
   await open(page, game);
   await play(page, 1);
@@ -125,18 +165,14 @@ test('a strike is announced, pauses the game, closes the port on the map and end
   await expect(card).toBeVisible();
   await expect(card.locator('.launch-text')).toHaveText(t('en', 'card.strike', { port: city, n: warning, days: lasts(ev) }));
   await expect(ticker(page)).toHaveAttribute('aria-label', tickerSays(`${head} · ${tn('en', 'news.inDays', warning)}`));
-  // The card holds the clock: the page's clock runs on, the game's day doesn't.
-  await expect(page.getByRole('button', { name: 'Pause' })).toHaveAttribute('aria-pressed', 'true');
-  await play(page, 3);
-  await expect(day(page)).toHaveText(String(ev.announcedDay));
+  await expectHeld(page, ev.announcedDay);
   // A warning closes nothing yet.
   await expect(marker(page, port)).toHaveCount(0);
 
   await gotIt(card).click();
   await expect(card).toBeHidden();
   await expect(playing(page)).toHaveAttribute('aria-pressed', 'true');
-  await play(page, warning);
-  await expect(day(page)).toHaveText(String(ev.startDay));
+  await playTo(page, ev.startDay);
   await expect(ticker(page)).toHaveAttribute(
     'aria-label',
     tickerSays(`${t('en', 'news.started', { event: name })} · ${tn('en', 'news.daysLeft', lasts(ev))}`),
@@ -146,14 +182,12 @@ test('a strike is announced, pauses the game, closes the port on the map and end
   );
 
   // Ships bound for the port wait offshore.
-  await play(page, busiest.day - ev.startDay);
-  await expect(day(page)).toHaveText(String(busiest.day));
+  await playTo(page, busiest.day);
   await expect.poll(() => shipsWaiting(page, city)).toBe(busiest.ships);
 
   // The day after its last, it's over: the marker goes, the ticker says so, and no ship waits. Neither its start nor
   // its end held the clock.
-  await play(page, ev.endDay + 1 - busiest.day);
-  await expect(day(page)).toHaveText(String(ev.endDay + 1));
+  await playTo(page, ev.endDay + 1);
   await expect(ticker(page)).toHaveAttribute('aria-label', tickerSays(t('en', 'news.over', { event: name })));
   await expect(marker(page, port)).toHaveCount(0);
   await expect.poll(() => shipsWaiting(page, city)).toBe(0);
@@ -170,25 +204,35 @@ test('the ticker stops under the mouse and goes on after it, and a click opens t
   await gotIt(page.getByRole('dialog')).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  // Where the scrolling line is: its loop's state and time. The loop runs on the browser's own time, not the clock's.
+  // The scrolling line's loop: its state, its time, and the page's own time (the document timeline), all in ms. The
+  // loop runs on the page's own time, which the held clock doesn't touch.
   const track = ticker(page).locator('.news-track').first();
   const loop = () =>
     track.evaluate((el) => {
       const [a] = el.getAnimations();
-      return { state: a.playState, time: Number(a.currentTime) };
+      return { state: a.playState, time: Number(a.currentTime), now: Number(document.timeline.currentTime) };
     });
-  await expect.poll(async () => (await loop()).state).toBe('running');
+  // Let it run a while first, so a loop that started over from 0 would show.
+  await expect.poll(async () => (await loop()).time).toBeGreaterThan(500);
   await ticker(page).hover();
   await expect.poll(async () => (await loop()).state).toBe('paused');
-  const stopped = (await loop()).time;
-  await expect.poll(async () => (await loop()).time).toBe(stopped);
+  const stopped = await loop();
+  // A quarter of a second later on the page's own time, the line is where it stopped.
+  await expect.poll(async () => (await loop()).now).toBeGreaterThan(stopped.now + 250);
+  expect((await loop()).time).toBe(stopped.time);
+
+  // Moved away, it goes on from where it stopped: past it, by no more than the page's time since just before the
+  // mouse left (plus a frame or so).
+  const left = (await loop()).now;
   await page.mouse.move(1, 1);
-  await expect.poll(async () => (await loop()).state).toBe('running');
-  await expect.poll(async () => (await loop()).time).toBeGreaterThan(stopped);
+  await expect.poll(async () => (await loop()).time).toBeGreaterThan(stopped.time);
+  const after = await loop();
+  expect(after.state).toBe('running');
+  expect(after.time - stopped.time).toBeLessThanOrEqual(after.now - left + 50);
 
   // A click opens the news list, under the ticker: the strike is coming, with its first day and the days until then.
   await ticker(page).click();
-  const list = page.getByRole('dialog', { name: t('en', 'news.title') });
+  const list = newsList(page);
   await expect(list).toBeVisible();
   await expect(ticker(page)).toHaveAttribute('aria-expanded', 'true');
   await expect(list.locator('.news-group h4')).toHaveText([t('en', 'news.coming')]);
@@ -207,7 +251,7 @@ test('the ticker stops under the mouse and goes on after it, and a click opens t
 });
 
 test('a stuck ship makes a queue at the canal', async ({ page }) => {
-  const game = eventGame('stuck');
+  const game = eventGameWhere('stuck', (g) => busiestFor(g).ships >= 2, 'at least two ships queue at the canal');
   const ev = announced(game);
   const gate = ev.gate!;
   const place = t('en', `place.${gate}`);
@@ -216,21 +260,20 @@ test('a stuck ship makes a queue at the canal', async ({ page }) => {
   const next = structuredClone(game);
   stepDay(next);
   const due = Number(next.cards[0]?.kind === 'event' ? next.cards[0].you.params?.n : NaN);
-  const busiest = busiestDay(game, gate, ev.startDay, ev.endDay);
-  expect(busiest.ships, 'too few ships wait at the canal to make a queue').toBeGreaterThanOrEqual(2);
+  const busiest = busiestFor(game);
 
   await open(page, game);
   await play(page, 1);
-  // No warning: the canal is closed from the day the card comes.
+  // No warning: the canal is closed from the day the card comes, and the card holds the clock then.
   const card = eventCard(page, head);
   await expect(card).toBeVisible();
   await expect(card.locator('.news-you')).toContainText(tn('en', 'news.you.pass', due, { place }));
   const closed = (n: number) => t('en', 'map.evMark', { what: t('en', 'news.fx.closed', { place }), n });
   await expect(marker(page, gate)).toHaveText(closed(lasts(ev)));
+  await expectHeld(page, ev.startDay);
   await gotIt(card).click();
 
-  await play(page, busiest.day - ev.startDay);
-  await expect(day(page)).toHaveText(String(busiest.day));
+  await playTo(page, busiest.day);
   await expect(marker(page, gate)).toHaveText(closed(ev.endDay - busiest.day + 1));
   await expect.poll(() => shipsWaiting(page, place)).toBe(busiest.ships);
   // The waiting ships stand in a queue near the canal's ring, none drawn on top of another. A ship waits no further
@@ -257,7 +300,7 @@ test('a stuck ship makes a queue at the canal', async ({ page }) => {
   expect(nearest).toBeLessThanOrEqual(2 * ships[0].w + ring.width / 2);
 
   // The day after it ends, the canal opens and the queue sails on.
-  await play(page, ev.endDay + 1 - busiest.day);
+  await playTo(page, ev.endDay + 1);
   await expect(marker(page, gate)).toHaveCount(0);
   await expect.poll(() => shipsWaiting(page, place)).toBe(0);
 });
@@ -277,9 +320,7 @@ test("an accident's task can be worked off in Operations", async ({ page }) => {
   const doneOn = (() => {
     const c = structuredClone(game);
     while (c.day <= task.deadline) {
-      stepDay(c);
-      c.cards = [];
-      c.pauseReasons = [];
+      playOn(c, 1);
       if (!c.tasks.some((x) => x.id === task.id)) return c.day;
     }
     throw new Error('the incident task went late');
@@ -299,10 +340,7 @@ test("an accident's task can be worked off in Operations", async ({ page }) => {
 
   // The ticker, the list and the ship's tooltip give the delay the card promised (R35).
   await expect(ticker(page)).toHaveAttribute('aria-label', tickerSays(`${head} · ${late}`));
-  await ticker(page).click();
-  const list = page.getByRole('dialog', { name: t('en', 'news.title') });
-  await expect(newsRow(list, `${t('en', 'ev.accident.name')} · ${ev.ship}`).locator('.is-left')).toHaveText(late);
-  await page.keyboard.press('Escape');
+  await expectListSays(page, `${t('en', 'ev.accident.name')} · ${ev.ship}`, late);
   await expect(page.locator(`[data-ship="${sh.id}"] > title`)).toContainText(
     t('en', 'map.shipLate.other', { ship: '', n: ev.late!, reason: '' }).trim(),
   );
@@ -312,15 +350,15 @@ test("an accident's task can be worked off in Operations", async ({ page }) => {
   const incident = operations(page)
     .locator('li.task')
     .filter({ hasText: t('en', 'task.incident', { what: head, customer: customerName(s, sh) }) });
+  const notStarted = /^0\.0 \/ /;
   await expect(incident).toHaveCount(1);
   await expect(incident.locator('.task-tag')).toHaveText(t('en', 'task.incidentTag'));
-  await expect(incident.locator('.task-progress')).toHaveText(new RegExp(`^0\\.0 / `));
-  await play(page, doneOn - 1 - ev.announcedDay);
-  await expect(day(page)).toHaveText(String(doneOn - 1));
-  await expect(incident.locator('.task-progress')).not.toHaveText(new RegExp(`^0\\.0 / `));
+  await expect(incident.locator('.task-progress')).toHaveText(notStarted);
+  await playTo(page, doneOn - 1);
+  await expect(incident).toHaveCount(1);
+  await expect(incident.locator('.task-progress')).not.toHaveText(notStarted);
   await expect(incident.locator('.due')).not.toHaveText(t('en', 'task.overdue'));
-  await play(page, 1);
-  await expect(day(page)).toHaveText(String(doneOn));
+  await playTo(page, doneOn);
   await expect(incident).toHaveCount(0);
 });
 
@@ -331,9 +369,6 @@ test('letting someone go from their card', async ({ page }) => {
   const clerk = s.employees.find((e) => e.dept === 'ops' && !e.isOwner)!;
   const cost = letGoCost(nextDayEffects(s), clerk);
   const usd = (n: number) => formatMoney('en', n);
-  const moneyRow = (label: string) =>
-    page.locator('.side .money-row').filter({ has: page.locator('dt', { hasText: label }) }).locator('dd');
-  const cash = async () => Number((await moneyRow('Cash on hand').textContent())!.replace(/[^\d−-]/g, '').replace('−', '-'));
   const staff = page.locator('.pill').filter({ has: page.getByText('staff', { exact: true }) }).locator('b');
 
   await open(page, game);
@@ -341,7 +376,7 @@ test('letting someone go from their card', async ({ page }) => {
   const card = eventCard(page, t('en', 'ev.tariff.head'));
   await expect(card.locator('.confirm-note')).toHaveText(t('en', 'news.letGoTip'));
   await gotIt(card).click();
-  const before = await cash();
+  const before = await cash(page);
   await expect(staff).toHaveText(String(s.employees.length));
 
   await operations(page).locator(`[data-chip="${clerk.id}"]`).click();
@@ -353,7 +388,7 @@ test('letting someone go from their card', async ({ page }) => {
 
   await expect(operations(page).locator(`[data-chip="${clerk.id}"]`)).toHaveCount(0);
   await expect(staff).toHaveText(String(s.employees.length - 1));
-  expect(await cash()).toBe(before - cost);
+  expect(await cash(page)).toBe(before - cost);
   await expect(page.getByText(t('en', 'log.letGo', { name: clerk.name, amount: usd(cost) }))).toBeVisible();
 });
 
@@ -362,8 +397,7 @@ test('a tariff says when it takes effect, then that nobody knows how long', asyn
   const ev = announced(game);
   const rush = ev.turnDay! - ev.startDay;
   const head = t('en', 'ev.tariff.head');
-  const row = (list: Locator) => newsRow(list, t('en', 'ev.tariff.name')).locator('.is-left');
-  const list = page.getByRole('dialog', { name: t('en', 'news.title') });
+  const name = t('en', 'ev.tariff.name');
 
   await open(page, game);
   await play(page, 1);
@@ -372,17 +406,12 @@ test('a tariff says when it takes effect, then that nobody knows how long', asyn
   await gotIt(card).click();
   // Through the rush the list and the ticker count down to the day it takes effect (R32): on its first day and its last.
   for (const n of [rush, 1]) {
-    await play(page, rush - n - (Number(await day(page).textContent()) - ev.startDay));
-    await expect(day(page)).toHaveText(String(ev.turnDay! - n));
+    await playTo(page, ev.turnDay! - n);
     await expect(ticker(page)).toHaveAttribute('aria-label', tickerSays(`${head} · ${tn('en', 'news.inDays', n)}`));
-    await ticker(page).click();
-    await expect(row(list)).toHaveText(tn('en', 'news.takesEffect', n));
-    await page.keyboard.press('Escape');
+    await expectListSays(page, name, tn('en', 'news.takesEffect', n));
   }
-  await play(page, 1);
-  await expect(day(page)).toHaveText(String(ev.turnDay));
-  await ticker(page).click();
-  await expect(row(list)).toHaveText(t('en', 'news.unknownEnd'));
+  await playTo(page, ev.turnDay!);
+  await expectListSays(page, name, t('en', 'news.unknownEnd'));
 });
 
 test('a cyberattack: the card, the ticker, the list and the Operations tag count the same days left', async ({ page }) => {
@@ -390,36 +419,31 @@ test('a cyberattack: the card, the ticker, the list and the Operations tag count
   const ev = announced(game);
   const head = t('en', 'ev.cyber.head', { carrier: ev.carrier! });
   const tag = operations(page).locator('.fx-tag.is-carrier');
-  const list = page.getByRole('dialog', { name: t('en', 'news.title') });
   /** Every count on screen today says `n` days left. */
   const expectDaysLeft = async (n: number) => {
     await expect(ticker(page)).toHaveAttribute('aria-label', tickerSays(`${head} · ${tn('en', 'news.daysLeft', n)}`));
     await expect(tag).toHaveText(t('en', 'dept.carrierDownTag', { n }));
-    await ticker(page).click();
-    await expect(newsRow(list, `${t('en', 'ev.cyber.name')} · ${ev.carrier}`).locator('.is-left')).toHaveText(
-      tn('en', 'news.daysLeft', n),
-    );
-    await page.keyboard.press('Escape');
-    await expect(list).toBeHidden();
+    await expectListSays(page, `${t('en', 'ev.cyber.name')} · ${ev.carrier}`, tn('en', 'news.daysLeft', n));
   };
 
   await open(page, game);
   await play(page, 1);
-  // On its first day the card says "for n days", and the ticker and the tag, under the card, n days left.
+  // On its first day the card says "for n days" and holds the clock, and the ticker and the tag, under the card, say
+  // n days left.
   const card = eventCard(page, head);
   await expect(card.locator('.launch-text')).toHaveText(t('en', 'card.cyber', { days: lasts(ev) }));
   await expect(ticker(page)).toHaveAttribute('aria-label', tickerSays(`${head} · ${tn('en', 'news.daysLeft', lasts(ev))}`));
   await expect(tag).toHaveText(t('en', 'dept.carrierDownTag', { n: lasts(ev) }));
+  await expectHeld(page, ev.startDay);
   await gotIt(card).click();
   await expectDaysLeft(lasts(ev));
 
   // A day later, and on its last day: one day fewer, then 1.
   for (const on of [ev.startDay + 1, ev.endDay]) {
-    await play(page, on - Number(await day(page).textContent()));
-    await expect(day(page)).toHaveText(String(on));
+    await playTo(page, on);
     await expectDaysLeft(ev.endDay - on + 1);
   }
-  await play(page, 1);
+  await playTo(page, ev.endDay + 1);
   await expect(tag).toHaveCount(0);
   await expect(ticker(page)).toHaveAttribute('aria-label', tickerSays(t('en', 'news.over', { event: t('en', 'ev.cyber.name') })));
 });
@@ -429,7 +453,6 @@ test("a strike: the card, the ticker, the list and the map's marker count the sa
   const ev = announced(game);
   const port = ev.portIds[0] as PortId;
   const city = t('en', PORTS[port].cityKey);
-  const list = page.getByRole('dialog', { name: t('en', 'news.title') });
   const started = t('en', 'news.started', { event: t('en', 'ev.strike.name') });
 
   await open(page, game);
@@ -439,38 +462,37 @@ test("a strike: the card, the ticker, the list and the map's marker count the sa
     t('en', 'card.strike', { port: city, n: ev.startDay - ev.announcedDay, days: lasts(ev) }),
   );
   await gotIt(card).click();
-  await play(page, ev.startDay - ev.announcedDay);
 
   // From its first day, the card's "lasts n days", down to 1 on its last.
   for (const on of [ev.startDay, ev.startDay + 1, ev.endDay]) {
-    await play(page, on - Number(await day(page).textContent()));
-    await expect(day(page)).toHaveText(String(on));
+    await playTo(page, on);
     const n = ev.endDay - on + 1;
     await expect(ticker(page)).toHaveAttribute('aria-label', tickerSays(`${started} · ${tn('en', 'news.daysLeft', n)}`));
     await expect(marker(page, port)).toHaveText(t('en', 'map.evMark', { what: t('en', 'news.fx.strike', { port: city }), n }));
-    await ticker(page).click();
-    await expect(newsRow(list, `${t('en', 'ev.strike.name')} · ${city}`).locator('.is-left')).toHaveText(
-      tn('en', 'news.daysLeft', n),
-    );
-    await page.keyboard.press('Escape');
-    await expect(list).toBeHidden();
+    await expectListSays(page, `${t('en', 'ev.strike.name')} · ${city}`, tn('en', 'news.daysLeft', n));
   }
 });
 
 test('a version-4 save opens with the ticker and no card', async ({ page }) => {
-  // A real save from before market events, as the game wrote it.
+  // A real save from before market events, as the game wrote it. Its seed draws an event within `oldSaveDelay` days
+  // of its day, which the delay must hold back.
   const v4 = v4Save as unknown as GameState;
   expect(v4.version).toBe(4);
+  const undelayed = drawSchedule(v4.seed, v4.day + 1).schedule[0].day;
+  expect(undelayed, 'no event would come within the delay anyway').toBeLessThan(v4.day + E.oldSaveDelay);
+
   await open(page, v4);
   await expect(ticker(page)).toBeVisible();
   await expect(ticker(page)).toHaveAttribute('aria-label', tickerSays(t('en', 'news.quiet')));
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  // Its events come no sooner than `oldSaveDelay` days on: until then, no card, and the ticker stays quiet.
-  await play(page, E.oldSaveDelay - 1);
-  await expect(day(page)).toHaveText(String(v4.day + E.oldSaveDelay - 1));
+  // Past the day that event would have come, and to the delay's last day: no card, and the ticker stays quiet.
+  await playTo(page, v4.day + E.oldSaveDelay - 1);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(ticker(page)).toHaveAttribute('aria-label', tickerSays(t('en', 'news.quiet')));
+
+  // Its events are still to come, after the delay: the save holds them (pausing saves it).
+  await paused(page).click();
   const stored = await page.evaluate((key) => JSON.parse(window.localStorage.getItem(key)!) as GameState, SAVE_KEY);
   expect(stored.events!.schedule[0].day).toBeGreaterThanOrEqual(v4.day + E.oldSaveDelay);
 });
@@ -488,7 +510,7 @@ test.describe('on the phone', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
     await ticker(page).tap();
-    const sheet = page.getByRole('dialog', { name: t('en', 'news.title') });
+    const sheet = newsList(page);
     await expect(sheet).toBeVisible();
     await expect(sheet).toHaveClass(/\bsheet\b/);
     await expect(sheet).toHaveAttribute('aria-modal', 'true');

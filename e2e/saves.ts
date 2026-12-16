@@ -126,26 +126,67 @@ export function savedGame(day: number): GameState {
   return s;
 }
 
+/** The day `eventGame` plays the careful player's company to, and the first day `eventGameWhere` tries. */
+const EVENT_DAY = 400;
+/** How many days after `EVENT_DAY` `eventGameWhere` tries before it gives up. */
+const EVENT_SEARCH_DAYS = 60;
+/** The events' streams `eventGameWhere` tries on each day: the run's own (null), then these. */
+const EVENT_STREAMS = [null, 1, 2, 3, 4] as const;
+
 /**
- * The careful player's Shanghai company played to `day` (400 unless given) with market events on but none drawn, so
- * it plays as `savedGame` does, then `event` is the one event due: on day `day + 1`, the first day the player sees.
- * `rngState` (the run's own unless given) sets the events' stream, so a test can choose where the event strikes. It
- * has ships at sea, at least one of them its own sale. No cash added.
+ * The careful player's Shanghai company played to `EVENT_DAY` with market events on but none drawn, so it plays as
+ * `savedGame` does.
  */
-export function eventGame(event: EventId, opts: { day?: number; rngState?: number } = {}): GameState {
-  const { day = 400, rngState } = opts;
+function quietCompany(): GameState {
   const s = createGame({ seed: 1, homePortId: 'SHA', mode: 'normal', events: true });
-  const events = s.events!;
-  events.schedule = [];
-  playUntil(s, (g) => g.day >= day);
-  if (s.day !== day) throw new Error(`the run ended on day ${s.day}, before day ${day}`);
-  events.schedule = [{ event, day: day + 1 }];
-  if (rngState !== undefined) events.rngState = rngState;
-  if (!s.shipments.some((sh) => sh.kind === 'sale' && sh.status === 'atSea')) {
-    throw new Error(`no ship of its own at sea on day ${day}`);
-  }
+  s.events!.schedule = [];
+  playUntil(s, (g) => g.day >= EVENT_DAY);
+  if (s.day !== EVENT_DAY) throw new Error(`the run ended on day ${s.day}, before day ${EVENT_DAY}`);
+  return s;
+}
+
+/** A copy of `company` with `event` its one event, due tomorrow, on the events' stream `rngState` (null: its own). */
+function withEvent(company: GameState, event: EventId, rngState: number | null): GameState {
+  const s = structuredClone(company);
+  s.events!.schedule = [{ event, day: s.day + 1 }];
+  if (rngState !== null) s.events!.rngState = rngState;
   pruneState(s);
   return s;
+}
+
+/**
+ * The careful player's company on day 400 with `event` the one event due, on day 401, the first day the player
+ * sees. `rngState` (the run's own unless given) sets the events' stream, so a test can choose where the event
+ * strikes. It has ships at sea, at least one of them its own sale. No cash added.
+ */
+export function eventGame(event: EventId, opts: { rngState?: number } = {}): GameState {
+  const s = withEvent(quietCompany(), event, opts.rngState ?? null);
+  if (!s.shipments.some((sh) => sh.kind === 'sale' && sh.status === 'atSea')) {
+    throw new Error(`no ship of its own at sea on day ${s.day}`);
+  }
+  return s;
+}
+
+/**
+ * Like `eventGame`, the first save where `holds` (a test's premise, checked with the rules) does: day 400 on the
+ * run's own stream first, then streams 1 to 4, then each later day up to day 460 the same way. A test whose premise
+ * hangs on one draw (how long a strike's warning is, how many ships meet a closure) then survives a change of
+ * numbers in balance.ts. Throws, naming `what`, when no save holds.
+ */
+export function eventGameWhere(event: EventId, holds: (game: GameState) => boolean, what: string): GameState {
+  const company = quietCompany();
+  for (;;) {
+    for (const rngState of EVENT_STREAMS) {
+      const s = withEvent(company, event, rngState);
+      if (holds(s)) return s;
+    }
+    if (company.day >= EVENT_DAY + EVENT_SEARCH_DAYS || company.ended) break;
+    const next = company.day + 1;
+    playUntil(company, (g) => g.day >= next);
+  }
+  throw new Error(
+    `no save from day ${EVENT_DAY} to ${EVENT_DAY + EVENT_SEARCH_DAYS}, on any stream tried, where ${what}`,
+  );
 }
 
 /** A first-time player's Taipei company (seed 1 unless given, the tutorial on), on day 0 with its tour still to take. */

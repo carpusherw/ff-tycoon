@@ -1,17 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { SAVE_KEY } from '../src/app/persistence';
 import type { GameState } from '../src/rules/types';
+import { amount, cash, moneyRow } from './money';
 import { overheadGame, seedSave, softwareGame } from './saves';
 
 const usd = (n: number) => `$${n.toLocaleString('en-US')}`;
-/** A figure as shown ("−$1,234", "+$5 / mo") back to a number. */
-const amount = (text: string) => Number(text.replace(/[^\d−-]/g, '').replace('−', '-'));
 const dayShown = async (page: Page) => Number(await page.locator('.num-day').textContent());
 const column = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
-/** A row of the Money panel by its label. */
-const moneyRow = (page: Page, label: string | RegExp) =>
-  page.locator('.side .money-row').filter({ has: page.locator('dt', { hasText: label }) }).locator('dd');
-const cash = async (page: Page) => amount((await moneyRow(page, 'Cash on hand').textContent())!);
 
 /** A confirm step's cost lines, each as [label, figure]. */
 async function confirmRows(dialog: Locator): Promise<[string, string][]> {

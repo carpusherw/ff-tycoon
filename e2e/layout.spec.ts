@@ -50,7 +50,8 @@ function expectHitTargets(hits: { port: string | null; w: number; h: number }[])
 /**
  * The page doesn't scroll sideways, and nothing in the game screen reaches past the screen's edge. The game screen
  * clips what overflows it, so the page's own width can't show this; only what sits in a strip that scrolls sideways
- * (the map, the office list), or in the news ticker's scrolling line, which its strip clips, may reach past the screen.
+ * (the map, the office list), or in the news ticker's scrolling line while that line clips it, may reach past the
+ * screen. The line itself is checked like anything else.
  */
 async function expectNoSidewaysOverflow(page: Page, what: string): Promise<void> {
   const { scrollWidth, innerWidth, offScreen } = await page.evaluate(() => ({
@@ -60,7 +61,9 @@ async function expectNoSidewaysOverflow(page: Page, what: string): Promise<void>
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) return [];
       for (let a = el.parentElement; a && !a.matches('.game'); a = a.parentElement) {
-        if (['auto', 'scroll'].includes(getComputedStyle(a).overflowX) || a.matches('.news-line.is-scroll')) return [];
+        const style = getComputedStyle(a);
+        if (['auto', 'scroll'].includes(style.overflowX)) return [];
+        if (a.matches('.news-line.is-scroll') && style.overflowX !== 'visible') return [];
       }
       return r.left < -0.5 || r.right > window.innerWidth + 0.5 ? [`${el.tagName}.${el.getAttribute('class')}: ${r.left}–${r.right}`] : [];
     }),
@@ -270,9 +273,12 @@ function drawnLabels(page: Page, onScreen: boolean): Promise<Label[]> {
       a.left + 0.5 < b.right && b.left + 0.5 < a.right && a.top + 0.5 < b.bottom && b.top + 0.5 < a.bottom;
     const map = rect(document.querySelector('.map-card .world-map')!);
     const card = rect(document.querySelector('.map-card')!);
-    const covers = ['.map-tag', '.map-legend', '.news-ticker']
-      .filter((s) => document.querySelector(s))
-      .map((s) => [s, rect(document.querySelector(s)!)] as const);
+    // The tag and the legend are always drawn; the ticker only in a game with market events.
+    const covers = ['.map-tag', '.map-legend', '.news-ticker'].flatMap((s) => {
+      const cover = document.querySelector(s);
+      if (!cover && s !== '.news-ticker') throw new Error(`no ${s} on the map card`);
+      return cover ? [[s, rect(cover)] as const] : [];
+    });
     return [...document.querySelectorAll('.map-card [data-label-for]')].map((label) => {
       const port = label.getAttribute('data-label-for')!;
       const parts = label.matches('text') ? [label] : [...label.querySelectorAll('.pin-bubble, .pin-city, .pin-sub')];
@@ -1298,6 +1304,7 @@ test.describe('no page scroll at 375 px with the news ticker, the news list and 
           await expectInWidth(card, page, `${lang} card`);
           for (let i = 0; i < game.cards.length; i++) await card.getByRole('button', { name: t(lang, 'guide.gotIt') }).tap();
           await expect(card).toHaveCount(0);
+          // Pause, the first speed button, in any language.
           await page.locator('.speed-btn').first().tap();
 
           const ticker = page.locator('.news-ticker');
@@ -1352,9 +1359,11 @@ test.describe("the tallest event card's button is on screen", () => {
  */
 function underTicker(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const ticker = document.querySelector('.news-ticker')!.getBoundingClientRect();
-    const parts = '.pin-shape, .map-card circle.port, .pin-bubble, .port-label';
-    return [...document.querySelectorAll(`.map-card ${parts.split(', ').join(', .map-card ')}`)].flatMap((el) => {
+    const box = document.querySelector('.news-ticker');
+    if (!box) throw new Error('no news ticker on the map card');
+    const ticker = box.getBoundingClientRect();
+    const parts = '.map-card .pin-shape, .map-card circle.port, .map-card .pin-bubble, .map-card .port-label';
+    return [...document.querySelectorAll(parts)].flatMap((el) => {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) return [];
       const meets = r.left < ticker.right && ticker.left < r.right && r.top < ticker.bottom && ticker.top < r.bottom;

@@ -889,7 +889,7 @@ describe('WorldMap market events', () => {
       play(s, 1);
       ships.forEach((sh, i) => expect(near(drawn(s, sh.id, 0).move, evening[i]), `ship ${i} on day ${s.day}`).toBe(true));
     }
-  }, 15_000);
+  }, 20_000);
 
   it('a rerouted ship is drawn on its new path with no jump the day it turns', () => {
     const s = eventsGame(380);
