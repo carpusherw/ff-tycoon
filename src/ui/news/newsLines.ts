@@ -10,8 +10,8 @@ import { renderMsg } from '../format';
 
 /**
  * What the news ticker and the news list say (§12, What the player sees). The ticker reads the run's news lines; the
- * list reads the live events. A running tariff shows no count: its lines and row say `news.unknownEnd`, and nothing
- * here reads its `endDay` or `twist`.
+ * list reads the live events. A tariff's end is never shown: its lines and row say `news.unknownEnd` once the tariffs
+ * take effect, and nothing here reads its `endDay` or `twist`.
  */
 
 /** One line of the ticker: what happened, and when it starts or how long it has left (null for none). */
@@ -47,16 +47,22 @@ function shipLate(s: GameState, ev: MarketEvent): number | null {
 }
 
 /**
- * The timing of an event that has started: how late a ship event's ship is, `news.unknownEnd` for a tariff (it never
- * shows a count), and otherwise its days left as its card counts them, n on its first day and 1 on its last.
+ * The timing of an event that has started: how late a ship event's ship is; for a tariff, when it takes effect (the
+ * ticker reads "in n days" under its headline, the list "takes effect in n days"), then `news.unknownEnd`; and
+ * otherwise the days left of what it is doing now, as its card gives them (a pandemic's crash, then its boom).
  */
-function runningWhen({ t, tn }: I18n, s: GameState, ev: MarketEvent): string {
-  if (ev.event === 'tariff') return t('news.unknownEnd');
+function runningWhen({ t, tn }: I18n, s: GameState, ev: MarketEvent, ticker: boolean): string {
+  const day = s.day;
+  if (ev.event === 'tariff') {
+    if (day >= ev.turnDay!) return t('news.unknownEnd');
+    return tn(ticker ? 'news.inDays' : 'news.takesEffect', ev.turnDay! - day);
+  }
   if (SHIP_EVENTS.includes(ev.event)) {
     const late = shipLate(s, ev);
     if (late !== null) return tn('news.lateBy', late);
   }
-  return tn('news.daysLeft', daysLeft(ev, s.day));
+  if (ev.event === 'pandemic' && day < ev.turnDay!) return tn('news.daysLeft', ev.turnDay! - day);
+  return tn('news.daysLeft', daysLeft(ev, day));
 }
 
 /** The news lines showing today, newest first. */
@@ -74,7 +80,7 @@ export function tickerLines(i18n: I18n, s: GameState): TickerLine[] {
   return showing(s).map((line, i) => {
     const ev = line.eventId === null ? undefined : events.live.find((e) => e.id === line.eventId);
     let when: string | null = null;
-    if (ev) when = s.day < ev.startDay ? i18n.tn('news.inDays', ev.startDay - s.day) : runningWhen(i18n, s, ev);
+    if (ev) when = s.day < ev.startDay ? i18n.tn('news.inDays', ev.startDay - s.day) : runningWhen(i18n, s, ev, true);
     return { id: `${line.eventId ?? 'launch'}:${line.day}:${i}`, text: renderMsg(i18n, line.msg), when };
   });
 }
@@ -163,7 +169,7 @@ export function newsGroups(i18n: I18n, s: GameState): { coming: NewsRow[]; now: 
   const now: NewsRow[] = events.live
     .filter((ev) => ev.startDay <= s.day)
     .reverse()
-    .map((ev) => ({ id: ev.id, title: title(ev), detail: detailOf(i18n, s, ev), when: runningWhen(i18n, s, ev) }));
+    .map((ev) => ({ id: ev.id, title: title(ev), detail: detailOf(i18n, s, ev), when: runningWhen(i18n, s, ev, false) }));
   // The ticker's lines with no live event behind them: endings and GoFreight's launches.
   const liveIds = new Set(events.live.map((ev) => ev.id));
   const lines = showing(s);

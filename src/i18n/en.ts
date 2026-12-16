@@ -554,6 +554,8 @@ export const en = {
   'news.now': 'Now',
   'news.daysLeft.one': '{n} day left',
   'news.daysLeft.other': '{n} days left',
+  'news.takesEffect.one': 'takes effect in {n} day',
+  'news.takesEffect.other': 'takes effect in {n} days',
   'news.lateBy.one': 'Late by {n} day',
   'news.lateBy.other': 'Late by {n} days',
   'news.unknownEnd': 'nobody knows how long',

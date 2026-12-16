@@ -153,19 +153,29 @@ describe('tickerLines and newsGroups', () => {
         }
         const timing = tickerLines(en, s)[0].when!;
         seen.add(timing.replace(/\d+ days?/, 'n days'));
-        // A running tariff shows no count, in its rush as in its slump.
-        expect(timing).toBe('nobody knows how long');
-        expect(newsGroups(en, s).now[0].when).toBe('nobody knows how long');
-        expect(newsGroups(en, s).now[0].detail).toBe(s.day >= ev.turnDay! ? 'Requests −40%' : 'Requests +40%');
+        if (s.day >= ev.turnDay!) {
+          expect(timing).toBe('nobody knows how long');
+          expect(newsGroups(en, s).now[0].when).toBe('nobody knows how long');
+          expect(newsGroups(en, s).now[0].detail).toBe('Requests −40%');
+        } else {
+          // Before the slump: when the tariffs take effect, which the card already gave. The ticker reads it under
+          // its headline ("A new round of tariffs is announced · in n days"); the list's row says what happens then.
+          const n = ev.turnDay! - s.day;
+          expect(timing).toBe(tn('en', 'news.inDays', n));
+          expect(newsGroups(en, s).now[0].when).toBe(tn('en', 'news.takesEffect', n));
+          expect(newsGroups(i18n('zh-Hant'), s).now[0].when).toBe(`${n} 天後生效`);
+          expect(newsGroups(i18n('zh-Hans'), s).now[0].when).toBe(`${n} 天后生效`);
+          expect(newsGroups(en, s).now[0].detail).toBe('Requests +40%');
+        }
         play(s);
         play(plain);
         play(longer);
       }
-      expect(seen).toEqual(new Set(['nobody knows how long']));
+      expect(seen).toEqual(new Set(['in n days', 'nobody knows how long']));
     }
   });
 
-  it('a running event counts its days left as its card does, n on its first day and 1 on its last', () => {
+  it('a pandemic counts the days left of the half it is in, as its card gives them: n on the first day, 1 on the last', () => {
     const s = game(1200, [{ event: 'pandemic', day: 1200 }]);
     play(s);
     const ev = live(s)[0];
@@ -173,14 +183,16 @@ describe('tickerLines and newsGroups', () => {
     while (s.day < ev.startDay) play(s);
     const counts: number[] = [];
     while (live(s).length > 0) {
-      const n = daysLeft(ev, s.day);
+      const n = counts.length < ev.turnDay! - ev.startDay ? ev.turnDay! - s.day : daysLeft(ev, s.day);
       expect(newsGroups(en, s).now[0].when).toBe(tn('en', 'news.daysLeft', n));
       expect(tickerLines(en, s)[0].when).toBe(tn('en', 'news.daysLeft', n));
       counts.push(n);
       play(s);
     }
-    expect(counts[0]).toBe(ev.endDay - ev.startDay + 1);
-    expect(counts.at(-1)).toBe(1);
+    const crash = ev.turnDay! - ev.startDay;
+    expect(counts.slice(0, crash)).toEqual(Array.from({ length: crash }, (_, i) => crash - i));
+    const boom = ev.endDay - ev.turnDay! + 1;
+    expect(counts.slice(crash)).toEqual(Array.from({ length: boom }, (_, i) => boom - i));
   });
 
   it('with events off, or nothing to say, there are no lines and no rows', () => {

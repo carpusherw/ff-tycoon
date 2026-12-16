@@ -536,6 +536,8 @@ export const zhHans: Record<MsgKey, string> = {
   'news.now': '进行中',
   'news.daysLeft.one': '还有 {n} 天',
   'news.daysLeft.other': '还有 {n} 天',
+  'news.takesEffect.one': '{n} 天后生效',
+  'news.takesEffect.other': '{n} 天后生效',
   'news.lateBy.one': '延误 {n} 天',
   'news.lateBy.other': '延误 {n} 天',
   'news.unknownEnd': '谁也说不准会持续多久',
