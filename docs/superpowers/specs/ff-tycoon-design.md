@@ -510,7 +510,7 @@ How a run decides which events happen, and when:
 **The owner picked 1.** **(owner)**
 
 - **What and when are drawn at the start; where is picked when the event is announced** **(design call)**. A port event picks among the ports the company uses (its offices' and agents' ports), a canal event prefers a canal the company's lanes pass through, and a ship event picks one of the company's ships at sea. The pick uses the events' own random stream, so it never changes anything else in the run. A ship event picks only among ships carrying a shipment the company sold, not ones it handles for an agent, and is dropped when it finds none. **(builder)**
-- **Pacing** **(design call)**: no event before day 180, then 3–5 a year, with at least 20 days between two announcements. The same event doesn't return within a year. About one event in ten is a fun one. The pandemic comes at most once a run, between years 3 and 8.
+- **Pacing** **(design call)**: no event before day 180, then 3–5 a year, with at least 20 days between two announcements. The same event doesn't return within a year. About one event in ten is a fun one. The pandemic comes at most once a run, between years 3 and 8. Slumps can overlap and their cuts multiply. **(owner, 2026-12-16)**
 - **An older save** draws its schedule when it's first loaded, with the first announcement at least 30 days later.
 
 ### The events **(owner: the list)**
@@ -569,7 +569,7 @@ How the pieces work:
 - **Demand and price events are effects** in the shared list (§11), so every number they change shows its cause wherever the screen already lists causes. Route, port and ship events act on the ships themselves.
   - "Requests" means all three sources of work: new customers' requests, repeat requests, and the handling work agents send (§10). The magazine cover moves only the first. **(design call)**
   - "Margin" means the profit on quotes decided while the event runs, as with Discount pricing (§11). Shipments already sold, handling fees and local charges don't change. **(design call)**
-- **During a cyberattack** the stalled bookings still take up their staff's open-task slots, and agents' own bookings carry on. **(builder)**
+- **During a cyberattack** the stalled bookings still take up their staff's open-task slots, and an agent's work at its own end carries on (it never becomes one of your tasks). **(builder)**
 - **The good and the bad:** surges reward a company that built capacity; slumps reward one that kept cash. Four of the 22 are plain good news, and the tariff and the pandemic each have a good half. **(owner: not every event is bad)**
 - **GoFreight products help by what they already do**, such as AI absorbing a surge. Event-specific help (RMS refreshing rates in a spike, the portal cutting inquiry floods) arrives with M4.
 

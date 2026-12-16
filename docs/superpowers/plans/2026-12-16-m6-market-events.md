@@ -19,7 +19,7 @@
 - **Ships near a closed canal or strait compare two arrival days:** wait at the entrance, or take the shortest way that avoids every closed one. The earlier wins, waiting on a tie. They choose when they leave port, when a closure starts and when a hold ends. A ship that turned keeps its new course if the canal reopens.
 - **A detour-only lane through the Sunda Strait.** Our map has none, so closing the Strait of Malacca would send ships almost round the world (up to 45 days extra). With Sunda the usual detour is about 2 days. It opens only while Malacca is closed: open all the time, it would shorten 12 everyday lanes.
 - **Pirates wait for a ship.** If none of the player's sold ships is in pirate waters on the scheduled day, the event waits up to 10 days for one, then is dropped. So the ship on the map is where the card says it is.
-- **At most one downturn at a time:** tariff, fuel surcharge, rate war and pandemic never overlap, so slumps don't multiply.
+- **Slumps can pile up (owner, 2026-12-16).** A tariff, fuel surcharge, rate war and pandemic may overlap, and their cuts multiply. In 4,000 simulated schedules about two runs in three had two at once, for around 60 days in all; the worst 90 days earned 59% of normal income in a typical run and 48% or less in the unluckiest tenth. Task 12 checks that a careful player survives it. If not, Normal goes back to one at a time and piling up becomes a Hardcore rule (#35).
 - **The first half-year** (days 180–360) gets 1–3 events, then 3–5 a year. Nothing is announced in the run's last 30 days.
 - **Surprises take effect the day they're announced.** A ship already due in port, or already due past the entrance, on that very day gets through.
 - **The card keeps the words it was made with**, so with "Pause for big moments" off a card read late still makes sense.
@@ -78,7 +78,7 @@ events: {
 
 ## Review Focus
 
-1. **A closed home port.** Every booking finished during a strike waits in port, and the ships leave together the day after it ends; the invoice goes out then, not before. *Task 3.*
+1. **A closed home port.** Every booking finished during a strike waits in port, and the ships leave together on the first open day; the invoice goes out then, not before. *Task 3.*
 2. **Two closures on one course,** or a hold ending into another closure: the ship waits again or turns, and never skips a closed entrance or waits twice for the same queue. *Task 3.*
 3. **A version-4 save with ships at sea** lands each of them on the day it was going to. *Tasks 2 and 3.*
 4. **"Pause for big moments" off:** several event cards queue up, one of them for an event already over; each still reads right and Esc puts away one at a time. *Tasks 4 and 8.*
@@ -184,11 +184,11 @@ interface Voyage { /** The whole course as sailed; null is the usual lane. A shi
 // GameState: version 5; events: MarketEvents | null
 ```
 - `createGame({ …, events?: boolean })`, default `false`. `App.startNewGame` passes `true`. `GUIDE_PARTS` gains `'news'`.
-- **`drawSchedule`** seeds its own stream from `seed ^ 0x3a7e1c55`. It draws each year's count, then days at least `minGap` apart (a `pirates` slot keeps `minGap + waitDays` after it, and the gap holds across year ends), then each slot's event: fun with `funShare`, else real, uniform among those allowed. Not allowed: one used within `sameEventGap`; a second pandemic, or one outside `pandemicYears`; a downturn (`tariff`, `fuel`, `rateWar`, `pandemic`) whose slot falls before an earlier downturn's longest possible end. It always draws the whole run, then drops entries before `from`.
+- **`drawSchedule`** seeds its own stream from `seed ^ 0x3a7e1c55`. It draws each year's count, then days at least `minGap` apart (a `pirates` slot keeps `minGap + waitDays` after it, and the gap holds across year ends), then each slot's event: fun with `funShare`, else real, uniform among those allowed. Not allowed: one used within `sameEventGap`; a second pandemic, or one outside `pandemicYears`. Downturns (`tariff`, `fuel`, `rateWar`, `pandemic`) may overlap. It always draws the whole run, then drops entries before `from`.
 - **`migrations[4]`:** `events` from `drawSchedule(seed, max(day + oldSaveDelay, firstDay))` with nothing live and no news; each shipment gains `voyage: null, readyDay: null`; each task `what: null`; `'news'` is added to `guidance.revealed` when guidance is on. `rngState` is untouched.
 - **`validateSave`:** the shapes above; every live event's `shipmentIds` exist; a `hold` only on a ship at sea; `readyDay` only at `'origin'`; `what` non-null exactly for incident tasks; schedule days rising and after `s.day`.
 
-- [ ] **Step 1: Failing tests.** `marketEvents.test.ts`, over seeds 1–300: `no event before day 180 or in the last 30 days`; `1 to 3 in the first half-year, then 3 to 5 a year`; `announcements are at least 20 days apart`; `the same event never returns within a year`; `at most one pandemic, in years 3 to 8`; `downturns never overlap`; `about one event in ten is a fun one` (share between 0.07 and 0.13 over all seeds); `every event turns up`; `the same seed draws the same schedule`. `newGame.test.ts`: `a new game has no events unless asked, and drawing them leaves rngState as it was`. `migrations.test.ts`: `v4 → v5 draws events at least 30 days ahead, leaves the random stream alone and shows the news at once`; `v1 to v3 saves still reach v5`; validation refusals for each rule above.
+- [ ] **Step 1: Failing tests.** `marketEvents.test.ts`, over seeds 1–300: `no event before day 180 or in the last 30 days`; `1 to 3 in the first half-year, then 3 to 5 a year`; `announcements are at least 20 days apart`; `the same event never returns within a year`; `at most one pandemic, in years 3 to 8`; `about one event in ten is a fun one` (share between 0.07 and 0.13 over all seeds); `every event turns up`; `the same seed draws the same schedule`. `newGame.test.ts`: `a new game has no events unless asked, and drawing them leaves rngState as it was`. `migrations.test.ts`: `v4 → v5 draws events at least 30 days ahead, leaves the random stream alone and shows the news at once`; `v1 to v3 saves still reach v5`; validation refusals for each rule above.
 - [ ] **Step 2: Run** `npx vitest run src/rules src/app`. Expected: FAIL.
 - [ ] **Step 3: Implement**, then `npm run save-fixtures && npx vitest --clearCache`. Fixtures keep events off, plus one `day-0300-events` with them on.
 - [ ] **Step 4: Run** `npm test && npm run typecheck`. Expected: PASS; `saves/v1`–`v4` unchanged in `git diff --stat`.
@@ -209,7 +209,7 @@ function seaDistances(to: PortId, avoid: readonly GateId[]): { km: Map<string, n
 const GATES: Record<GateId, [string, string]>
   // suez: suezNorth–suezSouth; panama: panamaW–panamaE; redSea: redSeaSouth–babElMandeb; malacca: malacca–malaccaSouth
 const WATERS: Record<WatersId, readonly [string, string][]>   // the lanes pirates board on
-/** What is shut or queuing. `from` and `until` are the first and last day. */
+/** Something shut or queuing on the day asked about. `from` and `until` are its first and last day. */
 interface Closure { eventId: string; event: EventId; from: number; until: number; at: { gate: GateId } | { port: string };
   /** Days each ship queues instead of a full stop, drawn per ship. */ queue: [number, number] | null }
 function kmLeft(sh: Shipment, day: number): number
@@ -227,20 +227,20 @@ function quotedTransitDays(s: GameState, from: PortId, to: PortId, closures: rea
 - Position is counted back from the destination. Undisturbed: `kmLeft = (arriveDay − day) × speed`, speed being the lane's distance ÷ (`arriveDay − departDay`). So `arriveDay` stays the truth, and an undisturbed ship needs no record.
 - `settleVoyages` runs at the end of day d and looks at day d + 1. If that day's sail would cross the entrance of a gate closed on d + 1, or the ship is due in a port closed on d + 1, it sets a `hold` with `atKm` at the entrance (`offshoreKm` out for a port, or where the ship is if nearer). While held, `kmLeft` is `fromKm` on day `since` and `atKm` after it, so the map glides the ship up to the entrance and never past it.
 - A queue holds each ship once per event (`waited`), for `queue` days drawn from the events' stream.
-- On day `until` the hold ends: days left = `max(1, round(atKm / speed))`, `arriveDay = until + days left`, then the ship chooses its course again. While held, `arriveDay` is that same figure, as the estimate.
+- `until` is the last day the ship stands still. At the end of that day the hold ends: days left = `max(1, round(atKm / speed))`, `arriveDay = until + days left`, then the ship chooses its course again. It sails its first leg during day `until + 1`, just as a ship with `departDay = until` does. Example: the canal is shut through day 100 and the ship waits 5 days' sail from port; it sails on days 101 to 105 and lands on day 105. While held, `arriveDay` is that same figure, as the estimate.
 - Choosing compares the current course, adding the wait at each closed gate it would reach in time, with the shortest course avoiding every closed gate from where the ship is (back to the last node or on to the next). The earlier arrival wins; a tie keeps the course. A new course takes `max(1, round(km / B.ship.kmPerDay))` days.
 - A ship inside a gate's own segment carries on.
 - **`chain.ts`:** `depart` in a closed port sets `readyDay` and stops there (status stays `'origin'`, no invoice). `advanceShipments` sails waiting ships the first day the port is open, lands ships with `arriveDay === s.day` and no hold, then calls `settleVoyages`. `demand.ts` prices on `quotedTransitDays`: the days a ship leaving today would take.
 
 - [ ] **Step 1: Failing tests** in `voyage.test.ts` (closures built by hand):
   - `an undisturbed voyage keeps no record and lands on the same day as before`
-  - `a ship reaching Suez while it is shut waits at the entrance and sails on the day after it opens` (position on the Suez approach; arrival = last closed day + days left from the entrance)
+  - `a ship reaching Suez while it is shut waits at the entrance and sails on the first open day` (position on the Suez approach; arrival = last closed day + days left from the entrance, as in the model's example)
   - `a closure that ends before the ship gets there costs nothing`
   - `with the southern Red Sea shut for 200 days, Taipei to Rotterdam goes round the Cape` (the course holds `capeAgulhas` and no `babElMandeb`, and takes 34 to 37 days, not 26)
   - `a ship already in the Indian Ocean turns from where it is` (its position the next day is within one day's sail)
   - `a ship past the gate, or inside it, carries on`
   - `with Malacca shut, ships take the Sunda Strait, and no ship does otherwise`
-  - `a closed port holds ships offshore, and they land the day after it opens`
+  - `a closed port holds ships offshore, and they land on the first open day`
   - `a ship with everything ready waits in a closed port, with no invoice until it sails`
   - `a queue holds a ship once, for 3 to 6 days`
   - `two closures on one course are both respected`, and `a hold that ends into another closure waits again or turns`
@@ -260,7 +260,7 @@ function quotedTransitDays(s: GameState, from: PortId, to: PortId, closures: rea
 
 **Interfaces:**
 - **Consumes:** Tasks 1–3.
-- **Produces:** `stepEvents(s): void`, called in `stepDay` right after `startSoftwareDay`, before effects fold; `closuresOn(s): Closure[]` (started or announced, so ships see tomorrow's); `daysLeft(ev, day): number` (`endDay − day + 1`); `createIncidentTask(s, sh, what: Msg): Task`.
+- **Produces:** `stepEvents(s): void`, called in `stepDay` right after `startSoftwareDay`, before effects fold; `closuresOn(s, day): Closure[]`: only what is shut or queuing on that day, never an event still in its warning. Departures, course choices and quotes pass today; `settleVoyages` passes tomorrow, the day it looks at; `daysLeft(ev, day): number` (`endDay − day + 1`); `createIncidentTask(s, sh, what: Msg): Task`, which draws its workload from `s.events` and takes its deadline straight from `B.tasks.incident` (it runs before the day's effects fold, and no effect changes it), so it doesn't go through `createTask`.
 - **`stepEvents` each day:** announce what's due; start, turn, twist and end live events; write a log line and a news line for each; drop old news. Nothing with `events` null or the run ended.
 - **Announcing** draws the event's dates and target from the events' stream, then pushes one card, holds `'news'` (as a launch card does) and logs the headline. Targets:
   - strike, congestion, gulls: one of the company's ports (offices and agents). Typhoon: one of TPE, SHA, SZX, PUS, TYO, the company's if any, and half the time a neighbour (TPE–SHA, TPE–SZX, SHA–PUS, PUS–TYO).
@@ -283,7 +283,7 @@ function quotedTransitDays(s: GameState, from: PortId, to: PortId, closures: rea
   - `a bankruptcy strands 1 to 6 ships, each with a task` (over 50 seeds with 40 ships at sea)
   - `one tariff in three ends early and one in five runs longer, and the state before that day gives the UI no other sign` (over 600 seeds, ±5 points)
   - `a missed incident task costs the Operations fee and holds up nothing`
-  - `events never touch the main random stream` (`rngState` the same across `stepEvents` for every event)
+  - `events never touch the main random stream` (`rngState` the same across `stepEvents` for every event, incident tasks included)
   - `nothing is announced after the run ends; a run that ends mid-event still validates as a save`
   - `two port closures at once, and a card for an event already over, both read right`
 
@@ -298,12 +298,12 @@ function quotedTransitDays(s: GameState, from: PortId, to: PortId, closures: rea
 **Files:** `src/rules/eventEffects.ts`, `eventEffects.test.ts`, `effects.ts`, `effects.test.ts`, `work.ts`, `work.test.ts`, `deadlines.ts`, `deadlines.test.ts`
 
 **Interfaces — produces:**
-- `eventEffects(s, day): { effect: Effect; event: EventId; untilDay: number }[]`, folded by `foldEffects` with the new source `{ kind: 'event'; event: EventId }`, company-wide. For a tariff `untilDay` is null: the UI must not give its end away. `nextDayEffects` shows tomorrow's, so a start shows the evening before, as purchases do.
+- `eventEffects(s, day): { effect: Effect; event: EventId; untilDay: number | null }[]`, folded by `foldEffects` with the new source `{ kind: 'event'; event: EventId }`, company-wide. For a tariff `untilDay` is null: the UI must not give its end away. `nextDayEffects` shows tomorrow's, so a start shows the evening before, as purchases do.
 - "Requests" is `newRequests`, `repeatRequests` and `handlingRate` together; `cover` moves `newRequests` only. Margin events use `margin`, which `priceWonQuote` already reads when the quote is decided.
-- A new lever `'progress'`, read by `progressOf(fx, task): number` (1 with no effect). A cyberattack is `progress × 0` for `kinds: ['booking']`. `progressTasks` skips a task at 0 without spending the person's day on it.
+- A new lever `'progress'`, read by `progressOf(fx, task): number` (1 with no effect). A cyberattack is `progress × 0` for `kinds: ['booking']`: every booking task at the player's offices, for shipments they sold and ones they handle for an agent alike. What carries on is an agent's work at its own end (`agentReadyDay`), which is never a task. `progressTasks` skips a task at 0 without spending the person's day on it.
 - While it lasts, each day moves every open booking's deadline on by one, before missed deadlines are checked.
 
-- [ ] **Step 1: Failing tests:** `peak season raises new, repeat and agents' requests by 30% and margin by 15%`; `the magazine cover raises only new customers' requests`; `a tariff raises requests until it takes effect, then cuts them`; `the pandemic halves requests, then gives 1.5× requests and 2.5× margin`; `a quote decided during a rate war earns 20% less, one decided the day after it ends doesn't` (and shipments already sold, handling fees and local charges keep their amounts); `during a cyberattack bookings don't move, keep their slots, and their people work on other tasks`; `a booking due in 3 days is still due in 3 days when a 6-day attack ends`; `agents' own bookings carry on`.
+- [ ] **Step 1: Failing tests:** `peak season raises new, repeat and agents' requests by 30% and margin by 15%`; `the magazine cover raises only new customers' requests`; `a tariff raises requests until it takes effect, then cuts them`; `two slumps at once multiply` (a tariff's slump and a rate war: requests × 0.6, margin × 0.8); `the pandemic halves requests, then gives 1.5× requests and 2.5× margin`; `a quote decided during a rate war earns 20% less, one decided the day after it ends doesn't` (and shipments already sold, handling fees and local charges keep their amounts); `during a cyberattack bookings don't move, keep their slots, and their people work on other tasks`; `a booking due in 3 days is still due in 3 days when a 6-day attack ends`; `a booking handled for an agent stalls too, while a shipment starting at an agent still sails on its day`.
 - [ ] **Step 2: Run** `npx vitest run src/rules`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** `npm test && npm run typecheck`. Expected: PASS.
@@ -407,7 +407,7 @@ The mockup's `PICS` has seven (strike, stuck, drought, tariff, pandemic, duck, r
 
 - The careful player gains one move: at a month end in a downturn, with cash under four months of costs, let go the priciest employee of the department with the shortest queue, keeping one per department.
 - The script plays 200 seeds of a full run, with events off and on, and again for a player who never lets anyone go. It prints bankruptcies, final company value (median and lowest tenth), the worst single year, and for each bankruptcy the events live that day.
-- **Bar:** the careful player goes bankrupt no more often with events on than off, plus 1 point, and every such bankruptcy is looked at by hand. If it fails, change only `B.events`, slumps first, and list each change for the owner.
+- **Bar:** the careful player goes bankrupt no more often with events on than off, plus 1 point, and every such bankruptcy is looked at by hand. If it fails, first soften the slumps in `B.events`; if that isn't enough, let only one downturn run at a time on Normal and note piling up on #35 as a Hardcore rule. List each change for the owner.
 
 - [ ] **Step 1: Write** the script and a `longRun.test.tsx` case `a careful player survives ten years of events` (10 seeds). Add events to one stress run, which keeps its budget and its 20 ms a day.
 - [ ] **Step 2: Run** the script, then `npm test`. Record the table in the PR.
