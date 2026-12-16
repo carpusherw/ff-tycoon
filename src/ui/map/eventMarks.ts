@@ -1,8 +1,9 @@
+import { listOf } from '../../i18n';
 import type { I18n } from '../../i18n/I18nProvider';
 import { closuresOn, daysLeft } from '../../rules/eventStep';
 import type { EventId, GateId, MarketEvent } from '../../rules/marketEvents';
 import type { GameState, Shipment } from '../../rules/types';
-import { GATES, lateDays, passesGate, type Closure } from '../../rules/voyage';
+import { GATES, laneCrosses, lateDays, passesGate, type Closure } from '../../rules/voyage';
 import { coords, PORTS, type PortId } from '../../rules/world';
 import { project, type XY } from './projection';
 
@@ -90,40 +91,15 @@ export function holdOn(sh: Shipment, day: number): boolean {
   return !!hold && hold.since <= day && day <= hold.until;
 }
 
-/** Whether a ship's usual lane, from its port to its port, crosses `gate`. */
-function onUsualLane(sh: Shipment, gate: GateId, day: number): boolean {
-  return passesGate({ status: 'quoting', fromPortId: sh.fromPortId, toPortId: sh.toPortId } as Shipment, gate, day);
-}
-
 /** The running event behind a cause of a ship's: the one holding it, naming it, or shutting its way or its port. */
-function causeEvent(s: GameState, sh: Shipment, cause: EventId): MarketEvent | undefined {
-  const live = (s.events?.live ?? []).filter((ev) => ev.event === cause && ev.startDay <= s.day);
+function causeEvent(live: readonly MarketEvent[], sh: Shipment, cause: EventId, day: number): MarketEvent | undefined {
+  const running = live.filter((ev) => ev.event === cause && ev.startDay <= day);
   return (
-    live.find((ev) => ev.id === sh.voyage?.hold?.eventId) ??
-    live.find((ev) => ev.shipmentIds.includes(sh.id)) ??
-    live.find((ev) => ev.portIds.includes(sh.toPortId)) ??
-    live.find((ev) => ev.gate !== null && (onUsualLane(sh, ev.gate, s.day) || passesGate(sh, ev.gate, s.day)))
+    running.find((ev) => ev.id === sh.voyage?.hold?.eventId) ??
+    running.find((ev) => ev.shipmentIds.includes(sh.id)) ??
+    running.find((ev) => ev.portIds.includes(sh.toPortId)) ??
+    running.find((ev) => ev.gate !== null && (laneCrosses(sh.fromPortId, sh.toPortId, ev.gate) || passesGate(sh, ev.gate, day)))
   );
-}
-
-/**
- * Why a ship is late, for its tooltip: a bankrupt carrier's, when the ship is one it stranded (the rules keep the
- * hold of a closure it was already waiting at); else where it waits, while it waits there; else its latest cause, in
- * the words of that event's marker while the event runs, or by the event's name.
- */
-function reasonOf(i18n: I18n, s: GameState, sh: Shipment): string | null {
-  const { t } = i18n;
-  const live = s.events?.live ?? [];
-  if (live.some((ev) => ev.event === 'bankrupt' && ev.startDay <= s.day && ev.shipmentIds.includes(sh.id))) {
-    return t('ev.bankrupt.name');
-  }
-  const hold = sh.voyage?.hold;
-  if (hold?.place && holdOn(sh, s.day)) return t('map.shipWaiting', { place: placeName(i18n, hold.place) });
-  const cause = sh.voyage?.causes.at(-1);
-  if (!cause) return null;
-  const ev = causeEvent(s, sh, cause);
-  const c = ev && closuresOn(s, s.day).find((x) => x.eventId === ev.id && x.event !== 'pandemic' && placeOf(x, sh));
-  return c ? whatOf(i18n, c) : t(`ev.${cause}.name`);
 }
 
 /** Whether a closure is at a ship's port, or at a gate. */
@@ -131,12 +107,49 @@ function placeOf(c: Closure, sh: Shipment): boolean {
   return 'gate' in c.at || c.at.port === sh.toPortId;
 }
 
-/** A ship's tooltip: its customer and lane, and when it's late, by how much and why. */
-export function shipTitle(i18n: I18n, s: GameState, sh: Shipment, customer: string): string {
-  const { t, tn } = i18n;
+/**
+ * Tooltips for the ships at sea on `s`'s day: each one's customer and lane, and when it's late, by how much (its
+ * whole delay) and why. The reason names every cause once, oldest first, joined as the language joins a list: a
+ * running closure in its marker's words ("Southern Red Sea closed"), anything else by its event's name. While the
+ * ship waits at a place, its last entry says where instead ("waiting at Panama Canal"), unless what it waits for has
+ * no marker to explain it (the pandemic's queue), or a bankrupt carrier stranded it there since (the rules keep the
+ * hold of the closure it was waiting at): those are named.
+ */
+export function shipTitles(i18n: I18n, s: GameState): (sh: Shipment, customer: string) => string {
+  const { t, tn, lang } = i18n;
+  const live = s.events?.live ?? [];
+  // Today's closures are worked out once, for every ship.
+  let today: Closure[] | null = null;
+  const closures = () => (today ??= closuresOn(s, s.day));
   const city = (id: string) => (isPort(id) ? t(PORTS[id].cityKey) : id);
-  const ship = t('map.ship', { customer, from: city(sh.fromPortId), to: city(sh.toPortId) });
-  const late = lateDays(sh);
-  const reason = late > 0 ? reasonOf(i18n, s, sh) : null;
-  return reason === null ? ship : tn('map.shipLate', late, { ship, reason });
+
+  const phrase = (sh: Shipment, cause: EventId): string => {
+    const ev = causeEvent(live, sh, cause, s.day);
+    const c = ev && closures().find((x) => x.eventId === ev.id && x.event !== 'pandemic' && placeOf(x, sh));
+    return c ? whatOf(i18n, c) : t(`ev.${cause}.name`);
+  };
+
+  // Most late ships have one cause: only a longer list is joined.
+  const joined = (parts: string[]) => (parts.length === 1 ? parts[0] : listOf(lang, parts));
+  const reasonOf = (sh: Shipment): string | null => {
+    const causes = [...new Set(sh.voyage?.causes ?? [])];
+    if (causes.length === 0) return null;
+    const hold = sh.voyage!.hold;
+    // What it waits for: the event holding it, or its latest cause once that event has left the news.
+    const waitsFor =
+      hold?.place && holdOn(sh, s.day) ? (live.find((ev) => ev.id === hold.eventId)?.event ?? causes.at(-1)) : undefined;
+    const stranded = sh.voyage!.causes.at(-1) === 'bankrupt';
+    if (hold?.place && waitsFor !== undefined && waitsFor !== 'pandemic' && !stranded) {
+      const rest = causes.filter((cause) => cause !== waitsFor).map((cause) => phrase(sh, cause));
+      return joined([...rest, t('map.shipWaiting', { place: placeName(i18n, hold.place) })]);
+    }
+    return joined(causes.map((cause) => phrase(sh, cause)));
+  };
+
+  return (sh, customer) => {
+    const ship = t('map.ship', { customer, from: city(sh.fromPortId), to: city(sh.toPortId) });
+    const late = lateDays(sh);
+    const reason = late > 0 ? reasonOf(sh) : null;
+    return reason === null ? ship : tn('map.shipLate', late, { ship, reason });
+  };
 }
