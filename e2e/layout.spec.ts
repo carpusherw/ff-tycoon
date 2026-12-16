@@ -1180,10 +1180,48 @@ async function expectReachable(el: Locator, what: string): Promise<void> {
   expect(hit, `${what} can be tapped`).toBe(true);
 }
 
+/** Focused, a task list scrolls down with Page Down, and its page stays where it is. */
+async function expectKeysScroll(list: Locator): Promise<void> {
+  await list.focus();
+  const page = list.page();
+  const before = await page.evaluate(() => window.scrollY);
+  await page.keyboard.press('PageDown');
+  await expect.poll(() => list.evaluate((el) => el.scrollTop), 'the list scrolled').toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY), 'the page stayed').toBe(before);
+}
+
 /** The page's own height: what the window scrolls through. */
 function pageHeight(page: Page): Promise<number> {
   return page.evaluate(() => document.documentElement.scrollHeight);
 }
+
+test.describe('a window tall enough for the board keeps the page locked, each list filling its column', () => {
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1280, height: 1080 },
+    { width: 375, height: 1000 },
+  ]) {
+    const phone = viewport.width <= 768;
+    test.describe(`${viewport.width}×${viewport.height}`, () => {
+      test.use(phone ? { viewport, hasTouch: true, isMobile: true } : { viewport });
+
+      test('the page never scrolls, and the keyboard scrolls the Sales list', async ({ page }) => {
+        await seedSave(page, crowdedSales(30));
+        await continuePaused(page);
+        expect(await pageHeight(page)).toBe(viewport.height);
+        const column = page.getByRole('region', { name: 'Sales', exact: true });
+        const list = column.locator('.dept-tasks');
+        // The list reaches down to the column's bottom padding.
+        const gap = await column.evaluate((el) => {
+          const list = el.querySelector('.dept-tasks')!.getBoundingClientRect();
+          return el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el).paddingBottom) - list.bottom;
+        });
+        expect(Math.abs(gap), 'room left under the list').toBeLessThanOrEqual(8);
+        await expectKeysScroll(list);
+      });
+    });
+  }
+});
 
 test.describe('a short window: the page scrolls to every part of the board, and a growing list never moves it', () => {
   const HEIGHTS = [480, 553, 600, 667, 720, 780, 844];
@@ -1214,14 +1252,16 @@ test.describe('a short window: the page scrolls to every part of the board, and 
           }
           await expectReachable(column.locator('.staff'), `${dept} staff`);
         }
-        // Sales' 30 tasks: the list shows two whole cards at once, all of it in the window.
+        // Sales' 30 tasks: the list shows whole cards at once, two on a phone and one on a laptop, all of it in the
+        // window, and the keyboard scrolls it.
         if (phone) await page.locator('.dept-tab').first().click();
         const list = page.getByRole('region', { name: 'Sales', exact: true }).locator('.dept-tasks');
         await expectReachable(list, 'Sales list');
         const cards = list.locator('.task');
-        const two = (await cards.nth(1).boundingBox())!.y + (await cards.nth(1).boundingBox())!.height;
+        const last = (await cards.nth(phone ? 1 : 0).boundingBox())!;
         const room = (await list.boundingBox())!.height;
-        expect(room, 'Sales list room for two cards').toBeGreaterThanOrEqual(two - (await cards.first().boundingBox())!.y);
+        expect(room, 'Sales list room').toBeGreaterThanOrEqual(last.y + last.height - (await cards.first().boundingBox())!.y);
+        await expectKeysScroll(list);
 
         // The money and the log: the side column on a laptop, their own tabs on a phone.
         if (phone) {
@@ -1233,7 +1273,10 @@ test.describe('a short window: the page scrolls to every part of the board, and 
           }
         } else {
           await expectReachable(page.locator('.money-panel'), 'Money');
-          await expectReachable(page.locator('.side .log h2'), 'log heading');
+          // The log card, whole, with room for a few lines under its heading.
+          const log = page.locator('.side .log');
+          await expectReachable(log, 'log');
+          expect((await log.boundingBox())!.height, 'log room').toBeGreaterThanOrEqual(150);
         }
         await expectNoSidewaysOverflow(page, 'a short window');
       });

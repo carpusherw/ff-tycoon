@@ -393,9 +393,14 @@ body {
   /* clip, where supported, also stops focus or script from scrolling the screen itself. */
   overflow: clip;
   padding-bottom: 14px;
-  /* A task list's floor is two task cards whose titles take this many lines; laptop columns between the phone
-     layout and 1200 px are narrow, so their titles wrap more. */
+  /* A task list's floor: one task card on a laptop, whose locked screen should scroll as little as it can, and two
+     on a phone, which scrolls on most screens anyway. A card's title takes this many lines; laptop columns between
+     the phone layout and 1200 px are narrow, so their titles wrap more. */
+  --floor-cards: 1;
   --title-lines: 2;
+}
+.game.is-fixed-height.is-narrow {
+  --floor-cards: 2;
 }
 @media (min-width: 769px) and (max-width: 1199px) {
   .game.is-fixed-height {
@@ -451,10 +456,12 @@ html:has(.game.is-fixed-height) {
 .game.is-fixed-height .dept {
   min-height: 0;
 }
-/* Two cards: each 45 px without its title, the gap between them, and the list's own padding. */
+/* The cards, each 45 px without its title, the gaps between them, and the list's own padding. */
 .game.is-fixed-height .dept-tasks {
   contain: size;
-  min-height: calc(2 * (45px + var(--title-lines) * 12.5px * 1.35) + var(--space-3) + 8px);
+  min-height: calc(
+    var(--floor-cards) * (45px + var(--title-lines) * 12.5px * 1.35) + (var(--floor-cards) - 1) * var(--space-3) + 8px
+  );
 }
 .game.is-fixed-height .side .log {
   flex: 1;
