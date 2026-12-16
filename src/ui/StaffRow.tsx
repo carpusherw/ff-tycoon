@@ -444,6 +444,8 @@ export function sourceName(t: I18n['t'], source: EffectSource): string {
       const name = t(upgradeNameKey(source.upgradeId));
       return UPGRADES[source.upgradeId].shape === 'track' ? `${name} ${ROMAN[source.level - 1]}` : name;
     }
+    case 'event':
+      return t(`ev.${source.event}.name`);
   }
 }
 

@@ -5,7 +5,9 @@ import { foldEffects, type EffectTable } from './effects';
 import { newId } from './ids';
 import { openOffice } from './network';
 import { createGame } from './newGame';
-import type { Customer, GameState, Shipment } from './types';
+import { stepDay } from './step';
+import type { Customer, GameState, Shipment, Task } from './types';
+import { PORTS, type PortId } from './world';
 
 /** Today's effects, as the daily loop folds them. */
 const fx = (s: GameState): EffectTable => foldEffects(s, s.day);
@@ -168,6 +170,120 @@ describe('late fees under effects', () => {
     handleMissedDeadlines(s, fx(s));
     expect(s.cash).toBe(cash - 100);
     expect(s.log[0].msg).toEqual({ key: 'log.invoiceLate', params: { customer: 'Test Co', fee: 100 } });
+  });
+});
+
+/** A cyberattack on days `from` to `to`, the only live event of a game that had events off. */
+function attack(s: GameState, from: number, to: number): void {
+  s.events = { rngState: 1, schedule: [], news: [], tipShown: false, live: [{ id: 'ev1', event: 'cyber',
+    announcedDay: from, startDay: from, endDay: to, turnDay: null, twist: null, gate: null, waters: null,
+    portIds: [], shipmentIds: [], ship: null, carrier: 'Blue Gull Lines', form: 1 }] };
+}
+
+/** An unworked booking (nobody is in Ops) due `daysLeft` days after today, made with a normal window. */
+function bookingDueIn(s: GameState, shipment: Shipment, daysLeft: number): Task {
+  const task = createTask(s, fx(s), 'booking', shipment, 'o1');
+  task.deadline = s.day + daysLeft;
+  task.createdDay = task.deadline - B.tasks.booking.deadlineDays;
+  return task;
+}
+
+describe('deadlines during a cyberattack', () => {
+  it('a booking due in 3 days is still due in 3 days when a 6-day attack ends', () => {
+    const { s, customer, shipment } = setup();
+    customer.status = 'active';
+    shipment.status = 'origin';
+    s.cash = 10_000_000;
+    s.day = 400;
+    const booking = bookingDueIn(s, shipment, 3);
+    const arrival = createTask(s, fx(s), 'arrival', shipment, 'o1');
+    const arrivalDeadline = arrival.deadline;
+    attack(s, 401, 406);
+
+    for (let day = 401; day <= 406; day++) {
+      stepDay(s);
+      expect(booking.deadline - s.day).toBe(3);
+      expect(booking.late).toBe(false);
+    }
+    expect(arrival.deadline).toBe(arrivalDeadline);
+
+    // After it, the days count down again, and a miss costs as before.
+    while (s.day < booking.deadline) stepDay(s);
+    expect(booking.late).toBe(false);
+    stepDay(s);
+    expect(booking.late).toBe(true);
+    expect(s.log.filter((l) => l.day === s.day && l.msg.key === 'log.opsLate').map((l) => l.msg.params?.fee))
+      .toContain(B.penalties.opsMissFee);
+  });
+
+  it("a booking's due-soon mark is the same before, during and after the attack", () => {
+    const { s, shipment } = setup();
+    shipment.status = 'origin';
+    s.cash = 10_000_000;
+    s.day = 399;
+    const due = [3, 4, 5, 6, 7];
+    const bookings = due.map((n) => bookingDueIn(s, shipment, n));
+    const before = bookings.map((b) => isDueSoon(b, s.day));
+    // A 10-day booking is due soon with 4 days left or fewer.
+    expect(before).toEqual([true, true, false, false, false]);
+    attack(s, 400, 407);
+
+    for (let day = 400; day <= 407; day++) {
+      stepDay(s);
+      expect(bookings.map((b) => b.deadline - s.day)).toEqual(due);
+      expect(bookings.map((b) => isDueSoon(b, s.day))).toEqual(before);
+    }
+    // The day after, each counts down one day and is marked as a booking never stalled with those days left.
+    stepDay(s);
+    expect(bookings.map((b) => b.deadline - s.day)).toEqual(due.map((n) => n - 1));
+    expect(bookings.map((b) => isDueSoon(b, s.day))).toEqual([true, true, true, false, false]);
+    expect(bookings.map((b) => b.deadline - b.createdDay)).toEqual(due.map(() => B.tasks.booking.deadlineDays));
+  });
+
+  it("a booking from a quote and one from an agent, both made on an attack day, keep their normal days", () => {
+    const { s, shipment } = setup();
+    s.cash = 10_000_000;
+    s.day = 399;
+    attack(s, 400, 405);
+    const owner = s.employees[0];
+    owner.winRate = 2;
+    s.employees.push({ ...owner, id: 'e-ops', name: 'Test Staff', dept: 'ops', isOwner: false, winRate: 0.4 });
+    // Agents everywhere but Taipei's region, so one of them sends a booking to Taipei most days.
+    for (const port of Object.keys(PORTS) as PortId[]) {
+      if (PORTS[port].regionId === 'TW' || s.agents.some((a) => a.portId === port)) continue;
+      s.agents.push({ id: `ag-${port}`, portId: port, regionId: PORTS[port].regionId, name: `Agent ${port}`,
+        signedDay: 0 });
+    }
+
+    // Day 402's work wins the quote (its booking comes after the work) and an agent sends a booking (before it).
+    function playToDay402(seed: number) {
+      const copy = structuredClone(s);
+      copy.rngState = seed;
+      stepDay(copy);
+      stepDay(copy);
+      const sh = copy.shipments.find((x) => x.id === shipment.id)!;
+      copy.tasks.push({ id: 'tq', kind: 'quote', officeId: 'o1', dept: 'sales', shipmentId: sh.id, workload: 1,
+        progress: 0.99, minDuration: 1, createdDay: 399, deadline: 402, assigneeId: owner.id, late: false,
+        what: null });
+      const handlingBefore = new Set(copy.tasks.map((t) => t.id));
+      stepDay(copy);
+      const fromQuote = copy.tasks.find((t) => t.kind === 'booking' && t.shipmentId === sh.id);
+      const fromAgent = copy.tasks.find((t) => t.kind === 'booking' && !handlingBefore.has(t.id) &&
+        copy.shipments.find((x) => x.id === t.shipmentId)?.kind === 'handling');
+      return fromQuote && fromAgent ? { copy, fromQuote, fromAgent } : null;
+    }
+    let found: NonNullable<ReturnType<typeof playToDay402>> | null = null;
+    for (let seed = 1; seed <= 50 && !found; seed++) found = playToDay402(seed);
+    if (!found) throw new Error('no seed made both bookings on day 402');
+    const { copy, fromQuote, fromAgent } = found;
+
+    while (copy.day < 405) stepDay(copy);
+    // Normally a booking from a quote, made after the day's work, has its 10 days to work from the next day on; one
+    // from an agent, made before it, also has the day it was made: 11. The attack's last day is day 405.
+    expect(fromQuote.deadline - 405).toBe(B.tasks.booking.deadlineDays);
+    expect(fromAgent.deadline - 405).toBe(B.tasks.booking.deadlineDays + 1);
+    expect([fromQuote.progress, fromAgent.progress]).toEqual([0, 0]);
+    expect([fromQuote.late, fromAgent.late]).toEqual([false, false]);
   });
 });
 

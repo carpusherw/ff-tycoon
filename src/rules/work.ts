@@ -1,4 +1,4 @@
-import { capacityOf, minDurationOf, speedOf, workloadOf, type EffectTable } from './effects';
+import { capacityOf, minDurationOf, progressOf, speedOf, workloadOf, type EffectTable } from './effects';
 import { DEPTS, type Employee, type GameState, type Task } from './types';
 
 const DONE_EPSILON = 1e-9;
@@ -53,23 +53,36 @@ export function assignTasks(s: GameState, fx: EffectTable): void {
 /**
  * Spends each employee's speed on their open tasks for one day; returns and removes finished tasks. A task's
  * workload and minimum duration are read through the day's effects, so a task whose workload fell below its
- * progress finishes today.
+ * progress finishes today. A stalled task (progress × 0, a cyberattack's bookings), assigned or queued, keeps its
+ * person's slot but takes none of their day and doesn't finish; it loses the day, so its whole window (`createdDay`
+ * and `deadline`) moves on by one, keeping its days left and its due-soon mark. A task made after the day's work lost
+ * nothing that day and doesn't move.
  */
 export function progressTasks(s: GameState, fx: EffectTable): Task[] {
   const shipments = new Map(s.shipments.map((sh) => [sh.id, sh]));
   const workload = new Map(s.tasks.map((t) => [t, workloadOf(fx, t, shipments.get(t.shipmentId))]));
+  const pace = new Map(s.tasks.map((t) => [t, progressOf(fx, t)]));
   for (const e of s.employees) {
     let budget = speedOf(fx, e);
     const mine = s.tasks.filter((t) => t.assigneeId === e.id).sort(byUrgency);
     for (const task of mine) {
       if (budget <= 0) break;
+      const p = pace.get(task)!;
+      if (p === 0) continue;
       const w = workload.get(task)!;
-      const gain = Math.max(0, Math.min(budget, w / minDurationOf(fx, task), w - task.progress));
-      task.progress += gain;
-      budget -= gain;
+      // The day spent on it; the task gains `p` times that, never past its minimum duration's share or its end.
+      const spent = Math.max(0, Math.min(budget, w / minDurationOf(fx, task) / p, (w - task.progress) / p));
+      task.progress += spent * p;
+      budget -= spent;
     }
   }
-  const finished = (t: Task) => t.progress >= workload.get(t)! - DONE_EPSILON;
+  for (const [task, p] of pace) {
+    if (p === 0) {
+      task.createdDay += 1;
+      task.deadline += 1;
+    }
+  }
+  const finished = (t: Task) => pace.get(t)! > 0 && t.progress >= workload.get(t)! - DONE_EPSILON;
   const done = s.tasks.filter(finished);
   s.tasks = s.tasks.filter((t) => !finished(t));
   return done;
