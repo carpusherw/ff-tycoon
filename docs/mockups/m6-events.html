@@ -3855,6 +3855,10 @@ body.mock-page {
 .news-track > span {
   padding-right: 56px;
 }
+/* The scrolling line passes every headline, so its "+N" shows only when it stands still (reduced motion). */
+.news-more.is-still-only {
+  display: none;
+}
 /* A mouse over the strip, or keyboard focus on it, stops the line. */
 .news-ticker:hover .news-track,
 .news-ticker:focus-visible .news-track {
@@ -3872,8 +3876,24 @@ body.mock-page {
   .news-line.is-swap .news-slot {
     animation-name: news-swap-still;
   }
+  /* One still headline, cut short with "…" if it must be, and the "+N" for the others. */
   .news-track {
     animation: none;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .news-track[aria-hidden],
+  .news-track > span:not(:first-child) {
+    display: none;
+  }
+  .news-track > span {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
+    padding-right: 0;
+  }
+  .news-more.is-still-only {
+    display: inline-flex;
   }
 }
 @keyframes news-swap-still {
@@ -4498,8 +4518,12 @@ window.__WORDS__ = {"app.title": ["FF Tycoon", "FF Tycoon", "FF Tycoon"], "setup
       const when = val(tk.when);
       line = `<span class="news-line"><span class="news-text">${esc(val(tk.text))}</span>${when ? `<span class="news-when">· ${esc(when)}</span>` : ''}</span>`;
     }
-    const more = tk.more && mode !== 'scroll' ? `<span class="news-more">${esc(t('news.more', { n: tk.more }))}</span>` : '';
-    return `<button type="button" class="news-ticker${tk.quiet ? ' is-quiet' : ''}${tk.dot ? ' has-dot' : ''}" data-g="ticker" aria-keyshortcuts="N" aria-label="${esc(t('news.title'))}">
+    const waiting = mode === 'scroll' ? tk.lines.length - 1 : tk.more;
+    const more = waiting > 0 ? `<span class="news-more${mode === 'scroll' ? ' is-still-only' : ''}">${esc(t('news.more', { n: waiting }))}</span>` : '';
+    // Screen readers hear the newest headline and its timing, not only "News".
+    const newest = tk.quiet ? [t('news.quiet')] : tk.lines ? tk.lines[0] : [val(tk.text), val(tk.when)];
+    const label = `${t('news.title')}: ${newest.filter(Boolean).join(' · ')}`;
+    return `<button type="button" class="news-ticker${tk.quiet ? ' is-quiet' : ''}${tk.dot ? ' has-dot' : ''}" data-g="ticker" aria-keyshortcuts="N" aria-label="${esc(label)}">
       <span class="news-badge">${NEWS_ICON}${esc(t('news.title'))}</span>${line}${more}${dot(tk.dot)}</button>`;
   }
 
