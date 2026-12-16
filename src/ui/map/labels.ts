@@ -11,6 +11,16 @@ export interface Box {
 
 /** The part of the map the view shows (the svg's viewBox). */
 export const MAP_VIEW: Box = { x: 0, y: 30, w: 1000, h: 360 };
+/**
+ * The phone strip's view. It starts 32 units above the laptop's, so the news ticker over the strip's top edge
+ * covers only sea above the northernmost pin heads, and ends 8 below it, so the southern ports keep their room above
+ * the ships tag and legend. The strip keeps its height, so the map is drawn a tenth narrower.
+ */
+export const STRIP_VIEW: Box = { x: 0, y: -2, w: 1000, h: 400 };
+/** Pin size on the phone strip: 2 on its 400-unit-tall view keeps the size on screen that 1.8 gave on a 360-unit one. */
+export const STRIP_PIN_SCALE = 2;
+/** The view the map shows: the laptop's, or the phone strip's. */
+export const mapView = (compact: boolean): Box => (compact ? STRIP_VIEW : MAP_VIEW);
 /** Labels keep this far inside the view's edges. */
 const EDGE = 2;
 
@@ -24,7 +34,7 @@ export const DEFAULT_OBSTACLES: Record<'laptop' | 'compact', readonly Box[]> = {
     { x: 0, y: 30, w: 165, h: 36 },
     { x: 700, y: 352, w: 300, h: 38 },
   ],
-  compact: [{ x: 0, y: 350, w: 1000, h: 40 }],
+  compact: [{ x: 0, y: 354, w: 1000, h: 44 }],
 };
 
 /**
@@ -33,7 +43,7 @@ export const DEFAULT_OBSTACLES: Record<'laptop' | 'compact', readonly Box[]> = {
  */
 export const NEWS_OBSTACLE: Record<'laptop' | 'compact', Box> = {
   laptop: { x: 165, y: 30, w: 835, h: 40 },
-  compact: { x: 0, y: 30, w: 1000, h: 56 },
+  compact: { x: 0, y: -2, w: 1000, h: 58 },
 };
 
 /** A pin's label bubble to place: its port and the bubble's size. */
@@ -97,11 +107,8 @@ function dotBox(x: number, y: number, k: number): Box {
 }
 
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-const inView = (a: Box) =>
-  a.x >= MAP_VIEW.x + EDGE &&
-  a.x + a.w <= MAP_VIEW.x + MAP_VIEW.w - EDGE &&
-  a.y >= MAP_VIEW.y + EDGE &&
-  a.y + a.h <= MAP_VIEW.y + MAP_VIEW.h - EDGE;
+const inView = (a: Box, view: Box) =>
+  a.x >= view.x + EDGE && a.x + a.w <= view.x + view.w - EDGE && a.y >= view.y + EDGE && a.y + a.h <= view.y + view.h - EDGE;
 
 /** Spots for a pin bubble, best first: beside the head, then above and below, then farther out (with a leader line). */
 function pinSpots(x: number, y: number, w: number, h: number, k: number): [number, number][] {
@@ -173,7 +180,8 @@ export function placeLabels(pins: readonly PinLabel[], plainPorts: readonly Port
     ...plainPorts.map((p) => dotBox(...at(p.port), k)),
     ...(opts.obstacles ?? DEFAULT_OBSTACLES[compact ? 'compact' : 'laptop']),
   ];
-  const free = (b: Box) => inView(b) && !taken.some((t) => overlaps(b, t));
+  const view = mapView(compact);
+  const free = (b: Box) => inView(b, view) && !taken.some((t) => overlaps(b, t));
   const firstFree = (spots: [number, number][], w: number, h: number, near?: (b: Box) => boolean) => {
     for (const [x, y] of spots) {
       const b = { x, y, w, h };

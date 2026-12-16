@@ -8,7 +8,7 @@ import type { GameState, Shipment, ShipmentStatus } from '../../rules/types';
 import { HOME_PORTS, PORTS, route, type PortId } from '../../rules/world';
 import { useHotkeys } from '../useHotkeys';
 import { DOT_RADIUS, HEAD_RISE, hitTargets } from './hits';
-import { NEWS_OBSTACLE, type Box } from './labels';
+import { NEWS_OBSTACLE, STRIP_PIN_SCALE, type Box } from './labels';
 import { pointAlong, project, projectPath } from './projection';
 import { WorldMap, type WorldMapProps } from './WorldMap';
 
@@ -166,10 +166,16 @@ function richGame(): GameState {
   return s;
 }
 
-/** Draws the map at 1 CSS px per map unit, so a click's clientX / clientY are map coordinates (the view starts at y = 30). */
-function unitScale(container: HTMLElement) {
+/**
+ * Draws the map at 1 CSS px per map unit from the page's top left corner, so a click's clientX is a map x and its
+ * clientY a map y less the view's top (30 on a laptop, −2 on the phone strip), which it returns.
+ */
+function unitScale(container: HTMLElement): number {
   const svg = container.querySelector('svg.world-map')!;
-  svg.getBoundingClientRect = () => ({ left: 0, top: 0, right: 1000, bottom: 360, width: 1000, height: 360, x: 0, y: 0, toJSON: () => ({}) });
+  const [x, y, width, height] = svg.getAttribute('viewBox')!.split(' ').map(Number);
+  svg.getBoundingClientRect = () => ({ left: 0, top: 0, right: width, bottom: height, width, height, x: 0, y: 0, toJSON: () => ({}) });
+  expect(x).toBe(0);
+  return y;
 }
 
 const pinButton = (container: HTMLElement, port: string) =>
@@ -308,14 +314,14 @@ describe('WorldMap pins and ports', () => {
       for (const p of cluster) if (!s.agents.some((a) => a.portId === p)) signAgent(s, p);
     });
     const { container } = mountLive(store, { compact });
-    unitScale(container);
-    const targets = hitTargets(cluster, [], compact ? 1.8 : 1);
+    const viewTop = unitScale(container);
+    const targets = hitTargets(cluster, [], compact ? STRIP_PIN_SCALE : 1);
     // Where the four hit circles overlap, the last one drawn is on top and takes every click there.
     const top = [...container.querySelectorAll('.pin-hit')]
       .filter((c) => cluster.includes(c.getAttribute('data-hit') as PortId))
       .at(-1)!;
     for (const target of targets) {
-      fireEvent.click(top, { clientX: target.x, clientY: target.y - 30 });
+      fireEvent.click(top, { clientX: target.x, clientY: target.y - viewTop });
       expect(screen.getByRole('dialog', { name: t('en', PORTS[target.port].cityKey) })).toBeInTheDocument();
     }
   });
@@ -328,12 +334,12 @@ describe('WorldMap pins and ports', () => {
       const s = createGame({ seed: 1, homePortId: home, mode: 'normal' });
       s.cash = 1_000_000;
       const { container, unmount } = mountLive(createGameStore(s), { compact });
-      unitScale(container);
+      const viewTop = unitScale(container);
       const svg = container.querySelector('svg.world-map')!;
-      // Pins and plain ports alike are tapped where the port is (the view starts at y = 30).
+      // Pins and plain ports alike are tapped where the port is.
       for (const port of (Object.keys(PORTS) as PortId[]).filter((p) => p !== home)) {
         const [x, y] = project(PORTS[port].lon, PORTS[port].lat);
-        fireEvent.click(svg, { clientX: x, clientY: y - 30 });
+        fireEvent.click(svg, { clientX: x, clientY: y - viewTop });
         expect(screen.getByRole('dialog', { name: t('en', PORTS[port].cityKey) }), `${home} game, ${port}`).toBeInTheDocument();
       }
       unmount();
@@ -347,7 +353,7 @@ describe('WorldMap pins and ports', () => {
   ])('a port dot inside a pin head is drawn above the pin, and a tap on it opens that port (%s)', (_name, compact) => {
     // In a Taipei game Shanghai's dot falls inside the Taipei pin's head.
     const { container } = mountLive(createGameStore(richGame()), { compact });
-    unitScale(container);
+    const viewTop = unitScale(container);
     const pin = pinButton(container, 'TPE');
     const over = container.querySelectorAll('.map-dots-over circle.port');
     const sha = container.querySelector('.map-dots-over circle.port[data-dot-for="SHA"]');
@@ -358,7 +364,7 @@ describe('WorldMap pins and ports', () => {
     expect(sha).toHaveAttribute('cy', String(y));
     // Only dots a head covers are drawn again; the rest stay under the pins.
     expect(over.length).toBeLessThan(5);
-    fireEvent.click(sha!, { clientX: x, clientY: y - 30 });
+    fireEvent.click(sha!, { clientX: x, clientY: y - viewTop });
     expect(screen.getByRole('dialog', { name: 'Shanghai' })).toBeInTheDocument();
   });
 
@@ -366,14 +372,14 @@ describe('WorldMap pins and ports', () => {
     ['laptop', false],
     ['phone', true],
   ])("from every home port, a tap on a pin's head opens that pin (%s)", (_name, compact) => {
-    const k = compact ? 1.8 : 1;
+    const k = compact ? STRIP_PIN_SCALE : 1;
     let tapped = 0;
     for (const home of HOME_PORTS) {
       const s = createGame({ seed: 1, homePortId: home, mode: 'normal' });
       s.cash = 1_000_000;
       const onSelectOffice = vi.fn();
       const { container, unmount } = mountLive(createGameStore(s), { compact, onSelectOffice });
-      unitScale(container);
+      const viewTop = unitScale(container);
       const svg = container.querySelector('svg.world-map')!;
       const pins: [PortId, string | null][] = [
         [home, s.offices[0].id],
@@ -388,7 +394,7 @@ describe('WorldMap pins and ports', () => {
           return Math.hypot(px - head[0], py - head[1]) <= DOT_RADIUS * k;
         });
         if (onADot) continue;
-        fireEvent.click(svg, { clientX: head[0], clientY: head[1] - 30 });
+        fireEvent.click(svg, { clientX: head[0], clientY: head[1] - viewTop });
         const where = `${home} game, ${port}`;
         if (officeId) expect(onSelectOffice, where).toHaveBeenLastCalledWith(officeId);
         else expect(screen.getByRole('dialog', { name: t('en', PORTS[port].cityKey) }), where).toBeInTheDocument();
@@ -405,17 +411,17 @@ describe('WorldMap pins and ports', () => {
     const store = createGameStore(richGame());
     const onSelectOffice = vi.fn();
     const { container } = mountLive(store, { compact: true, onSelectOffice });
-    unitScale(container);
+    const viewTop = unitScale(container);
     const svg = container.querySelector('svg.world-map')!;
     const [x, y] = project(PORTS.SHA.lon, PORTS.SHA.lat);
     // Chrome's touch adjustment moved a real tap like this 9 map units up, onto the pin.
-    fireEvent.pointerDown(svg, { pointerType: 'touch', clientX: x, clientY: y - 30 });
-    fireEvent.click(svg, { clientX: x, clientY: y - 30 - 9 });
+    fireEvent.pointerDown(svg, { pointerType: 'touch', clientX: x, clientY: y - viewTop });
+    fireEvent.click(svg, { clientX: x, clientY: y - viewTop - 9 });
     expect(screen.getByRole('dialog', { name: 'Shanghai' })).toBeInTheDocument();
     expect(onSelectOffice).not.toHaveBeenCalled();
     // A mouse click is taken where it lands.
-    fireEvent.pointerDown(svg, { pointerType: 'mouse', clientX: x, clientY: y - 30 - 9 });
-    fireEvent.click(svg, { clientX: x, clientY: y - 30 - 9 });
+    fireEvent.pointerDown(svg, { pointerType: 'mouse', clientX: x, clientY: y - viewTop - 9 });
+    fireEvent.click(svg, { clientX: x, clientY: y - viewTop - 9 });
     expect(onSelectOffice).toHaveBeenCalledWith(store.getState().offices[0].id);
   });
 
@@ -440,16 +446,16 @@ describe('WorldMap pins and ports', () => {
 });
 
 describe('WorldMap phone strip', () => {
-  /** The strip's layout as a 375 px phone draws it: a 340 px window onto a 600 px map. */
+  /** The strip's layout as a 375 px phone draws it: a 340 px window onto a 540 px map. */
   function phoneStrip() {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(340);
-    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(600);
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(540);
     return vi.spyOn(Element.prototype, 'scrollTo');
   }
-  /** A port's x on the 600 px map. */
-  const xOnStrip = (port: PortId) => (project(PORTS[port].lon, PORTS[port].lat)[0] / 1000) * 600;
-  /** Where the strip scrolls to centre a port, kept to the strip's scroll range [0, 600 − 340]. */
-  const centred = (port: PortId) => Math.max(0, Math.min(xOnStrip(port) - 170, 260));
+  /** A port's x on the 540 px map. */
+  const xOnStrip = (port: PortId) => (project(PORTS[port].lon, PORTS[port].lat)[0] / 1000) * 540;
+  /** Where the strip scrolls to centre a port, kept to the strip's scroll range [0, 540 − 340]. */
+  const centred = (port: PortId) => Math.max(0, Math.min(xOnStrip(port) - 170, 200));
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -492,23 +498,23 @@ describe('WorldMap phone strip', () => {
     // Singapore is centred; Rotterdam pins the strip to its left end and New York to its right end.
     expect(centred('SIN')).toBeCloseTo(xOnStrip('SIN') - 170);
     expect(centred('RTM')).toBe(0);
-    expect(centred('NYC')).toBe(260);
+    expect(centred('NYC')).toBe(200);
   });
 
   it('with ports to keep in view, the strip moves just enough to show them, and back to the office without', () => {
     const scrollTo = phoneStrip();
-    // Taipei's company with one agent in Hamburg, at the map's left end: centred on Taipei, Hamburg is off screen.
+    // Taipei's company with one agent in Rotterdam, near the map's left end: centred on Taipei, it is off screen.
     const store = createGameStore(richGame());
     store.update((s) => {
       s.agents = [];
-      addAgent(s, 'HAM');
+      addAgent(s, 'RTM');
     });
-    expect(xOnStrip('HAM')).toBeLessThan(centred('TPE'));
-    const { container, rerender } = mountLive(store, { compact: true, keepInView: ['HAM'] });
+    expect(xOnStrip('RTM')).toBeLessThan(centred('TPE'));
+    const { container, rerender } = mountLive(store, { compact: true, keepInView: ['RTM'] });
     const strip = container.querySelector<HTMLElement>('.map-strip')!;
     const left = strip.scrollLeft;
     expect(left).toBeLessThan(centred('TPE'));
-    for (const port of ['HAM', 'TPE'] as PortId[]) {
+    for (const port of ['RTM', 'TPE'] as PortId[]) {
       expect(xOnStrip(port) - 16, port).toBeGreaterThanOrEqual(left);
       expect(xOnStrip(port) + 16, port).toBeLessThanOrEqual(left + 340);
     }
@@ -562,10 +568,10 @@ describe('WorldMap phone strip', () => {
     // The same height, so nothing under it moves; the map is drawn at the strip's width, so nothing scrolls.
     expect(strip.style.height).toBe('216.4px');
     expect(scrollTo).toHaveBeenLastCalledWith({ left: 0, behavior: 'instant' });
-    // The map is drawn at 340 px instead of 600: the pins are drawn bigger on it, so on screen they keep about three
+    // The map is drawn at 340 px instead of 540: the pins are drawn bigger on it, so on screen they keep about three
     // quarters of the size they have on the close view.
     const onScreen = (scale: number, width: number) => (scale * width) / 1000;
-    expect(onScreen(agentScale(container), 340) / onScreen(closeScale, 600)).toBeCloseTo(0.75, 1);
+    expect(onScreen(agentScale(container), 340) / onScreen(closeScale, 540)).toBeCloseTo(0.75, 1);
 
     // Cleared: the close view again, centred on the office at once (the map just changed size; no glide).
     rerender(
@@ -604,7 +610,7 @@ describe('WorldMap phone strip', () => {
         <LiveMap store={store} compact viewedOfficeId={offices[3].id} />
       </I18nProvider>,
     );
-    expect(scrollTo).toHaveBeenLastCalledWith({ left: 260, behavior: 'instant' });
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: 200, behavior: 'instant' });
   });
 
   it('laptop map has no strip', () => {
@@ -616,14 +622,14 @@ describe('WorldMap phone strip', () => {
   });
 
   it('every hit circle is at least 32 px across at the size the map is drawn', () => {
-    // A 546 px wide map (160% of a 341 px card): 56 map units would be only 30.6 px there.
-    const drawn = { left: 0, top: 0, right: 546, bottom: 196.56, width: 546, height: 196.56, x: 0, y: 0, toJSON: () => ({}) };
+    // A 491 px wide map (144% of a 341 px card): 62 map units would be only 30.4 px there.
+    const drawn = { left: 0, top: 0, right: 491, bottom: 196.4, width: 491, height: 196.4, x: 0, y: 0, toJSON: () => ({}) };
     vi.spyOn(SVGSVGElement.prototype, 'getBoundingClientRect').mockReturnValue(drawn as DOMRect);
     const { container } = mountLive(createGameStore(richGame()), { compact: true });
     const hits = container.querySelectorAll('.pin-hit');
     expect(hits).toHaveLength(Object.keys(PORTS).length);
     for (const hit of hits) {
-      expect(Number(hit.getAttribute('r')) * 2 * (546 / 1000), hit.getAttribute('data-hit')!).toBeGreaterThanOrEqual(32);
+      expect(Number(hit.getAttribute('r')) * 2 * (491 / 1000), hit.getAttribute('data-hit')!).toBeGreaterThanOrEqual(32);
     }
   });
 });

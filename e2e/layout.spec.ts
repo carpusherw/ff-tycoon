@@ -83,8 +83,8 @@ for (const locale of ['en-US', 'zh-TW', 'zh-CN']) {
       await page.locator('.city-list button').first().click();
       await expect(page.locator('.map-strip')).toBeVisible();
       const { hits, map, scrollWidth, stripScrolls } = await mapLayout(page);
-      // The map is drawn 1.6× the screen's width and scrolls inside its strip, never the page.
-      expect(Math.abs(map.w - 1.6 * 375), `map width ${map.w}`).toBeLessThanOrEqual(1);
+      // The map is drawn 1.44× the screen's width and scrolls inside its strip, never the page.
+      expect(Math.abs(map.w - 1.44 * 375), `map width ${map.w}`).toBeLessThanOrEqual(1);
       expect(stripScrolls).toBe(true);
       expect(scrollWidth).toBe(375);
       expectHitTargets(hits);

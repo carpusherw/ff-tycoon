@@ -37,11 +37,13 @@ import { CLOUDS, LAND, MOUNTAINS, TREES } from './land';
 import {
   DEFAULT_OBSTACLES,
   estimateWidth,
-  MAP_VIEW,
+  mapView,
   NEWS_OBSTACLE,
   pinBubbleSize,
   placeLabels,
   portLabelSize,
+  STRIP_PIN_SCALE,
+  STRIP_VIEW,
   type Box,
   type Placement,
 } from './labels';
@@ -81,9 +83,8 @@ export interface WorldMapProps {
 }
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
-const COMPACT_SCALE = 1.8;
 /**
- * Pin size on the phone strip while it shows the whole map fitted to its width, about 0.57 as wide as the close view
+ * Pin size on the phone strip while it shows the whole map fitted to its width, about 0.63 as wide as the close view
  * at 375 px: drawn bigger on it, the pins keep about three quarters of their size on screen, which leaves their
  * labels room to show.
  */
@@ -191,7 +192,9 @@ export function WorldMap({
   // width, at its usual height, for as long as those ports are kept.
   const [fit, setFit] = useState<{ key: string; height: number } | null>(null);
   const fitted = keepPortsKey !== '' && fit?.key === keepPortsKey;
-  const k = compact ? (fitted ? FITTED_SCALE : COMPACT_SCALE) : 1;
+  const k = compact ? (fitted ? FITTED_SCALE : STRIP_PIN_SCALE) : 1;
+  const drawn = mapView(compact);
+  const viewBox = `${drawn.x} ${drawn.y} ${drawn.w} ${drawn.h}`;
   const wavesId = `waves-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const shipEls = useRef(new Map<string, { move: SVGGElement; turn: SVGGElement }>());
   const cardRef = useRef<HTMLElement>(null);
@@ -310,7 +313,7 @@ export function WorldMap({
     const newsBox = view && news ? toMapBox(news, view) : null;
     if (boxes.length === 2 && newsBox) boxes.push(newsBox);
     // The phone strip scrolls under the tag, the legend and the ticker, so each covers its whole band across the map.
-    if (compact) boxes = boxes.map((b) => ({ x: MAP_VIEW.x, y: b.y, w: MAP_VIEW.w, h: b.h }));
+    if (compact) boxes = boxes.map((b) => ({ x: STRIP_VIEW.x, y: b.y, w: STRIP_VIEW.w, h: b.h }));
     setOverlays(boxes.length >= 2 ? boxes : null);
     setScale(view?.s ?? null);
     // The ticker's presence is read from the card, so measure again when it comes or goes.
@@ -521,7 +524,7 @@ export function WorldMap({
     }
     const [x] = at(viewedPort);
     // Map units to px along the strip.
-    const px = (u: number) => ((u - MAP_VIEW.x) / MAP_VIEW.w) * strip.scrollWidth;
+    const px = (u: number) => ((u - STRIP_VIEW.x) / STRIP_VIEW.w) * strip.scrollWidth;
     const view = strip.clientWidth;
     // An office near the map's end can't reach the middle: the strip stops at that end, with the office in view.
     const max = Math.max(0, strip.scrollWidth - view);
@@ -555,7 +558,7 @@ export function WorldMap({
         <svg
           ref={svgRef}
           className="world-map"
-          viewBox="0 30 1000 360"
+          viewBox={viewBox}
           preserveAspectRatio="xMidYMid meet"
           role="group"
           aria-label={t('map.label')}

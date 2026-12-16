@@ -1,5 +1,6 @@
 import { PORTS, type PortId } from '../../rules/world';
 import { dotsUnderHeads, HIT_RADIUS, hitRadius, hitTargets, nearestTarget } from './hits';
+import { STRIP_PIN_SCALE } from './labels';
 import { project } from './projection';
 
 const CLUSTER: PortId[] = ['SIN', 'SGN', 'LCH', 'JKT'];
@@ -9,7 +10,7 @@ describe('nearestTarget', () => {
     ['laptop', false],
     ['phone', true],
   ])('each overlapping Southeast Asia pin wins a tap on its own head (%s)', (_name, compact) => {
-    const k = compact ? 1.8 : 1;
+    const k = compact ? STRIP_PIN_SCALE : 1;
     const r = HIT_RADIUS[compact ? 'compact' : 'laptop'];
     const targets = hitTargets(CLUSTER, [], k);
     // The hit areas really do overlap: some pair of heads is closer than one hit circle's diameter.
@@ -41,29 +42,29 @@ describe('nearestTarget', () => {
     expect(port).toMatchObject({ port: 'DUR', x: dx, y: dy });
   });
 
-  it('hit circles are 36 map units across on a laptop and 56 on the phone', () => {
+  it('hit circles are 36 map units across on a laptop and 62 on the phone', () => {
     expect(HIT_RADIUS.laptop * 2).toBe(36);
-    expect(HIT_RADIUS.compact * 2).toBe(56);
+    expect(HIT_RADIUS.compact * 2).toBe(62);
   });
 });
 
 describe('dotsUnderHeads', () => {
-  it.each([1, 1.8])("finds Shanghai's dot under the Taipei pin's head, and no dot far from a head (k %s)", (k) => {
+  it.each([1, STRIP_PIN_SCALE])("finds Shanghai's dot under the Taipei pin's head, and no dot far from a head (k %s)", (k) => {
     expect(dotsUnderHeads(['TPE'], ['SHA', 'SYD', 'RTM'], k)).toEqual(['SHA']);
     expect(dotsUnderHeads(['SYD'], ['SHA', 'RTM'], k)).toEqual([]);
   });
 });
 
 describe('hitRadius', () => {
-  it('keeps 56 units on a phone strip drawn big enough, and before layout', () => {
-    expect(hitRadius(true, 0.6)).toBe(28);
-    expect(hitRadius(true, null)).toBe(28);
+  it('keeps 62 units on a phone strip drawn big enough, and before layout', () => {
+    expect(hitRadius(true, 0.54)).toBe(31);
+    expect(hitRadius(true, null)).toBe(31);
   });
 
   it('grows on a smaller phone strip so a hit circle stays at least 32 px across', () => {
-    for (const s of [0.546, 0.5, 0.341]) {
+    for (const s of [0.5, 0.45, 0.341]) {
       const r = hitRadius(true, s);
-      expect(r).toBeGreaterThan(28);
+      expect(r).toBeGreaterThan(31);
       expect(r * 2 * s, `s ${s}`).toBeGreaterThanOrEqual(32);
       expect(r * 2 * s, `s ${s}`).toBeLessThan(32.2);
     }

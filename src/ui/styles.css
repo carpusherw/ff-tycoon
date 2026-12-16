@@ -888,7 +888,7 @@ body {
   padding: 5px;
   border-radius: 18px;
 }
-/* Phone: the map is drawn 1.6× the screen's width in a strip that scrolls sideways, so the page itself never does. */
+/* Phone: the map is drawn 1.44× the screen's width in a strip that scrolls sideways, so the page itself never does. */
 .map-strip {
   overflow-x: auto;
   overflow-y: hidden;
@@ -900,12 +900,13 @@ body {
 .map-strip::-webkit-scrollbar {
   display: none;
 }
-/* Never taller than 40% of the screen (the map is 0.36 as tall as wide, so 40vh tall is 111.1vh wide): on a
-   landscape phone 1.6× the width would push the tabs and board off screen. A map that ends up narrower than the
-   strip sits in its middle, in the sea. */
+/* Never taller than 40% of the screen (the strip's view is 0.4 as tall as wide, so 40vh tall is 100vh wide): on a
+   landscape phone 1.44× the width would push the tabs and board off screen. A map that ends up narrower than the
+   strip sits in its middle, in the sea. The view reaches higher than the laptop's, so the news ticker over its top
+   edge covers sea above the northernmost pins (labels.ts, STRIP_VIEW). */
 .map-strip .world-map {
-  width: min(160vw, 111.1vh);
-  width: min(160vw, 111.1dvh);
+  width: min(144vw, 100vh);
+  width: min(144vw, 100dvh);
   margin: 0 auto;
   border-radius: 0;
 }
@@ -3532,7 +3533,7 @@ kbd.kbd-combo,
   right: 20px;
 }
 .map-card.is-compact > .news-ticker {
-  top: 9px;
+  top: 7px;
   left: 10px;
   right: 10px;
   height: 27px;

@@ -1,42 +1,53 @@
 import { PORTS, type PortId } from '../../rules/world';
-import { MAP_VIEW } from './labels';
+import { MAP_VIEW, type Box } from './labels';
 import { project } from './projection';
 
-/** How the map is drawn on the page: CSS px per map unit, and where the view's top left corner is. */
+/** How the map is drawn on the page: CSS px per map unit, where the view's top left corner is, and the view. */
 export interface ViewScale {
   left: number;
   top: number;
   s: number;
+  view: Box;
+}
+
+/** The view an svg shows: its viewBox. */
+function viewOf(svg: SVGSVGElement): Box {
+  const [x, y, w, h] = (svg.getAttribute('viewBox') ?? '').split(/[\s,]+/).map(Number);
+  return [x, y, w, h].every(Number.isFinite) && w > 0 && h > 0 ? { x, y, w, h } : MAP_VIEW;
 }
 
 /** The svg's scale on the page, or null before it's laid out. */
 export function viewScale(svg: SVGSVGElement | null): ViewScale | null {
   const r = svg?.getBoundingClientRect();
-  if (!r || r.width <= 0 || r.height <= 0) return null;
+  if (!svg || !r || r.width <= 0 || r.height <= 0) return null;
+  const view = viewOf(svg);
   // preserveAspectRatio="xMidYMid meet": the view is scaled to fit and centred.
-  const s = Math.min(r.width / MAP_VIEW.w, r.height / MAP_VIEW.h);
-  return { left: r.left + (r.width - MAP_VIEW.w * s) / 2, top: r.top + (r.height - MAP_VIEW.h * s) / 2, s };
+  const s = Math.min(r.width / view.w, r.height / view.h);
+  return { left: r.left + (r.width - view.w * s) / 2, top: r.top + (r.height - view.h * s) / 2, s, view };
 }
 
 /** A point on the page in map units. */
-export function toMapPoint(view: ViewScale, clientX: number, clientY: number): [number, number] {
-  return [MAP_VIEW.x + (clientX - view.left) / view.s, MAP_VIEW.y + (clientY - view.top) / view.s];
+export function toMapPoint({ left, top, s, view }: ViewScale, clientX: number, clientY: number): [number, number] {
+  return [view.x + (clientX - left) / s, view.y + (clientY - top) / s];
 }
 
 /** A point in map units on the page. */
-export function toPagePoint(view: ViewScale, x: number, y: number): [number, number] {
-  return [view.left + (x - MAP_VIEW.x) * view.s, view.top + (y - MAP_VIEW.y) * view.s];
+export function toPagePoint({ left, top, s, view }: ViewScale, x: number, y: number): [number, number] {
+  return [left + (x - view.x) * s, top + (y - view.y) * s];
 }
 
-/** Hit circle radius in map units, before the map is measured: 36 across on a laptop and 56 on the phone strip. */
-export const HIT_RADIUS = { laptop: 18, compact: 28 } as const;
+/**
+ * Hit circle radius in map units, before the map is measured: 36 across on a laptop and 62 on the phone strip (about
+ * 33 px on a 375 px phone).
+ */
+export const HIT_RADIUS = { laptop: 18, compact: 31 } as const;
 
 /** The smallest a hit circle may be across on the page, in CSS px. */
 export const MIN_HIT_PX = 32;
 
 /**
  * The hit circle radius in map units for the map as drawn (`s` CSS px per map unit, null before layout). On a
- * laptop and on the phone strip alike, it grows where 36 or 56 units would come out under 32 px.
+ * laptop and on the phone strip alike, it grows where 36 or 62 units would come out under 32 px.
  */
 export function hitRadius(compact: boolean, s: number | null): number {
   const r = HIT_RADIUS[compact ? 'compact' : 'laptop'];

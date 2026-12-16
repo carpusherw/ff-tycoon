@@ -10,6 +10,8 @@ import {
   pinBubbleSize,
   placeLabels,
   portLabelSize,
+  STRIP_PIN_SCALE,
+  STRIP_VIEW,
   type Box,
   type PinLabel,
 } from './labels';
@@ -19,8 +21,7 @@ const ALL = Object.keys(PORTS) as PortId[];
 const LONGEST_AGENT = AGENT_NAMES.reduce((a, b) => (b.length > a.length ? b : a));
 
 const overlap = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-const inside = (a: Box) =>
-  a.x >= MAP_VIEW.x && a.y >= MAP_VIEW.y && a.x + a.w <= MAP_VIEW.x + MAP_VIEW.w && a.y + a.h <= MAP_VIEW.y + MAP_VIEW.h;
+const inside = (a: Box, v: Box = MAP_VIEW) => a.x >= v.x && a.y >= v.y && a.x + a.w <= v.x + v.w && a.y + a.h <= v.y + v.h;
 
 /** Every port pinned: the first `offices` as offices, the rest as agents with the longest agent name. */
 function allPinned(lang: Lang, k: number, compact: boolean, offices = 1): PinLabel[] {
@@ -78,7 +79,7 @@ describe('placeLabels', () => {
   });
 
   it('compact placement hides what doesn’t fit instead of overlapping', () => {
-    const k = 1.8;
+    const k = STRIP_PIN_SCALE;
     // Every port pinned, with bubbles far wider than any city name, so the crowds can't all fit.
     const pins = ALL.map((port, i): PinLabel => ({ port, kind: i === 0 ? 'office' : 'agent', w: 220, h: 14 * k }));
     const placed = placeLabels(pins, [], { compact: true, k });
@@ -88,7 +89,7 @@ describe('placeLabels', () => {
     // A laptop would place every one of them, even overlapping.
     expect(placeLabels(pins, [], { compact: false, k }).every((p) => p.box !== null)).toBe(true);
     for (const [i, p] of shown.entries()) {
-      expect(inside(p.box!), p.port).toBe(true);
+      expect(inside(p.box!, STRIP_VIEW), p.port).toBe(true);
       for (const other of shown.slice(i + 1)) expect(overlap(p.box!, other.box!), `${p.port} / ${other.port}`).toBe(false);
       for (const o of obstaclesFor(pins, k, true)) expect(overlap(p.box!, o), `${p.port} covers a pin or tag`).toBe(false);
     }
@@ -97,7 +98,7 @@ describe('placeLabels', () => {
   it.each<Lang>(['en', 'zh-Hant', 'zh-Hans'])(
     'on the phone strip no label sits farther from its pin than the longest leader (%s, every port pinned, 4 offices)',
     (lang) => {
-      const k = 1.8;
+      const k = STRIP_PIN_SCALE;
       // Agents with the longest agent name: the crowd that once pushed Mumbai's label out past Tokyo.
       const pins = allPinned(lang, k, false, 4);
       const placed = placeLabels(pins, [], { compact: true, k });
