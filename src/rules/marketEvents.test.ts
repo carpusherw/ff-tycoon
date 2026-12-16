@@ -40,6 +40,29 @@ describe('drawSchedule', () => {
     }
   });
 
+  it('pirates, who may wait 10 days for a ship, never reach into the last 30 days', () => {
+    // About one run in a hundred draws pirates in its last slot, so this looks at more seeds than the others.
+    const lastDay = B.runDays - E.quietEnd;
+    for (let seed = 1; seed <= 2000; seed++) {
+      for (const { event, day } of drawSchedule(seed).schedule) {
+        if (event === 'pirates') expect(day + E.pirates.waitDays, `seed ${seed}`).toBeLessThanOrEqual(lastDay);
+      }
+    }
+  });
+
+  it('each real event but the pandemic comes up within 20% of their mean', () => {
+    const counts = new Map<string, number>();
+    for (const [, schedule] of schedules) {
+      for (const { event } of schedule) counts.set(event, (counts.get(event) ?? 0) + 1);
+    }
+    const real = EVENT_IDS.filter((id) => !FUN_EVENTS.includes(id) && id !== 'pandemic');
+    const mean = real.reduce((sum, id) => sum + (counts.get(id) ?? 0), 0) / real.length;
+    for (const id of real) {
+      expect(counts.get(id) ?? 0, id).toBeGreaterThanOrEqual(mean * 0.8);
+      expect(counts.get(id) ?? 0, id).toBeLessThanOrEqual(mean * 1.2);
+    }
+  });
+
   it('the same event never returns within a year', () => {
     for (const [seed, schedule] of schedules) {
       const last = new Map<string, number>();

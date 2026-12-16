@@ -1,3 +1,4 @@
+import { B } from '../rules/balance';
 import { nextDayEffects } from '../rules/effects';
 import { drawSchedule } from '../rules/marketEvents';
 import { AGENT_NAMES } from '../rules/names';
@@ -233,7 +234,8 @@ describe('persistence', () => {
       expect(loaded!.hiring).toBeNull();
       // The v2 → v3 step starts the M3 fields afresh: the overhead ramps in from the save's day, not yet noticed. The
       // v4 → v5 step draws the run's market events from 30 days on.
-      const events = { ...drawSchedule(s.seed, Math.max(s.day + 30, 180)), live: [], news: [], tipShown: false };
+      const from = Math.max(s.day + B.events.oldSaveDelay, B.events.firstDay);
+      const events = { ...drawSchedule(s.seed, from), live: [], news: [], tipShown: false };
       expect(loaded).toEqual({ ...s, hiring: null, agents: namedAsMigrated(s), overheadNoticed: false,
         overheadRampFrom: s.day, events });
     });

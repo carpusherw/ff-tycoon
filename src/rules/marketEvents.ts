@@ -99,8 +99,9 @@ function spreadDays(rng: { rngState: number }, count: number, lo: number, hi: nu
  * year, at least `minGap` apart, also across year ends, none in the last `quietEnd` days), then each day's event: a
  * fun one with `funShare`, else a real one, uniform among those allowed. Not allowed: one used within
  * `sameEventGap` days; a second pandemic, or one outside `pandemicYears`; pirates, who may wait `waitDays` for a
- * ship, unless the next announcement is `minGap + waitDays` away. Downturns may overlap. It always draws the whole
- * run, then drops the events before `from`, so an older save gets the schedule a new game with its seed would have.
+ * ship, unless the next announcement is `minGap + waitDays` away and their wait ends before the last `quietEnd`
+ * days. Downturns may overlap. It always draws the whole run, then drops the events before `from`, so an older save
+ * gets the schedule a new game with its seed would have.
  */
 export function drawSchedule(seed: number, from = 0): { rngState: number; schedule: ScheduledEvent[] } {
   const rng = { rngState: (seed ^ 0x3a7e1c55) | 0 };
@@ -119,7 +120,8 @@ export function drawSchedule(seed: number, from = 0): { rngState: number; schedu
   const lastSeen = new Map<EventId, number>();
   const schedule: ScheduledEvent[] = [];
   days.forEach((day, i) => {
-    const next = days[i + 1];
+    // The run's quiet end counts as one more announcement: pirates' wait never reaches into it.
+    const next = days[i + 1] ?? lastDay + E.minGap;
     const allowed = (id: EventId) => {
       const seen = lastSeen.get(id);
       if (seen !== undefined && day - seen < E.sameEventGap) return false;
@@ -127,7 +129,7 @@ export function drawSchedule(seed: number, from = 0): { rngState: number; schedu
         const year = yearOf(day);
         if (lastSeen.has('pandemic') || year < E.pandemicYears[0] || year > E.pandemicYears[1]) return false;
       }
-      return id !== 'pirates' || next === undefined || next - day >= E.minGap + E.pirates.waitDays;
+      return id !== 'pirates' || next - day >= E.minGap + E.pirates.waitDays;
     };
     const fun = FUN_EVENTS.filter(allowed);
     const real = REAL_EVENTS.filter(allowed);
