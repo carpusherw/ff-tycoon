@@ -897,7 +897,7 @@ describe('a ship event keeps the delay its card promised', () => {
         const was = before.get(ev.shipmentIds[0])!;
         const drawn = card.body.params!.days as number;
         expect(within(drawn, E[event].late)).toBe(true);
-        // It keeps the drawn days: its own days don't give them, as a ship at sea is held through the day it would
+        // The card's days, the event's `late` and the day the ship lands agree. The event's own days don't give them, as a ship at sea is held through the day it would
         // have sailed on (one day more), and one at its port only until the day before it lands.
         expect(ev.late, `${kind} seed ${seed}`).toBe(drawn);
         expect(ev.endDay - ev.startDay + 1 - drawn).toBe(was.arriveDay === ev.startDay ? 0 : 1);
@@ -921,6 +921,11 @@ describe('a ship event keeps the delay its card promised', () => {
           play(s);
         }
         expect(s.day).toBe(endDay + 1);
+        // And the ship lands the promised days after it would have; a strike at its port can keep it out longer.
+        while (sh.status === 'atSea') play(s);
+        const landed = s.day;
+        if (kind === 'portCloses') expect(landed).toBeGreaterThanOrEqual(was.arriveDay! + drawn);
+        else expect(landed, `${kind} seed ${seed}`).toBe(was.arriveDay! + drawn);
       }
     }
     for (const kind of ['onTime', 'late', 'portCloses'] as const) expect(seen.get(kind), kind).toBeGreaterThan(0);

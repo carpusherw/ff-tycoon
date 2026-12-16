@@ -34,6 +34,9 @@ export const EVENT_IDS = [
 ] as const;
 export type EventId = (typeof EVENT_IDS)[number];
 
+/** Events that hold one ship, its delay drawn with the event: the only ones with a `late`. */
+export const SHIP_EVENTS: readonly EventId[] = ['accident', 'duck', 'ghost', 'pirates'];
+
 /** The fun events, about one in ten of a run's events. */
 export const FUN_EVENTS: readonly EventId[] = ['duck', 'toy', 'gulls', 'ghost', 'monster', 'cover'];
 
@@ -65,7 +68,10 @@ export interface MarketEvent {
   ship: string | null;
   carrier: string | null;
   form: 1 | 2;
-  /** How many days late a ship event makes its ship, the number its card gives; null for any other event. */
+  /**
+   * How many days late a ship event (`SHIP_EVENTS`) makes its ship, the number its card gives; null for any other
+   * event, a bankruptcy too (each of its ships draws its own).
+   */
   late: number | null;
 }
 

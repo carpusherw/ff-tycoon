@@ -611,7 +611,7 @@ describe('migrateSave', () => {
       // A tariff with its twist, a turning point and its ports and gate fields left empty.
       expect(isValidSave(at(215, {
         events: events({ live: [live({ event: 'tariff', turnDay: 240, twist: { kind: 'paused', day: 300 },
-          waters: null, shipmentIds: [], ship: null, form: 2 })] }),
+          waters: null, shipmentIds: [], ship: null, form: 2, late: null })] }),
       }))).toBe(true);
     });
 
@@ -667,6 +667,10 @@ describe('migrateSave', () => {
       ['a live event in a third form', (s) => (s.events.live = [live({ form: 3 })])],
       ['a live event at an unknown gate', (s) => (s.events.live = [live({ gate: 'kiel' })])],
       ['a live event with an unknown twist', (s) => (s.events.live = [live({ twist: { kind: 'doubled', day: 300 } })])],
+      ['a ship event with no delay', (s) => (s.events.live = [live({ late: null })])],
+      ['a ship event with no delay field', (s) => (s.events.live = [(({ late: _l, ...e }) => e)(live())])],
+      ['a bankruptcy with one delay for its ships', (s) => (s.events.live = [live({ event: 'bankrupt', waters: null,
+        carrier: 'Blue Gull Lines' })])],
       ['a shipment with no voyage field', (s) => delete s.shipments[0].voyage],
       ['a shipment with no ready day field', (s) => delete s.shipments[0].readyDay],
       ['a voyage with a malformed point', (s) => (s.shipments[0].voyage = voyage({ path: ['TPE', [12.5]] }))],

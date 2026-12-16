@@ -1,7 +1,7 @@
 import { B } from './balance';
 import { customerName } from './chain';
 import { addLog } from './log';
-import type { EventId, GateId, MarketEvent, MarketEvents, WatersId } from './marketEvents';
+import { SHIP_EVENTS, type EventId, type GateId, type MarketEvent, type MarketEvents, type WatersId } from './marketEvents';
 import { CARRIER_NAMES, SHIP_NAMES } from './names';
 import { farEndFor, lanesFor } from './network';
 import { chance, nextFloat, pick, randInt, randRange } from './rng';
@@ -34,8 +34,6 @@ const TYPHOON_NEIGHBOURS: readonly [PortId, PortId][] = [
 const GOOD: readonly EventId[] = ['peak', 'ecom', 'toy', 'cover'];
 /** Downturns: the first one's card says where to let staff go. */
 const DOWNTURNS: readonly EventId[] = ['tariff', 'fuel', 'rateWar', 'pandemic'];
-/** Events that hold one ship: none of them lasts as such, so they end without a line. */
-const SHIP_EVENTS: readonly EventId[] = ['accident', 'duck', 'ghost', 'pirates'];
 /** Ship events that bring an incident task: the ghost ship only makes its ship late. */
 const INCIDENTS: readonly EventId[] = ['accident', 'duck', 'pirates', 'bankrupt'];
 /** Pirates' waters other than the Caribbean, which counts only now and then. */
@@ -564,6 +562,7 @@ function applyTwist(s: GameState, ev: MarketEvent): void {
 function end(s: GameState, ev: MarketEvent): void {
   const events = s.events!;
   events.live = events.live.filter((e) => e !== ev);
+  // Ship events hold their ship and none of them lasts as such, so they end without a line.
   if (SHIP_EVENTS.includes(ev.event) || ev.event === 'bankrupt') return;
   if (ev.twist?.kind === 'paused' && ev.twist.day === s.day) return;
   tell(s, ev, 'info', s.day + E.news.over - 1, { key: 'news.over', params: { event: ev.event } });
