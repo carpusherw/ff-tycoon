@@ -40,20 +40,57 @@ export const NewsTicker = forwardRef<HTMLButtonElement, NewsTickerProps>(functio
   const still = useMediaQuery(REDUCED_MOTION);
   const trackRef = useRef<HTMLSpanElement>(null);
   const [seconds, setSeconds] = useState(MIN_LOOP);
+  /** The width and loop length the line last scrolled with, to find where it is when they change. */
+  const loopRef = useRef<{ width: number; seconds: number } | null>(null);
+  /** Where on the loop (a share of it) to take up from once the new loop length is applied. */
+  const resumeRef = useRef<number | null>(null);
   const quiet = lines.length === 0;
   const scrolling = !quiet && !still;
   const textKey = lines.map(named).join('\n');
 
-  // One copy's width sets the loop's length, so every line passes at the same speed.
+  // Sets both copies' loops to a share of the way along a loop of `length` seconds.
+  const resume = (share: number, length: number) => {
+    for (const track of trackRef.current?.parentElement?.children ?? []) {
+      for (const loop of track.getAnimations?.() ?? []) loop.currentTime = share * length * 1000;
+    }
+  };
+
+  // One copy's width sets the loop's length, so every line passes at the same speed. When the lines change, the line
+  // goes on from the same place (px along it) instead of jumping to where the new loop would put it.
   useLayoutEffect(() => {
     const track = trackRef.current;
-    if (!scrolling || !track) return;
-    const measure = () => setSeconds(Math.max(MIN_LOOP, track.scrollWidth / SCROLL_SPEED));
+    if (!scrolling || !track) {
+      loopRef.current = null;
+      return;
+    }
+    const measure = () => {
+      const width = track.scrollWidth;
+      const next = Math.max(MIN_LOOP, width / SCROLL_SPEED);
+      const last = loopRef.current;
+      loopRef.current = { width, seconds: next };
+      const time = track.getAnimations?.()[0]?.currentTime;
+      if (last && width > 0 && typeof time === 'number' && (last.width !== width || last.seconds !== next)) {
+        const loop = last.seconds * 1000;
+        const share = ((((time % loop) / loop) * last.width) % width) / width;
+        // The page already runs a loop of this length; otherwise wait until it does.
+        if (next === last.seconds) resume(share, next);
+        else resumeRef.current = share;
+      }
+      setSeconds(next);
+    };
     measure();
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
     ro?.observe(track);
     return () => ro?.disconnect();
   }, [scrolling, textKey]);
+
+  // The new loop length is on the page: take up from the same place.
+  useLayoutEffect(() => {
+    const share = resumeRef.current;
+    if (share === null) return;
+    resumeRef.current = null;
+    resume(share, seconds);
+  }, [seconds]);
 
   const label = `${t('news.title')}: ${quiet ? t('news.quiet') : named(lines[0])}`;
   const item = (line: TickerLine) => (

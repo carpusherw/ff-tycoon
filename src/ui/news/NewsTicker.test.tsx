@@ -82,6 +82,46 @@ describe('NewsTicker', () => {
     expect(widths.get('a')).toBeCloseTo(widths.get('b')!, 5);
   });
 
+  it('when its lines change, the scrolling line goes on from where it is instead of jumping', () => {
+    motion(false);
+    // Each track's loop as the browser runs it: its time into the loop, in ms (a CSS animation's currentTime).
+    const loops = new Map<Element, { currentTime: number }>();
+    Object.defineProperty(Element.prototype, 'getAnimations', {
+      configurable: true,
+      value(this: Element) {
+        if (!this.classList.contains('news-track')) return [];
+        if (!loops.has(this)) loops.set(this, { currentTime: 0 });
+        return [loops.get(this)!];
+      },
+    });
+    let width = 1000;
+    const spy = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(() => width);
+    const view = (lines: TickerLine[]) => (
+      <I18nProvider lang="en">
+        <NewsTicker lines={lines} open={false} fresh={false} onOpen={() => {}} />
+      </I18nProvider>
+    );
+    const { rerender } = render(view(LINES.slice(0, 2)));
+    const tracks = [...document.querySelectorAll('.news-track')];
+    expect(parseFloat((tracks[0] as HTMLElement).style.animationDuration)).toBe(25);
+    // Three loops and 10 s in: 400 px along a 1000 px line.
+    for (const t of tracks) t.getAnimations()[0].currentTime = 3 * 25_000 + 10_000;
+    width = 1600;
+    rerender(view(LINES));
+    // 400 px along the new 1600 px line: 10 s into its 40 s loop.
+    expect(parseFloat((tracks[0] as HTMLElement).style.animationDuration)).toBe(40);
+    for (const t of tracks) expect(t.getAnimations()[0].currentTime).toBeCloseTo(10_000, 5);
+    // A line shorter than where it was takes up from the same place on the loop.
+    for (const t of tracks) t.getAnimations()[0].currentTime = 30_000;
+    width = 500;
+    rerender(view(LINES.slice(0, 1)));
+    // 1200 px along 1600 is 700 px past the end of a 500 px line twice over: 200 px along, 5 s into its 12.5 s loop.
+    expect(parseFloat((tracks[0] as HTMLElement).style.animationDuration)).toBe(12.5);
+    for (const t of tracks) expect(t.getAnimations()[0].currentTime).toBeCloseTo(5_000, 5);
+    spy.mockRestore();
+    delete (Element.prototype as { getAnimations?: unknown }).getAnimations;
+  });
+
   it('with reduced motion it shows one line and +N', () => {
     motion(true);
     mount(LINES);
