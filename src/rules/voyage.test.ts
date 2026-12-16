@@ -764,7 +764,8 @@ describe('voyages under random closures', () => {
     return JSON.stringify(ships.map(({ id: _id, ...rest }) => rest));
   }
 
-  it('no ship crosses a closed entrance, jumps or goes back, every ship arrives, and a seed plays the same', () => {
+  // 21 runs: under 1 s alone, but once 5.2 s, over the 5 s default, under a full parallel suite.
+  it('no ship crosses a closed entrance, jumps or goes back, every ship arrives, and a seed plays the same', { timeout: 20_000 }, () => {
     for (let seed = 1; seed <= 20; seed++) run(seed);
     // The runs did put ships through every case.
     for (const n of Object.values(seenTotals)) expect(n).toBeGreaterThan(5);

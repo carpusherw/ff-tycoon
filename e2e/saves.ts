@@ -10,6 +10,7 @@ import { B } from '../src/rules/balance';
 import { nextDayEffects } from '../src/rules/effects';
 import { endTour } from '../src/rules/guidance';
 import { newId } from '../src/rules/ids';
+import type { EventId } from '../src/rules/marketEvents';
 import { coveredRegions, openOffice, signAgent } from '../src/rules/network';
 import { createGame } from '../src/rules/newGame';
 import { overheadTag } from '../src/rules/overhead';
@@ -121,6 +122,28 @@ export function savedGame(day: number): GameState {
   const s = careful();
   playUntil(s, (g) => g.day >= day);
   if (s.day !== day) throw new Error(`the run ended on day ${s.day}, before day ${day}`);
+  pruneState(s);
+  return s;
+}
+
+/**
+ * The careful player's Shanghai company played to `day` (400 unless given) with market events on but none drawn, so
+ * it plays as `savedGame` does, then `event` is the one event due: on day `day + 1`, the first day the player sees.
+ * `rngState` (the run's own unless given) sets the events' stream, so a test can choose where the event strikes. It
+ * has ships at sea, at least one of them its own sale. No cash added.
+ */
+export function eventGame(event: EventId, opts: { day?: number; rngState?: number } = {}): GameState {
+  const { day = 400, rngState } = opts;
+  const s = createGame({ seed: 1, homePortId: 'SHA', mode: 'normal', events: true });
+  const events = s.events!;
+  events.schedule = [];
+  playUntil(s, (g) => g.day >= day);
+  if (s.day !== day) throw new Error(`the run ended on day ${s.day}, before day ${day}`);
+  events.schedule = [{ event, day: day + 1 }];
+  if (rngState !== undefined) events.rngState = rngState;
+  if (!s.shipments.some((sh) => sh.kind === 'sale' && sh.status === 'atSea')) {
+    throw new Error(`no ship of its own at sea on day ${day}`);
+  }
   pruneState(s);
   return s;
 }

@@ -2,11 +2,13 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { formatMoney, t, type Lang } from '../src/i18n';
 import { B } from '../src/rules/balance';
 import { createGame } from '../src/rules/newGame';
-import { DEPTS } from '../src/rules/types';
+import { DEPTS, type GameState } from '../src/rules/types';
+import { stepDay } from '../src/rules/step';
 import { buyUpgrade } from '../src/rules/upgrades';
 import { COUNTRIES, PORTS, REGIONS, type PortId } from '../src/rules/world';
 import { project } from '../src/ui/map/projection';
 import {
+  eventGame,
   fullNetwork,
   fullStaff,
   guidedGame,
@@ -48,7 +50,7 @@ function expectHitTargets(hits: { port: string | null; w: number; h: number }[])
 /**
  * The page doesn't scroll sideways, and nothing in the game screen reaches past the screen's edge. The game screen
  * clips what overflows it, so the page's own width can't show this; only what sits in a strip that scrolls sideways
- * (the map, the office list) may reach past the screen.
+ * (the map, the office list), or in the news ticker's scrolling line, which its strip clips, may reach past the screen.
  */
 async function expectNoSidewaysOverflow(page: Page, what: string): Promise<void> {
   const { scrollWidth, innerWidth, offScreen } = await page.evaluate(() => ({
@@ -58,7 +60,7 @@ async function expectNoSidewaysOverflow(page: Page, what: string): Promise<void>
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) return [];
       for (let a = el.parentElement; a && !a.matches('.game'); a = a.parentElement) {
-        if (['auto', 'scroll'].includes(getComputedStyle(a).overflowX)) return [];
+        if (['auto', 'scroll'].includes(getComputedStyle(a).overflowX) || a.matches('.news-line.is-scroll')) return [];
       }
       return r.left < -0.5 || r.right > window.innerWidth + 0.5 ? [`${el.tagName}.${el.getAttribute('class')}: ${r.left}–${r.right}`] : [];
     }),
@@ -256,7 +258,8 @@ const intersects = (a: Rect, b: Rect) =>
 /**
  * Every label the map draws (a pin's bubble with its city and its office or agent line, or a port's name), with
  * what's wrong with it: a part hidden or see-through, a text outside its bubble, a part outside the map (the
- * SVG clips it) or, with `onScreen`, outside the map card on screen, or a part under the ships tag or the legend.
+ * SVG clips it) or, with `onScreen`, outside the map card on screen, or a part under the ships tag, the legend or
+ * the news ticker.
  */
 function drawnLabels(page: Page, onScreen: boolean): Promise<Label[]> {
   return page.evaluate((onScreen) => {
@@ -267,7 +270,9 @@ function drawnLabels(page: Page, onScreen: boolean): Promise<Label[]> {
       a.left + 0.5 < b.right && b.left + 0.5 < a.right && a.top + 0.5 < b.bottom && b.top + 0.5 < a.bottom;
     const map = rect(document.querySelector('.map-card .world-map')!);
     const card = rect(document.querySelector('.map-card')!);
-    const covers = ['.map-tag', '.map-legend'].map((s) => [s, rect(document.querySelector(s)!)] as const);
+    const covers = ['.map-tag', '.map-legend', '.news-ticker']
+      .filter((s) => document.querySelector(s))
+      .map((s) => [s, rect(document.querySelector(s)!)] as const);
     return [...document.querySelectorAll('.map-card [data-label-for]')].map((label) => {
       const port = label.getAttribute('data-label-for')!;
       const parts = label.matches('text') ? [label] : [...label.querySelectorAll('.pin-bubble, .pin-city, .pin-sub')];
@@ -1244,3 +1249,164 @@ async function expectPinsInStrip(page: Page): Promise<void> {
     expect(pin.bottom, `${what} pin's bottom edge`).toBeLessThanOrEqual(strip.bottom);
   }
 }
+
+/**
+ * The day the careful player's company gets the tallest event card of the 22 (the pandemic's, with the tip on where to
+ * let staff go: measured in all three languages, on the phone and the laptop), with five more events announced the
+ * same day behind it. The ticker then has six lines, the newest the rubber duck spill's, its longest headline, and
+ * the news list rows of both kinds. The save opens with the cards up and the clock held for them.
+ */
+function newsDay(): GameState {
+  const s = eventGame('pandemic');
+  const day = s.events!.schedule[0].day;
+  for (const event of ['strike', 'stuck', 'tariff', 'cyber', 'duck'] as const) s.events!.schedule.push({ event, day });
+  stepDay(s);
+  if (s.cards.length !== 6) throw new Error(`${s.cards.length} cards, not 6`);
+  return s;
+}
+
+/** Continues the seeded save, whose event card is up, and waits for its layout. */
+async function continueToCard(page: Page): Promise<Locator> {
+  await page.goto('./');
+  await page.locator('.screen-card > .btn-wide').click();
+  const card = page.locator('[role="dialog"]:has(.news-you)');
+  await expect(card).toBeVisible();
+  await settle(page);
+  return card;
+}
+
+/** The element lies inside the window from side to side. */
+async function expectInWidth(target: Locator, page: Page, what: string): Promise<void> {
+  const box = (await target.boundingBox())!;
+  expect(box.x, `${what} left`).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, `${what} right`).toBeLessThanOrEqual(page.viewportSize()!.width);
+}
+
+test.describe('no page scroll at 375 px with the news ticker, the news list and the tallest event card open', () => {
+  for (const [locale, lang] of LANGS) {
+    for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+      test.describe(`${locale}, ${reducedMotion === 'reduce' ? 'reduced motion' : 'motion'}`, () => {
+        test.use({ locale, reducedMotion, viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+
+        test('the card, then the ticker, then the list as a sheet', async ({ page }) => {
+          const game = newsDay();
+          await seedSave(page, game);
+          const card = await continueToCard(page);
+          await expect(card.locator('h2')).toHaveText(t(lang, 'ev.pandemic.head'));
+          await expect(card.locator('.confirm-note')).toHaveText(t(lang, 'news.letGoTip'));
+          await expectNoSidewaysOverflow(page, `${lang} card`);
+          await expectInWidth(card, page, `${lang} card`);
+          for (let i = 0; i < game.cards.length; i++) await card.getByRole('button', { name: t(lang, 'guide.gotIt') }).tap();
+          await expect(card).toHaveCount(0);
+          await page.locator('.speed-btn').first().tap();
+
+          const ticker = page.locator('.news-ticker');
+          await expect(ticker).toHaveAttribute('aria-label', new RegExp(`^${t(lang, 'news.title')}: `));
+          if (reducedMotion === 'reduce') {
+            // One still line, the newest, and "+N" for the others.
+            await expect(ticker.locator('.news-track')).toHaveCount(0);
+            await expect(ticker.locator('.news-more')).toHaveText(t(lang, 'news.more', { n: 5 }));
+          } else {
+            await expect(ticker.locator('.news-track')).toHaveCount(2);
+          }
+          await settle(page);
+          await expectNoSidewaysOverflow(page, `${lang} ticker`);
+          await expectInWidth(ticker, page, `${lang} ticker`);
+
+          await ticker.tap();
+          const sheet = page.getByRole('dialog', { name: t(lang, 'news.title') });
+          await expect(sheet.locator('.news-item')).not.toHaveCount(0);
+          await settle(page);
+          await expectNoSidewaysOverflow(page, `${lang} news list`);
+          await expectInWidth(sheet, page, `${lang} news list`);
+        });
+      });
+    }
+  }
+});
+
+test.describe("the tallest event card's button is on screen", () => {
+  for (const viewport of [{ width: 1280, height: 720 }, { width: 375, height: 667 }]) {
+    for (const [locale, lang] of LANGS) {
+      test.describe(`${viewport.width}×${viewport.height}, ${locale}`, () => {
+        test.use({ viewport, locale });
+
+        test('and puts the card away', async ({ page }) => {
+          const game = eventGame('pandemic');
+          stepDay(game);
+          await seedSave(page, game);
+          const card = await continueToCard(page);
+          const gotIt = card.getByRole('button', { name: t(lang, 'guide.gotIt') });
+          await expectWholeCard(card, page, `${lang} pandemic card`, gotIt);
+          await gotIt.click();
+          await expect(card).toHaveCount(0);
+        });
+      });
+    }
+  }
+});
+
+/**
+ * What lies under the news ticker on screen: each pin's shape, port spot and label (a pin's bubble or a port's name)
+ * whose box meets the ticker's, by its port.
+ */
+function underTicker(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const ticker = document.querySelector('.news-ticker')!.getBoundingClientRect();
+    const parts = '.pin-shape, .map-card circle.port, .pin-bubble, .port-label';
+    return [...document.querySelectorAll(`.map-card ${parts.split(', ').join(', .map-card ')}`)].flatMap((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return [];
+      const meets = r.left < ticker.right && ticker.left < r.right && r.top < ticker.bottom && ticker.top < r.bottom;
+      if (!meets) return [];
+      const owner = el.closest('[data-port], [data-label-for], [data-dot-for], .port-btn');
+      const port =
+        owner?.getAttribute('data-port') ??
+        owner?.getAttribute('data-label-for') ??
+        owner?.getAttribute('data-dot-for') ??
+        owner?.getAttribute('aria-label');
+      return [`${el.getAttribute('class')} of ${port}`];
+    });
+  });
+}
+
+/**
+ * Checks `underTicker` across the map: on a phone at five places along its strip, which scrolls sideways under the
+ * ticker; on a laptop once.
+ */
+async function expectNothingUnderTicker(page: Page, what: string): Promise<void> {
+  const strip = page.locator('.map-strip');
+  if ((await strip.count()) === 0) {
+    expect(await underTicker(page), what).toEqual([]);
+    return;
+  }
+  for (const share of [0, 0.25, 0.5, 0.75, 1]) {
+    await strip.evaluate((el, share) => (el.scrollLeft = share * (el.scrollWidth - el.clientWidth)), share);
+    await settle(page);
+    expect(await underTicker(page), `${what}, strip scrolled ${share * 100}%`).toEqual([]);
+  }
+}
+
+test.describe("the news ticker covers no port's pin, spot or label (R30, R33)", () => {
+  // The phone, laptop windows under 1024 px (where the map reaches higher), the first one at 1024 px and a laptop.
+  for (const viewport of [PHONE, { width: 800, height: 700 }, { width: 1023, height: 700 }, { width: 1024, height: 768 }, LAPTOP]) {
+    for (const [locale, lang] of LANGS) {
+      test.describe(`${viewport.width}×${viewport.height}, ${locale}`, () => {
+        test.use({ viewport, locale });
+
+        test('with a pin at every port, and in a new game with its ports plain', async ({ page }) => {
+          await seedSave(page, fullNetwork());
+          await continuePaused(page);
+          await expect(page.locator('.news-ticker')).toBeVisible();
+          await expectNothingUnderTicker(page, `${lang}: a pin at every port`);
+
+          const fresh = await page.context().newPage();
+          await seedSave(fresh, createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', events: true }));
+          await continuePaused(fresh);
+          await expect(fresh.locator('.news-ticker')).toBeVisible();
+          await expectNothingUnderTicker(fresh, `${lang}: a new game`);
+        });
+      });
+    }
+  }
+});
