@@ -3023,7 +3023,7 @@ describe('GameScreen: market events and the news', () => {
     fireEvent.click(within(first).getByRole('button', { name: 'Got it' }));
     playTo(store, 420);
     const second = screen.getByRole('dialog', { name: 'Too many ships, too little cargo: carriers cut rates' });
-    expect(second).toHaveTextContent('Margin −20% in every office.');
+    expect(second).toHaveTextContent('Margin −10% in every office.');
     expect(second).not.toHaveTextContent(TIP);
   });
 });

@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react';
-import { carefulRun } from '../../scripts/save-fixtures';
+import { carefulRun, inDownturn } from '../../scripts/save-fixtures';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
 import { CATEGORY_OF, UPGRADE_IDS, UPGRADES, type GoFreightId, type UpgradeId } from '../rules/catalog';
@@ -328,4 +328,32 @@ describe("the fixture player's 10-year saves", () => {
       expect(JSON.stringify(s).length).toBeLessThan(SAVE_BUDGET);
     },
   );
+});
+
+describe('market events (§12)', () => {
+  it('a careful player survives ten years of events', { timeout: 60_000 }, () => {
+    // The steady player of `npm run simulate-events` at Los Angeles, which it finishes 95.5% of the time without events
+    // and 89% with them. Seeds 1 to 10 finish both ways; this guards them, and the script measures the rest. Ten full
+    // runs take about 22 s, nearly all of it in the rules.
+    let downturnDays = 0;
+    let letGo = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      let staff = new Set<string>();
+      const s = carefulRun(seed, 'LAX', B.runDays, {
+        events: true,
+        staffUp: true,
+        everyDay(g) {
+          if (inDownturn(g)) downturnDays += 1;
+          const ids = new Set(g.employees.map((e) => e.id));
+          // Only letting go takes someone off the payroll.
+          letGo += [...staff].filter((id) => !ids.has(id)).length;
+          staff = ids;
+        },
+      });
+      expect(s.ended, `seed ${seed}`).toEqual({ reason: 'completed', day: B.runDays });
+    }
+    // The runs went through downturns, and the player let staff go in them.
+    expect(downturnDays).toBeGreaterThan(10 * 360);
+    expect(letGo).toBeGreaterThan(0);
+  });
 });

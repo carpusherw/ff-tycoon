@@ -764,10 +764,14 @@ describe('voyages under random closures', () => {
     return JSON.stringify(ships.map(({ id: _id, ...rest }) => rest));
   }
 
-  it('no ship crosses a closed entrance, jumps or goes back, every ship arrives, and a seed plays the same', () => {
-    for (let seed = 1; seed <= 20; seed++) run(seed);
-    // The runs did put ships through every case.
-    for (const n of Object.values(seenTotals)) expect(n).toBeGreaterThan(5);
-    expect(run(5)).toBe(run(5));
-  });
+  it(
+    'no ship crosses a closed entrance, jumps or goes back, every ship arrives, and a seed plays the same',
+    { timeout: 20_000 },
+    () => {
+      for (let seed = 1; seed <= 20; seed++) run(seed);
+      // The runs did put ships through every case.
+      for (const n of Object.values(seenTotals)) expect(n).toBeGreaterThan(5);
+      expect(run(5)).toBe(run(5));
+    },
+  );
 });

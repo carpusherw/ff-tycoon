@@ -11,7 +11,9 @@ import { nextDayEffects } from '../src/rules/effects';
 import { fixedMonthlyCosts } from '../src/rules/money';
 import { coveredRegions, openOffice, signAgent } from '../src/rules/network';
 import { endTour } from '../src/rules/guidance';
+import { eventEffects } from '../src/rules/eventEffects';
 import { closuresOn } from '../src/rules/eventStep';
+import { letGo } from '../src/rules/letGo';
 import { drawSchedule } from '../src/rules/marketEvents';
 import { createGame } from '../src/rules/newGame';
 import { overheadAdd } from '../src/rules/overhead';
@@ -26,8 +28,11 @@ import { PORTS, route, type HomePortId, type PortId } from '../src/rules/world';
 /**
  * How a scripted player plays: `software` buys software and office upgrades as it grows (on unless off). `events`
  * starts the game with market events, as the app does (off unless on); `everyDay` looks at the state after each day.
+ * `letGo` lets staff go in a downturn (on unless off). `staffUp` starts with an Ops and an Accounting hire and hires
+ * sooner where work is being lost (off unless on): the steady player of the survival check.
  */
-export interface PlayerOptions { software?: boolean; events?: boolean; everyDay?: (s: GameState) => void }
+export interface PlayerOptions { software?: boolean; events?: boolean; everyDay?: (s: GameState) => void;
+  letGo?: boolean; staffUp?: boolean }
 
 /**
  * A department's open tasks at an office per unit of its capacity: above 1, its queue is longer than its staff can
@@ -135,14 +140,63 @@ function buyUpgrades(s: GameState): void {
 }
 
 /**
- * A careful player: at each month end, hires into each office's department whose queue outgrew it, keeping 4 months
- * of costs, then expands, then (unless `software` is off) buys software and upgrades.
+ * Whether a market event is cutting requests or margin today: a tariff's slump, a fuel surcharge, a rate war, a
+ * crash.
  */
-function manage(s: GameState, software: boolean): void {
-  if (s.day % B.daysPerMonth !== 0) return;
+export function inDownturn(s: GameState): boolean {
+  return eventEffects(s, s.day).some(({ effect }) =>
+    (effect.lever === 'margin' || effect.lever === 'newRequests' || effect.lever === 'repeatRequests' ||
+      effect.lever === 'handlingRate') && effect.op === 'mul' && effect.amount < 1);
+}
+
+/**
+ * In a downturn, with cash under 4 months of costs, lets go the priciest employee of the department with the
+ * shortest queue, keeping one person in each office's department (the owner counts, and stays). Returns whether
+ * someone went.
+ */
+function shedStaff(s: GameState): boolean {
+  if (!inDownturn(s) || s.cash >= monthlyCosts(s) * 4) return false;
+  const fx = nextDayEffects(s);
+  let pick: { office: string; dept: DeptKey; queue: number } | null = null;
   for (const office of s.offices) {
+    for (const dept of DEPTS) {
+      const staff = s.employees.filter((e) => e.officeId === office.id && e.dept === dept);
+      if (staff.length < 2 || !staff.some((e) => !e.isOwner)) continue;
+      const queue = backlog(s, office.id, dept);
+      if (!pick || queue < pick.queue) pick = { office: office.id, dept, queue };
+    }
+  }
+  if (!pick) return false;
+  const priciest = s.employees
+    .filter((e) => e.officeId === pick.office && e.dept === pick.dept && !e.isOwner)
+    .reduce((a, b) => (b.salary > a.salary ? b : a));
+  return letGo(s, fx, priciest.id).ok;
+}
+
+/**
+ * Whether an office's department is losing work: Sales is whenever its queue outgrew it, as quotes expire; Ops and
+ * Accounting when a task in it is already late.
+ */
+function losingWork(s: GameState, officeId: string, dept: DeptKey): boolean {
+  return dept === 'sales' || s.tasks.some((t) => t.officeId === officeId && t.dept === dept && t.late);
+}
+
+/**
+ * A careful player: at each month end, unless it lets someone go in a downturn (`shedStaff`, unless `letGo` is off),
+ * hires into each office's department whose queue outgrew it, keeping 4 months of costs (with `staffUp`, 1 month
+ * where that department is losing work, outside a downturn), then expands, then (unless `software` is off) buys
+ * software and upgrades.
+ */
+function manage(s: GameState, software: boolean, { letGo: sheds = true, staffUp = false }: PlayerOptions): void {
+  if (s.day % B.daysPerMonth !== 0) return;
+  const shed = sheds && shedStaff(s);
+  const downturn = inDownturn(s);
+  for (const office of shed ? [] : s.offices) {
     const dept = busiestDept(s, office.id);
-    if (backlog(s, office.id, dept) > 1 && s.cash > monthlyCosts(s) * 4 + 5_000) hireInto(s, dept, true, office.id);
+    const months = staffUp && !downturn && losingWork(s, office.id, dept) ? 1 : 4;
+    if (backlog(s, office.id, dept) > 1 && s.cash > monthlyCosts(s) * months + 5_000) {
+      hireInto(s, dept, true, office.id);
+    }
   }
   expand(s);
   if (!software) return;
@@ -159,14 +213,15 @@ function dismissCards(s: GameState): void {
  * Plays to `day`, resuming after every year end and putting away every news card before it, as a player pressing
  * Resume and Later would.
  */
-function playTo(s: GameState, day: number, { software = true, everyDay }: PlayerOptions = {}): void {
+function playTo(s: GameState, day: number, opts: PlayerOptions = {}): void {
+  const { software = true, everyDay } = opts;
   while (s.day < day && !s.ended) {
     stepDay(s);
     everyDay?.(s);
     if (s.day < day) {
       s.pauseReasons = s.pauseReasons.filter((r) => r !== 'yearEnd');
       dismissCards(s);
-      manage(s, software);
+      manage(s, software, opts);
     }
   }
 }
@@ -181,6 +236,11 @@ function newGame(seed: number, homePortId: HomePortId, events = false): GameStat
  */
 export function carefulRun(seed: number, homePortId: HomePortId, day: number, opts: PlayerOptions = {}): GameState {
   const s = newGame(seed, homePortId, opts.events);
+  if (opts.staffUp) {
+    // The owner sells; nothing ships or gets invoiced without Ops and Accounting.
+    hireInto(s, 'ops');
+    hireInto(s, 'accounting');
+  }
   playTo(s, day, opts);
   pruneState(s);
   return s;

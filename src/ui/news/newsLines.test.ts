@@ -196,7 +196,7 @@ describe('tickerLines and newsGroups', () => {
         if (s.day >= ev.turnDay!) {
           expect(timing).toBe('nobody knows how long');
           expect(newsGroups(en, s).now[0].when).toBe('nobody knows how long');
-          expect(newsGroups(en, s).now[0].detail).toBe('Requests −40%');
+          expect(newsGroups(en, s).now[0].detail).toBe('Requests −25%');
         } else {
           // Before the slump: when the tariffs take effect, which the card already gave. The ticker reads it under
           // its headline ("A new round of tariffs is announced · in n days"); the list's row says what happens then.

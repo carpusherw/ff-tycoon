@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "save-fixtures": "node scripts/make-save-fixtures.mjs"
+    "save-fixtures": "node scripts/make-save-fixtures.mjs",
+    "simulate-events": "node scripts/simulate-events.mjs"
   },
   "dependencies": {
     "react": "19.3.1",
