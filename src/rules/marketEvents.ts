@@ -65,6 +65,8 @@ export interface MarketEvent {
   ship: string | null;
   carrier: string | null;
   form: 1 | 2;
+  /** How many days late a ship event makes its ship, the number its card gives; null for any other event. */
+  late: number | null;
 }
 
 /**

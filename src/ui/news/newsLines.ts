@@ -2,9 +2,8 @@ import { listOf } from '../../i18n';
 import type { I18n } from '../../i18n/I18nProvider';
 import { B } from '../../rules/balance';
 import { daysLeft } from '../../rules/eventStep';
-import type { EventId, MarketEvent, NewsLine } from '../../rules/marketEvents';
+import type { MarketEvent, NewsLine } from '../../rules/marketEvents';
 import type { GameState } from '../../rules/types';
-import { lateDays } from '../../rules/voyage';
 import { PORTS, type PortId } from '../../rules/world';
 import { renderMsg } from '../format';
 
@@ -30,8 +29,6 @@ export interface NewsRow {
 }
 
 const E = B.events;
-/** Events that hold one ship: their timing is how late it is. */
-const SHIP_EVENTS: readonly EventId[] = ['accident', 'duck', 'ghost', 'pirates'];
 
 /** "+30%" or "−50%" (a true minus sign) for a multiplier. */
 function pct(mul: number): string {
@@ -39,17 +36,11 @@ function pct(mul: number): string {
   return n < 0 ? `−${-n}%` : `+${n}%`;
 }
 
-/** How late an event's ship is, or null when the ship is gone or on time. */
-function shipLate(s: GameState, ev: MarketEvent): number | null {
-  const sh = s.shipments.find((x) => x.id === ev.shipmentIds[0]);
-  const late = sh ? lateDays(sh) : 0;
-  return late > 0 ? late : null;
-}
-
 /**
- * The timing of an event that has started: how late a ship event's ship is; for a tariff, when it takes effect (the
- * ticker reads "in n days" under its headline, the list "takes effect in n days"), then `news.unknownEnd`; and
- * otherwise the days left of what it is doing now, as its card gives them (a pandemic's crash, then its boom).
+ * The timing of an event that has started: for a ship event, the days late its card gave, every day it runs (its own
+ * delay, not what else has made the ship late); for a tariff, when it takes effect (the ticker reads "in n days" under
+ * its headline, the list "takes effect in n days"), then `news.unknownEnd`; and otherwise the days left of what it is
+ * doing now, as its card gives them (a pandemic's crash, then its boom).
  */
 function runningWhen({ t, tn }: I18n, s: GameState, ev: MarketEvent, ticker: boolean): string {
   const day = s.day;
@@ -57,10 +48,7 @@ function runningWhen({ t, tn }: I18n, s: GameState, ev: MarketEvent, ticker: boo
     if (day >= ev.turnDay!) return t('news.unknownEnd');
     return tn(ticker ? 'news.inDays' : 'news.takesEffect', ev.turnDay! - day);
   }
-  if (SHIP_EVENTS.includes(ev.event)) {
-    const late = shipLate(s, ev);
-    if (late !== null) return tn('news.lateBy', late);
-  }
+  if (ev.late !== null) return tn('news.lateBy', ev.late);
   if (ev.event === 'pandemic' && day < ev.turnDay!) return tn('news.daysLeft', ev.turnDay! - day);
   return tn('news.daysLeft', daysLeft(ev, day));
 }
@@ -77,11 +65,12 @@ function showing(s: GameState): NewsLine[] {
 export function tickerLines(i18n: I18n, s: GameState): TickerLine[] {
   const events = s.events;
   if (!events) return [];
-  return showing(s).map((line, i) => {
+  return showing(s).map((line) => {
     const ev = line.eventId === null ? undefined : events.live.find((e) => e.id === line.eventId);
     let when: string | null = null;
     if (ev) when = s.day < ev.startDay ? i18n.tn('news.inDays', ev.startDay - s.day) : runningWhen(i18n, s, ev, true);
-    return { id: `${line.eventId ?? 'launch'}:${line.day}:${i}`, text: renderMsg(i18n, line.msg), when };
+    // An event writes at most one line of each kind a day, and each launch has its own headline.
+    return { id: `${line.eventId ?? 'launch'}:${line.day}:${line.msg.key}`, text: renderMsg(i18n, line.msg), when };
   });
 }
 

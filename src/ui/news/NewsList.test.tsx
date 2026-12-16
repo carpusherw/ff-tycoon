@@ -10,7 +10,7 @@ import { NewsList } from './NewsList';
 function newsDay(): GameState {
   const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', events: true });
   s.day = 410;
-  const base = { turnDay: null, twist: null, gate: null, waters: null, ship: null, carrier: null, form: 1 } as const;
+  const base = { turnDay: null, twist: null, gate: null, waters: null, ship: null, carrier: null, form: 1, late: null } as const;
   s.events!.live = [
     { ...base, id: 'ev1', event: 'peak', announcedDay: 386, startDay: 400, endDay: 459, portIds: [], shipmentIds: [] },
     { ...base, id: 'ev2', event: 'strike', announcedDay: 410, startDay: 420, endDay: 427, portIds: ['RTM'], shipmentIds: [] },

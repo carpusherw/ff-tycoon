@@ -6,8 +6,8 @@ import { createGame } from '../../rules/newGame';
 import { dismissCard } from '../../rules/software';
 import { stepDay } from '../../rules/step';
 import { ship } from '../../rules/testShips';
-import type { GameState } from '../../rules/types';
-import { departNow } from '../../rules/voyage';
+import type { GameState, NewsCard } from '../../rules/types';
+import { departNow, lateDays } from '../../rules/voyage';
 import { renderMsg } from '../format';
 import { newsGroups, tickerLines } from './newsLines';
 
@@ -99,6 +99,47 @@ describe('tickerLines and newsGroups', () => {
     // Ids are unique, so React can key the lines.
     const ids = tickerLines(en, s).map((l) => l.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("a line keeps its id when a newer line comes; two lines of one event on one day differ", () => {
+    const s = game(400, [{ event: 'strike', day: 400 }]);
+    play(s);
+    const strike = live(s)[0];
+    const [first] = tickerLines(en, s);
+    s.events!.news.unshift({ day: s.day, untilDay: s.day + E.news.launch - 1, msg: { key: 'card.news.gofreightFms' }, eventId: null });
+    expect(tickerLines(en, s).map((l) => l.id)).toContain(first.id);
+    s.events!.news.unshift({ day: s.day, untilDay: s.day, msg: { key: 'news.started', params: { event: 'strike' } }, eventId: strike.id });
+    const ids = tickerLines(en, s).map((l) => l.id);
+    expect(ids).toContain(first.id);
+    expect(new Set(ids).size).toBe(3);
+  });
+
+  it('a ship event on a ship already late reads the delay its card gave, in the ticker and the list, every day', () => {
+    // A Taipei → Rotterdam ship turns round Africa for a conflict in the Red Sea, then has an accident.
+    const s = game(400, [{ event: 'conflict', day: 400 }, { event: 'accident', day: 420 }]);
+    const sh = sailing(s, 398);
+    play(s);
+    expect(live(s)[0]).toMatchObject({ event: 'conflict', gate: 'redSea' });
+    play(s, 19);
+    const lateBefore = lateDays(s.shipments.find((x) => x.id === sh.id)!);
+    expect(lateBefore).toBeGreaterThan(0);
+    stepDay(s);
+    const card = s.cards.find((c): c is Extract<NewsCard, { kind: 'event' }> => c.kind === 'event' && c.event === 'accident')!;
+    const promised = card.body.params!.days as number;
+    while (s.cards.length > 0) dismissCard(s);
+    s.pauseReasons = [];
+    const ev = live(s).find((e) => e.event === 'accident')!;
+    expect(ev.shipmentIds).toEqual([sh.id]);
+    expect(lateDays(s.shipments.find((x) => x.id === sh.id)!)).toBe(lateBefore + promised);
+    const said = `Late by ${promised} days`;
+    let days = 0;
+    while (live(s).includes(ev)) {
+      expect(tickerLines(en, s).find((l) => l.text.includes(ev.ship!))?.when, `day ${s.day}`).toBe(said);
+      expect(newsGroups(en, s).now.find((r) => r.id === ev.id)?.when, `day ${s.day}`).toBe(said);
+      days += 1;
+      play(s);
+    }
+    expect(days).toBeGreaterThanOrEqual(promised);
   });
 
   it("a ship event's row reads how late its ship is; a demand event's names its effects", () => {

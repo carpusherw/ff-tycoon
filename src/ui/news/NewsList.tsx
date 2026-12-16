@@ -70,9 +70,22 @@ function NewsPopover({ state, open, tickerRef, onClose }: PartProps) {
       setPlace({ visibility: 'hidden' });
     };
   }, [open, tickerRef]);
+  // It takes focus once it is placed: hidden while it's measured, it can't take it before.
+  const placed = place.visibility !== 'hidden';
+  // Whether focus is in the list, so closing it with N or Space (the screen's keys) can give focus back to the ticker,
+  // as Esc does, instead of leaving it on the page. Focus a click put elsewhere, or a card that came up, stays.
+  const focusInside = useRef(false);
   useEffect(() => {
-    if (open) ref.current?.focus({ preventScroll: true });
-  }, [open]);
+    if (open) {
+      if (placed) ref.current?.focus({ preventScroll: true });
+      return;
+    }
+    const active = document.activeElement;
+    if (focusInside.current && (!active || active === document.body || !active.isConnected)) {
+      tickerRef.current?.focus({ preventScroll: true });
+    }
+    focusInside.current = false;
+  }, [open, placed, tickerRef]);
   // A click anywhere else closes it; a click on the ticker is the ticker's own (it toggles the list).
   useEffect(() => {
     if (!open) return;
@@ -91,7 +104,19 @@ function NewsPopover({ state, open, tickerRef, onClose }: PartProps) {
     close();
   };
   return (
-    <div ref={ref} className="news-pop" role="dialog" aria-labelledby={titleId} tabIndex={-1} style={place} onKeyDown={onKeyDown}>
+    <div
+      ref={ref}
+      className="news-pop"
+      role="dialog"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+      style={place}
+      onKeyDown={onKeyDown}
+      onFocus={() => (focusInside.current = true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) focusInside.current = false;
+      }}
+    >
       <h3 id={titleId}>{t('news.title')}</h3>
       <NewsGroups state={state} />
     </div>

@@ -212,7 +212,7 @@ describe('work engine', () => {
     const { s, owner } = setup(4);
     s.events = { rngState: 1, schedule: [], news: [], tipShown: false, live: [{ id: 'ev1', event: 'cyber',
       announcedDay: 1, startDay: 1, endDay: 6, turnDay: null, twist: null, gate: null, waters: null, portIds: [],
-      shipmentIds: [], ship: null, carrier: 'Blue Gull Lines', form: 1 }] };
+      shipmentIds: [], ship: null, carrier: 'Blue Gull Lines', form: 1, late: null }] };
     const held = ['b1', 'b2'].map((id) => addTask(s, id, { assigneeId: owner.id }));
     const arrival = addTask(s, 'a1', { kind: 'arrival', workload: 4, minDuration: 1, deadline: 20,
       assigneeId: owner.id });

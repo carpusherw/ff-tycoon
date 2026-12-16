@@ -227,6 +227,7 @@ function blank(s: GameState, event: EventId): MarketEvent {
     ship: null,
     carrier: null,
     form: 1,
+    late: null,
   };
 }
 
@@ -373,6 +374,7 @@ function prepare(s: GameState, event: EventId): Announced | null {
       ev.ship = shipName(s);
       if (event === 'accident') ev.form = pick(rng, [1, 2] as const);
       const late = draw(rng, E[event].late);
+      ev.late = late;
       const ship = ev.ship;
       const head: Msg =
         event === 'pirates'

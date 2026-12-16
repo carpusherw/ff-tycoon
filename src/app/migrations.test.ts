@@ -577,7 +577,7 @@ describe('migrateSave', () => {
     });
     const live = (over: SaveRecord = {}) => ({
       id: 'v1', event: 'pirates', announcedDay: 210, startDay: 210, endDay: 220, turnDay: null, twist: null,
-      gate: null, waters: 'aden', portIds: [], shipmentIds: ['sh1'], ship: 'Plucky Tern', carrier: null, form: 1,
+      gate: null, waters: 'aden', portIds: [], shipmentIds: ['sh1'], ship: 'Plucky Tern', carrier: null, form: 1, late: 10,
       ...over,
     });
     const events = (over: SaveRecord = {}) => ({ ...base.events, schedule: [], ...over });

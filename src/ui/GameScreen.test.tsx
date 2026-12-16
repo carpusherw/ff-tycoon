@@ -2779,6 +2779,8 @@ describe('GameScreen: market events and the news', () => {
     stubWidth(false);
     const store = createGameStore(eventsGame(400, [{ event: 'fuel', day: 400 }]));
     mount(store);
+    fireEvent.click(screen.getByRole('button', { name: '5×' }));
+    expect(pressed('5×')).toBe('true');
     playTo(store, 400);
     const card = screen.getByRole('dialog', { name: FUEL_HEAD });
     expect(card).toHaveAttribute('aria-modal', 'true');
@@ -2801,7 +2803,8 @@ describe('GameScreen: market events and the news', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(store.getState().cards).toEqual([]);
     expect(store.getState().pauseReasons).toEqual([]);
-    expect(pressed('1×')).toBe('true');
+    // It plays on at the speed it had.
+    expect(pressed('5×')).toBe('true');
     playTo(store, 401);
   });
 
@@ -2872,6 +2875,35 @@ describe('GameScreen: market events and the news', () => {
     field.remove();
   });
 
+  it('closing the list with N gives focus back to the ticker, where Space still pauses and plays', () => {
+    vi.useFakeTimers();
+    stubWidth(false);
+    const store = createGameStore(eventsGame(400, [{ event: 'strike', day: 400 }]));
+    mount(store, { ...baseSettings, autoPause: false });
+    playTo(store, 400);
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    pressN();
+    const list = newsList()!;
+    expect(document.activeElement).toBe(list);
+    fireEvent.keyDown(list, { key: 'n', code: 'KeyN' });
+    expect(newsList()).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(ticker());
+    const space = () => fireEvent.keyDown(document.activeElement!, { key: ' ', code: 'Space' });
+    space();
+    expect(pressed('Pause')).toBe('true');
+    space();
+    expect(pressed('1×')).toBe('true');
+    expect(newsList()).not.toBeInTheDocument();
+    // Closed by a click elsewhere, focus stays where the click put it.
+    fireEvent.click(ticker()!);
+    const sales = screen.getByRole('region', { name: 'Sales' });
+    const button = within(sales).getAllByRole('button')[0];
+    fireEvent.pointerDown(button);
+    button.focus();
+    expect(newsList()).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(button);
+  });
+
   it('an event card waits while the news list is open, and Space brings it up, paused', () => {
     vi.useFakeTimers();
     stubWidth(false);
@@ -2885,7 +2917,9 @@ describe('GameScreen: market events and the news', () => {
     expect(pressed('Pause')).toBe('true');
     fireEvent.keyDown(document.body, { key: ' ', code: 'Space' });
     expect(newsList()).not.toBeInTheDocument();
-    expect(screen.getByRole('dialog', { name: FUEL_HEAD })).toBeInTheDocument();
+    const card = screen.getByRole('dialog', { name: FUEL_HEAD });
+    // The card takes focus; the ticker doesn't take it back.
+    expect(card.contains(document.activeElement)).toBe(true);
     expect(pressed('Pause')).toBe('true');
   });
 

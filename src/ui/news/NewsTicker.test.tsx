@@ -147,4 +147,12 @@ describe('NewsTicker', () => {
     expect(rule('.news-ticker')).toMatch(/height: 30px/);
     expect(css).not.toMatch(/\.news-ticker\.is-quiet\s*\{[^}]*height/);
   });
+
+  it('stops under a pointer that hovers and when focused, but not after a tap', () => {
+    expect(rule('.news-ticker:focus-visible .news-track')).toMatch(/animation-play-state: paused/);
+    // A tap leaves :hover on a touch screen, which would stop the line until the next tap elsewhere.
+    const hovering = css.match(/@media \(hover: hover\) \{\s*\.news-ticker:hover \.news-track \{[^}]*\}/);
+    expect(hovering?.[0]).toMatch(/animation-play-state: paused/);
+    expect(css.split('.news-ticker:hover').length - 1).toBe(1);
+  });
 });

@@ -11,7 +11,7 @@ import { dismissCard, launchDays } from './software';
 import { stepDay } from './step';
 import { ship } from './testShips';
 import type { GameState, NewsCard, Shipment } from './types';
-import { departNow, inWaters, lateDays, passesGate } from './voyage';
+import { departNow, holdShip, inWaters, lateDays, passesGate } from './voyage';
 import { transitDays, type PortId } from './world';
 
 const E = B.events;
@@ -184,7 +184,7 @@ describe('the life of an event', () => {
     /** An event already running since day 390 that closes `at` through `until`. */
     const closing = (event: EventId, until: number, at: Partial<MarketEvent>): MarketEvent => ({
       id: 'evShut', event, announcedDay: 380, startDay: 390, endDay: until, turnDay: null, twist: null, gate: null,
-      waters: null, portIds: [], shipmentIds: [], ship: null, carrier: null, form: 1, ...at,
+      waters: null, portIds: [], shipmentIds: [], ship: null, carrier: null, form: 1, late: null, ...at,
     });
     /** Leaves from `from` to `to` so as to be due on `due`. */
     const dueOn = (s: GameState, from: PortId, to: PortId, due: number) => sailing(s, from, to, due - transitDays(from, to));
@@ -847,5 +847,83 @@ describe('long runs with events on', () => {
     expect(seen.dropped).toBeGreaterThan(0);
     expect(seen.incidents).toBeGreaterThan(0);
     expect(seen.holds).toBeGreaterThan(0);
+  });
+});
+
+describe('a ship event keeps the delay its card promised', () => {
+  type Kind = 'onTime' | 'late' | 'dueToday' | 'portCloses';
+  /** Ports the ships of `LANES` land at. */
+  const DESTINATIONS = [...new Set(LANES.map(([, to]) => to))];
+
+  /**
+   * A game on day 399 whose ships at sea are all of one kind: on time; late, held a few days by an earlier event that
+   * has let them go; due on day 400; or bound for ports a strike shuts from day 402.
+   */
+  function ships(kind: Kind, eventsSeed: number): GameState {
+    const s = game(390, eventsSeed);
+    s.day = 389;
+    if (kind === 'dueToday') {
+      for (const [from, to] of LANES) sailing(s, from, to, 400 - transitDays(from, to));
+    } else {
+      const out = fleet(s);
+      if (kind === 'late') out.forEach((sh, i) => holdShip(s, sh, 2 + (i % 3), { event: 'ghost', eventId: 'evOld' }));
+    }
+    if (kind === 'portCloses') {
+      s.events!.live = [{
+        id: 'evShut', event: 'strike', announcedDay: 385, startDay: 402, endDay: 430, turnDay: null, twist: null,
+        gate: null, waters: null, portIds: DESTINATIONS, shipmentIds: [], ship: null, carrier: null, form: 1, late: null,
+      }];
+    }
+    play(s, 10);
+    expect(s.day).toBe(399);
+    return s;
+  }
+
+  it.each(['accident', 'duck', 'ghost', 'pirates'] as const)('%s: keeps the delay drawn, which its ship is late by', (event) => {
+    const seen = new Map<Kind, number>();
+    for (const kind of ['onTime', 'late', 'dueToday', 'portCloses'] as const) {
+      for (let seed = 1; seed <= 30; seed++) {
+        const s = ships(kind, seed);
+        const before = new Map(s.shipments.map((sh) => [sh.id, structuredClone(sh)]));
+        s.events!.schedule = [{ event, day: 400 }];
+        // Pirates wait for a ship in their waters.
+        let card: Extract<NewsCard, { kind: 'event' }> | undefined;
+        for (let i = 0; i < E.pirates.waitDays && !card; i++) {
+          stepDay(s);
+          card = eventCards(s).find((c) => c.event === event);
+        }
+        if (!card) continue;
+        const ev = live(s).find((e) => e.event === event)!;
+        const was = before.get(ev.shipmentIds[0])!;
+        const drawn = card.body.params!.days as number;
+        expect(within(drawn, E[event].late)).toBe(true);
+        // It keeps the drawn days: its own days don't give them, as a ship at sea is held through the day it would
+        // have sailed on (one day more), and one at its port only until the day before it lands.
+        expect(ev.late, `${kind} seed ${seed}`).toBe(drawn);
+        expect(ev.endDay - ev.startDay + 1 - drawn).toBe(was.arriveDay === ev.startDay ? 0 : 1);
+
+        const sh = s.shipments.find((x) => x.id === was.id)!;
+        // The ship is that many days later than it was.
+        expect(lateDays(sh) - lateDays(was)).toBe(drawn);
+        const fits =
+          kind === 'onTime' ? lateDays(was) === 0
+          : kind === 'late' ? lateDays(was) > 0
+          : kind === 'dueToday' ? was.arriveDay === ev.startDay
+          : ev.startDay <= 402 && 402 <= ev.endDay;
+        if (fits) seen.set(kind, (seen.get(kind) ?? 0) + 1);
+
+        // Its days stay as they were set when the ship's port closes meanwhile.
+        s.pauseReasons = [];
+        while (s.cards.length > 0) dismissCard(s);
+        const endDay = ev.endDay;
+        while (live(s).includes(ev)) {
+          expect(ev.endDay).toBe(endDay);
+          play(s);
+        }
+        expect(s.day).toBe(endDay + 1);
+      }
+    }
+    for (const kind of ['onTime', 'late', 'portCloses'] as const) expect(seen.get(kind), kind).toBeGreaterThan(0);
+    if (event !== 'pirates') expect(seen.get('dueToday'), 'dueToday').toBeGreaterThan(0);
   });
 });

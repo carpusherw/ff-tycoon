@@ -70,9 +70,12 @@ describe('the phone strip', () => {
 });
 
 /**
- * Narrow laptop windows (769 to 1023 px wide) as the browser lays them out: the map's width and where the ticker
- * starts across it, in px from the map's left edge, in English and in Chinese (whose shorter ships tag lets it start
- * further left). The ticker's bottom comes from the stylesheet.
+ * Narrow laptop windows (769 to 1023 px wide). The map's width at each window size and where the ticker starts across
+ * it (in px from the map's left edge, in English and in Chinese, whose shorter ships tag lets it start further left)
+ * were measured in the browser: the ticker's left edge follows the tag, which only the page can lay out. So these
+ * numbers are a snapshot, and the real guard is the e2e check that clicks a pin under the ticker at 800×700
+ * (e2e/layout.spec.ts). What the stylesheet fixes, the card's padding and the ticker's top, height and right edge,
+ * is read from it below.
  */
 const NARROW_LAPTOPS = [
   [800, 428],
@@ -81,22 +84,37 @@ const NARROW_LAPTOPS = [
 ] as const;
 const TICKER_LEFT = { en: 148, zh: 138 };
 
+/** A length in px a custom property of the stylesheet's root is set to. */
+function token(name: string): number {
+  const value = css.match(new RegExp(`\\s${name}:\\s*(-?[\\d.]+)px;`))?.[1];
+  if (value === undefined) throw new Error(`no ${name} in px`);
+  return Number(value);
+}
+
+/** The laptop card's padding: the map starts that far inside it, and the ticker is placed from its padding edge. */
+function cardPadding(): number {
+  const [, name] = rule('.map-card').match(/padding:\s*var\((--[\w-]+)\)/)!;
+  return token(name);
+}
+
 describe('the laptop map in a narrow window', () => {
-  // The ticker's top and height, less the card's padding (8 px, --space-3) above the map.
-  const bottom = px('.map-card > .news-ticker', 'top') + px('.news-ticker', 'height') - 8;
+  const pad = cardPadding();
+  // In px from the map's top-left corner: the ticker is placed from the card's padding edge, `pad` outside the map.
+  const bottom = px('.map-card > .news-ticker', 'top') + px('.news-ticker', 'height') - pad;
+  const right = (width: number) => width + pad - px('.map-card > .news-ticker', 'right');
 
   it.each(NARROW_LAPTOPS)(
     "reaches high enough at %s px that no port's pin head lies under the news ticker, taking at most 16 px more",
     (_window, width) => {
       const s = width / MAP_VIEW.w;
       for (const left of Object.values(TICKER_LEFT)) {
-        const top = laptopViewTop({ left, right: width - 4, bottom }, s);
+        const top = laptopViewTop({ left, right: right(width), bottom }, s);
         expect(top).toBeLessThanOrEqual(MAP_VIEW.y);
         // The map keeps its width and grows taller by the extra view.
         expect((MAP_VIEW.y - top) * s).toBeLessThanOrEqual(16);
         const covered = (Object.keys(PORTS) as PortId[]).filter((port) => {
           const [x, y] = project(PORTS[port].lon, PORTS[port].lat);
-          const underSpan = (x + HEAD_RADIUS) * s > left && (x - HEAD_RADIUS) * s < width - 4;
+          const underSpan = (x + HEAD_RADIUS) * s > left && (x - HEAD_RADIUS) * s < right(width);
           return underSpan && (y - (HEAD_RISE + HEAD_RADIUS) - top) * s < bottom;
         });
         expect(covered, `ticker from ${left} px`).toEqual([]);
@@ -105,7 +123,7 @@ describe('the laptop map in a narrow window', () => {
   );
 
   it('reaches no higher than it must: barely at 1023 px, and not at all where nothing is covered', () => {
-    expect(MAP_VIEW.y - laptopViewTop({ left: TICKER_LEFT.en, right: 647, bottom }, 651 / 1000)).toBeLessThan(3);
+    expect(MAP_VIEW.y - laptopViewTop({ left: TICKER_LEFT.en, right: right(651), bottom }, 651 / 1000)).toBeLessThan(3);
     // A ticker clear of every port's head leaves the view as it is.
     expect(laptopViewTop({ left: 148, right: 880, bottom: 2 }, 0.908)).toBe(MAP_VIEW.y);
   });

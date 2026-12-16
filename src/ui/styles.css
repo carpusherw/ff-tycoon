@@ -3514,9 +3514,14 @@ kbd.kbd-combo,
 .news-track .news-text {
   overflow: visible;
 }
-.news-ticker:hover .news-track,
 .news-ticker:focus-visible .news-track {
   animation-play-state: paused;
+}
+/* A tap leaves :hover stuck on touch screens, so only a pointer that hovers stops the line. */
+@media (hover: hover) {
+  .news-ticker:hover .news-track {
+    animation-play-state: paused;
+  }
 }
 @keyframes news-scroll {
   to {
