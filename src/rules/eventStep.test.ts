@@ -734,7 +734,7 @@ describe('what an event picks, closes and says', () => {
   it('demand and price cards say what they do in every office', () => {
     const effects: Partial<Record<EventId, string>> = {
       peak: 'requests:+30%,margin:+15%', ecom: 'requests:+20%', tariff: 'requests:+40%', fuel: 'margin:−15%',
-      rateWar: 'margin:−20%', pandemic: 'requests:−50%', toy: 'requests:+50%', cover: 'newRequests:+25%',
+      rateWar: 'margin:−10%', pandemic: 'requests:−50%', toy: 'requests:+50%', cover: 'newRequests:+25%',
     };
     for (const [event, value] of Object.entries(effects)) {
       const s = withEvent(event as EventId);

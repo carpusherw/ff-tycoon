@@ -11,8 +11,10 @@ import { nextDayEffects } from '../src/rules/effects';
 import { fixedMonthlyCosts } from '../src/rules/money';
 import { coveredRegions, openOffice, signAgent } from '../src/rules/network';
 import { endTour } from '../src/rules/guidance';
+import { eventEffects } from '../src/rules/eventEffects';
 import { closuresOn } from '../src/rules/eventStep';
-import { drawSchedule } from '../src/rules/marketEvents';
+import { letGo } from '../src/rules/letGo';
+import { drawSchedule, type EventId } from '../src/rules/marketEvents';
 import { createGame } from '../src/rules/newGame';
 import { overheadAdd } from '../src/rules/overhead';
 import { pruneState } from '../src/rules/prune';
@@ -26,14 +28,17 @@ import { PORTS, route, type HomePortId, type PortId } from '../src/rules/world';
 /**
  * How a scripted player plays: `software` buys software and office upgrades as it grows (on unless off). `events`
  * starts the game with market events, as the app does (off unless on); `everyDay` looks at the state after each day.
+ * `start` acts on the new game before its first day, and `staffing` hires and lets staff go at each month end in place
+ * of the careful player's own rule (`carefulStaffing`): the survival check's players (`survival-players.ts`) use them.
  */
-export interface PlayerOptions { software?: boolean; events?: boolean; everyDay?: (s: GameState) => void }
+export interface PlayerOptions { software?: boolean; events?: boolean; everyDay?: (s: GameState) => void;
+  start?: (s: GameState) => void; staffing?: (s: GameState) => void }
 
 /**
  * A department's open tasks at an office per unit of its capacity: above 1, its queue is longer than its staff can
  * take on.
  */
-function backlog(s: GameState, officeId: string, dept: DeptKey): number {
+export function backlog(s: GameState, officeId: string, dept: DeptKey): number {
   const open = s.tasks.filter((t) => t.officeId === officeId && t.dept === dept).length;
   const capacity = s.employees
     .filter((e) => e.officeId === officeId && e.dept === dept)
@@ -41,12 +46,12 @@ function backlog(s: GameState, officeId: string, dept: DeptKey): number {
   return open / Math.max(capacity, 1);
 }
 
-function busiestDept(s: GameState, officeId: string): DeptKey {
+export function busiestDept(s: GameState, officeId: string): DeptKey {
   return DEPTS.reduce((best, d) => (backlog(s, officeId, d) > backlog(s, officeId, best) ? d : best));
 }
 
 /** This month's fixed costs as the Money panel shows them: salaries, rent, software and upgrades. */
-function monthlyCosts(s: GameState): number {
+export function monthlyCosts(s: GameState): number {
   return fixedMonthlyCosts(s, nextDayEffects(s)).total;
 }
 
@@ -54,7 +59,7 @@ function monthlyCosts(s: GameState): number {
  * Posts a job ad for `dept` at an office (the home office unless named) and hires the candidate with the most work
  * per dollar; the dialog stays open unless `close`.
  */
-function hireInto(s: GameState, dept: DeptKey, close = true, officeId = s.offices[0].id): void {
+export function hireInto(s: GameState, dept: DeptKey, close = true, officeId = s.offices[0].id): void {
   if (!startHiring(s, nextDayEffects(s), officeId, dept).ok) return;
   const value = (c: Candidate) => (c.speed * c.capacity) / c.salary;
   const best = s.hiring!.candidates.reduce((a, b) => (value(b) > value(a) ? b : a));
@@ -135,15 +140,76 @@ function buyUpgrades(s: GameState): void {
 }
 
 /**
- * A careful player: at each month end, hires into each office's department whose queue outgrew it, keeping 4 months
- * of costs, then expands, then (unless `software` is off) buys software and upgrades.
+ * What the market events do to demand and price today, all of them together: `requests` multiplies new requests (a
+ * tariff, a pandemic and a cover story act on it), `margin` multiplies margin (a peak, a fuel surcharge, a rate war
+ * and a pandemic's boom). `cutting` is the events that pull a lever which ends up below 1, so a fuel surcharge in a
+ * pandemic's boom is no downturn.
  */
-function manage(s: GameState, software: boolean): void {
-  if (s.day % B.daysPerMonth !== 0) return;
+export interface Slump { requests: number; margin: number; cutting: EventId[] }
+
+export function slumpOn(s: GameState): Slump {
+  const effects = eventEffects(s, s.day).filter(({ effect }) => effect.op === 'mul');
+  const net = (lever: 'newRequests' | 'margin') =>
+    effects.filter(({ effect }) => effect.lever === lever).reduce((m, { effect }) => m * effect.amount, 1);
+  const requests = net('newRequests');
+  const margin = net('margin');
+  const cut = (lever: string) => (lever === 'margin' ? margin < 1 : lever === 'newRequests' && requests < 1);
+  const cutting = effects.filter(({ effect }) => effect.amount < 1 && cut(effect.lever)).map(({ event }) => event);
+  return { requests, margin, cutting: [...new Set(cutting)] };
+}
+
+/**
+ * Whether market events leave requests or margin below normal today: a tariff's slump, a fuel surcharge, a rate war,
+ * a pandemic's crash.
+ */
+export function inDownturn(s: GameState): boolean {
+  const { requests, margin } = slumpOn(s);
+  return requests < 1 || margin < 1;
+}
+
+/**
+ * The brief's blunt rule: in a downturn, with cash under 4 months of costs, lets go the priciest employee of the
+ * department with the shortest queue, keeping one person in each office's department (the owner counts, and stays).
+ * Returns whether someone went.
+ */
+export function shedStaff(s: GameState): boolean {
+  if (!inDownturn(s) || s.cash >= monthlyCosts(s) * 4) return false;
+  const fx = nextDayEffects(s);
+  let pick: { office: string; dept: DeptKey; queue: number } | null = null;
+  for (const office of s.offices) {
+    for (const dept of DEPTS) {
+      const staff = s.employees.filter((e) => e.officeId === office.id && e.dept === dept);
+      if (staff.length < 2 || !staff.some((e) => !e.isOwner)) continue;
+      const queue = backlog(s, office.id, dept);
+      if (!pick || queue < pick.queue) pick = { office: office.id, dept, queue };
+    }
+  }
+  if (!pick) return false;
+  const priciest = s.employees
+    .filter((e) => e.officeId === pick.office && e.dept === pick.dept && !e.isOwner)
+    .reduce((a, b) => (b.salary > a.salary ? b : a));
+  return letGo(s, fx, priciest.id).ok;
+}
+
+/**
+ * The careful player's staffing at a month end: unless it lets someone go in a downturn (`shedStaff`), it hires into
+ * each office's department whose queue outgrew it, keeping 4 months of costs.
+ */
+function carefulStaffing(s: GameState): void {
+  if (shedStaff(s)) return;
   for (const office of s.offices) {
     const dept = busiestDept(s, office.id);
     if (backlog(s, office.id, dept) > 1 && s.cash > monthlyCosts(s) * 4 + 5_000) hireInto(s, dept, true, office.id);
   }
+}
+
+/**
+ * A careful player: at each month end, hires and lets staff go (`staffing`, or the careful player's own rule), then
+ * expands, then (unless `software` is off) buys software and upgrades.
+ */
+function manage(s: GameState, software: boolean, { staffing = carefulStaffing }: PlayerOptions): void {
+  if (s.day % B.daysPerMonth !== 0) return;
+  staffing(s);
   expand(s);
   if (!software) return;
   buySoftware(s);
@@ -159,14 +225,15 @@ function dismissCards(s: GameState): void {
  * Plays to `day`, resuming after every year end and putting away every news card before it, as a player pressing
  * Resume and Later would.
  */
-function playTo(s: GameState, day: number, { software = true, everyDay }: PlayerOptions = {}): void {
+function playTo(s: GameState, day: number, opts: PlayerOptions = {}): void {
+  const { software = true, everyDay } = opts;
   while (s.day < day && !s.ended) {
     stepDay(s);
     everyDay?.(s);
     if (s.day < day) {
       s.pauseReasons = s.pauseReasons.filter((r) => r !== 'yearEnd');
       dismissCards(s);
-      manage(s, software);
+      manage(s, software, opts);
     }
   }
 }
@@ -181,6 +248,7 @@ function newGame(seed: number, homePortId: HomePortId, events = false): GameStat
  */
 export function carefulRun(seed: number, homePortId: HomePortId, day: number, opts: PlayerOptions = {}): GameState {
   const s = newGame(seed, homePortId, opts.events);
+  opts.start?.(s);
   playTo(s, day, opts);
   pruneState(s);
   return s;

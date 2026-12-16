@@ -102,8 +102,8 @@ describe('demand and price events', () => {
     const ev = live(s, 'tariff', 400, 549, { announcedDay: 400, turnDay: 440 });
     expectLevers(foldEffects(s, 400), all(1.4, 1));
     expectLevers(foldEffects(s, 439), all(1.4, 1));
-    expectLevers(foldEffects(s, 440), all(0.6, 1));
-    expectLevers(foldEffects(s, 549), all(0.6, 1));
+    expectLevers(foldEffects(s, 440), all(0.75, 1));
+    expectLevers(foldEffects(s, 549), all(0.75, 1));
     expectLevers(foldEffects(s, 550), all(1, 1));
     // Its end is never shown.
     expect(foldEffects(s, 400).effects.every((e) => e.untilDay === null)).toBe(true);
@@ -112,7 +112,7 @@ describe('demand and price events', () => {
     // Paused on day 480: the evening before still shows the slump tomorrow; on the day it acts no more.
     ev.twist = { kind: 'paused', day: 480 };
     s.day = 479;
-    expectLevers(nextDayEffects(s), all(0.6, 1));
+    expectLevers(nextDayEffects(s), all(0.75, 1));
     s.day = 480;
     stepEvents(s);
     expect(s.events!.live).toEqual([]);
@@ -124,16 +124,16 @@ describe('demand and price events', () => {
     const s = game();
     live(s, 'tariff', 300, 549, { announcedDay: 300, turnDay: 340 });
     live(s, 'rateWar', 400, 579);
-    expect(E.tariff.slumpRequests).toBe(0.6);
-    expect(E.rateWar.margin).toBe(0.8);
-    expectLevers(foldEffects(s, 420), all(0.6, 0.8));
-    // A fuel surcharge on top: margin × 0.8 × 0.85.
+    expect(E.tariff.slumpRequests).toBe(0.75);
+    expect(E.rateWar.margin).toBe(0.9);
+    expectLevers(foldEffects(s, 420), all(0.75, 0.9));
+    // A fuel surcharge on top: margin × 0.9 × 0.85.
     live(s, 'fuel', 410, 469);
-    expectLevers(foldEffects(s, 420), all(0.6, 0.8 * 0.85));
-    // The pandemic's crash on top of the tariff's slump: requests × 0.6 × 0.5.
+    expectLevers(foldEffects(s, 420), all(0.75, 0.9 * 0.85));
+    // The pandemic's crash on top of the tariff's slump: requests × 0.75 × 0.5.
     live(s, 'pandemic', 415, 669, { turnDay: 490 });
     expect(E.pandemic.crashRequests).toBe(0.5);
-    expectLevers(foldEffects(s, 420), all(0.6 * 0.5, 0.8 * 0.85));
+    expectLevers(foldEffects(s, 420), all(0.75 * 0.5, 0.9 * 0.85));
   });
 
   it('the pandemic halves requests, then gives 1.5× requests and 2.5× margin', () => {
@@ -215,10 +215,10 @@ describe('margin events price quotes as they are decided', () => {
     throw new Error(`the quote decided on day ${day} was never won`);
   }
 
-  it("a quote decided during a rate war earns 20% less, one decided the day after it ends doesn't", () => {
+  it("a quote decided during a rate war earns 10% less, one decided the day after it ends doesn't", () => {
     const s = game();
     live(s, 'rateWar', 400, 549);
-    expect(decide(s, 549).margin).toBe(800);
+    expect(decide(s, 549).margin).toBe(900);
     expect(decide(s, 550).margin).toBe(1000);
 
     // A shipment sold before keeps its margin; a handling fee and local charges keep their amounts.
@@ -228,7 +228,7 @@ describe('margin events price quotes as they are decided', () => {
     const [charged] = ship(s, 1, 'atSea', { localCharges: 200, margin: 900 });
     s.day = 450;
     const fx = foldEffects(s, 450);
-    expect(marginOf(fx, 'o1', 1)).toBeCloseTo(0.8, 10);
+    expect(marginOf(fx, 'o1', 1)).toBeCloseTo(0.9, 10);
     const done = (sh: Shipment, kind: Task['kind']): Task => ({ id: `t-${sh.id}`, kind, officeId: 'o1',
       dept: 'accounting', shipmentId: sh.id, workload: 1, progress: 1, minDuration: 1, createdDay: 440,
       deadline: 460, assigneeId: null, late: false, what: null });
