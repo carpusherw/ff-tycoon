@@ -3371,3 +3371,14 @@ kbd.kbd-combo,
   background: var(--bad);
   pointer-events: none;
 }
+
+/* ===== Market events: an event's picture (M6) =====
+   Full width under the event card's ribbon, wordless, drawn in the map's colors (src/ui/news/EventPicture.tsx). */
+.event-pic {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-inner);
+  border: var(--border) solid var(--line);
+  margin-bottom: var(--space-4);
+}
