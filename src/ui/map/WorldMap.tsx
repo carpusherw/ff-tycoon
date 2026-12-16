@@ -27,6 +27,7 @@ import {
   HEAD_RISE,
   hitRadius,
   hitTargets,
+  laptopViewTop,
   nearestTarget,
   portAtCentre,
   toMapPoint,
@@ -37,7 +38,7 @@ import { CLOUDS, LAND, MOUNTAINS, TREES } from './land';
 import {
   DEFAULT_OBSTACLES,
   estimateWidth,
-  mapView,
+  MAP_VIEW,
   NEWS_OBSTACLE,
   pinBubbleSize,
   placeLabels,
@@ -83,6 +84,8 @@ export interface WorldMapProps {
 }
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+/** Laptop windows narrower than this draw the map small enough that the news ticker would cover pins. */
+const NARROW_LAPTOP = '(max-width: 1023px)';
 /**
  * Pin size on the phone strip while it shows the whole map fitted to its width, about 0.63 as wide as the close view
  * at 375 px: drawn bigger on it, the pins keep about three quarters of their size on screen, which leaves their
@@ -102,6 +105,8 @@ const CLOUD_PUFFS = [
   [10, 3, 9],
 ] as const;
 
+/** The laptop's view with its top at `top`, its bottom where it was. */
+const withTop = (top: number): Box => ({ ...MAP_VIEW, y: top, h: MAP_VIEW.y + MAP_VIEW.h - top });
 const isPort = (id: string | null | undefined): id is PortId => !!id && Object.hasOwn(PORTS, id);
 const at = (id: PortId): XY => project(PORTS[id].lon, PORTS[id].lat);
 const lineD = (pts: XY[]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
@@ -193,7 +198,10 @@ export function WorldMap({
   const [fit, setFit] = useState<{ key: string; height: number } | null>(null);
   const fitted = keepPortsKey !== '' && fit?.key === keepPortsKey;
   const k = compact ? (fitted ? FITTED_SCALE : STRIP_PIN_SCALE) : 1;
-  const drawn = mapView(compact);
+  // A narrow laptop window's view reaches higher, as far as the ticker needs (measured below); the bottom stays.
+  const narrow = useMediaQuery(NARROW_LAPTOP) && !compact;
+  const [laptopTop, setLaptopTop] = useState(MAP_VIEW.y);
+  const drawn = compact ? STRIP_VIEW : withTop(laptopTop);
   const viewBox = `${drawn.x} ${drawn.y} ${drawn.w} ${drawn.h}`;
   const wavesId = `waves-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const shipEls = useRef(new Map<string, { move: SVGGElement; turn: SVGGElement }>());
@@ -301,7 +309,7 @@ export function WorldMap({
 
   const hasTicker = ticker != null;
   const measureOverlays = useCallback(() => {
-    const view = viewScale(svgRef.current);
+    let view = viewScale(svgRef.current);
     const card = cardRef.current;
     const tagEl = tagRef.current;
     // On a laptop the ticker starts right of the ships tag, whatever the language and the count make its width.
@@ -309,6 +317,13 @@ export function WorldMap({
     const tag = tagEl?.getBoundingClientRect();
     const legend = legendRef.current?.getBoundingClientRect();
     const news = card?.querySelector(':scope > .news-ticker')?.getBoundingClientRect();
+    if (!compact && view) {
+      // The map keeps its width (and its top edge on the page), so only the view's top moves: measure in the new view.
+      const ticker = news && { left: news.left - view.left, right: news.right - view.left, bottom: news.bottom - view.top };
+      const top = narrow && ticker ? laptopViewTop(ticker, view.s) : MAP_VIEW.y;
+      setLaptopTop(top);
+      view = { ...view, view: withTop(top) };
+    }
     let boxes = view && tag && legend ? [toMapBox(tag, view), toMapBox(legend, view)].filter((b): b is Box => b !== null) : [];
     const newsBox = view && news ? toMapBox(news, view) : null;
     if (boxes.length === 2 && newsBox) boxes.push(newsBox);
@@ -317,7 +332,7 @@ export function WorldMap({
     setOverlays(boxes.length >= 2 ? boxes : null);
     setScale(view?.s ?? null);
     // The ticker's presence is read from the card, so measure again when it comes or goes.
-  }, [compact, hasTicker]);
+  }, [compact, hasTicker, narrow]);
 
   useLayoutEffect(() => {
     let alive = true;
@@ -370,6 +385,7 @@ export function WorldMap({
     placeLabels(pinLabels, portLabels, {
       compact,
       k,
+      view: drawn,
       obstacles: overlays ?? [
         ...DEFAULT_OBSTACLES[compact ? 'compact' : 'laptop'],
         ...(hasTicker ? [NEWS_OBSTACLE[compact ? 'compact' : 'laptop']] : []),

@@ -63,6 +63,26 @@ export const HEAD_RISE = 15.3;
 /** A pin head's radius, per unit of pin size. */
 export const HEAD_RADIUS = 8.5;
 
+/** Room kept between the news ticker and the pin heads below it, in px. */
+const TICKER_GAP = 2;
+
+/**
+ * The top of the laptop map's view in a narrow window. The map is drawn small there, and the ticker (a fixed size in
+ * px) would cover the pin heads under it: the view reaches higher, just enough that every port's head under the
+ * ticker clears it, and the map keeps its width and grows taller. `ticker` is the ticker's box in px from the map's
+ * left and top edges, `s` the px per map unit. `MAP_VIEW.y` when no head is covered.
+ */
+export function laptopViewTop(ticker: { left: number; right: number; bottom: number }, s: number): number {
+  let top = MAP_VIEW.y;
+  for (const port of Object.keys(PORTS) as PortId[]) {
+    const [x, y] = project(PORTS[port].lon, PORTS[port].lat);
+    if ((x + HEAD_RADIUS) * s <= ticker.left || (x - HEAD_RADIUS) * s >= ticker.right) continue;
+    top = Math.min(top, y - (HEAD_RISE + HEAD_RADIUS) - (ticker.bottom + TICKER_GAP) / s);
+  }
+  // Whole tenths of a unit, so a fraction of a px of layout doesn't redraw the map.
+  return Math.floor(top * 10) / 10;
+}
+
 /** The plain ports whose dot a pin's head covers, even in part (Shanghai's under Taipei's, in a Taipei game). */
 export function dotsUnderHeads(pins: readonly PortId[], plainPorts: readonly PortId[], k: number): PortId[] {
   const at = (port: PortId) => project(PORTS[port].lon, PORTS[port].lat);

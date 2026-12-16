@@ -69,6 +69,8 @@ export interface PlaceOptions {
   k: number;
   /** What floats over the map; defaults to `DEFAULT_OBSTACLES`. */
   obstacles?: readonly Box[];
+  /** The view the map shows, if not `mapView(compact)` (a narrow laptop window's reaches higher). */
+  view?: Box;
 }
 
 export interface Placement {
@@ -180,7 +182,7 @@ export function placeLabels(pins: readonly PinLabel[], plainPorts: readonly Port
     ...plainPorts.map((p) => dotBox(...at(p.port), k)),
     ...(opts.obstacles ?? DEFAULT_OBSTACLES[compact ? 'compact' : 'laptop']),
   ];
-  const view = mapView(compact);
+  const view = opts.view ?? mapView(compact);
   const free = (b: Box) => inView(b, view) && !taken.some((t) => overlaps(b, t));
   const firstFree = (spots: [number, number][], w: number, h: number, near?: (b: Box) => boolean) => {
     for (const [x, y] of spots) {

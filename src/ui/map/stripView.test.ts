@@ -1,6 +1,6 @@
 import { PORTS, type PortId } from '../../rules/world';
 import css from '../styles.css?raw';
-import { HEAD_RADIUS, HEAD_RISE } from './hits';
+import { HEAD_RADIUS, HEAD_RISE, laptopViewTop } from './hits';
 import { MAP_VIEW, STRIP_PIN_SCALE, STRIP_VIEW } from './labels';
 import { project } from './projection';
 
@@ -66,5 +66,47 @@ describe('the phone strip', () => {
       const now = (STRIP_VIEW.y + STRIP_VIEW.h - y) * s;
       expect(now, port).toBeGreaterThan(before - 0.5);
     }
+  });
+});
+
+/**
+ * Narrow laptop windows (769 to 1023 px wide) as the browser lays them out: the map's width and where the ticker
+ * starts across it, in px from the map's left edge, in English and in Chinese (whose shorter ships tag lets it start
+ * further left). The ticker's bottom comes from the stylesheet.
+ */
+const NARROW_LAPTOPS = [
+  [800, 428],
+  [900, 528],
+  [1023, 651],
+] as const;
+const TICKER_LEFT = { en: 148, zh: 138 };
+
+describe('the laptop map in a narrow window', () => {
+  // The ticker's top and height, less the card's padding (8 px, --space-3) above the map.
+  const bottom = px('.map-card > .news-ticker', 'top') + px('.news-ticker', 'height') - 8;
+
+  it.each(NARROW_LAPTOPS)(
+    "reaches high enough at %s px that no port's pin head lies under the news ticker, taking at most 16 px more",
+    (_window, width) => {
+      const s = width / MAP_VIEW.w;
+      for (const left of Object.values(TICKER_LEFT)) {
+        const top = laptopViewTop({ left, right: width - 4, bottom }, s);
+        expect(top).toBeLessThanOrEqual(MAP_VIEW.y);
+        // The map keeps its width and grows taller by the extra view.
+        expect((MAP_VIEW.y - top) * s).toBeLessThanOrEqual(16);
+        const covered = (Object.keys(PORTS) as PortId[]).filter((port) => {
+          const [x, y] = project(PORTS[port].lon, PORTS[port].lat);
+          const underSpan = (x + HEAD_RADIUS) * s > left && (x - HEAD_RADIUS) * s < width - 4;
+          return underSpan && (y - (HEAD_RISE + HEAD_RADIUS) - top) * s < bottom;
+        });
+        expect(covered, `ticker from ${left} px`).toEqual([]);
+      }
+    },
+  );
+
+  it('reaches no higher than it must: barely at 1023 px, and not at all where nothing is covered', () => {
+    expect(MAP_VIEW.y - laptopViewTop({ left: TICKER_LEFT.en, right: 647, bottom }, 651 / 1000)).toBeLessThan(3);
+    // A ticker clear of every port's head leaves the view as it is.
+    expect(laptopViewTop({ left: 148, right: 880, bottom: 2 }, 0.908)).toBe(MAP_VIEW.y);
   });
 });

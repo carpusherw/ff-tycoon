@@ -7,7 +7,7 @@ import { createGame } from '../../rules/newGame';
 import type { GameState, Shipment, ShipmentStatus } from '../../rules/types';
 import { HOME_PORTS, PORTS, route, type PortId } from '../../rules/world';
 import { useHotkeys } from '../useHotkeys';
-import { DOT_RADIUS, HEAD_RISE, hitTargets } from './hits';
+import { DOT_RADIUS, HEAD_RISE, hitTargets, laptopViewTop } from './hits';
 import { NEWS_OBSTACLE, STRIP_PIN_SCALE, type Box } from './labels';
 import { pointAlong, project, projectPath } from './projection';
 import { WorldMap, type WorldMapProps } from './WorldMap';
@@ -666,5 +666,46 @@ describe('WorldMap news ticker', () => {
     // Without the ticker the phone's labels may use that band: one does here, so the test above means something.
     const { container } = mount(northernGame(), 'en', 0, true);
     expect(bubbles(container).some((b) => overlaps(b, NEWS_OBSTACLE.compact))).toBe(true);
+  });
+
+  it('in a laptop window under 1024 px the view reaches higher, as far as the ticker needs, and labels keep clear', () => {
+    // An 800 px window: the map is 428 px wide, the ticker spans it from 148 px and ends 38 px below its top.
+    const s = 428 / 1000;
+    const ticker = { left: 148, right: 424, bottom: 38 };
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const rect = (left: number, top: number, width: number, height: number) =>
+        ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+      if (this.matches('svg.world-map')) {
+        const [, , w, h] = this.getAttribute('viewBox')!.split(' ').map(Number);
+        return rect(0, 0, 428, (428 * h) / w);
+      }
+      if (this.matches('.news-ticker')) return rect(ticker.left, 8, ticker.right - ticker.left, ticker.bottom - 8);
+      if (this.matches('.map-tag')) return rect(0, 8, 138, 26);
+      if (this.matches('.map-legend')) return rect(260, 130, 160, 20);
+      return rect(0, 0, 0, 0);
+    });
+    for (const narrow of [true, false]) {
+      vi.stubGlobal('matchMedia', (q: string) => ({
+        matches: narrow && q === '(max-width: 1023px)',
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      const { container, unmount } = mount(northernGame(), 'en', 0, false, <button type="button" className="news-ticker">News</button>);
+      const viewBox = container.querySelector('svg.world-map')!.getAttribute('viewBox');
+      if (!narrow) {
+        // From 1024 px up nothing changes.
+        expect(viewBox).toBe('0 30 1000 360');
+      } else {
+        const top = laptopViewTop(ticker, s);
+        expect(top).toBeLessThan(30);
+        expect(viewBox).toBe(`0 ${top} 1000 ${390 - top}`);
+        // The ticker's box in the higher view: no label under it.
+        const band = { x: ticker.left / s, y: top, w: (ticker.right - ticker.left) / s, h: ticker.bottom / s };
+        for (const b of bubbles(container)) expect(overlaps(b, band), b.port).toBe(false);
+      }
+      unmount();
+      vi.unstubAllGlobals();
+    }
+    vi.restoreAllMocks();
   });
 });
