@@ -21,7 +21,7 @@ describe('SHIP_NAMES and CARRIER_NAMES', () => {
     expect(SHIP_NAMES.length).toBeGreaterThanOrEqual(24);
     expect(SHIP_NAMES.slice(0, 2)).toEqual(['Marigold Star', 'Puffin Bay']);
     expect(CARRIER_NAMES.length).toBeGreaterThanOrEqual(6);
-    expect(CARRIER_NAMES[0]).toBe('Quillfathom Lines');
+    expect(CARRIER_NAMES[0]).toBe('Wumbleflax Lines');
 
     const all = [...SHIP_NAMES, ...CARRIER_NAMES];
     expect(new Set(all).size).toBe(all.length);

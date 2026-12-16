@@ -173,14 +173,14 @@ export const SHIP_NAMES: readonly string[] = [
 
 /**
  * Made-up carriers for market events (§12): a bankruptcy or a cyberattack names one. Each has its own invented word,
- * shared with no agent or customer, and was searched for so that none is a real carrier or forwarder. Proper names
- * are not localized.
+ * shared with no agent or customer. Each was searched as one word, as two, in the other order and with a letter or
+ * two changed, so that none is close to a real shipping, freight or software company. Proper names are not localized.
  */
 export const CARRIER_NAMES: readonly string[] = [
-  'Quillfathom Lines',
-  'Tidelark Lines',
+  'Wumbleflax Lines',
+  'Scrumbledock Lines',
   'Wrenhollow Shipping',
   'Ottermoss Container Line',
-  'Northwhistle Maritime',
+  'Gubbleskiff Maritime',
   'Saltmarrow Lines',
 ];
