@@ -178,7 +178,7 @@ export const SHIP_NAMES: readonly string[] = [
  */
 export const CARRIER_NAMES: readonly string[] = [
   'Wumbleflax Lines',
-  'Scrumbledock Lines',
+  'Plobbinsprat Lines',
   'Wrenhollow Shipping',
   'Ottermoss Container Line',
   'Gubbleskiff Maritime',
