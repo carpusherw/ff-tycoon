@@ -272,6 +272,32 @@ describe("StaffRow: a person's card stays in the window while it asks to let the
     }
   });
 
+  it('a card opens on the side with room for its question too, so it stays put when the question opens', () => {
+    // The question is 150 px where the Let go button was 10: the card grows from 250 to 390 px. With the row at 420,
+    // 294 px are left below (room for the card, not its question) and 406 above (room for both).
+    const { box, resized, restore } = layout(420, 768, { card: { at: 240, h: 150 }, list: { at: 840, h: 120 } });
+    const heights = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      if (this.matches('.let-go-shadow')) return 150;
+      if (this.matches('.let-go')) return 10;
+      return 0;
+    });
+    try {
+      const { s } = salesWith(['Nora Quill']);
+      mountRow(s);
+      fireEvent.click(chip(/^Nora Quill/));
+      const card = document.querySelector<HTMLElement>('.staff-pop')!;
+      const before = box(card);
+      expect(before).toEqual({ top: 414 - 250, bottom: 414, height: 250, up: true });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Let go · $3,200' }));
+      resized();
+      expect(box(card)).toEqual({ top: 414 - 390, bottom: 414, height: 390, up: true });
+    } finally {
+      heights.mockRestore();
+      restore();
+    }
+  });
+
   it('a page scroll while it asks keeps the card on its side while it fits there, and never out of the window', () => {
     const { box, resized, scrollTo, resizeTo, restore } = layout(300);
     try {

@@ -182,6 +182,10 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
       // Fixed to the window, the card isn't cut by the panels it sits in (the phone's board clips at its own edges),
       // so its room is the whole window.
       const room = { left: 0, top: 0, right: document.documentElement.clientWidth, bottom: window.innerHeight };
+      // Its width first, so its height (and its question's, unseen) is measured as it will be drawn: it may still have
+      // the width of the list or card that was open before.
+      const width = listOpen ? row.width : Math.min(CARD_W, row.width);
+      pop.style.width = `${width}px`;
       const box = pop.getBoundingClientRect();
       const full = pop.scrollHeight + box.height - pop.clientHeight;
       const height = listOpen ? Math.min(LIST_H, full) : full;
@@ -192,14 +196,21 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
         right: row.right,
       };
       const floor = Math.min(POP_MIN_H, height, room.bottom - room.top - 2 * POPOVER_EDGE);
+      const below = room.bottom - POPOVER_EDGE - (anchor.bottom + POPOVER_GAP);
+      const above = anchor.top - POPOVER_GAP - POPOVER_EDGE - room.top;
       // The side it keeps, if any: the one it's on while the whole of it fits there, or while neither side fits it
       // whole and its own still has the floor's room.
       let keepUp: boolean | undefined;
       if (keepSide && up !== undefined) {
-        const below = room.bottom - POPOVER_EDGE - (anchor.bottom + POPOVER_GAP);
-        const above = anchor.top - POPOVER_GAP - POPOVER_EDGE - room.top;
         const [own, other] = up ? [above, below] : [below, above];
         if (height <= own || (height > other && own >= floor)) keepUp = up;
+      } else if (!listOpen && !pop.querySelector('.let-go-ask')) {
+        // A person's card takes a side with room for its Let go question too, so the card stays put when the question
+        // opens: below if it fits there, else above. Where it fits on neither side the card is placed as it is.
+        const shadow = pop.querySelector<HTMLElement>('.let-go-shadow');
+        const button = pop.querySelector<HTMLElement>('.let-go');
+        const asking = height + (shadow && button ? Math.max(0, shadow.offsetHeight - button.offsetHeight) : 0);
+        if (asking > height && asking <= Math.max(below, above)) keepUp = asking > below;
       }
       const next = popoverPlace(anchor, { width: row.width, height }, room, keepUp);
       up = next.up;
@@ -212,7 +223,7 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
       const style: CSSProperties = {
         position: 'fixed',
         left: row.left,
-        width: listOpen ? row.width : Math.min(CARD_W, row.width),
+        width,
         maxHeight,
         ...(next.up
           ? {
@@ -361,7 +372,7 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
       {staff.length === 0 && <p className="dept-empty">{t('dept.empty')}</p>}
       {open && (
         <StaffCard id={popId} ref={cardRef} employee={open} fx={fx} style={place.style} capped={place.capped}>
-          <LetGo key={open.id} employee={open} state={state} fx={fx} onLetGo={letGo} onAsk={showAsk} />
+          <LetGo key={open.id} employee={open} state={state} fx={fx} onLetGo={letGo} onAsk={showAsk} shadow />
         </StaffCard>
       )}
       {listOpen && (
@@ -402,10 +413,16 @@ function StaffCard({ id, ref, employee, fx, style, capped, children }: { id: str
  * The foot of a person's card: "Let go · $X", then in its place the confirm step with the cost, the open tasks going
  * back (left out at 0) and the monthly saving. Cancel or Esc goes back to the button. Never on the owner's card.
  */
-function LetGo({ employee: e, state, fx, onLetGo, onAsk }: { employee: Employee; state: GameState; fx: EffectTable;
+function LetGo({ employee: e, state, fx, onLetGo, onAsk, shadow = false }: { employee: Employee; state: GameState;
+  fx: EffectTable;
   onLetGo: (employeeId: string) => void;
   /** The question has opened: the card or list around it brings it into view. */
-  onAsk: () => void }) {
+  onAsk: () => void;
+  /**
+   * Also lays the question out unseen, in no height, so the card can measure how tall it will grow and take a side
+   * with room for it before it opens.
+   */
+  shadow?: boolean }) {
   const { t, tn, money } = useT();
   const [asking, setAsking] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -427,11 +444,39 @@ function LetGo({ employee: e, state, fx, onLetGo, onAsk }: { employee: Employee;
   if (e.isOwner) return null;
   const cost = money(letGoCost(fx, e));
   const tasks = state.tasks.filter((x) => x.assigneeId === e.id).length;
+  const question = (
+    <>
+      <p id={shadow && !asking ? undefined : askId} className="confirm-text">
+        {t('staff.letGoAsk', { name: e.name, cost })}
+      </p>
+      <ul className="confirm-list">
+        {tasks > 0 && <li>{tn('staff.letGoTasks', tasks)}</li>}
+        <li>{t('staff.letGoSave', { cost: money(salaryOf(fx, e)) })}</li>
+      </ul>
+    </>
+  );
   if (!asking) {
     return (
-      <button ref={buttonRef} type="button" className="btn btn-soft btn-small let-go" onClick={() => setAsking(true)}>
-        {t('staff.letGoBtn', { cost })}
-      </button>
+      <>
+        <button ref={buttonRef} type="button" className="btn btn-soft btn-small let-go" onClick={() => setAsking(true)}>
+          {t('staff.letGoBtn', { cost })}
+        </button>
+        {shadow && (
+          <div className="let-go-shade" aria-hidden="true" inert>
+            <div className="let-go-shadow">
+              {question}
+              <div className="confirm-actions">
+                <button type="button" className="btn btn-soft btn-small" tabIndex={-1}>
+                  {t('staff.letGoNo')}
+                </button>
+                <button type="button" className="btn btn-small" tabIndex={-1}>
+                  {t('staff.letGoYes')}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </>
     );
   }
   return (
@@ -446,13 +491,7 @@ function LetGo({ employee: e, state, fx, onLetGo, onAsk }: { employee: Employee;
         back();
       }}
     >
-      <p id={askId} className="confirm-text">
-        {t('staff.letGoAsk', { name: e.name, cost })}
-      </p>
-      <ul className="confirm-list">
-        {tasks > 0 && <li>{tn('staff.letGoTasks', tasks)}</li>}
-        <li>{t('staff.letGoSave', { cost: money(salaryOf(fx, e)) })}</li>
-      </ul>
+      {question}
       <div className="confirm-actions">
         <button ref={cancelRef} type="button" className="btn btn-soft btn-small" onClick={back}>
           {t('staff.letGoNo')}
