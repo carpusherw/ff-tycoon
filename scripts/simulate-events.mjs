@@ -3,12 +3,13 @@
 // cores unless told), prints its progress and how long it took, then the report.
 //
 // `--out` writes each run as a line as soon as it ends, after a first line naming the check; run the same command
-// again after a stop and it plays only what is missing. `--from results.jsonl` prints the report of a saved check.
+// again after a stop and it plays only what is missing. `--from results.jsonl` prints the report of a saved check, and
+// warns when the check was stopped before all its runs were played.
 // After a change to `B.events`, `--with earlier.jsonl` plays only the events-on runs and takes the events-off ones from
 // the earlier check, which refuses unless that check played the same game and players and holds every run needed.
 import { fork } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,28 +17,26 @@ import { parseArgs } from 'node:util';
 import { runnerImport } from 'vite';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const sim = async () =>
-  (await runnerImport(join(root, 'scripts/simulate-events.ts'), { configFile: false, logLevel: 'error' })).module;
+const load = async (path) => (await runnerImport(join(root, path), { configFile: false, logLevel: 'error' })).module;
+const sim = () => load('scripts/simulate-events.ts');
 
 /**
- * What a run's outcome rests on, as two hashes. `off` covers the rules (balance.ts aside), every number but the
- * events', and the players: an events-off run changes only when it does. `on` adds the events' numbers.
+ * What a run's outcome rests on, as two hashes. `off` covers every file a run is played and measured by (each one
+ * `simulate-events.ts` imports, itself included, balance.ts aside) and every number but the events': an events-off run
+ * changes only when they do. `on` adds the events' numbers.
  */
-function fingerprints(B) {
-  const rules = join(root, 'src/rules');
-  const files = readdirSync(rules, { recursive: true })
-    .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts') && f !== 'balance.ts')
-    .sort()
-    .map((f) => join(rules, f))
-    .concat(['scripts/save-fixtures.ts', 'scripts/survival-players.ts'].map((f) => join(root, f)));
+async function fingerprints(B) {
+  const { sourcesOf } = await load('scripts/check-sources.ts');
+  const read = (path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : undefined);
+  const files = sourcesOf('scripts/simulate-events.ts', read).filter((f) => f !== 'src/rules/balance.ts').sort();
   const hash = (...parts) => createHash('sha256').update(parts.join('\0')).digest('hex').slice(0, 16);
   const { events, ...rest } = B;
-  const off = hash(...files.map((f) => readFileSync(f, 'utf8')), JSON.stringify(rest));
+  const off = hash(...files.map((f) => `${f}\0${read(f)}`), JSON.stringify(rest));
   return { off, on: hash(off, JSON.stringify(events)) };
 }
 
 /** A saved check: its first line names it, every other line is a run. */
-function load(file) {
+function loadCheck(file) {
   const [head, ...lines] = readFileSync(file, 'utf8').split('\n').filter((l) => l.trim() !== '');
   return { meta: JSON.parse(head), results: lines.map((l) => JSON.parse(l)) };
 }
@@ -65,15 +64,26 @@ if (process.env.SIMULATE_EVENTS_WORKER) {
   const { B, jobKey, jobsFor, offJobsFor, report, MAIN_PLAYERS } = await sim();
   let results;
   if (values.from) {
-    results = load(values.from).results;
+    const { meta, results: saved } = loadCheck(values.from);
+    results = saved;
+    // A check that was stopped holds only some of its runs; its report is of those alone.
+    const { missingRuns } = await load('scripts/check-sources.ts');
+    const expected = jobsFor(meta.seeds, meta.players);
+    const missing = missingRuns(expected, saved, jobKey);
+    if (missing > 0) {
+      console.warn(
+        `simulate-events: ${values.from} is incomplete: it lacks ${missing} of the ${expected.length} runs of its check, ` +
+          'so the report below covers only the runs it holds. Run the check again with --out naming this file to finish it.',
+      );
+    }
   } else {
     const seeds = Number(values.seeds);
     const players = values.players?.split(',') ?? MAIN_PLAYERS;
-    const prints = fingerprints(B);
+    const prints = await fingerprints(B);
     // The events-off runs of an earlier check, if it played the same game and players and holds all of them.
     let earlier = [];
     if (values.with) {
-      const { meta, results: saved } = load(values.with);
+      const { meta, results: saved } = loadCheck(values.with);
       if (meta.off !== prints.off) fail(`${values.with} played other rules or players; its runs don't apply`);
       const have = new Map(saved.filter((r) => !r.events).map((r) => [jobKey(r), r]));
       const needed = offJobsFor(seeds, players);
@@ -85,7 +95,7 @@ if (process.env.SIMULATE_EVENTS_WORKER) {
     // A stopped check carries on where it stopped: the runs it saved are not played again.
     const done = new Map();
     if (values.out && existsSync(values.out)) {
-      const saved = load(values.out);
+      const saved = loadCheck(values.out);
       if (JSON.stringify(saved.meta) !== JSON.stringify(meta)) fail(`${values.out} holds another check; name another`);
       for (const r of saved.results) done.set(jobKey(r), r);
       console.log(`${done.size} runs already in ${values.out}`);
