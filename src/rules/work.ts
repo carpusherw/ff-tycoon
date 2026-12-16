@@ -53,8 +53,10 @@ export function assignTasks(s: GameState, fx: EffectTable): void {
 /**
  * Spends each employee's speed on their open tasks for one day; returns and removes finished tasks. A task's
  * workload and minimum duration are read through the day's effects, so a task whose workload fell below its
- * progress finishes today. A stalled task (progress × 0) keeps its person's slot but takes none of their day, and
- * doesn't finish.
+ * progress finishes today. A stalled task (progress × 0, a cyberattack's bookings), assigned or queued, keeps its
+ * person's slot but takes none of their day and doesn't finish; it loses the day, so its whole window (`createdDay`
+ * and `deadline`) moves on by one, keeping its days left and its due-soon mark. A task made after the day's work lost
+ * nothing that day and doesn't move.
  */
 export function progressTasks(s: GameState, fx: EffectTable): Task[] {
   const shipments = new Map(s.shipments.map((sh) => [sh.id, sh]));
@@ -72,6 +74,12 @@ export function progressTasks(s: GameState, fx: EffectTable): Task[] {
       const spent = Math.max(0, Math.min(budget, w / minDurationOf(fx, task) / p, (w - task.progress) / p));
       task.progress += spent * p;
       budget -= spent;
+    }
+  }
+  for (const [task, p] of pace) {
+    if (p === 0) {
+      task.createdDay += 1;
+      task.deadline += 1;
     }
   }
   const finished = (t: Task) => pace.get(t)! > 0 && t.progress >= workload.get(t)! - DONE_EPSILON;

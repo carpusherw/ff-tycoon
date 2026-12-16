@@ -214,11 +214,11 @@ describe('work engine', () => {
       announcedDay: 1, startDay: 1, endDay: 6, turnDay: null, twist: null, gate: null, waters: null, portIds: [],
       shipmentIds: [], ship: null, carrier: 'Blue Gull Lines', form: 1 }] };
     const held = ['b1', 'b2'].map((id) => addTask(s, id, { assigneeId: owner.id }));
-    const arrival = addTask(s, 'a1', { kind: 'arrival', workload: 4, minDuration: 1, deadline: 12,
+    const arrival = addTask(s, 'a1', { kind: 'arrival', workload: 4, minDuration: 1, deadline: 20,
       assigneeId: owner.id });
     // A booking made during the attack, and an arrival due after it, both queued.
     const fresh = addTask(s, 'b3', { createdDay: 1, deadline: 11 });
-    const queued = addTask(s, 'a2', { kind: 'arrival', deadline: 13 });
+    const queued = addTask(s, 'a2', { kind: 'arrival', deadline: 21 });
 
     expect(runDays(s, 1, foldEffects(s, 1))).toEqual([]);
     expect([...held, fresh].map((t) => [t.assigneeId, t.progress])).toEqual([
@@ -229,6 +229,9 @@ describe('work engine', () => {
     // The owner's whole day (speed 2) went to the arrival; the stalled bookings still fill three of four slots.
     expect(arrival.progress).toBe(2);
     expect(queued.assigneeId).toBeNull();
+    // Each stalled booking's window moved on by the day it lost; the arrivals' didn't.
+    expect([...held, fresh].map((t) => [t.createdDay, t.deadline])).toEqual([[1, 11], [1, 11], [2, 12]]);
+    expect([arrival.deadline, queued.deadline]).toEqual([20, 21]);
 
     // The day after the attack the bookings move again, first by their deadlines.
     runDays(s, 1, foldEffects(s, 7));

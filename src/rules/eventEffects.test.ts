@@ -130,6 +130,10 @@ describe('demand and price events', () => {
     // A fuel surcharge on top: margin × 0.8 × 0.85.
     live(s, 'fuel', 410, 469);
     expectLevers(foldEffects(s, 420), all(0.6, 0.8 * 0.85));
+    // The pandemic's crash on top of the tariff's slump: requests × 0.6 × 0.5.
+    live(s, 'pandemic', 415, 669, { turnDay: 490 });
+    expect(E.pandemic.crashRequests).toBe(0.5);
+    expectLevers(foldEffects(s, 420), all(0.6 * 0.5, 0.8 * 0.85));
   });
 
   it('the pandemic halves requests, then gives 1.5× requests and 2.5× margin', () => {
@@ -143,6 +147,37 @@ describe('demand and price events', () => {
     expect(foldEffects(s, 475).effects.every((e) => e.untilDay === 654)).toBe(true);
     expectLevers(foldEffects(s, 655), all(1, 1));
   });
+
+  it.each(['peak', 'ecom', 'tariff', 'fuel', 'rateWar', 'pandemic', 'toy', 'cover'] as EventId[])(
+    "the card's effects are the ones acting on the first day: %s",
+    (event) => {
+      const s = game();
+      s.events!.schedule = [{ event, day: 400 }];
+      s.day = 400;
+      stepEvents(s);
+      const card = s.cards.find((c) => c.kind === 'event');
+      expect(card?.kind === 'event' && card.you.key).toBe('news.you.effects');
+      const said = card?.kind === 'event' ? String(card.you.params?.effects).split(',') : [];
+      const ev = s.events!.live[0];
+      const acting = eventEffects(s, ev.startDay).map((e) => e.effect);
+      expect(acting.every((e) => e.op === 'mul')).toBe(true);
+      const amount = new Map(acting.map((e) => [e.lever, e.amount]));
+      expect(acting).toHaveLength(amount.size);
+      const pct = (mul: number) => {
+        const n = Math.round((mul - 1) * 100);
+        return n < 0 ? `−${-n}%` : `+${n}%`;
+      };
+      // The card says "requests" for the three request levers together, and names the others one by one.
+      const pairs: string[] = [];
+      const req = amount.get('newRequests');
+      if (req !== undefined && amount.get('repeatRequests') === req && amount.get('handlingRate') === req) {
+        pairs.push(`requests:${pct(req)}`);
+        ['newRequests', 'repeatRequests', 'handlingRate'].forEach((l) => amount.delete(l as never));
+      }
+      for (const [lever, mul] of amount) pairs.push(`${lever}:${pct(mul)}`);
+      expect(pairs.sort()).toEqual([...said].sort());
+    },
+  );
 
   it('route, port and ship events change no lever', () => {
     const s = game();
@@ -163,7 +198,7 @@ describe('demand and price events', () => {
 describe('margin events price quotes as they are decided', () => {
   /** A quote of Acme Toys' at Taipei, its base margin 1000, decided by a salesperson on `day` and won. */
   function decide(s: GameState, day: number): Shipment {
-    for (let seed = 1; ; seed++) {
+    for (let seed = 1; seed <= 50; seed++) {
       const copy = structuredClone(s);
       copy.day = day;
       copy.rngState = seed;
@@ -177,6 +212,7 @@ describe('margin events price quotes as they are decided', () => {
       onTaskCompleted(copy, foldEffects(copy, day), task, []);
       if (sh.status === 'origin') return sh;
     }
+    throw new Error(`the quote decided on day ${day} was never won`);
   }
 
   it("a quote decided during a rate war earns 20% less, one decided the day after it ends doesn't", () => {
