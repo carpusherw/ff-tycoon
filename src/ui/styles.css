@@ -3658,3 +3658,50 @@ kbd.kbd-combo,
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+
+/* ===== Market events: the map (M6) =====
+   A closed or queuing canal, strait or port gets a dashed ring in the late red, and beside it a tag per event with
+   its days left; the tags' text says what happens, so the color is never the only sign. They take no clicks. A ship
+   that waits has no wake. */
+.ev-ring {
+  fill: color-mix(in srgb, var(--bad) 22%, transparent);
+  stroke: var(--bad);
+  stroke-width: 1.6;
+  stroke-dasharray: 3 2;
+}
+.map-card.is-compact .ev-ring {
+  stroke-width: 3.2;
+  stroke-dasharray: 6 4;
+}
+.ev-leader {
+  fill: none;
+  stroke: var(--bad);
+  stroke-width: 1.2;
+}
+.map-card.is-compact .ev-leader {
+  stroke-width: 2.4;
+}
+.ev-bubble {
+  fill: var(--panel);
+  stroke: var(--bad);
+  stroke-width: 1.4;
+}
+.map-card.is-compact .ev-bubble {
+  stroke-width: 2.8;
+}
+.ev-icon {
+  fill: var(--bad);
+}
+.ev-icon-bar {
+  fill: var(--on-bad);
+}
+.ev-label {
+  font: 700 10px var(--font-round);
+  fill: var(--text);
+}
+.ev-label .ev-days {
+  fill: var(--bad);
+}
+.ship.is-held .ship-wake {
+  display: none;
+}

@@ -1,14 +1,20 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createGameStore, useGameState, type GameStore } from '../../app/store';
-import { t, type Lang } from '../../i18n';
+import { t, tn, type Lang } from '../../i18n';
 import { I18nProvider } from '../../i18n/I18nProvider';
+import { closuresOn } from '../../rules/eventStep';
+import type { GateId, MarketEvent } from '../../rules/marketEvents';
 import { addAgent, openOffice, signAgent } from '../../rules/network';
 import { createGame } from '../../rules/newGame';
+import { dismissCard } from '../../rules/software';
+import { stepDay } from '../../rules/step';
+import { ship } from '../../rules/testShips';
 import type { GameState, Shipment, ShipmentStatus } from '../../rules/types';
-import { HOME_PORTS, PORTS, route, type PortId } from '../../rules/world';
+import { departNow, holdShip, kmLeft, lateDays, passesGate, pointOnCourse } from '../../rules/voyage';
+import { coords, HOME_PORTS, PORTS, route, type PortId } from '../../rules/world';
 import { useHotkeys } from '../useHotkeys';
 import { DOT_RADIUS, HEAD_RISE, hitTargets, laptopViewTop } from './hits';
-import { NEWS_OBSTACLE, STRIP_PIN_SCALE, type Box } from './labels';
+import { DEFAULT_OBSTACLES, NEWS_OBSTACLE, STRIP_PIN_SCALE, type Box } from './labels';
 import { pointAlong, project, projectPath } from './projection';
 import { WorldMap, type WorldMapProps } from './WorldMap';
 
@@ -85,12 +91,41 @@ describe('WorldMap', () => {
     expect(container.querySelectorAll('[data-route="s3"]')).toHaveLength(0);
   });
 
-  it('places each ship along its route by day and fraction', () => {
-    mount(gameWithShipments(), 'en', 0.5);
-    const ship = screen.getAllByTestId('ship')[0];
-    // Day 15.5 of a day-10 to day-30 voyage is 27.5% of the way.
-    const at = pointAlong(projectPath(route('TPE', 'LAX').waypoints), 5.5 / 20);
-    expect(ship).toHaveAttribute('transform', `translate(${at.x.toFixed(2)},${at.y.toFixed(2)})`);
+  it('a ship moves by its distance along the course, and an undisturbed one starts and ends where it did', () => {
+    // Taipei to Los Angeles across the Pacific, and Rotterdam to New York across the map's seam.
+    for (const [id, from, to] of [
+      ['s1', 'TPE', 'LAX'],
+      ['s2', 'RTM', 'NYC'],
+    ] as const) {
+      const s = gameWithShipments();
+      const sh = s.shipments.find((x) => x.id === id)!;
+      const shipEl = (day: number, fraction: number) => {
+        s.day = day;
+        const { unmount } = mount(s, 'en', fraction);
+        const el = screen.getAllByTestId('ship').find((e) => e.getAttribute('data-ship') === id)!;
+        const out = { move: el.getAttribute('transform'), turn: el.querySelector('.ship-turn')!.getAttribute('transform') };
+        unmount();
+        return out;
+      };
+      // Day 15.5 of a day-10 to day-30 voyage: halfway between day 15's and day 16's distance left, on its course.
+      const km = (kmLeft(sh, 15) + kmLeft(sh, 16)) / 2;
+      const [x, y] = project(...pointOnCourse(sh, km).lonLat);
+      expect(shipEl(15, 0.5).move, `${from} → ${to}`).toBe(`translate(${x.toFixed(2)},${y.toFixed(2)})`);
+      // Where the map drew it before ships knew their course: by time along the drawn lane, at its two ends.
+      const lane = projectPath(route(from, to).waypoints);
+      const before = (share: number) => {
+        const pose = pointAlong(lane, share);
+        const left = Math.abs(pose.angle) > 90;
+        const norm = (deg: number) => ((((deg + 540) % 360) + 360) % 360) - 180;
+        const tilt = Math.max(-20, Math.min(20, norm(left ? 180 - pose.angle : pose.angle)));
+        return {
+          move: `translate(${pose.x.toFixed(2)},${pose.y.toFixed(2)})`,
+          turn: `scale(${left ? -1 : 1},1) rotate(${tilt.toFixed(1)})`,
+        };
+      };
+      expect(shipEl(10, 0), `${from} → ${to} leaving`).toEqual(before(0));
+      expect(shipEl(29, 1), `${from} → ${to} landing`).toEqual(before(1));
+    }
   });
 
   it('labels follow the language', () => {
@@ -707,5 +742,301 @@ describe('WorldMap news ticker', () => {
       vi.unstubAllGlobals();
     }
     vi.restoreAllMocks();
+  });
+});
+
+describe('WorldMap market events', () => {
+  /** A Taipei game with events on and nothing scheduled, on `day`, with cash enough never to go bankrupt. */
+  function eventsGame(day: number): GameState {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', events: true });
+    s.cash = 10_000_000;
+    s.day = day;
+    s.events!.schedule = [];
+    s.customers.push({ id: 'c1', name: 'Acme Toys', officeId: 'o1', status: 'active' });
+    return s;
+  }
+  let evNo = 0;
+  /** A running (or announced) event, as the rules keep it. */
+  function addEvent(s: GameState, over: Partial<MarketEvent> & Pick<MarketEvent, 'event' | 'startDay' | 'endDay'>): MarketEvent {
+    const ev: MarketEvent = {
+      id: `evt${(evNo += 1)}`,
+      announcedDay: over.startDay - 1,
+      turnDay: null,
+      twist: null,
+      gate: null,
+      waters: null,
+      portIds: [],
+      shipmentIds: [],
+      ship: null,
+      carrier: null,
+      form: 1,
+      ...over,
+    };
+    s.events!.live.push(ev);
+    return ev;
+  }
+  /** One of Acme Toys' ships, sailing `from` → `to` from today. */
+  function sail(s: GameState, from: PortId, to: PortId): Shipment {
+    const [sh] = ship(s, 1, 'origin', { fromPortId: from, toPortId: to, destination: { kind: 'agent', agentId: s.agents[0].id } });
+    departNow(s, sh, closuresOn(s, s.day));
+    return sh;
+  }
+  /** Plays `days` days, reading every card at once. */
+  function play(s: GameState, days: number): void {
+    for (let i = 0; i < days; i++) {
+      stepDay(s);
+      s.pauseReasons = [];
+      while (s.cards.length > 0) dismissCard(s);
+    }
+  }
+  /** The first day `sh`, sailing undisturbed, is past `gate`. */
+  function dayPast(s: GameState, sh: Shipment, gate: GateId): number {
+    let d = s.day;
+    while (passesGate(sh, gate, d)) d++;
+    return d;
+  }
+  /** A ship's two transforms as the map draws it on `state`'s day at `fraction`, and its tooltip and look. */
+  function drawn(state: GameState, id: string, fraction = 0, lang: Lang = 'en') {
+    const { container, unmount } = mount(state, lang, fraction);
+    const el = container.querySelector<SVGGElement>(`[data-ship="${id}"]`)!;
+    const out = {
+      move: el.getAttribute('transform')!,
+      turn: el.querySelector('.ship-turn')!.getAttribute('transform')!,
+      title: el.querySelector('title')!.textContent,
+      held: el.classList.contains('is-held'),
+    };
+    unmount();
+    return out;
+  }
+  const xy = (move: string) => move.match(/translate\(([-\d.]+),([-\d.]+)\)/)!.slice(1).map(Number) as [number, number];
+  const near = (a: string, b: string, within = 0.02) => Math.hypot(xy(a)[0] - xy(b)[0], xy(a)[1] - xy(b)[1]) <= within;
+  const late = (lang: Lang, sh: Shipment, reason: string) =>
+    tn(lang, 'map.shipLate', lateDays(sh), {
+      ship: t(lang, 'map.ship', { customer: 'Acme Toys', from: t(lang, PORTS[sh.fromPortId as PortId].cityKey), to: t(lang, PORTS[sh.toPortId as PortId].cityKey) }),
+      reason,
+    });
+
+  it('a waiting ship stays at the entrance and says why', () => {
+    const s = eventsGame(380);
+    const sh = sail(s, 'TPE', 'RTM');
+    // Suez shuts a few days before the ship gets there, for 8 days: waiting beats sailing round Africa.
+    const past = dayPast(structuredClone(s), structuredClone(sh), 'suez');
+    const stuck = addEvent(s, { event: 'stuck', gate: 'suez', startDay: past - 3, endDay: past + 4 });
+    play(s, past - 3 - s.day);
+    let held = s.shipments.find((x) => x.id === sh.id)!;
+    while (!held.voyage?.hold) {
+      play(s, 1);
+      held = s.shipments.find((x) => x.id === sh.id)!;
+    }
+    const hold = held.voyage!.hold!;
+    expect(hold).toMatchObject({ place: 'suez', eventId: stuck.id });
+    // From the day after it reaches the entrance until its last day held, it doesn't move: no wake, the same spot
+    // at the start of the day and at its end, and that spot is the entrance (Suez's south end, coming from Asia).
+    play(s, 1);
+    held = s.shipments.find((x) => x.id === sh.id)!;
+    const morning = drawn(s, sh.id, 0);
+    const evening = drawn(s, sh.id, 1);
+    expect(morning.held).toBe(true);
+    expect(evening.move).toBe(morning.move);
+    const [ex, ey] = project(...coords('suezSouth'));
+    expect(morning.move).toBe(`translate(${ex.toFixed(2)},${ey.toFixed(2)})`);
+    expect(lateDays(held)).toBeGreaterThan(0);
+    expect(morning.title).toBe(late('en', held, 'waiting at Suez Canal'));
+    expect(drawn(s, sh.id, 0, 'zh-Hant').title).toBe(late('zh-Hant', held, '在蘇伊士運河等候'));
+    // It sails on after the closure's last day, so on that day it already says what made it late, as the marker does.
+    while (s.shipments.find((x) => x.id === sh.id)!.voyage?.hold) play(s, 1);
+    held = s.shipments.find((x) => x.id === sh.id)!;
+    expect(s.day).toBe(stuck.endDay);
+    const sailing = drawn(s, sh.id, 0);
+    expect(sailing.held).toBe(false);
+    expect(sailing.title).toBe(late('en', held, 'Suez Canal closed'));
+    // Once the canal is open again, it names the event.
+    play(s, 1);
+    expect(drawn(s, sh.id, 0).title).toBe(late('en', s.shipments.find((x) => x.id === sh.id)!, 'Ship stuck in a canal'));
+  });
+
+  it('ships waiting at one entrance stop in a line: the first at it, the others behind, none sailing backward', () => {
+    const s = eventsGame(380);
+    const ships = [sail(s, 'TPE', 'RTM')];
+    play(s, 1);
+    ships.push(sail(s, 'TPE', 'RTM'));
+    play(s, 1);
+    ships.push(sail(s, 'TPE', 'RTM'));
+    const past = dayPast(structuredClone(s), structuredClone(ships[0]), 'suez');
+    addEvent(s, { event: 'stuck', gate: 'suez', startDay: past - 1, endDay: past + 8 });
+    // Every evening up to the day they all wait, each ship starts the next morning where it ended the evening before.
+    while (s.day < past + 3) {
+      const evening = ships.map((sh) => drawn(s, sh.id, 1).move);
+      play(s, 1);
+      ships.forEach((sh, i) => expect(near(drawn(s, sh.id, 0).move, evening[i]), `ship ${i} on day ${s.day}`).toBe(true));
+    }
+    const now = ships.map((sh) => s.shipments.find((x) => x.id === sh.id)!);
+    for (const sh of now) expect(sh.voyage?.hold, sh.id).toMatchObject({ place: 'suez' });
+    const spots = now.map((sh) => xy(drawn(s, sh.id).move));
+    const [ex, ey] = project(...coords('suezSouth'));
+    // The first to arrive waits at the entrance. Each later one stands back along its course, toward the Red Sea,
+    // a ship's length behind the one ahead, or nearer where it stopped if it was closer than that.
+    expect(Math.hypot(spots[0][0] - ex, spots[0][1] - ey)).toBeLessThan(0.01);
+    for (let i = 1; i < spots.length; i++) {
+      const fromFirst = Math.hypot(spots[i][0] - ex, spots[i][1] - ey);
+      expect(fromFirst, `ship ${i}`).toBeGreaterThan(1);
+      expect(fromFirst, `ship ${i}`).toBeLessThanOrEqual(12 * i + 0.5);
+      expect(spots[i][1], `ship ${i} is behind the entrance, to the south`).toBeGreaterThan(ey);
+    }
+    // The line breaks up with no jump: each ship comes up to the entrance on its last day waiting and sails on.
+    while (ships.some((sh) => s.shipments.find((x) => x.id === sh.id)?.voyage?.hold) || s.day < past + 10) {
+      const evening = ships.map((sh) => drawn(s, sh.id, 1).move);
+      play(s, 1);
+      ships.forEach((sh, i) => expect(near(drawn(s, sh.id, 0).move, evening[i]), `ship ${i} on day ${s.day}`).toBe(true));
+    }
+  });
+
+  it('a rerouted ship is drawn on its new path with no jump the day it turns', () => {
+    const s = eventsGame(380);
+    const sh = sail(s, 'TPE', 'RTM');
+    play(s, 4);
+    // Fighting near the southern Red Sea closes it from tomorrow for 150 days: the ship turns round Africa.
+    const conflict = addEvent(s, { event: 'conflict', gate: 'redSea', startDay: s.day + 1, endDay: s.day + 150 });
+    const before = drawn(s, sh.id, 1);
+    play(s, 1);
+    const turned = s.shipments.find((x) => x.id === sh.id)!;
+    expect(turned.voyage?.path).not.toBeNull();
+    expect(turned.voyage!.path).toContain('capeAgulhas');
+    const after = drawn(s, sh.id, 0);
+    expect(near(after.move, before.move), `${before.move} then ${after.move}`).toBe(true);
+    // Its lane is the course it sails now, cut at the map's seam, with no line across the whole map.
+    const { container, unmount } = mount(s);
+    const pieces = [...container.querySelectorAll(`[data-route="${sh.id}"] .route-dots`)].map((p) => p.getAttribute('d'));
+    const lonLats = turned.voyage!.path!.map((p) => (typeof p === 'string' ? coords(p) : p));
+    const expected = projectPath(lonLats).map((piece) => piece.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(''));
+    expect(pieces).toEqual(expected);
+    for (const d of pieces) {
+      const pts = [...d!.matchAll(/[ML]([-\d.]+),([-\d.]+)/g)].map((m) => [+m[1], +m[2]]);
+      for (let i = 1; i < pts.length; i++) expect(Math.abs(pts[i][0] - pts[i - 1][0])).toBeLessThan(500);
+    }
+    unmount();
+    // Each day after, it sails on from where it was the evening before.
+    for (let day = 0; day < 10; day++) {
+      const evening = drawn(s, sh.id, 1);
+      play(s, 1);
+      expect(near(drawn(s, sh.id, 0).move, evening.move), `day ${s.day}`).toBe(true);
+    }
+    expect(drawn(s, sh.id).title).toBe(late('en', s.shipments.find((x) => x.id === sh.id)!, 'Southern Red Sea closed'));
+    expect(conflict.gate).toBe('redSea');
+  });
+
+  it('a closed canal and a struck port carry a marker with the days left', () => {
+    const s = eventsGame(400);
+    addEvent(s, { event: 'stuck', gate: 'suez', startDay: 400, endDay: 407 });
+    addEvent(s, { event: 'strike', portIds: ['RTM'], startDay: 398, endDay: 403 });
+    // Announced, not started: no marker yet. And the pandemic's boom, a demand event, marks no port.
+    addEvent(s, { event: 'strike', portIds: ['SYD'], startDay: 405, endDay: 410 });
+    addEvent(s, { event: 'pandemic', startDay: 300, turnDay: 375, endDay: 554 });
+    const marks = (lang: Lang = 'en') => {
+      const { container, unmount } = mount(s, lang);
+      const out = [...container.querySelectorAll('.ev-mark')].map((m) => ({
+        at: m.getAttribute('data-mark-for'),
+        lines: [...m.querySelectorAll('.ev-label')].map((l) => l.textContent),
+      }));
+      unmount();
+      return out;
+    };
+    expect(marks()).toEqual([
+      { at: 'suez', lines: ['Suez Canal closed · 8 d'] },
+      { at: 'RTM', lines: ['Rotterdam: strike · 4 d'] },
+    ]);
+    expect(marks('zh-Hant')).toEqual([
+      { at: 'suez', lines: ['蘇伊士運河關閉 · 還有 8 天'] },
+      { at: 'RTM', lines: ['鹿特丹：罷工 · 還有 4 天'] },
+    ]);
+    // On its last day, 1 left.
+    s.day = 403;
+    expect(marks()[1]).toEqual({ at: 'RTM', lines: ['Rotterdam: strike · 1 d'] });
+    // Two events at one place stack beside one ring.
+    s.day = 400;
+    addEvent(s, { event: 'congestion', portIds: ['RTM'], startDay: 399, endDay: 430 });
+    const { container } = mount(s);
+    const rtm = container.querySelector('.ev-mark[data-mark-for="RTM"]')!;
+    expect(container.querySelectorAll('.ev-ring[data-ring-for="RTM"]')).toHaveLength(1);
+    expect([...rtm.querySelectorAll('.ev-label')].map((l) => l.textContent)).toEqual([
+      'Rotterdam: strike · 4 d',
+      'ships wait 3–6 days at Rotterdam · 31 d',
+    ]);
+    const bubbles = [...rtm.querySelectorAll('.ev-bubble')].map((r) => ({ y: +r.getAttribute('y')!, h: +r.getAttribute('height')! }));
+    expect(bubbles[1].y).toBeGreaterThanOrEqual(bubbles[0].y + bubbles[0].h);
+    // The ring sits on the place: the port, or the middle of the canal.
+    const ring = (at: string) => container.querySelector(`.ev-ring[data-ring-for="${at}"]`)!;
+    expect([+ring('RTM').getAttribute('cx')!, +ring('RTM').getAttribute('cy')!]).toEqual(project(PORTS.RTM.lon, PORTS.RTM.lat));
+    const [n, sth] = [project(...coords('suezNorth')), project(...coords('suezSouth'))];
+    expect(+ring('suez').getAttribute('cx')!).toBeCloseTo((n[0] + sth[0]) / 2, 6);
+    expect(+ring('suez').getAttribute('cy')!).toBeCloseTo((n[1] + sth[1]) / 2, 6);
+  });
+
+  it('markers keep clear of the labels, the ships tag, the legend and the ticker, and say what they mean to a screen reader', () => {
+    const s = eventsGame(400);
+    for (const p of ['HAM', 'FXT', 'RTM'] as PortId[]) if (!s.agents.some((a) => a.portId === p)) addAgent(s, p);
+    addEvent(s, { event: 'strike', portIds: ['RTM'], startDay: 398, endDay: 403 });
+    addEvent(s, { event: 'congestion', portIds: ['HAM'], startDay: 398, endDay: 430 });
+    addEvent(s, { event: 'conflict', gate: 'redSea', startDay: 398, endDay: 530 });
+    addEvent(s, { event: 'monster', gate: 'malacca', startDay: 398, endDay: 410 });
+    const box = (r: Element): Box => ({ x: +r.getAttribute('x')!, y: +r.getAttribute('y')!, w: +r.getAttribute('width')!, h: +r.getAttribute('height')! });
+    const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    for (const compact of [false, true]) {
+      const { container, unmount } = mount(s, 'en', 0, compact, <button type="button" className="news-ticker">News</button>);
+      const tags = [...container.querySelectorAll('.ev-bubble')].map(box);
+      expect(tags).toHaveLength(4);
+      const labels = [...container.querySelectorAll('.pin-bubble')].map(box);
+      const where = compact ? 'compact' : 'laptop';
+      for (const tag of tags) {
+        for (const label of labels) expect(overlaps(tag, label), `${where}: a label on a marker`).toBe(false);
+        for (const o of [...DEFAULT_OBSTACLES[where], NEWS_OBSTACLE[where]]) expect(overlaps(tag, o), `${where}: under an overlay`).toBe(false);
+        for (const other of tags) if (other !== tag) expect(overlaps(tag, other), `${where}: two markers`).toBe(false);
+      }
+      // Rotterdam's pin is described by its marker; a canal's marker reads as text on the map.
+      const pin = pinButton(container, 'RTM');
+      const described = pin.getAttribute('aria-describedby')!.split(' ').map((id) => container.querySelector(`[id="${id}"]`)!.textContent);
+      expect(described).toEqual(['Rotterdam: strike · 4 d']);
+      expect(container.querySelector('.ev-mark[data-mark-for="redSea"]')).toHaveTextContent('Southern Red Sea closed · 131 d');
+      unmount();
+    }
+  });
+
+  it('a click on a marker reaches the port under it', () => {
+    const s = eventsGame(400);
+    addEvent(s, { event: 'strike', portIds: ['SYD'], startDay: 398, endDay: 403 });
+    const { container } = mountLive(createGameStore(s));
+    const viewTop = unitScale(container);
+    const mark = container.querySelector('.ev-mark[data-mark-for="SYD"]')!;
+    // The marker takes no clicks: they fall through to the map, which gives them to the port.
+    expect(mark.closest('[pointer-events="none"]')).not.toBeNull();
+    const [x, y] = project(PORTS.SYD.lon, PORTS.SYD.lat);
+    fireEvent.click(container.querySelector('.ev-ring[data-ring-for="SYD"]')!, { clientX: x + 2, clientY: y - viewTop - 2 });
+    expect(screen.getByRole('dialog', { name: 'Sydney' })).toBeInTheDocument();
+  });
+
+  it('a ship stranded while it waited names the bankruptcy, not the closure that stopped it', () => {
+    const s = eventsGame(380);
+    const sh = sail(s, 'TPE', 'SIN');
+    const strike = addEvent(s, { event: 'strike', portIds: ['SIN'], startDay: sh.arriveDay! - 1, endDay: sh.arriveDay! + 6 });
+    while (!s.shipments.find((x) => x.id === sh.id)!.voyage?.hold) play(s, 1);
+    expect(drawn(s, sh.id).title).toBe(late('en', s.shipments.find((x) => x.id === sh.id)!, 'waiting at Singapore'));
+    const bankrupt = addEvent(s, { event: 'bankrupt', carrier: 'Wumbleflax Lines', startDay: s.day + 1, endDay: s.day + 1 });
+    play(s, 1);
+    const stranded = s.shipments.find((x) => x.id === sh.id)!;
+    // The rules keep the strike's place and event in its hold; only the bankruptcy's ships name it.
+    expect(bankrupt.shipmentIds).toEqual([sh.id]);
+    expect(stranded.voyage!.hold).toMatchObject({ place: 'SIN', eventId: strike.id });
+    expect(drawn(s, sh.id).title).toBe(late('en', stranded, 'Carrier bankruptcy'));
+  });
+
+  it('a ship held by a ship event says what happened to it', () => {
+    const s = eventsGame(380);
+    const sh = sail(s, 'TPE', 'RTM');
+    play(s, 3);
+    addEvent(s, { event: 'ghost', startDay: s.day + 1, endDay: s.day + 1, ship: 'Marigold Star' });
+    // A ghost ship is announced and starts at once; here the rules hold it the way its start does.
+    holdShip(s, s.shipments.find((x) => x.id === sh.id)!, 7, { event: 'ghost', eventId: s.events!.live[0].id });
+    const held = s.shipments.find((x) => x.id === sh.id)!;
+    expect(drawn(s, sh.id).title).toBe(late('en', held, 'Ghost ship'));
   });
 });

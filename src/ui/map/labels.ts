@@ -46,6 +46,118 @@ export const NEWS_OBSTACLE: Record<'laptop' | 'compact', Box> = {
   compact: { x: 0, y: -2, w: 1000, h: 58 },
 };
 
+/**
+ * A market event's marker (§12): a dashed ring on its canal, strait or port, and beside it a stack of tags, one per
+ * event there, each a bubble with an icon and "{what} · {n} d". Sizes are in map units at pin scale 1.
+ */
+export const MARK = {
+  /** The ring's radius. */
+  ring: 7,
+  /** One tag's height, and the gap between two stacked tags. */
+  tag: 16,
+  gap: 3,
+  /** The tag's text starts this far in, after the icon, and ends this far from its right edge. */
+  textX: 17,
+  padRight: 8,
+  /** The label's font size, and its baseline from the tag's top. */
+  font: 10,
+  baseline: 11.4,
+} as const;
+
+/** A marker's stack of tags to place: where its ring is, and the stack's size (`markStackSize`). */
+export interface MarkLabel {
+  key: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface MarkPlacement {
+  key: string;
+  box: Box;
+  /** From the ring's centre to the nearest point of the stack: [x1, y1, x2, y2]. */
+  leader: [number, number, number, number];
+}
+
+/** A stack of tags from its labels' text widths: as wide as the widest tag, as tall as its tags and their gaps. */
+export function markStackSize(textWidths: readonly number[], k: number): { w: number; h: number } {
+  const n = textWidths.length;
+  return { w: Math.max(...textWidths) + (MARK.textX + MARK.padRight) * k, h: (n * MARK.tag + (n - 1) * MARK.gap) * k };
+}
+
+/** A marker's ring as a box, which labels keep clear of. */
+export function markRingBox(x: number, y: number, k: number): Box {
+  const r = MARK.ring * k;
+  return { x: x - r, y: y - r, w: 2 * r, h: 2 * r };
+}
+
+/** Spots for a marker's stack, best first: right and up from its ring as the mockup draws it, then round it, then farther out. */
+function markSpots(x: number, y: number, w: number, h: number, k: number): [number, number][] {
+  const gx = 12 * k;
+  const up = 8 * k;
+  const right = x + gx;
+  const left = x - gx - w;
+  const spots: [number, number][] = [
+    [right, y - h - up],
+    [left, y - h - up],
+    [right, y + up],
+    [left, y + up],
+    [right, y - h / 2],
+    [left, y - h / 2],
+    [x - w / 2, y - h - 14 * k],
+    [x - w / 2, y + 14 * k],
+  ];
+  // Then ring after ring around it, the stack's centre every 30°, a little farther out each time.
+  for (let r = 24; r <= 320; r += 16) {
+    for (let a = 0; a < 360; a += 30) {
+      const rad = (a * Math.PI) / 180;
+      spots.push([x + r * k * Math.cos(rad) - w / 2, y - r * k * Math.sin(rad) - h / 2]);
+    }
+  }
+  return spots;
+}
+
+/**
+ * Places each marker's stack of tags in turn, before any label: the first spot on its list that stays inside the map
+ * and clears every pin head and port dot, every marker's ring, the stacks placed so far and whatever floats over the
+ * map. On the phone strip a stack keeps within the longest leader when it can. A marker always shows (see below).
+ */
+export function placeMarks(
+  marks: readonly MarkLabel[],
+  pins: readonly PortId[],
+  plainPorts: readonly PortId[],
+  opts: PlaceOptions,
+): MarkPlacement[] {
+  const { compact, k } = opts;
+  const at = (port: PortId) => project(PORTS[port].lon, PORTS[port].lat);
+  const view = opts.view ?? mapView(compact);
+  // What a stack keeps clear of, from the least it gives up to the most: what floats over the map and the stacks
+  // placed so far always; then pin heads; then the other markers' rings and the port dots.
+  const overlays: Box[] = [...(opts.obstacles ?? DEFAULT_OBSTACLES[compact ? 'compact' : 'laptop'])];
+  const heads = pins.map((p) => headBox(...at(p), k));
+  const rings = marks.map((m) => markRingBox(m.x, m.y, k));
+  const dots = plainPorts.map((p) => dotBox(...at(p), k));
+  const clear = (b: Box, boxes: readonly Box[]) => inView(b, view) && !boxes.some((t) => overlaps(b, t));
+  return marks.map((m, i) => {
+    const spots = markSpots(m.x, m.y, m.w, m.h, k).map(([x, y]) => ({ x, y, w: m.w, h: m.h }));
+    const close = (b: Box) => !compact || gapTo(m.x, m.y, b) <= COMPACT_MAX_LEADER;
+    const all = [...overlays, ...heads, ...rings, ...dots];
+    const core = [...overlays, ...heads, rings[i]];
+    // On the phone strip a stack stays near its place before it keeps off other rings and dots: farther out, it would
+    // read as another place's. With no spot clear of pins, it still keeps off the overlays and the other stacks.
+    const box =
+      spots.find((b) => close(b) && clear(b, all)) ??
+      spots.find((b) => close(b) && clear(b, core)) ??
+      spots.find((b) => clear(b, all)) ??
+      spots.find((b) => clear(b, overlays)) ??
+      spots[0];
+    overlays.push(box);
+    const [nx, ny] = nearestPoint(m.x, m.y, box);
+    return { key: m.key, box, leader: [m.x, m.y, nx, ny] };
+  });
+}
+
 /** A pin's label bubble to place: its port and the bubble's size. */
 export interface PinLabel {
   port: PortId;
