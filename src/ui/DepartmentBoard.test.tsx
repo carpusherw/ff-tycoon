@@ -542,7 +542,12 @@ describe('DepartmentBoard', () => {
     ['above the row when it sits at the bottom of a short window', 700, { top: 'auto', bottom: '74px' }],
   ])("a person's stats card opens %s, inside the window", (_where, rowTop, vertical) => {
     const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      const r = this.matches('ul.staff') ? { top: rowTop, bottom: rowTop + 40, left: 30, width: 272 } : { top: 0, bottom: 0, left: 0, width: 0 };
+      // The card is measured where it's placed: 200 px of stats.
+      const r = this.matches('ul.staff')
+        ? { top: rowTop, bottom: rowTop + 40, left: 30, width: 272 }
+        : this.matches('.staff-pop')
+          ? { top: 0, bottom: 200, left: 30, width: 272 }
+          : { top: 0, bottom: 0, left: 0, width: 0 };
       return { ...r, right: r.left + r.width, height: r.bottom - r.top, x: r.left, y: r.top, toJSON: () => r } as DOMRect;
     });
     try {

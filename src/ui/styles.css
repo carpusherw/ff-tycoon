@@ -3416,3 +3416,8 @@ kbd.kbd-combo,
   padding-top: 0;
   border-top: 0;
 }
+/* A card or list too tall for the room on its side of the row stops at the window and scrolls inside itself, on a
+   very short window too, where other scroll areas give way to the page's scroll. */
+.staff-wrap > .staff-pop.is-capped {
+  overflow-y: auto;
+}

@@ -402,9 +402,9 @@ export interface PopoverPlace {
 }
 const UNDER: PopoverPlace = { start: false, up: false };
 /** The room a popover keeps from the top and bottom edges of where it can show. */
-const POPOVER_EDGE = 8;
+export const POPOVER_EDGE = 8;
 /** The space between the popover and its button (`.ups-pop`'s `calc(100% + 6px)`). */
-const POPOVER_GAP = 6;
+export const POPOVER_GAP = 6;
 
 /**
  * Where a department's popover goes, from the box it hangs from (its button), its own full size and `room`, the
@@ -414,10 +414,16 @@ const POPOVER_GAP = 6;
  * The screen has a fixed height and clips at its bottom, so a list taller than the room under the button opens
  * above it where there is more room there; one that fits on neither side takes the roomier one and scrolls.
  */
-export function popoverPlace(anchor: DOMRect, size: { width: number; height: number }, room: Box): PopoverPlace {
+export function popoverPlace(
+  anchor: Pick<DOMRect, 'top' | 'bottom' | 'right'>,
+  size: { width: number; height: number },
+  room: Box,
+  /** Keeps the side it already took: a popover whose content grows stays put and scrolls, instead of jumping. */
+  keepUp?: boolean,
+): PopoverPlace {
   const below = room.bottom - POPOVER_EDGE - (anchor.bottom + POPOVER_GAP);
   const above = anchor.top - POPOVER_GAP - POPOVER_EDGE - room.top;
-  const up = size.height > below && above > below;
+  const up = keepUp ?? (size.height > below && above > below);
   const most = Math.floor(up ? above : below);
   return { start: anchor.right - size.width < room.left, up, maxHeight: size.height > most ? most : undefined };
 }

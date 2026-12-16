@@ -218,6 +218,24 @@ export function wideCompany(leaveOpen?: PortId): GameState {
   return s;
 }
 
+/**
+ * A Taipei company with ten hires in every department of its home office, each through a job ad, played to day 30
+ * so it has shipments and tasks, for layout checks only: cash is set directly. Every column then holds two lines of
+ * chips and a "+N", on the laptop and the phone.
+ */
+export function fullStaff(): GameState {
+  const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
+  s.cash = 1_000_000;
+  for (const dept of DEPTS) for (let i = 0; i < 10; i++) hire(s, dept, s.offices[0].id);
+  if (s.employees.length !== 31) throw new Error(`hired ${s.employees.length - 1}, not 30`);
+  while (s.day < 30) {
+    stepDay(s);
+    while (s.cards.length > 0) dismissCard(s);
+  }
+  pruneState(s);
+  return s;
+}
+
 /** Where `fullNetwork` opens its three other offices: a crowded corner each, away from the Southeast Asia cluster. */
 const FULL_NETWORK_OFFICES: PortId[] = ['SHA', 'RTM', 'LAX'];
 
