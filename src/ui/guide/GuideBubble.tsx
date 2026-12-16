@@ -206,7 +206,7 @@ export function GuideBubble({ targets, label, children, actions, onEscape, keys,
   useEffect(() => {
     (actionsRef.current?.querySelector<HTMLElement>(FOCUSABLE) ?? bubbleRef.current)?.focus({ preventScroll: true });
     return () => {
-      if (before?.isConnected) before.focus();
+      if (before?.isConnected) before.focus({ preventScroll: true });
       else onClosedRef.current?.();
     };
   }, [before]);

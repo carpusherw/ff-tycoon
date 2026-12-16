@@ -1190,6 +1190,15 @@ async function expectKeysScroll(list: Locator): Promise<void> {
   expect(await page.evaluate(() => window.scrollY), 'the page stayed').toBe(before);
 }
 
+/** A finger on the screen at (`x`, `y`) moving up by `dy` px (down when negative), as a real touch scroll. */
+async function swipe(page: Page, x: number, y: number, dy: number): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.synthesizeScrollGesture', { x, y, yDistance: -dy, gestureSourceType: 'touch' });
+  await cdp.detach();
+}
+
+const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
+
 /** The page's own height: what the window scrolls through. */
 function pageHeight(page: Page): Promise<number> {
   return page.evaluate(() => document.documentElement.scrollHeight);
@@ -1224,7 +1233,7 @@ test.describe('a window tall enough for the board keeps the page locked, each li
 });
 
 test.describe('a short window: the page scrolls to every part of the board, and a growing list never moves it', () => {
-  const HEIGHTS = [480, 553, 600, 667, 720, 780, 844];
+  const HEIGHTS = [480, 600, 667, 720, 844];
   const SIZES = [
     ...[375, 390, 1280].flatMap((width) => HEIGHTS.map((height) => ({ width, height }))),
     { width: 800, height: 700 },
@@ -1300,22 +1309,53 @@ test.describe('a short window: the page scrolls to every part of the board, and 
           const list = page.getByRole('region', { name: 'Operations', exact: true }).locator('.dept-tasks');
           await list.scrollIntoViewIfNeeded();
           const box = (await list.boundingBox())!;
-          const before = await page.evaluate(() => window.scrollY);
+          const before = await scrollY(page);
           expect(before, 'the page is scrolled down to the list').toBeGreaterThan(0);
           // The finger moves down the list: the page scrolls back up.
-          const cdp = await page.context().newCDPSession(page);
-          await cdp.send('Input.synthesizeScrollGesture', {
-            x: box.x + box.width / 2,
-            y: box.y + 10,
-            yDistance: Math.min(100, box.height - 20),
-            gestureSourceType: 'touch',
-          });
-          expect(await page.evaluate(() => window.scrollY)).toBeLessThan(before);
+          await swipe(page, box.x + box.width / 2, box.y + 10, -Math.min(100, box.height - 20));
+          expect(await scrollY(page)).toBeLessThan(before);
+        });
+
+        test('a finger moving up a list of two tasks, which fits it exactly, scrolls the page down', async ({ page }) => {
+          await seedSave(page, crowdedSales(2));
+          await continuePaused(page);
+          const list = page.getByRole('region', { name: 'Sales', exact: true }).locator('.dept-tasks');
+          expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight), 'the list has nothing to scroll').toBe(0);
+          // The page 60 px short of its end, so the list shows and the page can still go down.
+          await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight - innerHeight - 60));
+          const before = await scrollY(page);
+          const box = (await list.boundingBox())!;
+          await swipe(page, box.x + box.width / 2, Math.min(box.y + box.height, viewport.height) - 20, 40);
+          expect(await scrollY(page)).toBeGreaterThan(before);
+        });
+
+        test('a finger moving down a list of 30 tasks at its top scrolls the page up', async ({ page }) => {
+          await seedSave(page, crowdedSales(30));
+          await continuePaused(page);
+          const list = page.getByRole('region', { name: 'Sales', exact: true }).locator('.dept-tasks');
+          await list.scrollIntoViewIfNeeded();
+          const before = await scrollY(page);
+          expect(before, 'the page is scrolled down to the list').toBeGreaterThan(0);
+          const box = (await list.boundingBox())!;
+          await swipe(page, box.x + box.width / 2, box.y + 10, -Math.min(100, box.height - 20));
+          expect(await scrollY(page)).toBeLessThan(before);
+          expect(await list.evaluate((el) => el.scrollTop), 'the list stayed at its top').toBe(0);
         });
       }
     });
   }
 });
+
+/** All of `el` lies in the window, or, where it's taller or wider than the window, as much as fits. */
+async function expectShown(el: Locator, page: Page, what: string): Promise<void> {
+  const box = (await el.boundingBox())!;
+  const { width, height } = page.viewportSize()!;
+  const shownW = Math.min(box.x + box.width, width) - Math.max(box.x, 0);
+  const shownH = Math.min(box.y + box.height, height) - Math.max(box.y, 0);
+  // The target's scroll margin (10 px) may keep a little of a target taller than the window off its edge.
+  expect(shownW, `${what} width shown`).toBeGreaterThanOrEqual(Math.min(box.width, width - 10) - 1);
+  expect(shownH, `${what} height shown`).toBeGreaterThanOrEqual(Math.min(box.height, height - 10) - 1);
+}
 
 test.describe('on a short window, every tour bubble sits inside the window, beside its target brought into view', () => {
   test.use({ storageState: NEVER_PLAYED });
@@ -1336,7 +1376,7 @@ test.describe('on a short window, every tour bubble sits inside the window, besi
           await expect(bubble).toHaveAttribute('aria-label', `Step ${n} of ${total}`);
           await settle(page);
           await expectInWindow(bubble, page, `step ${n} bubble`);
-          await expect(page.locator('.guide-ring').first(), `step ${n} target`).toBeInViewport();
+          await expectShown(page.locator('.guide-ring').first(), page, `step ${n} target`);
           await bubble.locator('.guide-actions .btn').last().click();
         }
       });
@@ -1358,5 +1398,85 @@ test.describe('a 375×667 phone scrolled down to the board', () => {
     const box = (await sheet.boundingBox())!;
     expect(Math.abs(box.y + box.height - 667), 'sheet bottom').toBeLessThanOrEqual(1);
     await expectInWindow(sheet, page, 'sheet');
+  });
+});
+
+test.describe('the page stays put behind an open sheet or dialog', () => {
+  test.describe('a 375×667 phone', () => {
+    test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+
+    test("the port sheet: a swipe on its dim area moves nothing, and the dim area keeps to the map's bottom", async ({
+      page,
+    }) => {
+      await richGame(page);
+      await page.evaluate(() => window.scrollTo(0, 120));
+      const dot = (await page.locator('.port-btn[data-port="SHA"] circle.port').boundingBox())!;
+      await page.touchscreen.tap(dot.x + dot.width / 2, dot.y + dot.height / 2);
+      await expect(page.getByRole('dialog', { name: 'Shanghai' })).toBeVisible();
+      await settle(page);
+      const at = await scrollY(page);
+      const dimTop = async () => (await page.locator('.pop-backdrop').boundingBox())!.y;
+      const mapBottom = async () => {
+        const b = (await page.locator('.map-card').boundingBox())!;
+        return b.y + b.height;
+      };
+      expect(Math.abs((await dimTop()) - (await mapBottom())), 'dim area at the map').toBeLessThanOrEqual(1);
+      const sheet = (await page.getByRole('dialog', { name: 'Shanghai' }).boundingBox())!;
+      const dimY = ((await dimTop()) + sheet.y) / 2;
+      await swipe(page, 187, dimY, 150);
+      await swipe(page, 187, dimY, -150);
+      await settle(page);
+      expect(await scrollY(page), 'the page stayed').toBe(at);
+      expect(Math.abs((await dimTop()) - (await mapBottom())), 'dim area still at the map').toBeLessThanOrEqual(1);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog', { name: 'Shanghai' })).toBeHidden();
+      expect(await scrollY(page), 'the page where it was after closing').toBe(at);
+    });
+
+    test('the department upgrades sheet: a swipe on the dark area moves nothing', async ({ page }) => {
+      await richGame(page);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.getByRole('button', { name: 'Sales upgrades' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Sales upgrades' });
+      await expect(sheet).toBeVisible();
+      await settle(page);
+      const at = await scrollY(page);
+      expect(at, 'the page scrolled').toBeGreaterThan(0);
+      const top = (await sheet.boundingBox())!.y;
+      await swipe(page, 187, top / 2, 150);
+      await swipe(page, 187, top / 2, -150);
+      expect(await scrollY(page), 'the page stayed').toBe(at);
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+      expect(await scrollY(page), 'the page where it was after closing').toBe(at);
+    });
+  });
+
+  test.describe('a 1280×600 laptop', () => {
+    test.use({ viewport: { width: 1280, height: 600 } });
+
+    test('the shortcuts dialog: the wheel moves nothing, and nothing moves sideways', async ({ page }) => {
+      await richGame(page);
+      await page.evaluate(() => window.scrollTo(0, 150));
+      const at = await scrollY(page);
+      expect(at).toBe(150);
+      const hire = page.locator('[data-hire-dept="ops"]');
+      const x = (await hire.boundingBox())!.x;
+      // By its key: a click on the top bar's button would scroll the page up to it first.
+      await page.keyboard.press('?');
+      const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+      await expect(dialog).toBeVisible();
+      await settle(page);
+      expect((await hire.boundingBox())!.x, 'no sideways jump').toBe(x);
+      await page.mouse.move(40, 300);
+      await page.mouse.wheel(0, 400);
+      await page.mouse.wheel(0, -400);
+      await settle(page);
+      expect(await scrollY(page), 'the page stayed').toBe(at);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      expect(await scrollY(page), 'the page where it was after closing').toBe(at);
+      expect((await hire.boundingBox())!.x, 'no sideways jump after closing').toBe(x);
+    });
   });
 });

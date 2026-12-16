@@ -103,12 +103,15 @@ export function PinPopup({ state, portId, variant, store, onClose, onOfficeOpene
       setPlace({ left, top });
     };
     measure();
-    // Placed again when the window or the popup's own size changes (the web font arriving, say).
+    // Placed again when the window or the popup's own size changes (the web font arriving, say), and on a scroll,
+    // which moves the map card.
     window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true);
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
     if (ref.current) ro?.observe(ref.current);
     return () => {
       window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measure, true);
       ro?.disconnect();
     };
   }, [sheet, atX, atY, cardRef, svgRef]);

@@ -188,9 +188,9 @@ export function GameScreen({
   useEffect(() => {
     if (!focusHire) return;
     const root = rootRef.current;
-    (root?.querySelector<HTMLElement>(`[data-hire-dept="${focusHire.dept}"]:not(:disabled)`) ?? root)?.focus();
+    (root?.querySelector<HTMLElement>(`[data-hire-dept="${focusHire.dept}"]:not(:disabled)`) ?? root)?.focus({ preventScroll: true });
   }, [focusHire]);
-  const focusRoot = useCallback(() => rootRef.current?.focus(), []);
+  const focusRoot = useCallback(() => rootRef.current?.focus({ preventScroll: true }), []);
   const workHere = useCallback(
     (dept: DeptKey) => store.update((s) => moveOwner(s, dept, viewedOfficeId)),
     [store, viewedOfficeId],
