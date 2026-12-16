@@ -177,10 +177,10 @@ export const SHIP_NAMES: readonly string[] = [
  * are not localized.
  */
 export const CARRIER_NAMES: readonly string[] = [
-  'Bluewake Lines',
+  'Quillfathom Lines',
   'Tidelark Lines',
-  'Pelagrin Shipping',
-  'Cormoray Container Line',
+  'Wrenhollow Shipping',
+  'Ottermoss Container Line',
   'Northwhistle Maritime',
   'Saltmarrow Lines',
 ];
