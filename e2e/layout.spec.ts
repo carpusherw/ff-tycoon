@@ -1399,8 +1399,19 @@ async function expectNothingUnderTicker(page: Page, what: string): Promise<void>
 }
 
 test.describe("the news ticker covers no port's pin, spot or label", () => {
-  // The phone, laptop windows under 1024 px (where the map reaches higher), the first one at 1024 px and a laptop.
-  for (const viewport of [PHONE, { width: 800, height: 700 }, { width: 1023, height: 700 }, { width: 1024, height: 768 }, LAPTOP]) {
+  // Two phones, laptop windows under 1024 px (where the map reaches higher), the first one at 1024 px, and laptops
+  // from a short window where the page scrolls to a full one.
+  for (const viewport of [
+    PHONE,
+    { width: 375, height: 667 },
+    { width: 390, height: 844 },
+    { width: 800, height: 700 },
+    { width: 1023, height: 700 },
+    { width: 1024, height: 768 },
+    { width: 1280, height: 600 },
+    { width: 1280, height: 720 },
+    LAPTOP,
+  ]) {
     for (const [locale, lang] of LANGS) {
       test.describe(`${viewport.width}×${viewport.height}, ${locale}`, () => {
         test.use({ viewport, locale });
@@ -1416,6 +1427,11 @@ test.describe("the news ticker covers no port's pin, spot or label", () => {
           await continuePaused(fresh);
           await expect(fresh.locator('.news-ticker')).toBeVisible();
           await expectNothingUnderTicker(fresh, `${lang}: a new game`);
+          if (viewport.width === 1280 && viewport.height === 800) {
+            // The ticker over the map's top edge adds nothing to a full laptop window's page.
+            await settle(fresh);
+            expect(await pageHeight(fresh), `${lang}: a new game's page`).toBeLessThanOrEqual(800);
+          }
         });
       });
     }
@@ -1763,6 +1779,65 @@ test.describe('the page stays put behind an open sheet or dialog', () => {
       await expect(sheet).toBeHidden();
       expect(await scrollY(page), 'the page where it was after closing').toBe(at);
       // The control: with the sheet closed, the same swipe moves the page, and has once it has been drawn.
+      await swipe(page, 187, darkY, -150);
+      expect(await scrollYDrawn(page), 'the same swipe with no sheet open').toBeLessThan(at);
+    });
+
+    test("an event card that comes up on a page scrolled down: a swipe moves nothing, and Got it leaves the page where it was", async ({
+      page,
+    }) => {
+      // The strike is announced tomorrow. The page's clock is held, so the day passes only when the test runs it, after
+      // the page has been scrolled down to the board.
+      const start = new Date('2027-01-01T00:00:00Z');
+      await seedSave(page, eventGame('strike'));
+      await page.clock.install({ time: start });
+      await page.goto('./');
+      await page.clock.pauseAt(new Date(start.getTime() + 60_000));
+      await page.locator('.screen-card > .btn-wide').click();
+      await page.locator('.speed-btn').last().click();
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const at = await scrollY(page);
+      expect(at, 'the page scrolled').toBeGreaterThan(0);
+      await page.clock.runFor(B.dayMs / 5);
+      const card = page.locator('[role="dialog"]:has(.news-you)');
+      await expect(card).toBeVisible();
+      // The card holds the game; the page's clock runs on again, so its frames are drawn.
+      await page.clock.resume();
+      await settle(page);
+      expect(await scrollY(page), 'the card came up without moving the page').toBe(at);
+      const darkY = (await card.boundingBox())!.y / 2;
+      await swipe(page, 187, darkY, -150);
+      expect(await scrollYDrawn(page), 'the page stayed').toBe(at);
+      await card.getByRole('button', { name: t('en', 'guide.gotIt') }).tap();
+      await expect(card).toBeHidden();
+      await settle(page);
+      expect(await scrollY(page), 'the page where it was after Got it').toBe(at);
+      // The control: with the card put away, the same swipe moves the page, and has once it has been drawn.
+      await swipe(page, 187, darkY, -150);
+      expect(await scrollYDrawn(page), 'the same swipe with no card open').toBeLessThan(at);
+    });
+
+    test('the news sheet on a page scrolled down: a swipe on the dark area moves nothing, and closing it leaves the page', async ({
+      page,
+    }) => {
+      await seedSave(page, createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', events: true }));
+      await continuePaused(page);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const at = await scrollY(page);
+      expect(at, 'the page scrolled').toBeGreaterThan(0);
+      // By its key: a tap on the ticker, at the top of the map, would scroll the page up to it first.
+      await page.keyboard.press('n');
+      const sheet = page.getByRole('dialog', { name: t('en', 'news.title') });
+      await expect(sheet).toBeVisible();
+      await settle(page);
+      expect(await scrollY(page), 'the sheet came up without moving the page').toBe(at);
+      const darkY = (await sheet.boundingBox())!.y / 2;
+      await swipe(page, 187, darkY, -150);
+      expect(await scrollYDrawn(page), 'the page stayed').toBe(at);
+      await sheet.getByRole('button', { name: t('en', 'pop.close') }).tap();
+      await expect(sheet).toBeHidden();
+      await settle(page);
+      expect(await scrollY(page), 'the page where it was after closing').toBe(at);
       await swipe(page, 187, darkY, -150);
       expect(await scrollYDrawn(page), 'the same swipe with no sheet open').toBeLessThan(at);
     });

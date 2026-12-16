@@ -42,7 +42,7 @@ function NewsPopover({ state, open, tickerRef, onClose }: PartProps) {
   const titleId = useId();
   const close = () => {
     onClose();
-    tickerRef.current?.focus();
+    tickerRef.current?.focus({ preventScroll: true });
   };
   useOpenPopover(open, onClose);
   // Under the ticker, from its left end, kept inside the screen; a list taller than the room left scrolls. Placed
