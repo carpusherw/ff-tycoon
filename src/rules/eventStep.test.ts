@@ -6,6 +6,7 @@ import { foldEffects } from './effects';
 import { EVENT_IDS, type EventId, type MarketEvent, type WatersId } from './marketEvents';
 import { createGame } from './newGame';
 import { lostPaperwork } from './overhead';
+import { pruneState } from './prune';
 import { dismissCard, launchDays } from './software';
 import { stepDay } from './step';
 import { ship } from './testShips';
@@ -97,7 +98,8 @@ describe('the life of an event', () => {
     const s = withEvent(event);
     stepDay(s);
     let cardsSeen = eventCards(s).length;
-    expect(eventCards(s)[0]?.event).toBe(event);
+    const card = eventCards(s)[0];
+    expect(card?.event).toBe(event);
     s.pauseReasons = [];
     while (s.cards.length > 0) dismissCard(s);
     // As announced, before anything moves it.
@@ -118,10 +120,12 @@ describe('the life of an event', () => {
       expect(announced.turnDay! - announced.startDay).toBe(E.pandemic.crash);
       expect(announced.endDay - announced.turnDay! + 1).toBe(E.pandemic.boom);
     }
+    let shipLate: number | null = null;
     if (['accident', 'duck', 'ghost', 'pirates'].includes(event)) {
       const sh = s.shipments.find((x) => x.id === announced.shipmentIds[0])!;
       expect(sh.kind).toBe('sale');
-      expect(within(lateDays(sh), E[event as 'accident'].late)).toBe(true);
+      shipLate = lateDays(sh);
+      expect(within(shipLate, E[event as 'accident'].late)).toBe(true);
       expect(announced.endDay).toBe(sh.voyage!.hold!.until);
     }
 
@@ -151,7 +155,126 @@ describe('the life of an event', () => {
       expect(s.events!.news).toContainEqual({ day: s.day, untilDay: s.day + E.news.over - 1, msg: over, eventId: ev.id });
     }
     if (ev.twist?.kind === 'paused') expect(logged.get(s.day)).toContain('ev.tariff.paused');
+
+    // The card's numbers are the days played: the warning, the length (first and last day included), a ship's delay.
+    const said = card.body.params ?? {};
+    if ('n' in said) expect(said.n).toBe((event === 'tariff' ? ev.turnDay! : ev.startDay) - ev.announcedDay);
+    if (event === 'pandemic') {
+      expect(said.days).toBe(ev.turnDay! - ev.startDay);
+      expect(said.boom).toBe(ev.endDay - ev.turnDay! + 1);
+    } else if (shipLate !== null) {
+      expect(said.days).toBe(shipLate);
+    } else if ('days' in said) {
+      expect(said.days).toBe(ev.endDay - ev.startDay + 1);
+    }
+    if (event === 'congestion' || event === 'drought') expect([said.min, said.max]).toEqual([...E.queueDays]);
+    if (event === 'bankrupt') {
+      expect([said.min, said.max]).toEqual([...E.bankrupt.late]);
+      for (const id of ev.shipmentIds) expect(within(lateDays(s.shipments.find((x) => x.id === id)!), E.bankrupt.late)).toBe(true);
+    }
+    // Which cards say a warning and which a length, so the checks above are not skipped.
+    expect('n' in said).toBe(!['stuck', 'gulls', 'cover', 'cyber', 'accident', 'duck', 'ghost', 'pirates'].includes(event));
+    expect('days' in said).toBe(!['tariff', 'bankrupt'].includes(event));
     expect(isValidSave(JSON.parse(JSON.stringify(s)))).toBe(true);
+  });
+
+  describe('a bankruptcy strands ships that are already waiting', () => {
+    /** The day the bankruptcy starts: announced a week before. */
+    const D = 420;
+    /** An event already running since day 390 that closes `at` through `until`. */
+    const closing = (event: EventId, until: number, at: Partial<MarketEvent>): MarketEvent => ({
+      id: 'evShut', event, announcedDay: 380, startDay: 390, endDay: until, turnDay: null, twist: null, gate: null,
+      waters: null, portIds: [], shipmentIds: [], ship: null, carrier: null, form: 1, ...at,
+    });
+    /** Leaves from `from` to `to` so as to be due on `due`. */
+    const dueOn = (s: GameState, from: PortId, to: PortId, due: number) => sailing(s, from, to, due - transitDays(from, to));
+
+    /** Ships bound for Rotterdam, all waiting on the bankruptcy's first day: at the shut port, at Suez, or queuing. */
+    function waiting(kind: 'port' | 'gate' | 'queue', eventsSeed: number): GameState {
+      const s = game(D - 7, eventsSeed);
+      if (kind === 'port') {
+        s.events!.live = [closing('strike', D + 15, { portIds: ['RTM'] })];
+        for (const due of [D - 3, D - 2, D - 1, D]) dueOn(s, 'SIN', 'RTM', due);
+        for (const due of [D - 1, D]) dueOn(s, 'TPE', 'RTM', due);
+      } else if (kind === 'queue') {
+        s.events!.live = [closing('congestion', D + 15, { portIds: ['RTM'] })];
+        // Each queues 3 to 6 days from the evening before it is due.
+        for (const due of [D - 2, D - 1, D]) dueOn(s, 'SIN', 'RTM', due);
+        for (const due of [D - 1, D]) dueOn(s, 'TPE', 'RTM', due);
+      } else {
+        // Suez is stuck until a few days after; the ships that reach it the evening before wait (sailing round the
+        // Cape takes longer). Which ships those are is found on a copy with the same closure.
+        const stuck = closing('stuck', D + 3, { gate: 'suez' });
+        const trial = game(D - 7);
+        trial.events!.live = [structuredClone(stuck)];
+        const tries = new Map<Shipment, number>();
+        for (let d = D - 8; d > D - 8 - transitDays('SIN', 'RTM') + 1; d--) tries.set(sailing(trial, 'SIN', 'RTM', d), d);
+        play(trial, 7);
+        const departs = [...tries].filter(([sh]) => sh.voyage?.hold && sh.voyage.hold.until >= D).map(([, d]) => d);
+        expect(departs.length).toBeGreaterThan(0);
+        s.events!.live = [stuck];
+        for (const d of departs) sailing(s, 'SIN', 'RTM', d);
+      }
+      s.events!.schedule = [{ event: 'bankrupt', day: D - 7 }];
+      play(s, 7);
+      expect(s.day).toBe(D - 1);
+      return s;
+    }
+
+    it.each(['port', 'gate', 'queue'] as const)('every ship at sea waiting (%s): at least one is stranded, 10 to 20 days later, with its task', (kind) => {
+      for (let seed = 1; seed <= 8; seed++) {
+        const s = waiting(kind, seed);
+        const atSea = s.shipments.filter((sh) => sh.status === 'atSea');
+        expect(atSea.length).toBeGreaterThan(0);
+        for (const sh of atSea) expect(sh.voyage?.hold?.until, sh.id).toBeGreaterThanOrEqual(D);
+        const wouldLand = new Map(atSea.map((sh) => [sh.id, sh.arriveDay!]));
+        const bankrupt = live(s).find((e) => e.event === 'bankrupt')!;
+        expect(bankrupt.startDay).toBe(D);
+
+        play(s);
+        const stranded = bankrupt.shipmentIds;
+        expect(stranded.length, `seed ${seed}`).toBeGreaterThanOrEqual(1);
+        for (const sh of atSea) {
+          const later = sh.arriveDay! - wouldLand.get(sh.id)!;
+          if (stranded.includes(sh.id)) {
+            expect(within(later, E.bankrupt.late), `${sh.id} ${later}`).toBe(true);
+            expect(s.tasks.filter((t) => t.kind === 'incident' && t.shipmentId === sh.id)).toHaveLength(1);
+          } else {
+            expect(later).toBe(0);
+          }
+        }
+        expect(bankrupt.endDay).toBe(Math.max(...stranded.map((id) => s.shipments.find((x) => x.id === id)!.voyage!.hold!.until)));
+        expect(isValidSave(JSON.parse(JSON.stringify(s)))).toBe(true);
+        // Each lands on the day it was moved to.
+        const due = new Map(atSea.map((sh) => [sh.id, sh.arriveDay!]));
+        const landed = new Map<string, number>();
+        while (landed.size < atSea.length && s.day < D + 60) {
+          play(s);
+          for (const sh of atSea) if (sh.status !== 'atSea' && !landed.has(sh.id)) landed.set(sh.id, s.day);
+        }
+        expect(landed).toEqual(due);
+        expect(isValidSave(JSON.parse(JSON.stringify(s)))).toBe(true);
+      }
+    });
+
+    it("the card counts the ships it can strand: not one another event names", () => {
+      for (let seed = 1; seed <= 8; seed++) {
+        const s = game(400, seed);
+        const [named, ...free] = [sailing(s, 'TPE', 'RTM', 399), sailing(s, 'TPE', 'NYC', 399), sailing(s, 'SHA', 'LAX', 399)];
+        s.events!.live = [{
+          ...closing('accident', 450, { shipmentIds: [named.id], ship: 'Puffin Bay' }), startDay: 399, announcedDay: 399,
+        }];
+        s.events!.schedule = [{ event: 'bankrupt', day: 400 }];
+        stepDay(s);
+        const card = eventCards(s)[0];
+        expect(card.you).toEqual({ key: 'news.you.atSea.other', params: { n: free.length } });
+        while (s.cards.length > 0) dismissCard(s);
+        play(s, E.bankrupt.warning[0]);
+        const bankrupt = live(s).find((e) => e.event === 'bankrupt')!;
+        expect(bankrupt.shipmentIds.length).toBeGreaterThanOrEqual(1);
+        expect(bankrupt.shipmentIds.every((id) => free.some((sh) => sh.id === id))).toBe(true);
+      }
+    });
   });
 
   it('a warned event pauses at the warning, a surprise when it starts, and neither pauses again later', () => {
@@ -709,6 +832,10 @@ describe('long runs with events on', () => {
           seen.holds += s.shipments.filter((sh) => sh.voyage?.hold?.since === s.day).length;
           if (s.day % 5 === 0 || before !== schedule || s.ended) {
             expect(isValidSave(JSON.parse(JSON.stringify(s))), `seed ${seed} ${port} day ${s.day}`).toBe(true);
+            // As it is loaded: read back, then pruned.
+            const loaded = JSON.parse(JSON.stringify(s)) as GameState;
+            pruneState(loaded);
+            expect(isValidSave(loaded), `seed ${seed} ${port} day ${s.day}, loaded`).toBe(true);
           }
         },
       });

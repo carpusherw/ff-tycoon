@@ -157,12 +157,15 @@ function effectsParam(event: EventId): string | null {
   }
 }
 
-/** The company's ships at sea it sold that no event holds or names: the ones a ship event can pick. */
-function freeShips(s: GameState): Shipment[] {
+/** The company's ships at sea it sold that no live event names, waiting or not: the ones a bankruptcy can strand. */
+function unnamedShips(s: GameState): Shipment[] {
   const named = new Set(s.events!.live.flatMap((ev) => ev.shipmentIds));
-  return s.shipments.filter(
-    (sh) => sh.kind === 'sale' && sh.status === 'atSea' && !sh.voyage?.hold && !named.has(sh.id),
-  );
+  return s.shipments.filter((sh) => sh.kind === 'sale' && sh.status === 'atSea' && !named.has(sh.id));
+}
+
+/** Of those, the ones not held either: the ones an accident, duck or ghost ship can pick. */
+function freeShips(s: GameState): Shipment[] {
+  return unnamedShips(s).filter((sh) => !sh.voyage?.hold);
 }
 
 /** A ship name no live event uses. */
@@ -384,7 +387,7 @@ function prepare(s: GameState, event: EventId): Announced | null {
       ev.carrier = pick(rng, CARRIER_NAMES);
       schedule(ev, draw(rng, E.bankrupt.warning), 1);
       const [min, max] = E.bankrupt.late;
-      const atSea = s.shipments.filter((sh) => sh.kind === 'sale' && sh.status === 'atSea').length;
+      const atSea = unnamedShips(s).length;
       return {
         ev,
         head: { key: 'ev.bankrupt.head', params: { carrier: ev.carrier } },
@@ -485,7 +488,8 @@ function begin(s: GameState, ev: MarketEvent, ship?: { what: Msg; late: number }
     const sh = s.shipments.find((x) => x.id === ev.shipmentIds[0])!;
     ev.endDay = strand(s, ev, sh, ship.late, ship.what);
   } else if (ev.event === 'bankrupt') {
-    const ships = freeShips(s);
+    // A ship already waiting at a port, a gate or in a queue waits that much longer (`holdShip`).
+    const ships = unnamedShips(s);
     let chosen = ships.filter(() => chance(rng, E.bankrupt.share));
     if (chosen.length === 0 && ships.length > 0) chosen = [pick(rng, ships)];
     while (chosen.length > E.bankrupt.max) chosen.splice(randInt(rng, 0, chosen.length - 1), 1);
