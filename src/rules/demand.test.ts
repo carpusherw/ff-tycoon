@@ -7,7 +7,8 @@ import { newId } from './ids';
 import { addAgent, farEndFor, lanesFor, openOffice } from './network';
 import { createGame } from './newGame';
 import type { GameState } from './types';
-import { PORTS, type PortId } from './world';
+import type { Closure } from './voyage';
+import { PORTS, transitDays, type PortId } from './world';
 
 /** Today's effects, as the daily loop folds them. */
 const fx = (s: GameState): EffectTable => foldEffects(s, s.day);
@@ -275,5 +276,37 @@ describe('generateRequests', () => {
       expect(farEnd(sh)).toEqual({ kind: 'office', officeId: lax.id });
       expect(sh.localCharges).toBeGreaterThan(0);
     }
+  });
+  it('quotes on a lane that must detour are priced on the longer voyage; other lanes and decided quotes are not', () => {
+    const conflict: Closure = { eventId: 'ev1', event: 'conflict', from: 1, until: 200, at: { gate: 'redSea' }, queue: null };
+    const open = bareGame();
+    addAgent(open, 'RTM');
+    addAgent(open, 'LAX');
+    const shut = structuredClone(open);
+    for (let day = 1; day <= 60; day++) {
+      open.day = day;
+      shut.day = day;
+      generateRequests(open, fx(open));
+      const decided = shut.shipments.map((sh) => sh.margin);
+      generateRequests(shut, fx(shut), [conflict]);
+      expect(shut.shipments.slice(0, decided.length).map((sh) => sh.margin)).toEqual(decided);
+    }
+    expect(shut.shipments.length).toBe(open.shipments.length);
+    const lanes = new Set<string>();
+    shut.shipments.forEach((sh, i) => {
+      const same = open.shipments[i];
+      expect([sh.fromPortId, sh.toPortId]).toEqual([same.fromPortId, same.toPortId]);
+      const europe = sh.fromPortId === 'RTM' || sh.toPortId === 'RTM';
+      lanes.add(europe ? 'RTM' : 'LAX');
+      if (europe) {
+        // Round the Red Sea this lane is 34 days instead of 26, each day worth perTransitDay.
+        expect(transitDays('TPE', 'RTM')).toBe(26);
+        expect(sh.margin / same.margin).toBeCloseTo((B.margin.base + B.margin.perTransitDay * 34) /
+          (B.margin.base + B.margin.perTransitDay * 26), 2);
+      } else {
+        expect(sh.margin).toBe(same.margin);
+      }
+    });
+    expect([...lanes].sort()).toEqual(['LAX', 'RTM']);
   });
 });

@@ -6,7 +6,7 @@ import { addRevenue } from './money';
 import { chance, randRange } from './rng';
 import { winChance } from './sales';
 import { DEPT_OF, type GameState, type Shipment, type Task, type TaskKind } from './types';
-import { transitDays, type PortId } from './world';
+import { departNow, portClosed, type Closure } from './voyage';
 
 /** A new task with its base workload and minimum duration; its deadline window is read through the effects. */
 export function createTask(s: GameState, fx: EffectTable, kind: TaskKind, shipment: Shipment, officeId: string): Task {
@@ -60,10 +60,16 @@ export function startOrigin(s: GameState, fx: EffectTable, shipment: Shipment): 
   }
 }
 
-function depart(s: GameState, fx: EffectTable, shipment: Shipment): void {
-  shipment.status = 'atSea';
-  shipment.departDay = s.day;
-  shipment.arriveDay = s.day + transitDays(shipment.fromPortId as PortId, shipment.toPortId as PortId);
+/**
+ * Sails a shipment ready to leave. In a port closed today it waits there instead: still at `'origin'`, with
+ * `readyDay` the first day it was ready, and no invoice until it sails.
+ */
+function depart(s: GameState, fx: EffectTable, shipment: Shipment, closures: readonly Closure[]): void {
+  if (portClosed(closures, shipment.fromPortId, s.day)) {
+    shipment.readyDay ??= s.day;
+    return;
+  }
+  departNow(s, shipment, closures);
   if (shipment.direction === 'export') createInvoice(s, fx, shipment);
 }
 
@@ -153,8 +159,8 @@ function completeCharges(s: GameState, task: Task, shipment: Shipment): void {
   maybeFinish(s, shipment);
 }
 
-/** Moves a shipment along its chain once one of its tasks is finished. */
-export function onTaskCompleted(s: GameState, fx: EffectTable, task: Task): void {
+/** Moves a shipment along its chain once one of its tasks is finished. `closures` are today's. */
+export function onTaskCompleted(s: GameState, fx: EffectTable, task: Task, closures: readonly Closure[] = []): void {
   const shipment = s.shipments.find((sh) => sh.id === task.shipmentId);
   if (!shipment) return;
   switch (task.kind) {
@@ -163,7 +169,7 @@ export function onTaskCompleted(s: GameState, fx: EffectTable, task: Task): void
       break;
     case 'booking':
       billFarOffice(s, fx, task, shipment);
-      depart(s, fx, shipment);
+      depart(s, fx, shipment, closures);
       break;
     case 'arrival':
       shipment.arrivalDone = true;
@@ -179,10 +185,15 @@ export function onTaskCompleted(s: GameState, fx: EffectTable, task: Task): void
   }
 }
 
-/** Sails ships whose origin agent is ready today, and lands ships due today. */
-export function advanceShipments(s: GameState, fx: EffectTable): void {
+/**
+ * Sails ships whose origin agent is ready today, and ships waiting in a port that is open again today; lands ships
+ * due today that aren't held. `closures` are today's. The ships at sea are readied for tomorrow by `settleVoyages`,
+ * at the end of the day, after the day's bookings have sailed too.
+ */
+export function advanceShipments(s: GameState, fx: EffectTable, closures: readonly Closure[] = []): void {
   for (const shipment of s.shipments) {
-    if (shipment.agentReadyDay === s.day) depart(s, fx, shipment);
-    if (shipment.arriveDay === s.day) arrive(s, fx, shipment);
+    if (shipment.agentReadyDay === s.day) depart(s, fx, shipment, closures);
+    else if (shipment.status === 'origin' && shipment.readyDay !== null) depart(s, fx, shipment, closures);
+    if (shipment.arriveDay === s.day && !shipment.voyage?.hold) arrive(s, fx, shipment);
   }
 }

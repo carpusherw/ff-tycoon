@@ -1,5 +1,6 @@
 import type { MsgKey } from '../i18n/en';
 import { B } from './balance';
+import type { GateId } from './marketEvents';
 
 /**
  * Per country: the hiring pool (how salaries and candidate stats compare with the baseline)
@@ -251,6 +252,10 @@ export const SEA_NODES: Record<string, [lon: number, lat: number]> = {
   coralSeaSouth: [154.3, -24.5],
   nswNorth: [154, -29.5],
   nswMid: [153.4, -32],
+  // Sunda Strait: on the detour lanes only (DETOUR_EDGES)
+  sundaNorth: [105.9, -5.7],
+  sunda: [104.9, -6.4],
+  sundaWest: [101, -6.5],
 };
 
 /** Undirected edges among sea nodes and ports. Each port has its own approach edges. */
@@ -442,6 +447,26 @@ export const SEA_EDGES: [string, string][] = [
   ['nswNorth', 'nswMid'],
 ];
 
+/**
+ * Lanes through the Sunda Strait, in the graph only while the Strait of Malacca is closed. Open all the time they
+ * would shorten everyday lanes; closing Malacca without them would send ships almost round the world.
+ */
+export const DETOUR_EDGES: [string, string][] = [
+  ['jakartaOff', 'sundaNorth'],
+  ['sundaNorth', 'sunda'],
+  ['sunda', 'sundaWest'],
+  ['sundaWest', 'sriLankaSouth'],
+  ['sundaWest', 'madagascarEast'],
+];
+
+/** Each canal or strait an event can close: the sea edge it sits on, as two node ids. */
+export const GATES: Record<GateId, [string, string]> = {
+  suez: ['suezNorth', 'suezSouth'],
+  panama: ['panamaW', 'panamaE'],
+  redSea: ['redSeaSouth', 'babElMandeb'],
+  malacca: ['malacca', 'malaccaSouth'],
+};
+
 export interface Route {
   nodeIds: string[];
   waypoints: [number, number][];
@@ -450,7 +475,7 @@ export interface Route {
 
 const EARTH_RADIUS_KM = 6371;
 
-function haversineKm([lon1, lat1]: [number, number], [lon2, lat2]: [number, number]): number {
+export function haversineKm([lon1, lat1]: [number, number], [lon2, lat2]: [number, number]): number {
   const rad = Math.PI / 180;
   const dLat = (lat2 - lat1) * rad;
   const dLon = (lon2 - lon1) * rad;
@@ -462,7 +487,8 @@ function isPort(id: string): id is PortId {
   return id in PORTS;
 }
 
-function coords(id: string): [number, number] {
+/** A port's or sea node's [lon, lat]. */
+export function coords(id: string): [number, number] {
   if (isPort(id)) return [PORTS[id].lon, PORTS[id].lat];
   const node = SEA_NODES[id];
   if (!node) throw new Error(`Unknown sea node: ${id}`);
@@ -543,4 +569,63 @@ export function route(from: PortId, to: PortId): Route {
 
 export function transitDays(from: PortId, to: PortId): number {
   return Math.max(B.ship.minTransitDays, Math.round(route(from, to).distanceKm / B.ship.kmPerDay));
+}
+
+const distanceCache = new Map<string, { km: Map<string, number>; next: Map<string, string> }>();
+
+/**
+ * Sea distances to the port `to` with the gates in `avoid` taken out of the graph (and the Sunda lanes put in while
+ * `'malacca'` is among them), memoized. `km` has every node and port that can reach `to`: from a port, the way out of
+ * it; other ports are never passed through, as in `route`. `next` is the next node on a shortest way to `to`. With
+ * nothing to avoid, `km` of a port is `route(port, to)`'s length before rounding.
+ */
+export function seaDistances(
+  to: PortId,
+  avoid: readonly GateId[],
+): { km: Map<string, number>; next: Map<string, string> } {
+  const gates = [...new Set(avoid)].sort();
+  const key = `${to}|${gates.join(',')}`;
+  const cached = distanceCache.get(key);
+  if (cached) return cached;
+  const shut = new Set(gates.map((g) => GATES[g].join('>')));
+  const edges = gates.includes('malacca') ? [...SEA_EDGES, ...DETOUR_EDGES] : SEA_EDGES;
+  const adj = new Map<string, { to: string; km: number }[]>();
+  const link = (from: string, other: string, km: number) => {
+    const list = adj.get(from) ?? [];
+    list.push({ to: other, km });
+    adj.set(from, list);
+  };
+  for (const [a, b] of edges) {
+    if (shut.has(`${a}>${b}`) || shut.has(`${b}>${a}`)) continue;
+    const km = haversineKm(coords(a), coords(b));
+    link(a, b, km);
+    link(b, a, km);
+  }
+  const km = new Map<string, number>([[to, 0]]);
+  const next = new Map<string, string>();
+  const done = new Set<string>();
+  for (;;) {
+    let current: string | null = null;
+    let best = Infinity;
+    for (const [id, d] of km) {
+      if (!done.has(id) && d < best) {
+        best = d;
+        current = id;
+      }
+    }
+    if (current === null) break;
+    done.add(current);
+    // A port is only ever an end: it is reached, never sailed through.
+    if (current !== to && isPort(current)) continue;
+    for (const { to: other, km: leg } of adj.get(current) ?? []) {
+      const d = best + leg;
+      if (d < (km.get(other) ?? Infinity)) {
+        km.set(other, d);
+        next.set(other, current);
+      }
+    }
+  }
+  const result = { km, next };
+  distanceCache.set(key, result);
+  return result;
 }

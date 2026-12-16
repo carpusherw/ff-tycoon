@@ -11,6 +11,7 @@ import { lostPaperwork, noticeOverhead } from './overhead';
 import { pruneState } from './prune';
 import { announceLaunches, rollOutage, startSoftwareDay } from './software';
 import type { GameState } from './types';
+import { settleVoyages } from './voyage';
 import { assignTasks, progressTasks } from './work';
 import { recordYearReport } from './yearReport';
 
@@ -22,15 +23,17 @@ export function stepDay(s: GameState): void {
   // Folded once: every rule reads today's levers from this table.
   const fx = foldEffects(s, s.day, { outage: rollOutage(s) });
   announceLaunches(s, fx);
-  advanceShipments(s, fx);
-  generateRequests(s, fx);
+  advanceShipments(s, fx, []);
+  generateRequests(s, fx, []);
   generateHandling(s, fx);
   assignTasks(s, fx);
-  for (const task of progressTasks(s, fx)) onTaskCompleted(s, fx, task);
+  for (const task of progressTasks(s, fx)) onTaskCompleted(s, fx, task, []);
   noticeOverhead(s, fx);
   lostPaperwork(s, fx);
   assignTasks(s, fx);
   handleMissedDeadlines(s, fx);
+  // After every arrival and departure of the day, so a ship that sailed today is readied for tomorrow too.
+  settleVoyages(s, []);
   if (s.day % B.daysPerMonth === 0) {
     monthEnd(s, fx);
     pruneState(s);

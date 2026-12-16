@@ -7,6 +7,7 @@ import { openOffice } from './network';
 import { createGame } from './newGame';
 import type { Agent, Customer, Employee, GameState, Shipment, Task, TaskKind } from './types';
 import { setPolicy } from './upgrades';
+import type { Closure } from './voyage';
 import { transitDays, type PortId } from './world';
 
 /** Today's effects, as the daily loop folds them. */
@@ -508,6 +509,55 @@ describe('task chain', () => {
     expect(charges.officeId).toBe(lax.id);
     complete(s, charges);
     expect(shipment.status).toBe('done');
+  });
+});
+
+describe('closed ports', () => {
+  it('a ship with everything ready waits in a closed port, with no invoice until it sails', () => {
+    const { s, owner, agent } = setup();
+    const customer = addCustomer(s, 'active');
+    const first = addShipment(s, customer, 'export', agent);
+    const second = addShipment(s, customer, 'export', agent);
+    const fromAgent = addShipment(s, customer, 'import', agent);
+    const strike = (port: string, from: number, until: number): Closure =>
+      ({ eventId: `ev-${port}`, event: 'strike', from, until, at: { port }, queue: null });
+    const closures = [strike('TPE', 5, 9), strike(agent.portId, 5, 12)];
+    const today = () => closures.filter((c) => c.from <= s.day && s.day <= c.until);
+    const book = (shipment: Shipment) => {
+      const booking = openTask(s, shipment, 'booking')!;
+      booking.assigneeId = owner.id;
+      s.tasks = s.tasks.filter((t) => t !== booking);
+      onTaskCompleted(s, fx(s), booking, today());
+    };
+
+    s.day = 2;
+    for (const shipment of [first, second, fromAgent]) quote(s, shipment, owner, 2);
+    expect(fromAgent.agentReadyDay).toBe(7);
+    s.day = 6;
+    book(first);
+    s.day = 8;
+    book(second);
+    for (const shipment of [first, second]) {
+      expect(shipment).toMatchObject({ status: 'origin', departDay: null, arriveDay: null });
+      expect(openTask(s, shipment, 'invoice')).toBeUndefined();
+    }
+    expect([first.readyDay, second.readyDay]).toEqual([6, 8]);
+
+    for (s.day = 7; s.day <= 9; s.day++) advanceShipments(s, fx(s), today());
+    expect([first.status, second.status, fromAgent.status]).toEqual(['origin', 'origin', 'origin']);
+    expect(fromAgent.readyDay).toBe(7);
+
+    // The first open day: both bookings leave together, and their invoices go out now.
+    s.day = 10;
+    advanceShipments(s, fx(s), today());
+    const days = transitDays(first.fromPortId as PortId, first.toPortId as PortId);
+    for (const shipment of [first, second]) {
+      expect(shipment).toMatchObject({ status: 'atSea', departDay: 10, arriveDay: 10 + days, readyDay: null });
+      expect(openTask(s, shipment, 'invoice')).toMatchObject({ createdDay: 10 });
+    }
+    expect(fromAgent.status).toBe('origin');
+    for (s.day = 11; s.day <= 13; s.day++) advanceShipments(s, fx(s), today());
+    expect(fromAgent).toMatchObject({ status: 'atSea', departDay: 13, readyDay: null });
   });
 });
 
