@@ -1,10 +1,15 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
-import { nextDayEffects } from '../rules/effects';
+import { effectTable, nextDayEffects, type ActiveEffect } from '../rules/effects';
+import { daysLeft } from '../rules/eventStep';
+import type { MarketEvent } from '../rules/marketEvents';
 import { createGame } from '../rules/newGame';
 import { winChance } from '../rules/sales';
-import type { DeptKey, Employee, GameState, Task, TaskKind } from '../rules/types';
+import { dismissCard } from '../rules/software';
+import { stepDay } from '../rules/step';
+import { DEPTS, type DeptKey, type Employee, type GameState, type Task, type TaskKind } from '../rules/types';
+import { PORTS } from '../rules/world';
 import { DepartmentBoard, type DepartmentBoardProps } from './DepartmentBoard';
 import { popoverPlace } from './Upgrades';
 import { visibleBox } from './visibleBox';
@@ -1135,5 +1140,226 @@ describe('DepartmentBoard: effects on the board', () => {
     expect(within(column('Sales')).getByText(/^Cut-over/).parentElement).toHaveClass('dept-extras');
     expect(css).toMatch(/\.dept-extras \{[^}]*flex-basis: 100%;/);
     expect(css).toMatch(/\.dept-act \{[^}]*margin-left: auto;/);
+  });
+});
+
+describe('DepartmentBoard: market events', () => {
+  it('an incident task shows its tag, the headline and the customer', () => {
+    const s = game();
+    addTask(s, 'incident', { what: { key: 'ev.pirates.head', params: { ship: 'Marigold Star', waters: 'aden' } } });
+    addTask(s, 'booking');
+    const view = mount(s);
+    const ops = column('Operations');
+    const tag = within(ops).getByText('Incident');
+    expect(tag).toHaveClass('task-tag', 'is-incident');
+    // The headline as the card read it, places in words, then the customer; the tag comes before the title.
+    const title = tag.closest('.task-title')!;
+    expect(title).toHaveTextContent(/^IncidentPirates board the Marigold Star in the Gulf of Aden — Glimfrondle Crafts$/);
+    expect(title.firstElementChild).toBe(tag);
+    // Only the incident carries it.
+    expect(within(ops).getAllByText(/^Booking · /)[0].closest('.task-title')!.querySelector('.task-tag')).toBeNull();
+    view.unmount();
+
+    render(
+      <I18nProvider lang="zh-Hant">
+        <DepartmentBoard state={s} officeId="o1" onHire={vi.fn()} onWorkHere={vi.fn()} onLetGo={vi.fn()} />
+      </I18nProvider>,
+    );
+    const zh = screen.getByText('異常');
+    expect(zh).toHaveClass('task-tag', 'is-incident');
+    expect(zh.closest('.task-title')).toHaveTextContent(/^異常海盜在亞丁灣登上 Marigold Star — Glimfrondle Crafts$/);
+  });
+
+  it("Operations carries the carrier tag with the days left, and other departments don't", () => {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', events: true });
+    s.cash = 10_000_000;
+    s.day = 399;
+    s.events!.schedule = [{ event: 'cyber', day: 400 }];
+    // A second office: the attack is on the carrier, so every office's Operations waits.
+    s.offices.push({ ...s.offices[0], id: 'o2', portId: 'RTM', regionId: PORTS.RTM.regionId });
+    // Each holds one task, so new work waits in the queue and never takes their day.
+    const mei = addStaff(s, 'ops', 'Mei', { speed: 1, capacity: 1 });
+    const ana = addStaff(s, 'ops', 'Ana', { speed: 1, capacity: 1 });
+    const held = addTask(s, 'booking', { workload: 50, minDuration: 1, deadline: 460, assigneeId: mei.id });
+    const queued = addTask(s, 'booking', { workload: 50, deadline: 460, officeId: 'o2' });
+    const arrival = addTask(s, 'arrival', { workload: 50, minDuration: 1, deadline: 460, assigneeId: ana.id });
+
+    /** The board's tag and booking looks for an office tonight, read from a copy so the board sees a new state. */
+    const tonight = (officeId: string) => {
+      const view = render(
+        <I18nProvider lang="en">
+          <DepartmentBoard state={structuredClone(s)} officeId={officeId} onHire={vi.fn()} onWorkHere={vi.fn()}
+            onLetGo={vi.fn()} />
+        </I18nProvider>,
+      );
+      const tag = within(column('Operations')).queryByText(/^Carrier systems down/);
+      for (const other of ['Sales', 'Accounting']) {
+        expect(within(column(other)).queryByText(/Carrier systems down/)).not.toBeInTheDocument();
+      }
+      const cards = [...column('Operations').querySelectorAll<HTMLElement>('.task')];
+      const look = cards.map((li) => ({
+        held: li.classList.contains('is-held'),
+        kind: li.querySelector('.task-title')!.textContent!.split(' · ')[0],
+        due: li.querySelector('.due')!.textContent,
+        said: li.querySelector('.sr-only')?.textContent ?? null,
+        faded: li.classList.contains('is-waiting'),
+      }));
+      if (tag) expect(tag).toHaveClass('fx-tag', 'is-carrier');
+      if (tag) expect(tag.parentElement).toHaveClass('dept-extras');
+      view.unmount();
+      return { n: tag ? Number(/· (\d+) d left$/.exec(tag.textContent!)![1]) : 0, look };
+    };
+
+    let attack: MarketEvent | undefined;
+    const seen: number[] = [];
+    let before = { progress: held.progress, arrival: arrival.progress, left: held.deadline - s.day,
+      queued: queued.deadline - s.day };
+    // Each day from the one before the attack until two after it: play it, then look at the board that evening.
+    for (let day = 399; day <= 410; day++) {
+      if (day > 399) {
+        stepDay(s);
+        while (s.cards.length > 0) dismissCard(s);
+      }
+      attack ??= s.events!.live.find((ev) => ev.event === 'cyber');
+      const here = tonight('o1');
+      const there = tonight('o2');
+      // The same in every office.
+      expect(there.n).toBe(here.n);
+      seen.push(here.n);
+      // The tag counts the event's days as the ticker and the map do: its length on its first day, 1 on its last.
+      const acting = attack !== undefined && attack.startDay <= s.day && s.day <= attack.endDay;
+      expect(here.n).toBe(acting ? daysLeft(attack!, s.day) : 0);
+      // Every booking looks held exactly while the tag shows, assigned or queued; an arrival never does.
+      for (const look of [...here.look, ...there.look]) {
+        expect(look.held).toBe(look.kind === 'Booking' && here.n > 0);
+        // A screen reader is told, on the same days; a held card never takes the queue's fade.
+        expect(look.said).toBe(look.held ? 'On hold: carrier systems down' : null);
+        if (look.held) expect(look.faded).toBe(false);
+      }
+      expect(here.look.find((l) => l.kind === 'Booking')!.due).toBe(`due in ${held.deadline - s.day}d`);
+
+      if (day > 399) {
+        // The tag shows on exactly the days the bookings stalled, the first and the last included.
+        const stalled = held.progress === before.progress;
+        expect(stalled).toBe(here.n > 0);
+        // A stalled booking, assigned or queued, keeps its days left; otherwise a day goes by.
+        expect(held.deadline - s.day).toBe(stalled ? before.left : before.left - 1);
+        expect(queued.deadline - s.day).toBe(stalled ? before.queued : before.queued - 1);
+        // Only bookings stall: the arrival moves on every day.
+        expect(arrival.progress).toBeGreaterThan(before.arrival);
+      }
+      before = { progress: held.progress, arrival: arrival.progress, left: held.deadline - s.day,
+        queued: queued.deadline - s.day };
+    }
+    // Announced and started on day 400; one fewer each evening down to 1 on its last day, and gone the day after.
+    expect(attack).toBeDefined();
+    const length = attack!.endDay - attack!.startDay + 1;
+    expect(attack!.startDay).toBe(400);
+    expect(length).toBeGreaterThanOrEqual(B.events.cyber.lasts[0]);
+    expect(length).toBeLessThanOrEqual(B.events.cyber.lasts[1]);
+    expect(seen).toEqual([0, ...Array.from({ length }, (_, i) => length - i), ...Array(11 - length).fill(0)]);
+    // Held is greyed without fading any text: the page's background, a dashed muted edge, the muted title, a faded
+    // bar. A due-soon pill stays red but still.
+    const block = css.slice(css.indexOf('/* ===== Market events: the departments (M6)'));
+    expect(block).toMatch(/\.task\.is-held,\n\.task\.is-held\.is-hot \{\n  background: var\(--bg\);\n  border: var\(--border\) dashed var\(--muted\);\n\}/);
+    expect(block).toMatch(/\.task\.is-held \.task-title \{\n  color: var\(--muted\);\n\}/);
+    expect(block).toMatch(/\.task\.is-held \.bar i \{\n  opacity: 0\.4;\n\}/);
+    expect(block).toMatch(/\.task\.is-held \.due\.is-due \{\n  animation: none;\n\}/);
+    // The only fade is the bar's.
+    const ours = block.slice(0, block.indexOf('/* ===== First-time guidance'));
+    expect([...ours.matchAll(/([^{}]+)\{[^}]*opacity/g)].map((m) => m[1].trim())).toEqual(['.task.is-held .bar i']);
+    expect(css).toMatch(/\.fx-tag\.is-carrier \{[^}]*border: 1px dashed var\(--bad\);/);
+  });
+
+  it('two cyberattacks at once show one tag, with the larger count', () => {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', events: true });
+    s.day = 402;
+    const attack = (id: string, startDay: number, endDay: number, carrier: string): MarketEvent => ({
+      id, event: 'cyber', announcedDay: startDay, startDay, endDay, turnDay: null, twist: null, gate: null,
+      waters: null, portIds: [], shipmentIds: [], ship: null, carrier, form: 1,
+    });
+    // One in its last two days, one just begun.
+    const first = attack('ev1', 397, 403, 'Blue Gull Lines');
+    const second = attack('ev2', 402, 407, 'Tidewick Lines');
+    s.events!.live.push(first, second);
+    const booking = addTask(s, 'booking');
+    const soon = addTask(s, 'booking', { createdDay: s.day - 9, deadline: s.day + 1 });
+    const arrival = addTask(s, 'arrival');
+    mount(s);
+    const card = (task: Task) =>
+      [...column('Operations').querySelectorAll<HTMLElement>('.task')].find((li) =>
+        li.querySelector('.task-title')!.textContent!.startsWith(`${task.kind === 'arrival' ? 'Arrival' : 'Booking'} · `) &&
+        li.querySelector('.due')!.textContent === (task === soon ? 'due soon' : 'due in 5d'))!;
+    // Held, queued or due soon alike; a due-soon pill keeps its red. A queued arrival keeps the queue's fade.
+    for (const task of [booking, soon]) {
+      expect(card(task)).toHaveClass('is-held');
+      expect(card(task)).not.toHaveClass('is-waiting');
+    }
+    expect(card(soon)).toHaveClass('is-hot');
+    expect(card(soon).querySelector('.due')).toHaveClass('is-due');
+    expect(card(arrival)).toHaveClass('is-waiting');
+    expect(card(arrival)).not.toHaveClass('is-held');
+    const tags = within(column('Operations')).getAllByText(/^Carrier systems down/);
+    expect(tags).toHaveLength(1);
+    expect(daysLeft(first, s.day)).toBe(2);
+    expect(daysLeft(second, s.day)).toBe(6);
+    expect(tags[0]).toHaveTextContent('Carrier systems down · 6 d left');
+  });
+
+  it('an effect from an event is named for it wherever causes are listed', () => {
+    const s = game();
+    addStaff(s, 'sales', 'Mei', { speed: 1.2, capacity: 3, winRate: 0.45 });
+    // Events act today on requests, margin and the bookings' progress, none of which a card lists; these stand in for
+    // one acting on each lever the cards do list. A tariff has no known end, and nothing shows one.
+    const effects: ActiveEffect[] = [
+      { lever: 'speed', op: 'mul', amount: 1.3, source: { kind: 'event', event: 'peak' }, officeId: null,
+        depts: DEPTS, untilDay: 459 },
+      { lever: 'capacity', op: 'add', amount: 1, source: { kind: 'event', event: 'ecom' }, officeId: null,
+        depts: DEPTS, untilDay: 519 },
+      { lever: 'winChance', op: 'add', amount: -0.05, source: { kind: 'event', event: 'tariff' }, officeId: null,
+        depts: DEPTS, untilDay: null },
+    ];
+    const fx = effectTable(s.day + 1, effects);
+    const lines = (card: HTMLElement, label: string) =>
+      [...within(card).getByText(label, { selector: 'dt' }).nextElementSibling!.nextElementSibling!.querySelectorAll('li')]
+        .map((li) => li.textContent);
+    const expectNamed = (card: HTMLElement) => {
+      expect(lines(card, 'Speed')).toEqual(['1.2 on their own', '+30% Peak season']);
+      expect(lines(card, 'Capacity')).toEqual(['3 on their own', '+1 E-commerce boom']);
+      expect(lines(card, 'Win chance')).toEqual(['27% base (rough rates)', '−5 points Tariff']);
+      // No end date anywhere, the tariff's included.
+      expect(card).not.toHaveTextContent(/d left|day \d|until/i);
+    };
+
+    // A person's card.
+    const view = mount(s, vi.fn(), { fx });
+    fireEvent.click(within(staffRow(column('Sales'))).getByRole('button', { name: /^Mei,/ }));
+    expectNamed(document.querySelector<HTMLElement>('.staff-pop')!);
+    // The department headers tag only cut-overs, overhead and a carrier's attack, never these.
+    for (const name of ['Sales', 'Operations', 'Accounting']) {
+      expect(column(name).querySelector('.dept-extras')).toBeNull();
+    }
+    view.unmount();
+
+    // The department's full list.
+    for (let i = 0; i < 12; i++) addStaff(s, 'sales', `Seller ${i + 1}`, { speed: 1.2, capacity: 3, winRate: 0.45 });
+    mount(s, vi.fn(), { fx });
+    fireEvent.click(within(column('Sales')).getByRole('button', { name: /^Show all/ }));
+    const list = screen.getByRole('dialog', { name: 'Sales staff' });
+    const row = within(list).getByRole('heading', { name: 'Seller 12' }).closest('li')!;
+    expectNamed(row);
+
+    // In Chinese too.
+    cleanup();
+    render(
+      <I18nProvider lang="zh-Hant">
+        <DepartmentBoard state={s} fx={fx} officeId="o1" onHire={vi.fn()} onWorkHere={vi.fn()} onLetGo={vi.fn()} />
+      </I18nProvider>,
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: /^Mei/ })[0]);
+    const card = document.querySelector<HTMLElement>('.staff-pop')!;
+    expect(card).toHaveTextContent('+30% 旺季');
+    expect(card).toHaveTextContent('+1 電商熱潮');
+    expect(card).toHaveTextContent('−5 個百分點 關稅');
   });
 });

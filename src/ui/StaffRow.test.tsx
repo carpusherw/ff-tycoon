@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { t } from '../i18n';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { nextDayEffects } from '../rules/effects';
 import { createGame } from '../rules/newGame';
@@ -153,30 +154,51 @@ describe('StaffRow: letting an employee go', () => {
 
 describe("StaffRow: a person's card stays in the window while it asks to let them go", () => {
   /**
-   * Lays the row out at `rowTop` (40 px tall) in jsdom's 1024×768 window and gives the card a height: 250 px of stats,
-   * 450 with the confirm step, cut to its max-height (the rest scrolls inside it). A stand-in ResizeObserver lets the
-   * test report the card's new size, as the browser does after the confirm step opens.
+   * Lays the row out at `at.rowTop` (40 px tall) in a window `at.windowH` tall (jsdom's 768 unless set), and gives the
+   * card and the list their content heights: the card 250 px of stats, 450 with the confirm step; the list 900, more
+   * with the step. Each is cut to its max-height (the rest scrolls inside it). The open question sits at `askAt` in
+   * the card's or list's content, `askH` tall. A stand-in ResizeObserver lets the test report a new size, as the
+   * browser does after the confirm step opens; scrollTop is kept per element.
    */
-  function layout(rowTop: number) {
-    const content = (el: Element) => (el.querySelector('.let-go-ask') ? 450 : 250);
+  function layout(rowTop: number, windowH = 768, ask = { card: { at: 240, h: 210 }, list: { at: 840, h: 120 } }) {
+    const at = { rowTop };
+    const isList = (el: Element) => el.matches('.staff-list');
+    const asking = (el: Element) => el.querySelector('.let-go-ask') !== null;
+    const content = (el: Element) => {
+      if (!isList(el)) return asking(el) ? ask.card.at + ask.card.h : 250;
+      return asking(el) ? Math.max(1020, ask.list.at + ask.list.h + 60) : 900;
+    };
     const shown = (el: HTMLElement) => Math.min(content(el), parseFloat(el.style.maxHeight) || Infinity);
-    const isCard = (el: Element) => el.matches('.staff-pop');
+    const isPop = (el: Element) => el.matches('.staff-pop');
+    const scrolled = new WeakMap<Element, number>();
+    const rect = (r: { top: number; bottom: number; left: number; width: number }) =>
+      ({ ...r, right: r.left + r.width, height: r.bottom - r.top, x: r.left, y: r.top, toJSON: () => r }) as DOMRect;
     const spies = [
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-        const r = this.matches('ul.staff')
-          ? { top: rowTop, bottom: rowTop + 40, left: 30, width: 272 }
-          : isCard(this)
-            ? { top: 0, bottom: shown(this as HTMLElement), left: 30, width: 272 }
-            : { top: 0, bottom: 0, left: 0, width: 0 };
-        return { ...r, right: r.left + r.width, height: r.bottom - r.top, x: r.left, y: r.top, toJSON: () => r } as DOMRect;
+        if (this.matches('ul.staff')) return rect({ top: at.rowTop, bottom: at.rowTop + 40, left: 30, width: 272 });
+        if (isPop(this)) return rect({ top: 0, bottom: shown(this as HTMLElement), left: 30, width: 272 });
+        if (this.matches('.let-go-ask')) {
+          const pop = this.closest('.staff-pop')!;
+          const { at: y, h } = isList(pop) ? ask.list : ask.card;
+          const top = y - (scrolled.get(pop) ?? 0);
+          return rect({ top, bottom: top + h, left: 30, width: 272 });
+        }
+        return rect({ top: 0, bottom: 0, left: 0, width: 0 });
       }),
       vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
-        return isCard(this) ? content(this) : 0;
+        return isPop(this) ? content(this) : 0;
       }),
       vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
-        return isCard(this) ? shown(this) : 0;
+        return isPop(this) ? shown(this) : 0;
+      }),
+      vi.spyOn(Element.prototype, 'scrollTop', 'get').mockImplementation(function (this: Element) {
+        return scrolled.get(this) ?? 0;
+      }),
+      vi.spyOn(Element.prototype, 'scrollTop', 'set').mockImplementation(function (this: Element, v: number) {
+        scrolled.set(this, v);
       }),
     ];
+    vi.stubGlobal('innerHeight', windowH);
     const observers = new Set<() => void>();
     vi.stubGlobal(
       'ResizeObserver',
@@ -192,8 +214,26 @@ describe("StaffRow: a person's card stays in the window while it asks to let the
         }
       },
     );
+    /** The card's or list's box as placed: from its top or bottom edge and its height, cut to its max-height. */
+    const box = (el: HTMLElement) => {
+      const h = shown(el);
+      const top = el.style.top !== 'auto' ? parseFloat(el.style.top) : window.innerHeight - parseFloat(el.style.bottom) - h;
+      return { top, bottom: top + h, height: h, up: el.style.top === 'auto' };
+    };
     return {
+      box,
       resized: () => act(() => observers.forEach((fn) => fn())),
+      /** The page scrolls, and the row with it. */
+      scrollTo: (top: number) => {
+        at.rowTop = top;
+        fireEvent.scroll(document);
+      },
+      /** The window is resized, with the row at `top`. */
+      resizeTo: (top: number) => {
+        at.rowTop = top;
+        fireEvent(window, new Event('resize'));
+      },
+      scrollTopOf: (el: Element) => scrolled.get(el) ?? 0,
       restore: () => {
         spies.forEach((s) => s.mockRestore());
         vi.unstubAllGlobals();
@@ -201,19 +241,12 @@ describe("StaffRow: a person's card stays in the window while it asks to let the
     };
   }
 
-  /** The card's box as placed: from its top or bottom edge and its height, cut to its max-height. */
-  function box(card: HTMLElement) {
-    const h = Math.min(card.querySelector('.let-go-ask') ? 450 : 250, parseFloat(card.style.maxHeight) || Infinity);
-    const top = card.style.top !== 'auto' ? parseFloat(card.style.top) : window.innerHeight - parseFloat(card.style.bottom) - h;
-    return { top, bottom: top + h, up: card.style.top === 'auto' };
-  }
-
   it.each([
     ['in the middle of the window: below it, capped and scrolling once it asks', 300, false],
     ['low in the window: above it, whole', 600, true],
     ['cut off by the bottom of the screen (a short laptop window): above it, inside the window', 780, true],
   ])('a row %s', (_where, rowTop, up) => {
-    const { resized, restore } = layout(rowTop);
+    const { box, resized, restore } = layout(rowTop);
     try {
       expect(window.innerHeight).toBe(768);
       const { s } = salesWith(['Nora Quill']);
@@ -237,5 +270,160 @@ describe("StaffRow: a person's card stays in the window while it asks to let the
     } finally {
       restore();
     }
+  });
+
+  it('a page scroll while it asks keeps the card on its side while it fits there, and never out of the window', () => {
+    const { box, resized, scrollTo, resizeTo, restore } = layout(300);
+    try {
+      const { s } = salesWith(['Nora Quill']);
+      mountRow(s);
+      fireEvent.click(chip(/^Nora Quill/));
+      const card = document.querySelector<HTMLElement>('.staff-pop')!;
+      // Without the question, a scroll chooses again: low in the window, the card goes above its row.
+      scrollTo(600);
+      expect(box(card).up).toBe(true);
+      scrollTo(300);
+      expect(box(card).up).toBe(false);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Let go · $3,200' }));
+      resized();
+      // 450 px fits neither side (414 below, 286 above): it stays below, capped.
+      expect(box(card)).toEqual({ top: 346, bottom: 760, height: 414, up: false });
+      // Scrolled a little, still neither: it keeps its side (314 px) rather than jump to the roomier one (386).
+      scrollTo(400);
+      expect(box(card)).toEqual({ top: 446, bottom: 760, height: 314, up: false });
+      // Near the window's foot only 34 px are left below, and the whole card fits above: it moves there.
+      scrollTo(680);
+      expect(box(card)).toEqual({ top: 224, bottom: 674, height: 450, up: true });
+      // Lower still, the row half off screen: above, whole, inside the window.
+      scrollTo(760);
+      expect(box(card)).toEqual({ top: 304, bottom: 754, height: 450, up: true });
+      // Near the top only 26 px are left above: below, whole.
+      scrollTo(40);
+      expect(box(card)).toEqual({ top: 86, bottom: 536, height: 450, up: false });
+      // Scrolling across the window and back, it's always whole or at least 120 px, inside the window.
+      for (const top of [...Array.from({ length: 40 }, (_, k) => 780 - 20 * k), ...Array.from({ length: 40 }, (_, k) => 20 * k)]) {
+        scrollTo(top);
+        const b = box(card);
+        expect(b.top, `row at ${top}`).toBeGreaterThanOrEqual(8);
+        expect(b.bottom, `row at ${top}`).toBeLessThanOrEqual(760);
+        expect(b.height, `row at ${top}`).toBeGreaterThanOrEqual(120);
+      }
+      // A resize chooses again: with the row at 600, above, whole.
+      scrollTo(300);
+      resizeTo(600);
+      expect(box(card)).toEqual({ top: 600 - 6 - 450, bottom: 594, height: 450, up: true });
+    } finally {
+      restore();
+    }
+  });
+
+  it('in a short window the asking card takes the roomier side when its own falls under 120 px, or slides to stay in', () => {
+    const short = layout(330, 400);
+    try {
+      const { s } = salesWith(['Nora Quill']);
+      mountRow(s);
+      fireEvent.click(chip(/^Nora Quill/));
+      const card = document.querySelector<HTMLElement>('.staff-pop')!;
+      fireEvent.click(screen.getByRole('button', { name: 'Let go · $3,200' }));
+      short.resized();
+      // 16 px below, 316 above: above, capped.
+      expect(short.box(card)).toEqual({ top: 8, bottom: 324, height: 316, up: true });
+      // Neither fits and its own side still has 186 px: kept.
+      short.scrollTo(200);
+      expect(short.box(card)).toEqual({ top: 8, bottom: 194, height: 186, up: true });
+      // Its own side down to 106 px, the other 226: below.
+      short.scrollTo(120);
+      expect(short.box(card)).toEqual({ top: 166, bottom: 392, height: 226, up: false });
+    } finally {
+      short.restore();
+      cleanup();
+    }
+
+    // A 200 px window with the row in the middle: 66 px on either side. The card keeps 120 px and moves over its row.
+    const tiny = layout(80, 200);
+    try {
+      const { s } = salesWith(['Nora Quill']);
+      mountRow(s);
+      fireEvent.click(chip(/^Nora Quill/));
+      const card = document.querySelector<HTMLElement>('.staff-pop')!;
+      fireEvent.click(screen.getByRole('button', { name: 'Let go · $3,200' }));
+      tiny.resized();
+      expect(tiny.box(card)).toEqual({ top: 72, bottom: 192, height: 120, up: false });
+    } finally {
+      tiny.restore();
+    }
+  });
+
+  it('the full list keeps a floor of 120 px in a short window, moving over its row to stay inside the window', () => {
+    // A 260 px window with the row in the middle: 96 px of room on either side.
+    const short = layout(110, 260);
+    try {
+      const { s } = salesWith(Array.from({ length: 12 }, (_, i) => `Seller ${i + 1}`));
+      mountRow(s);
+      fireEvent.click(screen.getByRole('button', { name: 'Show all 13 staff' }));
+      const list = screen.getByRole('dialog', { name: 'Sales staff' });
+      // Below the row, 120 px tall, its foot 8 px from the window's: it covers 24 px of the row.
+      expect(short.box(list)).toEqual({ top: 132, bottom: 252, height: 120, up: false });
+    } finally {
+      short.restore();
+      cleanup();
+    }
+
+    // With room enough the list keeps its place next to the row, at its full 360 px.
+    const roomy = layout(300);
+    try {
+      const { s } = salesWith(Array.from({ length: 12 }, (_, i) => `Seller ${i + 1}`));
+      mountRow(s);
+      fireEvent.click(screen.getByRole('button', { name: 'Show all 13 staff' }));
+      expect(roomy.box(screen.getByRole('dialog', { name: 'Sales staff' }))).toEqual({ top: 346, bottom: 706, height: 360, up: false });
+    } finally {
+      roomy.restore();
+    }
+  });
+
+  it.each([
+    ['a question that fits shows whole', 120, 840 + 120 - 360],
+    ['a question taller than the list shows its foot, where both buttons are', 420, 840 + 420 - 360],
+  ])('a list already at its full height brings the question into view when it opens: %s', (_what, askH, scrollTop) => {
+    const { box, scrollTopOf, restore } = layout(300, 768, { card: { at: 240, h: 210 }, list: { at: 840, h: askH } });
+    try {
+      const { s } = salesWith(Array.from({ length: 12 }, (_, i) => `Seller ${i + 1}`));
+      mountRow(s);
+      fireEvent.click(screen.getByRole('button', { name: 'Show all 13 staff' }));
+      const list = screen.getByRole('dialog', { name: 'Sales staff' });
+      const before = box(list);
+      expect(before.height).toBe(360);
+      expect(scrollTopOf(list)).toBe(0);
+
+      const row = within(list).getByRole('heading', { name: 'Seller 10' }).closest('li')!;
+      fireEvent.click(within(row).getByRole('button', { name: 'Let go · $3,200' }));
+      // The list didn't move or grow; it scrolled inside itself to the question.
+      expect(box(list)).toEqual(before);
+      expect(scrollTopOf(list)).toBe(scrollTop);
+    } finally {
+      restore();
+    }
+  });
+});
+
+describe('StaffRow: Cancel has words of its own', () => {
+  it.each([
+    ['en', 'Cancel'],
+    ['zh-Hant', '取消'],
+    ['zh-Hans', '取消'],
+  ] as const)('%s', (lang, cancel) => {
+    expect(t(lang, 'staff.letGoNo')).toBe(cancel);
+    const { s } = salesWith(['Nora Quill']);
+    render(
+      <I18nProvider lang={lang}>
+        <StaffRow staff={s.employees} state={s} fx={nextDayEffects(s)} title="Sales" dept="sales" onWorkHere={vi.fn()}
+          onLetGo={vi.fn()} />
+      </I18nProvider>,
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: /^Nora Quill/ })[0]);
+    fireEvent.click(document.querySelector<HTMLElement>('.let-go')!);
+    expect(document.activeElement).toHaveTextContent(cancel);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: cancel }));
   });
 });

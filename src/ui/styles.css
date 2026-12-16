@@ -3178,6 +3178,35 @@ kbd.kbd-combo,
   white-space: nowrap;
 }
 
+/* ===== Market events: the departments (M6) =====
+   During a carrier's cyberattack every office's Operations carries a tag like the cut-over's, in the late red. Its
+   bookings look held, assigned or not: a greyed look of their own, not the queue's fade, so every word stays readable
+   (4.5:1 or more in both themes). The card takes the page's background and a dashed edge in the muted text color
+   (3:1 or more against the column), the title the muted text, and the bar fades; the due pill keeps its colors, and a
+   due-soon one stays red but still. An incident task's tag is drawn in the late red's tint. */
+.fx-tag.is-carrier {
+  background: var(--bad-soft);
+  border: 1px dashed var(--bad);
+}
+.task.is-held,
+.task.is-held.is-hot {
+  background: var(--bg);
+  border: var(--border) dashed var(--muted);
+}
+.task.is-held .task-title {
+  color: var(--muted);
+}
+.task.is-held .bar i {
+  opacity: 0.4;
+}
+.task.is-held .due.is-due {
+  animation: none;
+}
+.task-tag.is-incident {
+  background: var(--bad-soft);
+  box-shadow: inset 0 0 0 1px var(--bad);
+}
+
 /* ===== First-time guidance (M3.5): the guide bubble, its outline and dimming, and the new dot ===== */
 
 /* Over the whole screen, above the dialogs' backdrop and under tooltips. It takes every click, so nothing behind it

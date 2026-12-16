@@ -228,7 +228,8 @@ export function GameScreen({
       const e = store.getState().employees.find((x) => x.id === employeeId);
       if (!e) return;
       const r = runAction(store, (s) => letGo(s, nextDayEffects(s), employeeId));
-      setHireError(r.ok ? null : { officeId: e.officeId, dept: e.dept, reason: r.reason });
+      // Only a refusal is shown; letting someone go leaves a job ad's refusal elsewhere on screen.
+      if (!r.ok) setHireError({ officeId: e.officeId, dept: e.dept, reason: r.reason });
       setFocusHire({ dept: e.dept });
     },
     [store],

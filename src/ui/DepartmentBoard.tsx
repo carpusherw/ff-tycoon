@@ -6,11 +6,12 @@ import { customerName } from '../rules/chain';
 import type { GuideTargetId } from '../rules/guidance';
 import { isDueSoon } from '../rules/deadlines';
 import { effectsOn, nextDayEffects, rollSizeOf, workloadOf, type EffectTable } from '../rules/effects';
+import { daysLeft } from '../rules/eventStep';
 import { overheadTag } from '../rules/overhead';
 import { byUrgency } from '../rules/work';
 import { DEPTS, type DeptKey, type GameState, type Task } from '../rules/types';
 import { PORTS, type PortId } from '../rules/world';
-import { DEPT_KEYS, fixedOne } from './format';
+import { DEPT_KEYS, fixedOne, renderMsg } from './format';
 import { guideAttr } from './guide/GuideBubble';
 import { DeptIcon, PersonIcon } from './Icons';
 import { Combo, Kbd } from './Kbd';
@@ -67,11 +68,12 @@ export interface DepartmentBoardProps {
   onDeptTab?: (dept: DeptKey) => void;
 }
 
-/** A task card's title, and the tag before it on an agent's handling shipment or a local-charges bill. */
+/** A task card's title, and the tag before it on an agent's handling shipment, a local-charges bill or an incident. */
 interface TaskText {
   label: string;
   tag: string | null;
-  agentTag: boolean;
+  /** The tag's look: the agent's tint, the late red's for an incident, or the plain one. */
+  tagKind: 'agent' | 'incident' | null;
 }
 /** Each task's card text, worked out once per render with lookup maps, so hundreds of tasks stay cheap. */
 type TaskLabel = (task: Task) => TaskText;
@@ -84,6 +86,21 @@ interface BoardShared {
   workOf: (task: Task) => number;
   /** Candidates a job ad rolls now (the recruiter adds one). */
   rollSize: number;
+  /** Days left of a carrier's cyberattack acting on the day on screen, the larger of two; null with none. */
+  carrierDays: number | null;
+}
+
+/**
+ * Days left of the cyberattack acting on the day on screen (`startDay ≤ day ≤ endDay`), counted as the ticker and the
+ * map count an event's days: its length on its first day, 1 on its last. Two at once give the larger count.
+ */
+function carrierDaysLeft(state: GameState): number | null {
+  let most: number | null = null;
+  for (const ev of state.events?.live ?? []) {
+    if (ev.event !== 'cyber' || state.day < ev.startDay || state.day > ev.endDay) continue;
+    most = Math.max(most ?? 0, daysLeft(ev, state.day));
+  }
+  return most;
 }
 
 /** The office's staff and tasks in one department, and whether the owner works there. */
@@ -96,7 +113,8 @@ function deptOf(state: GameState, officeId: string, dept: DeptKey) {
 
 export function DepartmentBoard(props: DepartmentBoardProps) {
   const { state, layout = 'columns' } = props;
-  const { t, money } = useT();
+  const i18n = useT();
+  const { t, money } = i18n;
   const labelOf = useMemo<TaskLabel>(() => {
     const shipmentById = new Map(state.shipments.map((sh) => [sh.id, sh]));
     const customerById = new Map(state.customers.map((c) => [c.id, c.name]));
@@ -105,19 +123,24 @@ export function DepartmentBoard(props: DepartmentBoardProps) {
       const sh = shipmentById.get(task.shipmentId);
       // A sale's customer from the map; an agent's handling shipment is named for its agent.
       const customer = !sh ? '' : sh.kind === 'sale' ? (customerById.get(sh.customerId ?? '') ?? '') : customerName(state, sh);
+      // An incident is named for its event: the headline as the card read it, then the customer.
+      if (task.kind === 'incident') {
+        const what = task.what ? renderMsg(i18n, task.what) : '';
+        return { label: t('task.incident', { what, customer }), tag: t('task.incidentTag'), tagKind: 'incident' };
+      }
       const label = t(`task.${task.kind}`, { customer, from: city(sh?.fromPortId), to: city(sh?.toPortId) });
       const amount = sh ? money(sh.localCharges) : '';
-      if (sh && task.kind === 'charges') return { label, tag: t('task.chargesTag', { amount }), agentTag: false };
-      if (sh?.kind === 'handling') return { label, tag: t('task.agentTag', { amount }), agentTag: true };
-      return { label, tag: null, agentTag: false };
+      if (sh && task.kind === 'charges') return { label, tag: t('task.chargesTag', { amount }), tagKind: null };
+      if (sh?.kind === 'handling') return { label, tag: t('task.agentTag', { amount }), tagKind: 'agent' };
+      return { label, tag: null, tagKind: null };
     };
-  }, [state, t, money]);
+  }, [state, i18n, t, money]);
   const table = useMemo(() => props.fx ?? nextDayEffects(state), [props.fx, state]);
   const workOf = useMemo(() => {
     const shipmentById = new Map(state.shipments.map((sh) => [sh.id, sh]));
     return (task: Task) => workloadOf(table, task, shipmentById.get(task.shipmentId));
   }, [state, table]);
-  const shared: BoardShared = { labelOf, table, workOf, rollSize: rollSizeOf(table) };
+  const shared: BoardShared = { labelOf, table, workOf, rollSize: rollSizeOf(table), carrierDays: carrierDaysLeft(state) };
   if (layout === 'tabs') return <DeptTabs {...props} {...shared} />;
   return (
     <div className="depts" {...guideAttr('departments')}>
@@ -265,12 +288,15 @@ function DeptColumn({
   table,
   workOf,
   rollSize,
+  carrierDays,
 }: { dept: DeptKey } & BoardShared & DepartmentBoardProps) {
   const { t, tn, tx, money } = useT();
   const { staff, tasks, late, ownerHere } = deptOf(state, officeId, dept);
   // Spreadsheet overhead (the whole office) and a cut-over (this department), in plain words under the tools row.
   const overhead = overheadTag(table, officeId);
   const cutovers = effectsOn(table, 'speed', { officeId, dept }).filter((e) => e.source.kind === 'cutover');
+  // A carrier's cyberattack stalls every office's bookings (Operations' tasks), so only Operations carries its tag.
+  const carrierDown = dept === 'ops' ? carrierDays : null;
   // Every task is shown; the list scrolls inside the column.
   tasks.sort(byUrgency);
   const headingId = `dept-${dept}`;
@@ -337,7 +363,7 @@ function DeptColumn({
             </Tooltip>
           </span>
         </div>
-        {(overhead !== null || cutovers.length > 0) && (
+        {(overhead !== null || cutovers.length > 0 || carrierDown !== null) && (
           <div className="dept-extras">
             {overhead !== null && (
               <span className="fx-tag is-overhead">{t('dept.overheadTag', { pct: Math.round(overhead * 100) })}</span>
@@ -348,6 +374,9 @@ function DeptColumn({
                 {t('dept.cutoverTag', { pct: signedPct(e.amount), n: (e.untilDay ?? table.day) - table.day + 1 })}
               </span>
             ))}
+            {carrierDown !== null && (
+              <span className="fx-tag is-carrier">{t('dept.carrierDownTag', { n: carrierDown })}</span>
+            )}
           </div>
         )}
         {hireError?.officeId === officeId && hireError.dept === dept && (
@@ -384,6 +413,7 @@ function DeptColumn({
               progress={task.progress}
               workload={workOf(task)}
               waiting={task.assigneeId === null}
+              held={carrierDays !== null && task.kind === 'booking'}
             />
           ))}
         </ul>
@@ -399,18 +429,21 @@ interface TaskCardProps extends TaskText {
   progress: number;
   workload: number;
   waiting: boolean;
+  /** A booking during a carrier's cyberattack, on the same days as the tag: it waits, and its deadline moves with the days. */
+  held: boolean;
 }
 
 /** Plain-value props, so a card whose task didn't change skips re-rendering. */
 const TaskCard = memo(function TaskCard({
   label,
   tag,
-  agentTag,
+  tagKind,
   daysLeft,
   dueSoon: hot,
   progress: done,
   workload,
   waiting,
+  held,
 }: TaskCardProps) {
   const { t, lang } = useT();
   const due = daysLeft < 0 ? t('task.overdue') : hot ? t('task.dueSoon') : t('task.dueIn', { n: daysLeft });
@@ -419,13 +452,15 @@ const TaskCard = memo(function TaskCard({
   const progress = fixedOne(lang, Math.floor(done * 10) / 10);
   const pct = Math.min(100, (100 * done) / workload);
 
-  const classes = ['task', hot && 'is-hot', waiting && 'is-waiting'].filter(Boolean).join(' ');
+  // A held booking has a look of its own instead of the waiting one, and says so to a screen reader.
+  const classes = ['task', hot && 'is-hot', waiting && !held && 'is-waiting', held && 'is-held'].filter(Boolean).join(' ');
   return (
     <li className={classes}>
       <div className="task-title">
-        {tag && <span className={agentTag ? 'task-tag is-agent' : 'task-tag'}>{tag}</span>}
+        {tag && <span className={tagKind ? `task-tag is-${tagKind}` : 'task-tag'}>{tag}</span>}
         {label}
       </div>
+      {held && <span className="sr-only">{t('task.held')}</span>}
       <div className="task-meta">
         <span className="bar" aria-hidden="true">
           <i style={{ width: `${Math.max(4, pct)}%` }} />

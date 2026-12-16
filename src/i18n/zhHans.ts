@@ -596,6 +596,8 @@ export const zhHans: Record<MsgKey, string> = {
   'map.shipLate.other': '{ship} · 延误 {n} 天：{reason}',
   'map.shipWaiting': '在{place}等候',
   'dept.carrierDownTag': '船公司系统宕机 · 还有 {n} 天',
+  // Read out on a booking held by a carrier's cyberattack (visually hidden).
+  'task.held': '暂停中：船公司系统宕机',
   'task.incidentTag': '异常',
   'task.incident': '{what} — {customer}',
   'taskName.incident': '异常处理',
@@ -605,6 +607,7 @@ export const zhHans: Record<MsgKey, string> = {
   'staff.letGoTasks.other': '手上的 {n} 项任务会回到队列。',
   'staff.letGoSave': '以后每月省下 {cost}。',
   'staff.letGoYes': '辞退',
+  'staff.letGoNo': '取消',
   'log.letGo': '已辞退 {name}，支付 {amount}。',
   'error.cantLetGo': '现在无法辞退这名员工。',
   'guide.note.news': '新功能：新闻。从现在起，市场随时可能变化：罢工、风暴、热潮和低迷。大多数事件会提前一两周在这里预告。',
