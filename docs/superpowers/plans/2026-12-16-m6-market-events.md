@@ -21,7 +21,7 @@
 - **Pirates wait for a ship.** If none of the player's sold ships is in pirate waters on the scheduled day, the event waits up to 10 days for one, then is dropped. So the ship on the map is where the card says it is.
 - **Slumps can pile up (owner, 2026-12-16).** A tariff, fuel surcharge, rate war and pandemic may overlap, and their cuts multiply. In 4,000 simulated schedules about two runs in three had two at once, for around 60 days in all; the worst 90 days earned 59% of normal income in a typical run and 48% or less in the unluckiest tenth. Task 12 checks that a careful player survives it. If not, Normal goes back to one at a time and piling up becomes a Hardcore rule (#35).
 - **The first half-year** (days 180–360) gets 1–3 events, then 3–5 a year. Nothing is announced in the run's last 30 days.
-- **Surprises take effect the day they're announced.** A ship already due in port, or already due past the entrance, on that very day gets through.
+- **Surprises take effect the day they're announced.** Nobody could know, so a ship due in port, or due past the entrance, on that very day gets through. After a warning there's no such grace: a strike stops ships from its first day.
 - **The card keeps the words it was made with**, so with "Pause for big moments" off a card read late still makes sense.
 - **Ticker:** newest first. An announcement stays until the event starts, a running event until it ends, "over" news 5 days, a GoFreight launch 10 days.
 - **Let go is always allowed**, even when the payment takes cash below zero: it is the way out of a slump. The button shows the salary as the card does, policies included.
@@ -198,12 +198,14 @@ interface Voyage { /** The whole course as sailed; null is the usual lane. A shi
 
 The largest piece. It knows closures and queues, not events, so it can be tested on its own.
 
-**Files:** `src/rules/voyage.ts`, `voyage.test.ts`, `world.ts`, `world.test.ts`, `chain.ts`, `chain.test.ts`, `demand.ts`, `demand.test.ts`, `src/ui/map/land.test.ts`
+**Files:** `src/rules/voyage.ts`, `voyage.test.ts`, `world.ts`, `world.test.ts`, `chain.ts`, `chain.test.ts`, `demand.ts`, `demand.test.ts`, `src/ui/map/land.ts`, `land.test.ts`
 
 **Interfaces — produces:**
 ```ts
 // world.ts
-const DETOUR_EDGES   // jakartaOff–sundaNorth–sunda–sundaWest, then to sriLankaSouth and to madagascarEast
+// SEA_NODES gains sundaNorth [105.9, -5.7], sunda [104.9, -6.4], sundaWest [101, -6.5]
+const DETOUR_EDGES   // jakartaOff–sundaNorth–sunda–sundaWest, then to sriLankaSouth and to madagascarEast;
+                     // in the graph only while 'malacca' is in `avoid`
 function seaDistances(to: PortId, avoid: readonly GateId[]): { km: Map<string, number>; next: Map<string, string> }  // cached
 // voyage.ts
 const GATES: Record<GateId, [string, string]>
@@ -242,13 +244,14 @@ function quotedTransitDays(s: GameState, from: PortId, to: PortId, closures: rea
   - `with Malacca shut, ships take the Sunda Strait, and no ship does otherwise`
   - `a closed port holds ships offshore, and they land on the first open day`
   - `a ship with everything ready waits in a closed port, with no invoice until it sails`
+  - `a ship due on the first day of an announced closure waits; one due on the day of a surprise gets through` (for a port and for a canal)
   - `a queue holds a ship once, for 3 to 6 days`
   - `two closures on one course are both respected`, and `a hold that ends into another closure waits again or turns`
   - `holding a ship 7 days makes it exactly 7 days late`
   - `quotes on a lane that must detour are priced on the longer voyage; other lanes and decided quotes are not`
   - `a v4 save's ships land on the days they were going to` (the late-game v4 fixture, migrated, against the same save without any events)
 
-  `land.test.ts`: the detour lanes stay off the drawn land (move the Sunda nodes until it passes). `world.test.ts`: `detour lanes change no usual route` (every pair's distance as before).
+  `land.test.ts`: the detour lanes stay off the drawn land. The drawing joins Sumatra and Java today, so open the strait in `land.ts`: Sumatra's `[106, -6]` becomes `[105.5, -5.5]` and Java's `[105.5, -6]` becomes `[106, -6.2]` (checked: with the points above, no new lane touches land). `world.test.ts`: `detour lanes change no usual route` (every pair's distance as before).
 - [ ] **Step 2: Run** `npx vitest run src/rules src/ui/map`. Expected: FAIL.
 - [ ] **Step 3: Implement.** Until Task 4, callers pass an empty closure list.
 - [ ] **Step 4: Run** `npm test && npm run typecheck`. Expected: PASS, every existing test unchanged.
@@ -261,7 +264,8 @@ function quotedTransitDays(s: GameState, from: PortId, to: PortId, closures: rea
 **Interfaces:**
 - **Consumes:** Tasks 1–3.
 - **Produces:** `stepEvents(s): void`, called in `stepDay` right after `startSoftwareDay`, before effects fold; `closuresOn(s, day): Closure[]`: only what is shut or queuing on that day, never an event still in its warning. Departures, course choices and quotes pass today; `settleVoyages` passes tomorrow, the day it looks at; `daysLeft(ev, day): number` (`endDay − day + 1`); `createIncidentTask(s, sh, what: Msg): Task`, which draws its workload from `s.events` and takes its deadline straight from `B.tasks.incident` (it runs before the day's effects fold, and no effect changes it), so it doesn't go through `createTask`.
-- **`stepEvents` each day:** announce what's due; start, turn, twist and end live events; write a log line and a news line for each; drop old news. Nothing with `events` null or the run ended.
+- **Which days count:** an event acts on every day from `startDay` to `endDay`, both included. `stepEvents` takes it out of `live` on day `endDay + 1`, so its last day still folds its effects. This isn't the rule for purchases, which act from the day after they're bought.
+- **`stepEvents` each day:** end what finished yesterday; announce what's due; start, turn and twist live events; write a log line and a news line for each; drop old news. Nothing with `events` null or the run ended.
 - **Announcing** draws the event's dates and target from the events' stream, then pushes one card, holds `'news'` (as a launch card does) and logs the headline. Targets:
   - strike, congestion, gulls: one of the company's ports (offices and agents). Typhoon: one of TPE, SHA, SZX, PUS, TYO, the company's if any, and half the time a neighbour (TPE–SHA, TPE–SZX, SHA–PUS, PUS–TYO).
   - stuck: Suez or Panama, preferring one the company's lanes pass. drought: Panama. conflict: `redSea`. monster: `malacca`.
@@ -298,12 +302,12 @@ function quotedTransitDays(s: GameState, from: PortId, to: PortId, closures: rea
 **Files:** `src/rules/eventEffects.ts`, `eventEffects.test.ts`, `effects.ts`, `effects.test.ts`, `work.ts`, `work.test.ts`, `deadlines.ts`, `deadlines.test.ts`
 
 **Interfaces — produces:**
-- `eventEffects(s, day): { effect: Effect; event: EventId; untilDay: number | null }[]`, folded by `foldEffects` with the new source `{ kind: 'event'; event: EventId }`, company-wide. For a tariff `untilDay` is null: the UI must not give its end away. `nextDayEffects` shows tomorrow's, so a start shows the evening before, as purchases do.
+- `eventEffects(s, day): { effect: Effect; event: EventId; untilDay: number | null }[]`, folded by `foldEffects` with the new source `{ kind: 'event'; event: EventId }`, company-wide, for each live event with `startDay <= day <= endDay`. For a tariff `untilDay` is null: the UI must not give its end away. `nextDayEffects` shows tomorrow's, so a start shows the evening before, as purchases do.
 - "Requests" is `newRequests`, `repeatRequests` and `handlingRate` together; `cover` moves `newRequests` only. Margin events use `margin`, which `priceWonQuote` already reads when the quote is decided.
 - A new lever `'progress'`, read by `progressOf(fx, task): number` (1 with no effect). A cyberattack is `progress × 0` for `kinds: ['booking']`: every booking task at the player's offices, for shipments they sold and ones they handle for an agent alike. What carries on is an agent's work at its own end (`agentReadyDay`), which is never a task. `progressTasks` skips a task at 0 without spending the person's day on it.
 - While it lasts, each day moves every open booking's deadline on by one, before missed deadlines are checked.
 
-- [ ] **Step 1: Failing tests:** `peak season raises new, repeat and agents' requests by 30% and margin by 15%`; `the magazine cover raises only new customers' requests`; `a tariff raises requests until it takes effect, then cuts them`; `two slumps at once multiply` (a tariff's slump and a rate war: requests × 0.6, margin × 0.8); `the pandemic halves requests, then gives 1.5× requests and 2.5× margin`; `a quote decided during a rate war earns 20% less, one decided the day after it ends doesn't` (and shipments already sold, handling fees and local charges keep their amounts); `during a cyberattack bookings don't move, keep their slots, and their people work on other tasks`; `a booking due in 3 days is still due in 3 days when a 6-day attack ends`; `a booking handled for an agent stalls too, while a shipment starting at an agent still sails on its day`.
+- [ ] **Step 1: Failing tests:** `peak season raises new, repeat and agents' requests by 30% and margin by 15%`; `the magazine cover raises only new customers' requests`; `an event acts on its first and its last day, and not on the day before or after`; `a tariff raises requests until it takes effect, then cuts them`; `two slumps at once multiply` (a tariff's slump and a rate war: requests × 0.6, margin × 0.8); `the pandemic halves requests, then gives 1.5× requests and 2.5× margin`; `a quote decided during a rate war earns 20% less, one decided the day after it ends doesn't` (and shipments already sold, handling fees and local charges keep their amounts); `during a cyberattack bookings don't move, keep their slots, and their people work on other tasks`; `a booking due in 3 days is still due in 3 days when a 6-day attack ends`; `a booking handled for an agent stalls too, while a shipment starting at an agent still sails on its day`.
 - [ ] **Step 2: Run** `npx vitest run src/rules`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** `npm test && npm run typecheck`. Expected: PASS.
