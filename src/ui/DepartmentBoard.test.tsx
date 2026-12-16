@@ -69,7 +69,7 @@ function mount(s: GameState, onWorkHere = vi.fn(), over: Partial<DepartmentBoard
   const onHire = vi.fn();
   const view = render(
     <I18nProvider lang="en">
-      <DepartmentBoard state={s} officeId="o1" onHire={onHire} onWorkHere={onWorkHere} {...over} />
+      <DepartmentBoard state={s} officeId="o1" onHire={onHire} onWorkHere={onWorkHere} onLetGo={vi.fn()} {...over} />
     </I18nProvider>,
   );
   return { ...view, onWorkHere, onHire };
@@ -280,7 +280,7 @@ describe('DepartmentBoard', () => {
     addChargesTask(s, 340);
     render(
       <I18nProvider lang={lang}>
-        <DepartmentBoard state={s} officeId="o1" onHire={vi.fn()} onWorkHere={vi.fn()} />
+        <DepartmentBoard state={s} officeId="o1" onHire={vi.fn()} onWorkHere={vi.fn()} onLetGo={vi.fn()} />
       </I18nProvider>,
     );
     expect(screen.getByText(agentTag)).toHaveClass('task-tag');
@@ -373,7 +373,7 @@ describe('DepartmentBoard', () => {
       const onWorkHere = vi.fn();
       render(
         <I18nProvider lang="en">
-          <DepartmentBoard state={s} officeId="o1" onHire={vi.fn()} onWorkHere={onWorkHere} />
+          <DepartmentBoard state={s} officeId="o1" onHire={vi.fn()} onWorkHere={onWorkHere} onLetGo={vi.fn()} />
         </I18nProvider>,
       );
       return onWorkHere;
@@ -542,7 +542,12 @@ describe('DepartmentBoard', () => {
     ['above the row when it sits at the bottom of a short window', 700, { top: 'auto', bottom: '74px' }],
   ])("a person's stats card opens %s, inside the window", (_where, rowTop, vertical) => {
     const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      const r = this.matches('ul.staff') ? { top: rowTop, bottom: rowTop + 40, left: 30, width: 272 } : { top: 0, bottom: 0, left: 0, width: 0 };
+      // The card is measured where it's placed: 200 px of stats.
+      const r = this.matches('ul.staff')
+        ? { top: rowTop, bottom: rowTop + 40, left: 30, width: 272 }
+        : this.matches('.staff-pop')
+          ? { top: 0, bottom: 200, left: 30, width: 272 }
+          : { top: 0, bottom: 0, left: 0, width: 0 };
       return { ...r, right: r.left + r.width, height: r.bottom - r.top, x: r.left, y: r.top, toJSON: () => r } as DOMRect;
     });
     try {
@@ -824,7 +829,7 @@ describe('DepartmentBoard as tabs (phone)', () => {
   function mountTabs(s: GameState) {
     return render(
       <I18nProvider lang="en">
-        <DepartmentBoard state={s} officeId="o1" onHire={vi.fn()} onWorkHere={vi.fn()} layout="tabs" />
+        <DepartmentBoard state={s} officeId="o1" onHire={vi.fn()} onWorkHere={vi.fn()} onLetGo={vi.fn()} layout="tabs" />
       </I18nProvider>,
     );
   }
@@ -869,7 +874,7 @@ describe('DepartmentBoard as tabs (phone)', () => {
   ] as const)('the staff count is translated (%s)', (lang, text) => {
     render(
       <I18nProvider lang={lang}>
-        <DepartmentBoard state={game()} officeId="o1" onHire={vi.fn()} onWorkHere={vi.fn()} layout="tabs" />
+        <DepartmentBoard state={game()} officeId="o1" onHire={vi.fn()} onWorkHere={vi.fn()} onLetGo={vi.fn()} layout="tabs" />
       </I18nProvider>,
     );
     expect(within(screen.getAllByRole('tab')[0]).getByText(text)).toHaveClass('sr-only');
@@ -906,7 +911,7 @@ describe('DepartmentBoard as tabs (phone)', () => {
     const onWorkHere = vi.fn();
     render(
       <I18nProvider lang="en">
-        <DepartmentBoard state={game()} officeId="o1" onHire={vi.fn()} onWorkHere={onWorkHere} layout="tabs" />
+        <DepartmentBoard state={game()} officeId="o1" onHire={vi.fn()} onWorkHere={onWorkHere} onLetGo={vi.fn()} layout="tabs" />
       </I18nProvider>,
     );
     fireEvent.click(tabs()[2], { detail: 0 });
@@ -930,7 +935,7 @@ describe('DepartmentBoard as tabs (phone)', () => {
     const onWorkHere = vi.fn();
     render(
       <I18nProvider lang="en">
-        <DepartmentBoard state={game()} officeId="o1" onHire={vi.fn()} onWorkHere={onWorkHere} layout="tabs" />
+        <DepartmentBoard state={game()} officeId="o1" onHire={vi.fn()} onWorkHere={onWorkHere} onLetGo={vi.fn()} layout="tabs" />
       </I18nProvider>,
     );
     fireEvent.click(tabs()[1], { detail: 1 });
@@ -946,7 +951,7 @@ describe('DepartmentBoard as tabs (phone)', () => {
     moved.employees[0].dept = 'ops';
     view.rerender(
       <I18nProvider lang="en">
-        <DepartmentBoard state={moved} officeId="o1" onHire={vi.fn()} onWorkHere={vi.fn()} layout="tabs" />
+        <DepartmentBoard state={moved} officeId="o1" onHire={vi.fn()} onWorkHere={vi.fn()} onLetGo={vi.fn()} layout="tabs" />
       </I18nProvider>,
     );
     expect(tabs()[2]).toHaveAttribute('aria-selected', 'true');
@@ -1101,7 +1106,7 @@ describe('DepartmentBoard: effects on the board', () => {
     busy(s, 75);
     render(
       <I18nProvider lang={lang}>
-        <DepartmentBoard state={s} officeId="o1" onHire={vi.fn()} onWorkHere={vi.fn()} />
+        <DepartmentBoard state={s} officeId="o1" onHire={vi.fn()} onWorkHere={vi.fn()} onLetGo={vi.fn()} />
       </I18nProvider>,
     );
     expect(screen.getAllByText(text)).toHaveLength(3);

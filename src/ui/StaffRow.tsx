@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { useT, type I18n } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
 import { PRODUCTS, UPGRADES } from '../rules/catalog';
@@ -14,12 +14,13 @@ import {
   type EffectTable,
   type Lever,
 } from '../rules/effects';
+import { letGoCost } from '../rules/letGo';
 import { winChance } from '../rules/sales';
 import type { DeptKey, Employee, GameState } from '../rules/types';
 import { oneDecimal, upgradeNameKey } from './format';
 import { guideAttr } from './guide/GuideBubble';
 import { Tooltip } from './Tooltip';
-import { ROMAN } from './Upgrades';
+import { POPOVER_EDGE, POPOVER_GAP, popoverPlace, ROMAN } from './Upgrades';
 import { useOpenPopover } from './openPopovers';
 import { DEPT_HOTKEYS, useHoldHotkeys } from './useHotkeys';
 
@@ -32,9 +33,10 @@ const GAP = 6;
 /** The line width assumed until the row has been measured (a laptop column's staff row). */
 const DEFAULT_LINE_W = 272;
 const LINES = 2;
-/** A person's stats card: its width, and about its height, for choosing whether it opens above or below. */
+/** A person's stats card's width, at most. */
 const CARD_W = 280;
-const CARD_H = 180;
+/** The whole department's list scrolls past this height. */
+const LIST_H = 360;
 
 function linesUsed(widths: number[], lineWidth: number, gap: number): number {
   let lines = 0;
@@ -95,6 +97,8 @@ export interface StaffRowProps {
   dept: DeptKey;
   /** Moves the owner here; offered as the row's first slot wherever the owner doesn't work. */
   onWorkHere: (dept: DeptKey) => void;
+  /** Lets that employee go; offered, after a confirm step, on every card but the owner's. */
+  onLetGo: (employeeId: string) => void;
 }
 
 /**
@@ -102,12 +106,13 @@ export interface StaffRowProps {
  * the owner's own chip where the owner works, and Work here everywhere else. A chip opens that person's stats; "+N"
  * opens the whole department's list.
  */
-export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere }: StaffRowProps) {
+export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, onLetGo }: StaffRowProps) {
   const { t, tn } = useT();
   const [openId, setOpenId] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLUListElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const popId = useId();
   const lineWidth = useLineWidth(rowRef);
@@ -155,36 +160,80 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere }: 
     if (listOpen) listRef.current?.focus({ preventScroll: true });
   }, [listOpen]);
 
-  // The list and a person's card float over the page next to the row, below it or above it, wherever
-  // there's more room, and never run off the window (on a short window the row can sit at its bottom
-  // edge); they follow the row when the window resizes or the panel scrolls.
-  const [place, setPlace] = useState<CSSProperties>({});
+  // The list and a person's card float over the page next to the row, below it or above it as the department
+  // Upgrades popover does (`popoverPlace`): measured, so the whole of it stays in the window, scrolling inside itself
+  // where there isn't room. They follow the row when the window resizes or the page scrolls. When only their content
+  // grows (the Let go question) they keep their side and scroll, so they don't jump across the row.
+  const [place, setPlace] = useState<{ style: CSSProperties; capped: boolean }>({ style: {}, capped: false });
   const isOpen = openId !== null;
   useLayoutEffect(() => {
-    if (!isOpen) return;
-    const update = () => {
-      const row = rowRef.current?.getBoundingClientRect();
-      if (!row) return;
-      const margin = 10;
-      const below = window.innerHeight - row.bottom - margin;
-      const above = row.top - margin;
-      const vertical =
-        below >= Math.min(above, listOpen ? 240 : CARD_H)
-          ? { top: row.bottom + 6, bottom: 'auto' }
-          : { top: 'auto', bottom: window.innerHeight - row.top + 6 };
-      const size = listOpen
-        ? { width: row.width, maxHeight: Math.min(360, Math.max(120, Math.max(below, above) - 6)) }
-        : { width: Math.min(CARD_W, row.width) };
-      setPlace({ position: 'fixed', left: row.left, ...size, ...vertical });
+    const pop = listOpen ? listRef.current : cardRef.current;
+    const rowEl = rowRef.current;
+    if (!isOpen || !pop || !rowEl) return;
+    let up: boolean | undefined;
+    const measure = (keepSide: boolean) => {
+      const row = rowEl.getBoundingClientRect();
+      // Fixed to the window, the card isn't cut by the panels it sits in (the phone's board clips at its own edges),
+      // so its room is the whole window.
+      const room = { left: 0, top: 0, right: document.documentElement.clientWidth, bottom: window.innerHeight };
+      const box = pop.getBoundingClientRect();
+      const full = pop.scrollHeight + box.height - pop.clientHeight;
+      const height = listOpen ? Math.min(LIST_H, full) : full;
+      // A row the screen cuts off (a short laptop window) still gets its card inside the window.
+      const anchor = {
+        top: Math.min(row.top, room.bottom - POPOVER_EDGE + POPOVER_GAP),
+        bottom: Math.max(row.bottom, room.top + POPOVER_EDGE - POPOVER_GAP),
+        right: row.right,
+      };
+      const next = popoverPlace(anchor, { width: row.width, height }, room, keepSide ? up : undefined);
+      up = next.up;
+      const maxHeight = listOpen ? Math.min(LIST_H, next.maxHeight ?? LIST_H) : next.maxHeight;
+      const style: CSSProperties = {
+        position: 'fixed',
+        left: row.left,
+        width: listOpen ? row.width : Math.min(CARD_W, row.width),
+        maxHeight,
+        ...(next.up
+          ? { top: 'auto', bottom: window.innerHeight - anchor.top + POPOVER_GAP }
+          : { top: anchor.bottom + POPOVER_GAP, bottom: 'auto' }),
+      };
+      const capped = maxHeight !== undefined && full > maxHeight;
+      setPlace((prev) =>
+        JSON.stringify(prev.style) === JSON.stringify(style) && prev.capped === capped ? prev : { style, capped },
+      );
     };
-    update();
-    window.addEventListener('resize', update);
-    document.addEventListener('scroll', update, true);
+    measure(false);
+    const onMove = () => measure(false);
+    // Scrolling inside the list or card itself moves nothing.
+    const onScroll = (e: Event) => {
+      if (!(e.target instanceof Node && pop.contains(e.target))) measure(false);
+    };
+    window.addEventListener('resize', onMove);
+    document.addEventListener('scroll', onScroll, true);
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => measure(true));
+    ro?.observe(pop);
+    ro?.observe(rowEl);
     return () => {
-      window.removeEventListener('resize', update);
-      document.removeEventListener('scroll', update, true);
+      window.removeEventListener('resize', onMove);
+      document.removeEventListener('scroll', onScroll, true);
+      ro?.disconnect();
     };
-  }, [isOpen, listOpen]);
+  }, [isOpen, listOpen, openId]);
+  // A card capped after its question opened scrolls to show the question and its buttons.
+  useLayoutEffect(() => {
+    const pop = listOpen ? listRef.current : cardRef.current;
+    const ask = pop?.querySelector<HTMLElement>('.let-go-ask');
+    if (!pop || !ask || !place.capped) return;
+    const bottom = ask.offsetTop + ask.offsetHeight;
+    if (bottom > pop.scrollTop + pop.clientHeight) pop.scrollTop = bottom - pop.clientHeight;
+    if (ask.offsetTop < pop.scrollTop && ask.offsetHeight <= pop.clientHeight) pop.scrollTop = ask.offsetTop;
+  }, [place, listOpen]);
+
+  // The card or list closes with them; where focus goes next is the board's call.
+  const letGo = (employeeId: string) => {
+    setOpenId(null);
+    onLetGo(employeeId);
+  };
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || !openId) return;
@@ -275,21 +324,26 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere }: 
         )}
       </ul>
       {staff.length === 0 && <p className="dept-empty">{t('dept.empty')}</p>}
-      {open && <StaffCard id={popId} employee={open} fx={fx} style={place} />}
+      {open && (
+        <StaffCard id={popId} ref={cardRef} employee={open} fx={fx} style={place.style} capped={place.capped}>
+          <LetGo key={open.id} employee={open} state={state} fx={fx} onLetGo={letGo} />
+        </StaffCard>
+      )}
       {listOpen && (
         <div
           ref={listRef}
           id={popId}
-          className="staff-pop staff-list scroll"
+          className={place.capped ? 'staff-pop staff-list scroll is-capped' : 'staff-pop staff-list scroll'}
           role="dialog"
           aria-label={t('staff.listTitle', { dept: title })}
           tabIndex={-1}
-          style={place}
+          style={place.style}
         >
           <ul>
             {staff.map((e) => (
               <li key={e.id}>
                 <StaffStats employee={e} fx={fx} />
+                <LetGo employee={e} state={state} fx={fx} onLetGo={letGo} />
               </li>
             ))}
           </ul>
@@ -299,10 +353,75 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere }: 
   );
 }
 
-function StaffCard({ id, employee, fx, style }: { id: string; employee: Employee; fx: EffectTable; style: CSSProperties }) {
+function StaffCard({ id, ref, employee, fx, style, capped, children }: { id: string; ref: Ref<HTMLDivElement>;
+  employee: Employee; fx: EffectTable; style: CSSProperties; capped: boolean; children: ReactNode }) {
   return (
-    <div id={id} className="staff-pop" style={style} data-own-clicks>
+    <div id={id} ref={ref} className={capped ? 'staff-pop scroll is-capped' : 'staff-pop'} style={style} data-own-clicks>
       <StaffStats employee={employee} fx={fx} />
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The foot of a person's card: "Let go · $X", then in its place the confirm step with the cost, the open tasks going
+ * back (left out at 0) and the monthly saving. Cancel or Esc goes back to the button. Never on the owner's card.
+ */
+function LetGo({ employee: e, state, fx, onLetGo }: { employee: Employee; state: GameState; fx: EffectTable;
+  onLetGo: (employeeId: string) => void }) {
+  const { t, tn, money } = useT();
+  const [asking, setAsking] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const askId = useId();
+  // Focus moves with the step: to Cancel when it asks, back to the button after Cancel or Esc.
+  const backedOut = useRef(false);
+  const back = () => {
+    backedOut.current = true;
+    setAsking(false);
+  };
+  useEffect(() => {
+    if (asking) cancelRef.current?.focus();
+    else if (backedOut.current) buttonRef.current?.focus();
+    backedOut.current = false;
+  }, [asking]);
+  if (e.isOwner) return null;
+  const cost = money(letGoCost(fx, e));
+  const tasks = state.tasks.filter((x) => x.assigneeId === e.id).length;
+  if (!asking) {
+    return (
+      <button ref={buttonRef} type="button" className="btn btn-soft btn-small let-go" onClick={() => setAsking(true)}>
+        {t('staff.letGoBtn', { cost })}
+      </button>
+    );
+  }
+  return (
+    <div
+      className="let-go-ask"
+      role="group"
+      aria-labelledby={askId}
+      onKeyDown={(ev) => {
+        if (ev.key !== 'Escape') return;
+        // Backs out of the question only; the card or list stays open.
+        ev.stopPropagation();
+        back();
+      }}
+    >
+      <p id={askId} className="confirm-text">
+        {t('staff.letGoAsk', { name: e.name, cost })}
+      </p>
+      <ul className="confirm-list">
+        {tasks > 0 && <li>{tn('staff.letGoTasks', tasks)}</li>}
+        <li>{t('staff.letGoSave', { cost: money(salaryOf(fx, e)) })}</li>
+      </ul>
+      <div className="confirm-actions">
+        <button ref={cancelRef} type="button" className="btn btn-soft btn-small" onClick={back}>
+          {t('software.back')}
+        </button>
+        <button type="button" className="btn btn-small" onClick={() => onLetGo(e.id)}>
+          {t('staff.letGoYes')}
+        </button>
+      </div>
     </div>
   );
 }

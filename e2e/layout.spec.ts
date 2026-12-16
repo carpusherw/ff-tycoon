@@ -2,11 +2,13 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { formatMoney, t, type Lang } from '../src/i18n';
 import { B } from '../src/rules/balance';
 import { createGame } from '../src/rules/newGame';
+import { DEPTS } from '../src/rules/types';
 import { buyUpgrade } from '../src/rules/upgrades';
 import { COUNTRIES, PORTS, REGIONS, type PortId } from '../src/rules/world';
 import { project } from '../src/ui/map/projection';
 import {
   fullNetwork,
+  fullStaff,
   guidedGame,
   lateOperations,
   savedGame,
@@ -950,6 +952,93 @@ test.describe("every department's upgrades popover opens on screen, whole", () =
       expect(await unreachableRows(pop), 'Sales rows out of reach after scrolling the page').toEqual([]);
     });
   });
+});
+
+/**
+ * A person's card (or the department's list) lies inside the window, and each of `buttons` is where the player can
+ * press it: the point at its middle is that button, not a spot cut off or something drawn over it. The card is fixed
+ * to the window, over the panels it opens from, so the window is the edge that counts.
+ */
+async function expectWholeCard(pop: Locator, page: Page, what: string, buttons: Locator): Promise<void> {
+  const box = (await pop.boundingBox())!;
+  const { width, height } = page.viewportSize()!;
+  expect(box.x, `${what} left`).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, `${what} right`).toBeLessThanOrEqual(width);
+  expect(box.y, `${what} top`).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height, `${what} bottom`).toBeLessThanOrEqual(height);
+  const blocked = await buttons.evaluateAll((els) =>
+    els.flatMap((b) => {
+      const r = b.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      const hit = x >= 0 && x < innerWidth && y >= 0 && y < innerHeight ? document.elementFromPoint(x, y) : null;
+      return hit && b.contains(hit) ? [] : [b.textContent!];
+    }),
+  );
+  expect(blocked, `${what}: buttons out of reach`).toEqual([]);
+}
+
+test.describe("a person's card stays whole on screen while it asks to let them go", () => {
+  // A common short laptop window, one just tall enough to keep the fixed-height screen, and a small phone. The
+  // lowest chips sit at the bottom of the window, or below where the screen cuts the board off, where only the
+  // keyboard reaches them.
+  for (const viewport of [{ width: 1280, height: 720 }, { width: 1280, height: 600 }, { width: 375, height: 667 }]) {
+    for (const [locale] of LANGS.slice(0, 2)) {
+      test.describe(`${viewport.width}×${viewport.height}, ${locale}`, () => {
+        test.use({ viewport, locale });
+
+        test("from every department's last chip and its full list, without the card jumping", async ({ page }) => {
+          await seedSave(page, withOverhead(fullStaff()));
+          await continuePaused(page);
+          for (const [i, dept] of DEPTS.entries()) {
+            if (viewport.width < 500) await page.locator('.dept-tabs [role=tab]').nth(i).click();
+            const column = page.locator('section.dept').filter({ has: page.locator(`[data-hire-dept="${dept}"]`) });
+            await column.locator('ul.staff .chip:not(.is-owner):not(.chip-more)').last().focus();
+            await page.keyboard.press('Enter');
+            const card = column.locator('.staff-wrap > .staff-pop');
+            const letGo = card.locator('.let-go');
+            await expect(letGo).toHaveCount(1);
+            await settle(page);
+            await expectWholeCard(card, page, `${dept} card`, letGo);
+            const before = (await card.boundingBox())!;
+
+            await letGo.focus();
+            await page.keyboard.press('Enter');
+            const asked = card.locator('.let-go-ask').getByRole('button');
+            await expect(asked.first()).toBeFocused();
+            await settle(page);
+            await expectWholeCard(card, page, `${dept} card asking`, asked);
+            await expectNoSidewaysOverflow(page, `${dept} card asking`);
+            // It grows away from the row, keeping the edge next to it: its top below the row, its bottom above it.
+            const after = (await card.boundingBox())!;
+            const sameTop = Math.abs(after.y - before.y) < 1;
+            const sameBottom = Math.abs(after.y + after.height - (before.y + before.height)) < 1;
+            expect(sameTop || sameBottom, `${dept} card kept its side: ${JSON.stringify({ before, after })}`).toBe(true);
+            await page.keyboard.press('Escape');
+            await expect(letGo).toBeFocused();
+            await page.keyboard.press('Escape');
+            await expect(card).toHaveCount(0);
+
+            await column.locator('.chip-more').focus();
+            await page.keyboard.press('Enter');
+            const list = column.locator('.staff-list');
+            const last = list.locator('.let-go').last();
+            await last.focus();
+            await settle(page);
+            await expectWholeCard(list, page, `${dept} list`, last);
+            await page.keyboard.press('Enter');
+            const listAsked = list.locator('.let-go-ask').getByRole('button');
+            await expect(listAsked.first()).toBeFocused();
+            await settle(page);
+            await expectWholeCard(list, page, `${dept} list asking`, listAsked);
+            await page.keyboard.press('Escape');
+            await page.keyboard.press('Escape');
+            await expect(list).toHaveCount(0);
+          }
+        });
+      });
+    }
+  }
 });
 
 test.describe("buying in the Office upgrades dialog never changes its height, and a track's levels stay one line", () => {

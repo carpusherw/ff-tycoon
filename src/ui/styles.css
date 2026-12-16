@@ -3382,3 +3382,42 @@ kbd.kbd-combo,
   border: var(--border) solid var(--line);
   margin-bottom: var(--space-4);
 }
+
+/* ===== Market events: letting an employee go (M6) =====
+   "Let go · $X" at the foot of a person's stats card, and of each card in the department's full list, in the late
+   red; it gives way in place to the confirm step: the question, the tasks going back and the saving, Cancel and
+   Let go. Never on the owner's card. */
+.staff-pop .let-go {
+  width: 100%;
+  margin-top: 10px;
+  color: var(--bad);
+}
+.let-go-ask {
+  margin-top: 10px;
+  padding-top: var(--space-3);
+  border-top: var(--border) dotted var(--line);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.let-go-ask .confirm-text {
+  margin: 0 0 var(--space-2);
+  font-weight: 700;
+}
+/* A bulleted list of its own, also inside the full list, whose entries are spaced and ruled. */
+.let-go-ask .confirm-list {
+  display: block;
+  margin: 0 0 var(--space-3);
+  padding-left: 16px;
+  list-style: disc;
+  color: var(--muted);
+}
+.let-go-ask .confirm-list li + li {
+  margin-top: 4px;
+  padding-top: 0;
+  border-top: 0;
+}
+/* A card or list too tall for the room on its side of the row stops at the window and scrolls inside itself, on a
+   very short window too, where other scroll areas give way to the page's scroll. */
+.staff-wrap > .staff-pop.is-capped {
+  overflow-y: auto;
+}

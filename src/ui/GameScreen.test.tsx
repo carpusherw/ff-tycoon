@@ -641,6 +641,24 @@ describe('GameScreen', () => {
     expect(within(sales).getByRole('button', { name: 'Work here' })).toBeInTheDocument();
   });
 
+  it("letting someone go pays a month's salary, and focus goes to their department's Hire button", () => {
+    const s = gameOnDay(1);
+    s.employees.push({ id: 'e90', name: 'Orrin Vale', officeId: 'o1', dept: 'ops', isOwner: false, salary: 2600,
+      hiredDay: 0, speed: 1, capacity: 3, winRate: 0 });
+    const store = createGameStore(s);
+    mount(store);
+    const cash = store.getState().cash;
+    const ops = screen.getByRole('region', { name: 'Operations' });
+    fireEvent.click(within(ops).getByRole('button', { name: /^Orrin Vale/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Let go · $2,600' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Let go' }));
+
+    expect(store.getState().employees.map((e) => e.id)).not.toContain('e90');
+    expect(store.getState().cash).toBe(cash - 2600);
+    expect(within(ops).queryByRole('button', { name: /^Orrin Vale/ })).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(hireButton('Operations'));
+  });
+
   it("switching office shows that office's tasks and staff only", () => {
     stubWidth(false);
     mount(createGameStore(threeOffices()));

@@ -30,7 +30,7 @@ const HINT_KEYS: Record<DeptKey, MsgKey> = {
 const deptVars = (dept: DeptKey) =>
   ({ '--dept': `var(--${dept})`, '--dept-soft': `var(--${dept}-soft)` }) as CSSProperties;
 
-/** Why the last job ad was refused, shown under that department's header. */
+/** Why the last job ad (or letting someone go) was refused, shown under that department's header. */
 export interface HireError {
   officeId: string;
   dept: DeptKey;
@@ -47,6 +47,8 @@ export interface DepartmentBoardProps {
   onWorkHere: (dept: DeptKey) => void;
   /** Posts a job ad for that department of the office on screen. */
   onHire: (dept: DeptKey) => void;
+  /** Lets an employee of the office on screen go. */
+  onLetGo: (employeeId: string) => void;
   /** Buys a department header item for the office on screen; without it the headers offer no upgrades. */
   onBuyUpgrade?: BuyUpgrade;
   /** On the phone: opens a department's upgrades as the screen's bottom sheet, instead of a popover. */
@@ -251,6 +253,7 @@ function DeptColumn({
   officeId,
   onWorkHere,
   onHire,
+  onLetGo,
   onBuyUpgrade,
   onOpenDeptUpgrades,
   upgradesFresh,
@@ -354,7 +357,15 @@ function DeptColumn({
         )}
       </div>
 
-      <StaffRow staff={staff} state={state} fx={table} title={t(DEPT_KEYS[dept])} dept={dept} onWorkHere={onWorkHere} />
+      <StaffRow
+        staff={staff}
+        state={state}
+        fx={table}
+        title={t(DEPT_KEYS[dept])}
+        dept={dept}
+        onWorkHere={onWorkHere}
+        onLetGo={onLetGo}
+      />
 
       {/* A scrolling list takes focus (tabIndex 0) so the keyboard can scroll it. */}
       <div
