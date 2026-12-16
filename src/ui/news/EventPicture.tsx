@@ -245,7 +245,7 @@ function Gull({ x, y, s = 1, flip = false }: { x: number; y: number; s?: number;
 
 const FlyingGull = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => (
   <G x={x} y={y} s={s}>
-    <L d="M-12,-2 Q-6,-8 0,0 Q6,-8 12,-2" s="cargo-edge" w={2.5} />
+    <L d="M-12,-2 Q-6,-8 0,0 Q6,-8 12,-2" s="text" w={2.5} />
   </G>
 );
 
@@ -308,7 +308,7 @@ const PICTURES: Record<EventId, () => ReactElement> = {
         s="tree-trunk"
       />
       <L d="M40,46 L236,46 C306,46 306,94 236,94 L158,94 M168,86 L156,94 L168,102" s="wave" w={3} dash="9 8" />
-      <L d="M372,50 L372,90" s="cargo-edge" w={2} />
+      <L d="M372,50 L372,90" s="text" w={2} />
       {[56, 66, 76, 86].map((y, i) => (
         <C key={y} x={372} y={y} r={5} f={i % 2 ? 'cabin' : 'bad'} sw={1.5} />
       ))}
@@ -387,10 +387,10 @@ const PICTURES: Record<EventId, () => ReactElement> = {
       <L d="M290,34 q12,-7 24,0 q12,7 24,0 M298,58 q12,-7 24,0 M286,80 q12,-7 24,0 q12,7 24,0" s="cloud" w={3} />
       <Quay x={316} y={100} w={104} />
       <L d="M404,100 Q404,70 384,52" s="tree-trunk" w={5} />
-      <P d="M384,52 Q360,40 340,48 Q362,46 384,52 Z" f="tree" sw={1.2} s="tree-2" />
-      <P d="M384,52 Q366,58 348,72 Q370,62 384,52 Z" f="tree" sw={1.2} s="tree-2" />
-      <P d="M384,52 Q368,28 350,26 Q366,36 384,52 Z" f="tree-2" />
-      <P d="M384,52 Q390,34 380,22 Q384,38 384,52 Z" f="tree" sw={1.2} s="tree-2" />
+      <P d="M384,52 Q360,40 340,48 Q362,46 384,52 Z" f="tree" sw={1.2} s="land-edge" />
+      <P d="M384,52 Q366,58 348,72 Q370,62 384,52 Z" f="tree" sw={1.2} s="land-edge" />
+      <P d="M384,52 Q368,28 350,26 Q366,36 384,52 Z" f="tree-2" sw={1.2} s="land-edge" />
+      <P d="M384,52 Q390,34 380,22 Q384,38 384,52 Z" f="tree" sw={1.2} s="land-edge" />
       <Ship x={160} y={112} s={0.78} rot={-7} />
     </>
   ),
@@ -412,7 +412,7 @@ const PICTURES: Record<EventId, () => ReactElement> = {
         <P d="M-30,-10 L30,-10 L24,6 L-26,6 Z" f="agent" sw={2} />
         <R x={-16} y={-26} w={22} h={16} f="cabin" rx={3} sw={1.5} />
         <R x={-12} y={-22} w={14} h={5} f="agent" rx={1} />
-        <L d="M10,-12 L-10,-30" s="cargo-edge" w={4} />
+        <L d="M10,-12 L-10,-30" s="text" w={4} />
       </G>
     </>
   ),
@@ -439,7 +439,7 @@ const PICTURES: Record<EventId, () => ReactElement> = {
         <C x={0} y={-40} r={8} f="sand" />
         <L d="M-8,-41 L8,-44" s="cargo-edge" w={1.8} />
         <C x={3} y={-42} r={3} f="cargo-edge" />
-        <P d="M-16,-46 Q0,-40 16,-46 Q10,-60 0,-54 Q-10,-60 -16,-46 Z" f="cargo-edge" />
+        <P d="M-16,-46 Q0,-40 16,-46 Q10,-60 0,-54 Q-10,-60 -16,-46 Z" f="cargo-edge" s="text" sw={1.5} />
         <L d="M8,-26 L22,-40" s="sand" w={4} />
         <G x={-12} y={-36}>
           <P d="M-4,8 Q-10,-2 -4,-8 Q4,-8 4,0 Q4,6 -4,8 Z" f="good" />
@@ -459,8 +459,8 @@ const PICTURES: Record<EventId, () => ReactElement> = {
       <Sea y={92} />
       <Quay x={0} y={96} w={170} />
       <Ship x={292} y={106} s={0.95} cells={FULL.slice(0, 3)} />
-      <L d="M334,104 L346,132" s="cargo-edge" w={2} dash="3 3" />
-      <L d="M338,132 Q346,140 354,132 M346,122 L346,134" s="cargo-edge" w={2.5} />
+      <L d="M334,104 L346,132" s="text" w={2} dash="3 3" />
+      <L d="M338,132 Q346,140 354,132 M346,122 L346,134" s="text" w={2.5} />
       <G x={84} y={84}>
         <L d="M-26,10 L-26,22 M-12,14 L-12,24 M14,14 L14,24 M26,10 L26,22" s="sales" w={7} />
         <P d="M-36,-2 Q-34,-30 0,-30 Q34,-30 38,-4 Q36,18 0,18 Q-34,18 -36,-2 Z" f="sales" sw={2} />
@@ -479,8 +479,8 @@ const PICTURES: Record<EventId, () => ReactElement> = {
         <P d="M0,0 Q16,-14 20,-2 Q12,6 0,0 Z" f="muted" />
         <P d="M0,2 Q-10,4 -10,12 Q-4,12 0,2 Z" f="muted" o={0.7} />
         <P d="M0,2 Q10,4 10,12 Q4,12 0,2 Z" f="muted" o={0.7} />
-        <R x={-2} y={-6} w={4} h={14} f="cargo-edge" />
-        <L d="M-1,-6 L-5,-12 M1,-6 L5,-12" s="cargo-edge" w={1.5} />
+        <R x={-2} y={-6} w={4} h={14} f="text" />
+        <L d="M-1,-6 L-5,-12 M1,-6 L5,-12" s="text" w={1.5} />
       </G>
     </>
   ),
@@ -619,18 +619,18 @@ const PICTURES: Record<EventId, () => ReactElement> = {
       <R x={46} y={24} w={66} h={86} f="bad" rx={8} sw={2} />
       <R x={40} y={104} w={78} h={10} f="muted" rx={3} />
       <G x={79} y={58}>
-        <C x={0} y={0} r={22} f="panel" sw={2} />
+        <C x={0} y={0} r={22} f="cabin" sw={2} />
         <L d="M-15,8 A17,17 0 0 1 -12,-12" s="good" w={5} />
         <L d="M-9,-14 A17,17 0 0 1 9,-14" s="ops" w={5} />
         <L d="M12,-12 A17,17 0 0 1 15,8" s="bad" w={5} />
         <L d="M0,0 L14,-6" s="cargo-edge" w={3.5} />
         <C x={0} y={0} r={3.5} f="cargo-edge" />
       </G>
-      <L d="M112,46 Q144,46 144,80 Q144,112 196,112 L236,104" s="cargo-edge" w={5} />
+      <L d="M112,46 Q144,46 144,80 Q144,112 196,112 L236,104" s="text" w={5} />
       <P d="M232,98 L252,96 L254,104 L236,110 Z" f="muted" sw={1.5} />
       <G x={166} y={34}>
-        <P d="M0,-20 Q14,-2 14,8 A14,14 0 0 1 -14,8 Q-14,-2 0,-20 Z" f="cargo-edge" />
-        <L d="M-6,4 A7,7 0 0 0 0,13" s="cabin" />
+        <P d="M0,-20 Q14,-2 14,8 A14,14 0 0 1 -14,8 Q-14,-2 0,-20 Z" f="text" />
+        <L d="M-6,4 A7,7 0 0 0 0,13" s="brand-soft" />
       </G>
       <Ship x={320} y={106} s={0.95} />
     </>
@@ -703,7 +703,7 @@ const PICTURES: Record<EventId, () => ReactElement> = {
     <>
       <Sky />
       <Quay x={0} y={110} w={420} />
-      <G x={150} y={106} rot={-12}>
+      <G x={150} y={108} s={0.88} rot={-8}>
         <P d="M0,-86 Q34,-86 38,-34 Q40,0 0,0 Q-40,0 -38,-34 Q-34,-86 0,-86 Z" f="accounting" sw={2} />
         <P d="M0,-50 Q24,-50 24,-22 Q22,-6 0,-6 Q-22,-6 -24,-22 Q-24,-50 0,-50 Z" f="cabin" />
         <C x={-12} y={-62} r={8} f="cabin" sw={1.5} />
@@ -711,7 +711,7 @@ const PICTURES: Record<EventId, () => ReactElement> = {
         <C x={-10} y={-61} r={3.5} f="cargo-edge" />
         <C x={14} y={-61} r={3.5} f="cargo-edge" />
         <L d="M-6,-46 Q0,-40 6,-46" s="cargo-edge" w={2.5} />
-        <L d="M0,-86 Q-4,-96 4,-104" s="cargo-edge" w={2.5} />
+        <L d="M0,-86 Q-4,-96 4,-104" s="text" w={2.5} />
         <C x={4} y={-106} r={5} f="star" sw={1.5} />
       </G>
       <L d="M96,96 q-8,-14 0,-28 M204,96 q8,-14 0,-28" s="muted" w={3} />
@@ -815,13 +815,14 @@ const PICTURES: Record<EventId, () => ReactElement> = {
       <C x={402} y={42} r={8} f="tree-2" />
       <Sea y={84} />
       <Ship x={64} y={116} s={0.7} />
-      <P d="M146,108 Q164,64 182,108 Z" f="tree" sw={2} />
-      <P d="M204,108 Q224,58 244,108 Z" f="tree" sw={2} />
+      <P d="M146,108 Q164,64 182,108 Z" f="land-edge" sw={2} />
+      <P d="M204,108 Q224,58 244,108 Z" f="land-edge" sw={2} />
       <C x={164} y={92} r={3} f="tree-2" />
       <C x={224} y={86} r={3.5} f="tree-2" />
-      <L d="M268,110 Q272,72 292,58" s="tree" w={14} />
+      <L d="M268,110 Q272,72 292,58" s="cargo-edge" w={18} />
+      <L d="M268,110 Q272,72 292,58" s="land-edge" w={14} />
       <G x={300} y={52}>
-        <P d="M-12,4 Q-14,-14 4,-16 Q22,-16 26,-4 Q26,8 10,8 Q-6,10 -12,4 Z" f="tree" sw={2} />
+        <P d="M-12,4 Q-14,-14 4,-16 Q22,-16 26,-4 Q26,8 10,8 Q-6,10 -12,4 Z" f="land-edge" sw={2} />
         <P d="M-4,-14 L-6,-24 L2,-15 Z M6,-16 L8,-26 L12,-15 Z" f="star" />
         <C x={8} y={-6} r={3.5} f="panel" />
         <C x={9} y={-6} r={1.8} f="cargo-edge" />
