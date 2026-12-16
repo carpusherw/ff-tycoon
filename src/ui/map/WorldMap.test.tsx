@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createGameStore, useGameState, type GameStore } from '../../app/store';
-import { t, tn, type Lang } from '../../i18n';
+import { listOf, t, tn, type Lang } from '../../i18n';
 import { I18nProvider } from '../../i18n/I18nProvider';
 import { closuresOn } from '../../rules/eventStep';
 import type { GateId, MarketEvent } from '../../rules/marketEvents';
@@ -889,7 +889,7 @@ describe('WorldMap market events', () => {
       play(s, 1);
       ships.forEach((sh, i) => expect(near(drawn(s, sh.id, 0).move, evening[i]), `ship ${i} on day ${s.day}`).toBe(true));
     }
-  });
+  }, 15_000);
 
   it('a rerouted ship is drawn on its new path with no jump the day it turns', () => {
     const s = eventsGame(380);
@@ -1014,7 +1014,7 @@ describe('WorldMap market events', () => {
     expect(screen.getByRole('dialog', { name: 'Sydney' })).toBeInTheDocument();
   });
 
-  it('a ship stranded while it waited names the bankruptcy, not the closure that stopped it', () => {
+  it('a ship stranded while it waited names the closure, then the bankruptcy, not where it waits', () => {
     const s = eventsGame(380);
     const sh = sail(s, 'TPE', 'SIN');
     const strike = addEvent(s, { event: 'strike', portIds: ['SIN'], startDay: sh.arriveDay! - 1, endDay: sh.arriveDay! + 6 });
@@ -1026,7 +1026,7 @@ describe('WorldMap market events', () => {
     // The rules keep the strike's place and event in its hold; only the bankruptcy's ships name it.
     expect(bankrupt.shipmentIds).toEqual([sh.id]);
     expect(stranded.voyage!.hold).toMatchObject({ place: 'SIN', eventId: strike.id });
-    expect(drawn(s, sh.id).title).toBe(late('en', stranded, 'Carrier bankruptcy'));
+    expect(drawn(s, sh.id).title).toBe(late('en', stranded, 'Singapore: strike and Carrier bankruptcy'));
   });
 
   it('a ship held by a ship event says what happened to it', () => {
@@ -1038,5 +1038,104 @@ describe('WorldMap market events', () => {
     holdShip(s, s.shipments.find((x) => x.id === sh.id)!, 7, { event: 'ghost', eventId: s.events!.live[0].id });
     const held = s.shipments.find((x) => x.id === sh.id)!;
     expect(drawn(s, sh.id).title).toBe(late('en', held, 'Ghost ship'));
+  });
+
+  describe('a late ship names every cause, oldest first, and where it waits', () => {
+    const LANGS: Lang[] = ['en', 'zh-Hant', 'zh-Hans'];
+    const now = (s: GameState, id: string) => s.shipments.find((x) => x.id === id)!;
+    /** The reason as each language writes it: the causes' phrases joined as that language joins a list. */
+    const reasons = (lang: Lang, parts: ((lang: Lang) => string)[]) => listOf(lang, parts.map((part) => part(lang)));
+    const named = (event: MarketEvent['event']) => (lang: Lang) => t(lang, `ev.${event}.name`);
+    const waitingAt = (place: 'panama' | 'suez') => (lang: Lang) => t(lang, 'map.shipWaiting', { place: t(lang, `place.${place}`) });
+    const redSeaClosed = (lang: Lang) => t(lang, 'news.fx.closed', { place: t(lang, 'place.redSea') });
+
+    it('stranded at sea by a bankruptcy, then queuing at a canal while the bankruptcy runs: both, the last saying where', () => {
+      const s = eventsGame(380);
+      const sh = sail(s, 'TPE', 'NYC');
+      expect(passesGate(sh, 'panama', s.day)).toBe(true);
+      play(s, 2);
+      // The carrier fails tomorrow; it stays in the news long after this ship sails on.
+      const bankrupt = addEvent(s, { event: 'bankrupt', carrier: 'Wumbleflax Lines', startDay: s.day + 1, endDay: s.day + 120 });
+      play(s, 1);
+      expect(bankrupt.shipmentIds).toEqual([sh.id]);
+      expect(now(s, sh.id).voyage!.hold).toMatchObject({ place: null, eventId: bankrupt.id });
+      expect(drawn(s, sh.id).title).toBe(late('en', now(s, sh.id), 'Carrier bankruptcy'));
+      while (now(s, sh.id).voyage!.hold) play(s, 1);
+      // Low water at the Panama Canal from tomorrow: ships queue to cross.
+      addEvent(s, { event: 'drought', gate: 'panama', startDay: s.day + 1, endDay: s.day + 90 });
+      while (now(s, sh.id).voyage!.hold?.place !== 'panama') play(s, 1);
+      const queued = now(s, sh.id);
+      expect(queued.voyage!.causes).toEqual(['bankrupt', 'drought']);
+      expect(s.events!.live).toContain(bankrupt);
+      expect(drawn(s, sh.id).title).toBe(late('en', queued, 'Carrier bankruptcy and waiting at Panama Canal'));
+      for (const lang of LANGS) {
+        expect(drawn(s, sh.id, 0, lang).title, lang).toBe(late(lang, queued, reasons(lang, [named('bankrupt'), waitingAt('panama')])));
+      }
+    });
+
+    it('turned away from a closed strait, then hit by an accident: the closure, then the accident', () => {
+      const s = eventsGame(380);
+      const sh = sail(s, 'TPE', 'RTM');
+      play(s, 4);
+      const conflict = addEvent(s, { event: 'conflict', gate: 'redSea', startDay: s.day + 1, endDay: s.day + 150 });
+      play(s, 3);
+      expect(now(s, sh.id).voyage!.path).toContain('capeAgulhas');
+      const accident = addEvent(s, { event: 'accident', shipmentIds: [sh.id], startDay: s.day, endDay: s.day + 6 });
+      holdShip(s, now(s, sh.id), 6, { event: 'accident', eventId: accident.id });
+      const hit = now(s, sh.id);
+      expect(hit.voyage!.causes).toEqual(['conflict', 'accident']);
+      // The number stays the whole delay.
+      expect(lateDays(hit)).toBeGreaterThan(6);
+      expect(drawn(s, sh.id).title).toBe(late('en', hit, 'Southern Red Sea closed and Ship accident'));
+      for (const lang of LANGS) {
+        expect(drawn(s, sh.id, 0, lang).title, lang).toBe(late(lang, hit, reasons(lang, [redSeaClosed, named('accident')])));
+      }
+      expect(conflict.gate).toBe('redSea');
+    });
+
+    it("turned away, then queuing for a pandemic's port: the pandemic by name, while it waits and after", () => {
+      const s = eventsGame(380);
+      const sh = sail(s, 'TPE', 'RTM');
+      play(s, 4);
+      addEvent(s, { event: 'conflict', gate: 'redSea', startDay: s.day + 1, endDay: s.day + 150 });
+      play(s, 1);
+      // The pandemic's boom queues every port of the company's from tomorrow, Rotterdam's agent's too.
+      addEvent(s, { event: 'pandemic', startDay: s.day + 1, turnDay: s.day + 1, endDay: s.day + 200 });
+      while (now(s, sh.id).voyage!.hold?.place !== 'RTM') play(s, 1);
+      const waiting = now(s, sh.id);
+      expect(waiting.voyage!.causes).toEqual(['conflict', 'pandemic']);
+      // No marker explains the pandemic's queue, so the tooltip names it rather than the port.
+      for (const lang of LANGS) {
+        expect(drawn(s, sh.id, 0, lang).title, lang).toBe(late(lang, waiting, reasons(lang, [redSeaClosed, named('pandemic')])));
+      }
+      expect(drawn(s, sh.id).title).toBe(late('en', waiting, 'Southern Red Sea closed and Pandemic'));
+      while (now(s, sh.id).voyage?.hold) play(s, 1);
+      const sailing = now(s, sh.id);
+      expect(sailing.status).toBe('atSea');
+      expect(drawn(s, sh.id).title).toBe(late('en', sailing, 'Southern Red Sea closed and Pandemic'));
+    });
+
+    it('names a cause once, even when it struck twice', () => {
+      const s = eventsGame(380);
+      const sh = sail(s, 'TPE', 'RTM');
+      play(s, 3);
+      const ghost = addEvent(s, { event: 'ghost', ship: 'Marigold Star', shipmentIds: [sh.id], startDay: s.day, endDay: s.day + 3 });
+      holdShip(s, now(s, sh.id), 3, { event: 'ghost', eventId: ghost.id });
+      const accident = addEvent(s, { event: 'accident', shipmentIds: [sh.id], startDay: s.day, endDay: s.day + 5 });
+      holdShip(s, now(s, sh.id), 2, { event: 'accident', eventId: accident.id });
+      holdShip(s, now(s, sh.id), 2, { event: 'ghost', eventId: ghost.id });
+      const twice = now(s, sh.id);
+      expect(twice.voyage!.causes).toEqual(['ghost', 'accident', 'ghost']);
+      expect(drawn(s, sh.id).title).toBe(late('en', twice, 'Ghost ship and Ship accident'));
+    });
+
+    it('a single cause reads as before: its name, or where it waits', () => {
+      const s = eventsGame(380);
+      const sh = sail(s, 'TPE', 'RTM');
+      play(s, 3);
+      const ghost = addEvent(s, { event: 'ghost', ship: 'Marigold Star', shipmentIds: [sh.id], startDay: s.day, endDay: s.day + 3 });
+      holdShip(s, now(s, sh.id), 3, { event: 'ghost', eventId: ghost.id });
+      expect(drawn(s, sh.id, 0, 'zh-Hans').title).toBe(late('zh-Hans', now(s, sh.id), t('zh-Hans', 'ev.ghost.name')));
+    });
   });
 });

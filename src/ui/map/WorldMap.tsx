@@ -35,7 +35,7 @@ import {
   viewScale,
   type ViewScale,
 } from './hits';
-import { eventMarks, holdOn, shipTitle, type MarkSpec } from './eventMarks';
+import { eventMarks, holdOn, shipTitles, type MarkSpec } from './eventMarks';
 import { CLOUDS, LAND, MOUNTAINS, TREES } from './land';
 import {
   DEFAULT_OBSTACLES,
@@ -119,19 +119,30 @@ const at = (id: PortId): XY => project(PORTS[id].lon, PORTS[id].lat);
 const lineD = (pts: XY[]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
 const LAND_D = LAND.map((poly) => `${lineD(poly.map(([lon, lat]) => project(lon, lat)))}Z`);
 
-const pathCache = new Map<string, XY[][]>();
+/** The usual lanes as drawn, by `from>to`, and the courses of ships that turned, by their points. */
+const laneCache = new Map<string, XY[][]>();
+const turnCache = new Map<string, XY[][]>();
+const turnKey = (path: NonNullable<NonNullable<Shipment['voyage']>['path']>) =>
+  path.map((p) => (typeof p === 'string' ? p : `${p[0]},${p[1]}`)).join(' ');
+
 /** A ship's course as drawn: its usual lane, or the course it sailed after waiting or turning, cut at the seam. */
 function coursePath(sh: Shipment): XY[][] {
   const path = sh.voyage?.path;
-  const key = path
-    ? path.map((p) => (typeof p === 'string' ? p : `${p[0]},${p[1]}`)).join(' ')
-    : `${sh.fromPortId}>${sh.toPortId}`;
-  let pieces = pathCache.get(key);
+  const cache = path ? turnCache : laneCache;
+  const key = path ? turnKey(path) : `${sh.fromPortId}>${sh.toPortId}`;
+  let pieces = cache.get(key);
   if (!pieces) {
     pieces = projectPath(path ? path.map((p) => (typeof p === 'string' ? coords(p) : p)) : route(sh.fromPortId as PortId, sh.toPortId as PortId).waypoints);
-    pathCache.set(key, pieces);
+    cache.set(key, pieces);
   }
   return pieces;
+}
+
+/** Forgets the turned courses no ship at sea sails any more: each turn has its own open-sea point. */
+function forgetTurns(atSea: readonly Shipment[]): void {
+  if (turnCache.size === 0) return;
+  const kept = new Set(atSea.flatMap((sh) => (sh.voyage?.path ? [turnKey(sh.voyage.path)] : [])));
+  for (const key of turnCache.keys()) if (!kept.has(key)) turnCache.delete(key);
 }
 
 /** km along the course over which a ship's heading is read. */
@@ -303,6 +314,8 @@ export function WorldMap({
     );
     const today = queueKm(atSea, state.day, k);
     const tomorrow = queueKm(atSea, state.day + 1, k);
+    const titleOf = shipTitles(i18n, state);
+    forgetTurns(atSea);
     return atSea.map((sh) => {
       const km: [number, number] = [today.get(sh.id) ?? kmLeft(sh, state.day), tomorrow.get(sh.id) ?? kmLeft(sh, state.day + 1)];
       return {
@@ -311,7 +324,7 @@ export function WorldMap({
         path: coursePath(sh),
         km,
         held: holdOn(sh, state.day) && Math.abs(km[0] - km[1]) < 1e-6,
-        title: shipTitle(i18n, state, sh, customerName(state, sh)),
+        title: titleOf(sh, customerName(state, sh)),
       };
     });
   }, [state, k, i18n]);

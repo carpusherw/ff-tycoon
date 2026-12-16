@@ -454,12 +454,15 @@ export function settleVoyages(s: GameState, closures: readonly Closure[]): void 
  * place; one still quoting or at its origin on its usual lane; a landed one never.
  */
 export function passesGate(sh: Shipment, gate: GateId, day: number): boolean {
-  if (sh.status === 'quoting' || sh.status === 'origin') {
-    return gatesOn(usualCourse(sh.fromPortId, sh.toPortId)).some((g) => g.gate === gate);
-  }
+  if (sh.status === 'quoting' || sh.status === 'origin') return laneCrosses(sh.fromPortId, sh.toPortId, gate);
   if (sh.status !== 'atSea') return false;
   const k = kmLeft(sh, day);
   return gatesOn(courseFor(sh)).some((g) => g.gate === gate && k > g.exit + EPS);
+}
+
+/** Whether the usual lane from one port to another crosses `gate`. */
+export function laneCrosses(fromPortId: string, toPortId: string, gate: GateId): boolean {
+  return gatesOn(usualCourse(fromPortId, toPortId)).some((g) => g.gate === gate);
 }
 
 /** Whether a ship at sea is on one of the waters' lanes on `day` (held there counts). A ship that turned in open
