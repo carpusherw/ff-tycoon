@@ -1276,7 +1276,7 @@ describe('DepartmentBoard: market events', () => {
     s.day = 402;
     const attack = (id: string, startDay: number, endDay: number, carrier: string): MarketEvent => ({
       id, event: 'cyber', announcedDay: startDay, startDay, endDay, turnDay: null, twist: null, gate: null,
-      waters: null, portIds: [], shipmentIds: [], ship: null, carrier, form: 1,
+      waters: null, portIds: [], shipmentIds: [], ship: null, carrier, form: 1, late: null,
     });
     // One in its last two days, one just begun.
     const first = attack('ev1', 397, 403, 'Blue Gull Lines');
