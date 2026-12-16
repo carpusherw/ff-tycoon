@@ -87,7 +87,8 @@ export function lostPaperwork(s: GameState, fx: EffectTable): void {
   for (const office of s.offices) {
     if (overheadTag(fx, office.id) === null) continue;
     if (!chance(s, lostChance(s, office.id, fx.day))) continue;
-    const started = s.tasks.filter((t) => t.officeId === office.id && t.progress > 0);
+    // An incident is extra work an event brought, not paperwork a spreadsheet can lose.
+    const started = s.tasks.filter((t) => t.officeId === office.id && t.progress > 0 && t.kind !== 'incident');
     if (started.length === 0) continue;
     const task = pick(s, started);
     task.progress = 0;

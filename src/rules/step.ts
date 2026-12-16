@@ -2,6 +2,7 @@ import { B } from './balance';
 import { advanceShipments, onTaskCompleted } from './chain';
 import { handleMissedDeadlines } from './deadlines';
 import { generateRequests } from './demand';
+import { closuresOn, stepEvents } from './eventStep';
 import { revealDue } from './guidance';
 import { foldEffects } from './effects';
 import { generateHandling } from './handling';
@@ -20,20 +21,24 @@ export function stepDay(s: GameState): void {
   if (s.ended) return;
   s.day += 1;
   startSoftwareDay(s);
+  stepEvents(s);
+  // What is shut today: departures, course choices and quotes read it.
+  const today = closuresOn(s, s.day);
   // Folded once: every rule reads today's levers from this table.
   const fx = foldEffects(s, s.day, { outage: rollOutage(s) });
   announceLaunches(s, fx);
-  advanceShipments(s, fx, []);
-  generateRequests(s, fx, []);
+  advanceShipments(s, fx, today);
+  generateRequests(s, fx, today);
   generateHandling(s, fx);
   assignTasks(s, fx);
-  for (const task of progressTasks(s, fx)) onTaskCompleted(s, fx, task, []);
+  for (const task of progressTasks(s, fx)) onTaskCompleted(s, fx, task, today);
   noticeOverhead(s, fx);
   lostPaperwork(s, fx);
   assignTasks(s, fx);
   handleMissedDeadlines(s, fx);
-  // After every arrival and departure of the day, so a ship that sailed today is readied for tomorrow too.
-  settleVoyages(s, []);
+  // After every arrival and departure of the day, so a ship that sailed today is readied for tomorrow too. It reads
+  // tomorrow's closures, the day it looks at; nothing after it sends a ship to sea.
+  settleVoyages(s, closuresOn(s, s.day + 1));
   if (s.day % B.daysPerMonth === 0) {
     monthEnd(s, fx);
     pruneState(s);

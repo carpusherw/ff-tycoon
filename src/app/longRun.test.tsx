@@ -159,8 +159,8 @@ const stress = {
 
 type Player = typeof policy;
 
-function newGame(homePortId: HomePortId = 'TPE', player: Player = policy): GameState {
-  const s = createGame({ seed: 1, homePortId, mode: 'normal' });
+function newGame(homePortId: HomePortId = 'TPE', player: Player = policy, events = false): GameState {
+  const s = createGame({ seed: 1, homePortId, mode: 'normal', events });
   player.start(s);
   return s;
 }
@@ -238,10 +238,10 @@ describe('a 10-year run with heavy hiring', () => {
 
 describe('a 10-year run growing a full network', () => {
   it.each<HomePortId>(['TPE', 'RTM'])(
-    'keeps the save within the budget at every month end through day 3600, and steps a day in under 20 ms (%s)',
+    'keeps the save within the budget at every month end through day 3600, and steps a day in under 20 ms, with market events on (%s)',
     { timeout: 60_000 },
     (port) => {
-      const s = newGame(port, stress);
+      const s = newGame(port, stress, true);
       let largest = 0;
       const fullNetworkMs: number[] = [];
       for (let day = 1; day <= B.runDays; day++) {

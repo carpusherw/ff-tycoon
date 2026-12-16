@@ -606,11 +606,47 @@ describe('voyages', () => {
       }
       return out;
     };
+    // A canal blocked and a strike announced the next morning: the save's ships meet real events.
+    const hit = structuredClone(withEvents);
+    hit.events!.schedule = [{ event: 'stuck', day: hit.day + 1 }, { event: 'strike', day: hit.day + 2 }];
     const a = landed(withEvents);
     const b = landed(without);
     expect(a.size).toBe(due.size);
     for (const [id, day] of due) expect(a.get(id)).toBe(day);
     expect(b).toEqual(a);
+
+    // Every ship the events left alone lands on its day; one they stopped or turned lands later, never earlier.
+    const shipsOf = (st: GameState) => new Map(st.shipments.map((sh) => [sh.id, sh]));
+    const seen = new Map<string, Shipment>();
+    const announced: string[] = [];
+    const c = (() => {
+      const out = new Map<string, number>();
+      const last = Math.max(...[...due.values()].map((d) => d!)) + 60;
+      while (hit.day < last) {
+        for (const [id, sh] of shipsOf(hit)) if (due.has(id)) seen.set(id, structuredClone(sh));
+        stepDay(hit);
+        announced.push(...hit.cards.flatMap((card) => (card.kind === 'event' ? [card.event] : [])));
+        hit.pauseReasons = [];
+        hit.cards = [];
+        const atSea = new Set(hit.shipments.filter((sh) => sh.status === 'atSea').map((sh) => sh.id));
+        for (const id of due.keys()) if (!atSea.has(id) && !out.has(id)) out.set(id, hit.day);
+      }
+      return out;
+    })();
+    expect(announced).toEqual(['stuck', 'strike']);
+    expect(c.size).toBe(due.size);
+    let late = 0;
+    for (const [id, day] of due) {
+      const record = seen.get(id)!.voyage;
+      if (record === null) expect(c.get(id), id).toBe(day);
+      else {
+        expect(record.causes.length, id).toBeGreaterThan(0);
+        expect(c.get(id)!, id).toBeGreaterThanOrEqual(day!);
+        if (c.get(id)! > day!) late += 1;
+      }
+    }
+    expect(late).toBeGreaterThan(0);
+    expect(late).toBeLessThan(due.size);
   });
 
   it('passesGate and inWaters read the ship where it is', () => {

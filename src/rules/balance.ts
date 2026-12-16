@@ -142,6 +142,7 @@ export const B = {
    * events a schedule holds in days `firstDay`–360 and in each later year; `minGap` the fewest days between two
    * announcements, `sameEventGap` before one returns, `quietEnd` the run's last days with none announced and
    * `oldSaveDelay` how long an older save waits for its first. `pandemicYears` are the years one may come in.
+   * A typhoon closes a neighbouring port too with `pairShare`.
    */
   events: {
     firstDay: 180, firstHalfYear: [1, 3], perYear: [3, 5], minGap: 20, sameEventGap: 360, funShare: 0.1,
@@ -149,7 +150,7 @@ export const B = {
     offshoreKm: 250, queueDays: [3, 6],
     stuck: { lasts: [6, 10] }, drought: { warning: [14, 14], lasts: [60, 120] },
     conflict: { warning: [7, 7], lasts: [120, 240] }, strike: { warning: [10, 10], lasts: [5, 12] },
-    congestion: { warning: [7, 7], lasts: [30, 60] }, typhoon: { warning: [3, 5], lasts: [2, 4] },
+    congestion: { warning: [7, 7], lasts: [30, 60] }, typhoon: { warning: [3, 5], lasts: [2, 4], pairShare: 0.5 },
     gulls: { lasts: [2, 3] }, monster: { warning: [3, 3], lasts: [10, 20] },
     accident: { late: [5, 10] }, duck: { late: [3, 5] }, ghost: { late: [7, 7] },
     pirates: { late: [7, 14], waitDays: 10, caribbeanShare: 0.25 },

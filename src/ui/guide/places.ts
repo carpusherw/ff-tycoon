@@ -20,6 +20,7 @@ export const GUIDE_PLACES: Record<GuideTargetId, { tab: PhoneTab; dept?: 'owner'
   officeUpgrades: { tab: 'offices' },
   companyUpgrades: null,
   software: null,
+  news: null,
   deptTabOps: { tab: 'offices' },
   deptTabAccounting: { tab: 'offices' },
 };

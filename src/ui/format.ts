@@ -1,7 +1,8 @@
 import type { I18n } from '../i18n/I18nProvider';
-import type { MsgKey } from '../i18n';
+import { listOf, type MsgKey } from '../i18n';
 import { B } from '../rules/balance';
 import { UPGRADES, type UpgradeId } from '../rules/catalog';
+import { EVENT_IDS, type EventId, type GateId, type WatersId } from '../rules/marketEvents';
 import { PORTS, type PortId } from '../rules/world';
 import type { DeptKey, Msg, TaskKind } from '../rules/types';
 
@@ -35,6 +36,22 @@ const MONEY_PARAMS = new Set(['amount', 'fee', 'rent']);
 
 const PORT_PARAMS = new Set(['city', 'from', 'to']);
 
+/** Params that name one or more ports, joined by commas (a typhoon may close two): their cities as a list. */
+const PORT_LIST_PARAMS = new Set(['port', 'ports']);
+
+/** Params that name a canal, strait or pirates' waters: `place.<id>`. */
+const PLACE_PARAMS = new Set(['place', 'canal', 'waters']);
+const PLACES: Record<GateId | WatersId, true> = {
+  suez: true, panama: true, redSea: true, malacca: true, aden: true, guinea: true, caribbean: true,
+};
+
+/** The levers a card's `effects` param lists, each a `news.fx.<lever>` phrase. */
+const FX_KEYS: Record<string, MsgKey> = {
+  requests: 'news.fx.requests',
+  newRequests: 'news.fx.newRequests',
+  margin: 'news.fx.margin',
+};
+
 const TASK_NAMES: Record<TaskKind, MsgKey> = {
   quote: 'taskName.quote',
   booking: 'taskName.booking',
@@ -48,11 +65,27 @@ const TASK_NAMES: Record<TaskKind, MsgKey> = {
 export const upgradeNameKey = (id: UpgradeId) => `upgrade.${id}.name` as const satisfies MsgKey;
 export const upgradeEffectKey = (id: UpgradeId) => `upgrade.${id}.effect` as const satisfies MsgKey;
 
+/** A card's `effects` param, `lever:pct` pairs joined by commas, as a list of `news.fx.*` phrases. */
+function effectsText({ lang, t }: I18n, value: string): string {
+  const phrases = value.split(',').map((pair) => {
+    const [lever, pct] = pair.split(':');
+    return t(FX_KEYS[lever], { pct });
+  });
+  const text = listOf(lang, phrases);
+  // It opens the English sentence ("Margin −20% in every office."). In Chinese a percentage is spaced from the
+  // connector after it, as a number is ("+30% 和").
+  if (lang === 'en') return text.charAt(0).toUpperCase() + text.slice(1);
+  return text.replace(/%(?=[\u3400-\u9fff])/g, '% ');
+}
+
 /**
- * Renders a log message in the current language: money-like params as money, port-id params as their cities, a
- * task-kind `task` param as the task's name and an upgrade-id `upgrade` param as the upgrade's name.
+ * Renders a log message in the current language: money-like params as money, port-id params as their cities (a
+ * `port` or `ports` param may hold several, joined by commas), a task-kind `task` param as the task's name, an
+ * upgrade-id `upgrade` param as the upgrade's name, a gate or waters id (`place`, `canal`, `waters`) as the place's
+ * name, an event id `event` as the event's name, and a card's `effects` as a list of effect phrases.
  */
-export function renderMsg({ t, money }: I18n, msg: Msg): string {
+export function renderMsg(i18n: I18n, msg: Msg): string {
+  const { t, money } = i18n;
   if (!msg.params) return t(msg.key);
   const params: Record<string, string | number> = {};
   for (const [name, value] of Object.entries(msg.params)) {
@@ -60,7 +93,18 @@ export function renderMsg({ t, money }: I18n, msg: Msg): string {
     else if (PORT_PARAMS.has(name) && value in PORTS) params[name] = t(PORTS[value as PortId].cityKey);
     else if (name === 'task' && Object.hasOwn(TASK_NAMES, value)) params[name] = t(TASK_NAMES[value as TaskKind]);
     else if (name === 'upgrade' && Object.hasOwn(UPGRADES, value)) params[name] = t(upgradeNameKey(value as UpgradeId));
+    else if (PORT_LIST_PARAMS.has(name) && typeof value === 'string') params[name] = portList(i18n, value);
+    else if (PLACE_PARAMS.has(name) && Object.hasOwn(PLACES, value)) params[name] = t(`place.${value as GateId | WatersId}`);
+    else if (name === 'event' && EVENT_IDS.includes(value as EventId)) params[name] = t(`ev.${value as EventId}.name`);
+    else if (name === 'effects' && typeof value === 'string') params[name] = effectsText(i18n, value);
     else params[name] = value;
   }
   return t(msg.key, params);
+}
+
+/** Port ids joined by commas as their cities, joined the way the language writes a list. */
+function portList({ lang, t }: I18n, value: string): string {
+  const ids = value.split(',');
+  if (!ids.every((id) => id in PORTS)) return value;
+  return listOf(lang, ids.map((id) => t(PORTS[id as PortId].cityKey)));
 }

@@ -347,6 +347,8 @@ export function announceLaunches(s: GameState, fx: EffectTable): void {
     s.cards.push({ kind: 'launch', productId, form, params });
     if (!s.pauseReasons.includes('news')) s.pauseReasons.push('news');
     addLog(s, 'info', { key: `card.${form}.${productId}`, params });
+    // With market events on, the launch is in the news too, under its news headline.
+    s.events?.news.unshift({ day: s.day, untilDay: s.day + B.events.news.launch - 1, msg: { key: `card.news.${productId}` } });
   }
 }
 

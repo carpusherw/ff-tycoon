@@ -2181,7 +2181,7 @@ describe('first-time guidance', () => {
 
     // Day 360 with "Pause for big moments" on: the Software note first, then the year report.
     cleanup();
-    const year = createGameStore(guidedGame(359, ['deptUpgrades', 'officeUpgrades', 'companyUpgrades']));
+    const year = createGameStore(guidedGame(359, ['deptUpgrades', 'officeUpgrades', 'companyUpgrades', 'news']));
     mount(year);
     playTo(year, 360);
     expect([...year.getState().pauseReasons].sort()).toEqual(['news', 'yearEnd']);

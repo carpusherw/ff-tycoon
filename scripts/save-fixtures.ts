@@ -11,6 +11,7 @@ import { nextDayEffects } from '../src/rules/effects';
 import { fixedMonthlyCosts } from '../src/rules/money';
 import { coveredRegions, openOffice, signAgent } from '../src/rules/network';
 import { endTour } from '../src/rules/guidance';
+import { closuresOn } from '../src/rules/eventStep';
 import { drawSchedule } from '../src/rules/marketEvents';
 import { createGame } from '../src/rules/newGame';
 import { overheadAdd } from '../src/rules/overhead';
@@ -22,8 +23,11 @@ import { DEPTS, type Candidate, type DeptKey, type GameState } from '../src/rule
 import { buyUpgrade, nextLevel, setPolicy, upgradeCost } from '../src/rules/upgrades';
 import { PORTS, route, type HomePortId, type PortId } from '../src/rules/world';
 
-/** How a scripted player plays: `software` buys software and office upgrades as it grows (on unless off). */
-export interface PlayerOptions { software?: boolean }
+/**
+ * How a scripted player plays: `software` buys software and office upgrades as it grows (on unless off). `events`
+ * starts the game with market events, as the app does (off unless on); `everyDay` looks at the state after each day.
+ */
+export interface PlayerOptions { software?: boolean; events?: boolean; everyDay?: (s: GameState) => void }
 
 /**
  * A department's open tasks at an office per unit of its capacity: above 1, its queue is longer than its staff can
@@ -155,9 +159,10 @@ function dismissCards(s: GameState): void {
  * Plays to `day`, resuming after every year end and putting away every news card before it, as a player pressing
  * Resume and Later would.
  */
-function playTo(s: GameState, day: number, { software = true }: PlayerOptions = {}): void {
+function playTo(s: GameState, day: number, { software = true, everyDay }: PlayerOptions = {}): void {
   while (s.day < day && !s.ended) {
     stepDay(s);
+    everyDay?.(s);
     if (s.day < day) {
       s.pauseReasons = s.pauseReasons.filter((r) => r !== 'yearEnd');
       dismissCards(s);
@@ -166,8 +171,8 @@ function playTo(s: GameState, day: number, { software = true }: PlayerOptions = 
   }
 }
 
-function newGame(seed: number, homePortId: HomePortId): GameState {
-  return createGame({ seed, homePortId, mode: 'normal' });
+function newGame(seed: number, homePortId: HomePortId, events = false): GameState {
+  return createGame({ seed, homePortId, mode: 'normal', events });
 }
 
 /**
@@ -175,7 +180,7 @@ function newGame(seed: number, homePortId: HomePortId): GameState {
  * and upgrades unless `software` is false.
  */
 export function carefulRun(seed: number, homePortId: HomePortId, day: number, opts: PlayerOptions = {}): GameState {
-  const s = newGame(seed, homePortId);
+  const s = newGame(seed, homePortId, opts.events);
   playTo(s, day, opts);
   pruneState(s);
   return s;
@@ -307,12 +312,10 @@ export function buildSaveFixtures(): Record<string, GameState> {
   const secondOffice = newGame(1, 'SHA');
   playTo(secondOffice, 1500);
 
-  // A run with market events, as the app starts one. Nothing acts on the schedule yet (M6 Task 4 regenerates this
-  // fixture from a real run), so the state carries the schedule as an older save's would be drawn from day 301: no
-  // event is due on the day it was saved, nor in the 30 days the fixture test plays on.
-  const withEvents = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', events: true });
+  // A run with market events, as the app starts one: its first event, a fuel surcharge (days 227 to 293), has been
+  // announced, has run and is over; the next is due on day 377.
+  const withEvents = newGame(1, 'TPE', true);
   playTo(withEvents, 300);
-  withEvents.events = { ...drawSchedule(1, 301), live: [], news: [], tipShown: false };
 
   // Seed 2: seed 3 goes bankrupt before day 2000 under the M2 rules.
   const late = newGame(2, 'RTM');
@@ -331,8 +334,10 @@ export function buildSaveFixtures(): Record<string, GameState> {
     'day-0040-staff-hired': fixture(early, 40),
     'day-0150-hiring-open': fixture(hiringOpen, 150),
     'day-0300-events': fixture(withEvents, 300, [
-      'needs events on, with nothing due before day 331',
-      (s) => s.events !== null && s.events.schedule.length > 0 && s.events.schedule[0].day > 330,
+      'needs events on, with the schedule consumed up to today: a downturn announced and its card read',
+      (s) =>
+        s.events !== null && s.events.tipShown && s.events.schedule.length > 0 && s.events.schedule[0].day > s.day &&
+        drawSchedule(s.seed).schedule.some((e) => e.day <= s.day),
     ]),
     'day-0360-year-end': fixture(yearEnd, 360),
     'day-0500-agents-signed': fixture(agentsSigned, 500, [
@@ -348,5 +353,45 @@ export function buildSaveFixtures(): Record<string, GameState> {
     ]),
     'day-2000-late-game': fixture(late, 2000),
     ...m3Fixtures(),
+    ...m6Fixtures(),
+  };
+}
+
+/** The M6 scenarios, each a careful player's run with market events on, saved the first day its case holds. */
+function m6Fixtures(): Record<string, GameState> {
+  // Seed 3 Taipei: an incident task is open in Operations.
+  const incidentDay = 207;
+  const incident = newGame(3, 'TPE', true);
+  playTo(incident, incidentDay);
+
+  // Seed 2 Rotterdam: a port is closed, ships wait offshore for it and a booked shipment waits in port.
+  const portDay = 377;
+  const port = newGame(2, 'RTM', true);
+  playTo(port, portDay);
+
+  // Seed 2 Rotterdam again: a canal or strait is shut, and ships at sea sail the long way round it.
+  const detourDay = 1296;
+  const detour = newGame(2, 'RTM', true);
+  playTo(detour, detourDay);
+
+  const shutPorts = (s: GameState) =>
+    new Set(closuresOn(s, s.day).flatMap((c) => ('port' in c.at && c.queue === null ? [c.at.port] : [])));
+  return {
+    [fileName(incidentDay, 'incident')]: fixture(incident, incidentDay, [
+      'needs an open incident task',
+      (s) => s.tasks.some((t) => t.kind === 'incident' && t.progress < t.workload),
+    ]),
+    [fileName(portDay, 'port-closed')]: fixture(port, portDay, [
+      'needs a ship held offshore at a closed port and a ship waiting in port',
+      (s) =>
+        s.shipments.some((sh) => sh.status === 'atSea' && shutPorts(s).has(sh.voyage?.hold?.place ?? '')) &&
+        s.shipments.some((sh) => sh.status === 'origin' && sh.readyDay !== null),
+    ]),
+    [fileName(detourDay, 'detour')]: fixture(detour, detourDay, [
+      'needs a closed gate and a ship at sea on a detour',
+      (s) =>
+        closuresOn(s, s.day).some((c) => 'gate' in c.at && c.queue === null) &&
+        s.shipments.some((sh) => sh.status === 'atSea' && sh.voyage?.path !== null && sh.voyage?.path !== undefined),
+    ]),
   };
 }

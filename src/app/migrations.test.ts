@@ -312,8 +312,10 @@ describe('migrateSave', () => {
       expect(isLaunched(v3, 'gofreightRms')).toBe(true);
       expect(isLaunched(v3, 'gofreightAi')).toBe(false);
 
-      // The player reads it; FMS and RMS never get a launch card of their own. AI gets one on its launch day.
+      // The player reads it; FMS and RMS never get a launch card of their own. AI gets one on its launch day. The
+      // events the migration drew would bring cards of their own, so this run follows the launch cards alone.
       dismissCard(v3);
+      v3.events = null;
       expect(v3.pauseReasons).toEqual([]);
       while (v3.day < 1744) {
         stepDay(v3);
