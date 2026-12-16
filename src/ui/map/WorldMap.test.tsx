@@ -8,6 +8,7 @@ import type { GameState, Shipment, ShipmentStatus } from '../../rules/types';
 import { HOME_PORTS, PORTS, route, type PortId } from '../../rules/world';
 import { useHotkeys } from '../useHotkeys';
 import { DOT_RADIUS, HEAD_RISE, hitTargets } from './hits';
+import { NEWS_OBSTACLE, type Box } from './labels';
 import { pointAlong, project, projectPath } from './projection';
 import { WorldMap, type WorldMapProps } from './WorldMap';
 
@@ -48,7 +49,7 @@ function gameWithShipments(): GameState {
   return s;
 }
 
-function mount(state: GameState, lang: Lang = 'en', fraction = 0, compact = false) {
+function mount(state: GameState, lang: Lang = 'en', fraction = 0, compact = false, ticker?: WorldMapProps['ticker']) {
   return render(
     <I18nProvider lang={lang}>
       <WorldMap
@@ -60,6 +61,7 @@ function mount(state: GameState, lang: Lang = 'en', fraction = 0, compact = fals
         onSelectOffice={() => {}}
         onOfficeOpened={() => {}}
         popupVariant={compact ? 'sheet' : 'anchored'}
+        ticker={ticker}
       />
     </I18nProvider>,
   );
@@ -623,5 +625,40 @@ describe('WorldMap phone strip', () => {
     for (const hit of hits) {
       expect(Number(hit.getAttribute('r')) * 2 * (546 / 1000), hit.getAttribute('data-hit')!).toBeGreaterThanOrEqual(32);
     }
+  });
+});
+
+describe('WorldMap news ticker', () => {
+  /** Every pin bubble on the map, in map units. */
+  const bubbles = (container: HTMLElement): (Box & { port: string })[] =>
+    [...container.querySelectorAll<SVGRectElement>('.pin-bubble')].map((r) => ({
+      port: r.closest('[data-label-for]')!.getAttribute('data-label-for')!,
+      x: +r.getAttribute('x')!,
+      y: +r.getAttribute('y')!,
+      w: +r.getAttribute('width')!,
+      h: +r.getAttribute('height')!,
+    }));
+  const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  /** A Rotterdam company with agents across northern Europe, so labels crowd the top of the map. */
+  function northernGame() {
+    const s = createGame({ seed: 1, homePortId: 'RTM', mode: 'normal' });
+    for (const p of ['HAM', 'FXT'] as PortId[]) if (!s.agents.some((a) => a.portId === p)) addAgent(s, p);
+    return s;
+  }
+
+  it('sits in the map card, and the labels keep clear of it', () => {
+    for (const compact of [false, true]) {
+      const box = NEWS_OBSTACLE[compact ? 'compact' : 'laptop'];
+      const { container, unmount } = mount(northernGame(), 'en', 0, compact, <button type="button" className="news-ticker">News</button>);
+      const card = container.querySelector('.map-card')!;
+      expect(card.querySelector(':scope > .news-ticker')).not.toBeNull();
+      const placed = bubbles(container);
+      expect(placed.length).toBeGreaterThan(0);
+      for (const b of placed) expect(overlaps(b, box), `${b.port} on ${compact ? 'the phone' : 'a laptop'}`).toBe(false);
+      unmount();
+    }
+    // Without the ticker the phone's labels may use that band: one does here, so the test above means something.
+    const { container } = mount(northernGame(), 'en', 0, true);
+    expect(bubbles(container).some((b) => overlaps(b, NEWS_OBSTACLE.compact))).toBe(true);
   });
 });

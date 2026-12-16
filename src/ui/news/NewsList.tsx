@@ -1,0 +1,169 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
+import { useT } from '../../i18n/I18nProvider';
+import type { GameState } from '../../rules/types';
+import { useOpenPopover } from '../openPopovers';
+import { Tooltip } from '../Tooltip';
+import { POPOVER_EDGE, POPOVER_GAP } from '../Upgrades';
+import { useBackdropDismiss } from '../useBackdropDismiss';
+import { useModalKeys } from '../useModalKeys';
+import { visibleBox } from '../visibleBox';
+import { newsGroups, type NewsRow } from './newsLines';
+
+export interface NewsListProps {
+  state: GameState;
+  open: boolean;
+  /** Under the ticker on the laptop; a modal bottom sheet on the phone. */
+  variant: 'popover' | 'sheet';
+  /** The ticker, which the popover hangs from and focus goes back to. */
+  tickerRef: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+}
+
+/**
+ * The news list (§12): what's coming, with its first day and the days until then, and what's happening now, with its
+ * effect and timing. It never holds the clock. On the laptop it's a popover under the ticker, like a department's
+ * upgrades list: cards and the year report wait for it, and Esc or a click anywhere else closes it. On the phone it's
+ * a bottom sheet, a modal like a department's Upgrades sheet. N opens and closes it (the screen's key, and the
+ * sheet's own while it's open). Renders nothing while closed.
+ */
+export function NewsList({ state, open, variant, tickerRef, onClose }: NewsListProps) {
+  return variant === 'sheet' ? (
+    <NewsSheet state={state} open={open} tickerRef={tickerRef} onClose={onClose} />
+  ) : (
+    <NewsPopover state={state} open={open} tickerRef={tickerRef} onClose={onClose} />
+  );
+}
+
+type PartProps = Omit<NewsListProps, 'variant'>;
+
+function NewsPopover({ state, open, tickerRef, onClose }: PartProps) {
+  const { t } = useT();
+  const ref = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const close = () => {
+    onClose();
+    tickerRef.current?.focus();
+  };
+  useOpenPopover(open, onClose);
+  // Under the ticker, from its left end, kept inside the screen; a list taller than the room left scrolls.
+  const [place, setPlace] = useState<CSSProperties>({ visibility: 'hidden' });
+  useLayoutEffect(() => {
+    const pop = ref.current;
+    const ticker = tickerRef.current;
+    if (!open || !pop || !ticker) return;
+    const measure = () => {
+      const anchor = ticker.getBoundingClientRect();
+      const room = visibleBox(pop);
+      const top = anchor.bottom + POPOVER_GAP;
+      const left = Math.max(room.left + POPOVER_EDGE, Math.min(anchor.left, room.right - POPOVER_EDGE - pop.offsetWidth));
+      const maxHeight = Math.max(0, Math.floor(room.bottom - POPOVER_EDGE - top));
+      setPlace((prev) =>
+        prev.top === top && prev.left === left && prev.maxHeight === maxHeight ? prev : { top, left, maxHeight },
+      );
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true);
+    return () => {
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measure, true);
+      setPlace({ visibility: 'hidden' });
+    };
+  }, [open, tickerRef]);
+  useEffect(() => {
+    if (open) ref.current?.focus({ preventScroll: true });
+  }, [open]);
+  // A click anywhere else closes it; a click on the ticker is the ticker's own (it toggles the list).
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (!ref.current?.contains(target) && !tickerRef.current?.contains(target)) onClose();
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [open, onClose, tickerRef]);
+
+  if (!open) return null;
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    close();
+  };
+  return (
+    <div ref={ref} className="news-pop" role="dialog" aria-labelledby={titleId} tabIndex={-1} style={place} onKeyDown={onKeyDown}>
+      <h3 id={titleId}>{t('news.title')}</h3>
+      <NewsGroups state={state} />
+    </div>
+  );
+}
+
+function NewsSheet({ state, open, tickerRef, onClose }: PartProps) {
+  const { t } = useT();
+  const ref = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const wasOpen = useRef(false);
+  useModalKeys(open, ref, onClose, { n: onClose });
+  const backdrop = useBackdropDismiss(onClose);
+
+  useEffect(() => {
+    if (open) {
+      wasOpen.current = true;
+      ref.current?.focus({ preventScroll: true });
+    } else if (wasOpen.current) {
+      wasOpen.current = false;
+      tickerRef.current?.focus({ preventScroll: true });
+    }
+  }, [open, tickerRef]);
+
+  if (!open) return null;
+  return (
+    <div className="dialog-backdrop sheet-backdrop" {...backdrop}>
+      <div ref={ref} className="card sheet" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+        <div className="sheet-head">
+          <h2 id={titleId}>{t('news.title')}</h2>
+          <Tooltip text={t('pop.close')} keys={['Esc']}>
+            <button type="button" className="close" aria-label={t('pop.close')} aria-keyshortcuts="Escape" onClick={onClose}>
+              <span aria-hidden="true">✕</span>
+            </button>
+          </Tooltip>
+        </div>
+        <NewsGroups state={state} />
+      </div>
+    </div>
+  );
+}
+
+/** "Coming" and "Now", each only when it has rows; the quiet line when neither does. */
+function NewsGroups({ state }: { state: GameState }) {
+  const i18n = useT();
+  const { t } = i18n;
+  const { coming, now } = newsGroups(i18n, state);
+  if (coming.length === 0 && now.length === 0) return <p className="news-empty">{t('news.quiet')}</p>;
+  const group = (title: string, rows: NewsRow[]) =>
+    rows.length > 0 && (
+      <section className="news-group">
+        <h4>{title}</h4>
+        <ul className="news-list">
+          {rows.map((r) => (
+            <li key={r.id} className="news-item">
+              <b>{r.title}</b>
+              {(r.detail || r.when) && (
+                <small>
+                  {r.detail}
+                  {r.detail && r.when && ' · '}
+                  {r.when && <span className="is-left">{r.when}</span>}
+                </small>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  return (
+    <>
+      {group(t('news.coming'), coming)}
+      {group(t('news.now'), now)}
+    </>
+  );
+}

@@ -27,6 +27,15 @@ export const DEFAULT_OBSTACLES: Record<'laptop' | 'compact', readonly Box[]> = {
   compact: [{ x: 0, y: 350, w: 1000, h: 40 }],
 };
 
+/**
+ * Where the news ticker sits over the map, for before the page is laid out: right of the ships tag along the top
+ * edge on a laptop, and across the top of the phone strip, which scrolls under it. The map measures the real one.
+ */
+export const NEWS_OBSTACLE: Record<'laptop' | 'compact', Box> = {
+  laptop: { x: 165, y: 30, w: 835, h: 40 },
+  compact: { x: 0, y: 30, w: 1000, h: 56 },
+};
+
 /** A pin's label bubble to place: its port and the bubble's size. */
 export interface PinLabel {
   port: PortId;

@@ -38,6 +38,7 @@ import {
   DEFAULT_OBSTACLES,
   estimateWidth,
   MAP_VIEW,
+  NEWS_OBSTACLE,
   pinBubbleSize,
   placeLabels,
   portLabelSize,
@@ -72,6 +73,11 @@ export interface WorldMapProps {
    * step shows the starter agents). Without them, or once cleared, the strip centres the office again.
    */
   keepInView?: readonly PortId[];
+  /**
+   * The news ticker, laid over the map along the card's top edge: right of the ships tag on a laptop, across the
+   * strip on the phone. The labels keep clear of it.
+   */
+  ticker?: ReactNode;
 }
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
@@ -173,6 +179,7 @@ export function WorldMap({
   onOfficeOpened,
   popupVariant,
   keepInView,
+  ticker,
 }: WorldMapProps) {
   const { t, tn } = useT();
   const reducedMotion = useMediaQuery(REDUCED_MOTION);
@@ -289,16 +296,25 @@ export function WorldMap({
   const [scale, setScale] = useState<number | null>(null);
   const widthOf = (m: Measure) => widths.get(measureKey(m)) ?? estimateWidth(m.text, m.size);
 
+  const hasTicker = ticker != null;
   const measureOverlays = useCallback(() => {
     const view = viewScale(svgRef.current);
-    const tag = tagRef.current?.getBoundingClientRect();
+    const card = cardRef.current;
+    const tagEl = tagRef.current;
+    // On a laptop the ticker starts right of the ships tag, whatever the language and the count make its width.
+    if (!compact && card && tagEl) card.style.setProperty('--news-left', `${tagEl.offsetLeft + tagEl.offsetWidth + 10}px`);
+    const tag = tagEl?.getBoundingClientRect();
     const legend = legendRef.current?.getBoundingClientRect();
+    const news = card?.querySelector(':scope > .news-ticker')?.getBoundingClientRect();
     let boxes = view && tag && legend ? [toMapBox(tag, view), toMapBox(legend, view)].filter((b): b is Box => b !== null) : [];
-    // The phone strip scrolls under the tag and legend, so each covers its whole band across the map.
+    const newsBox = view && news ? toMapBox(news, view) : null;
+    if (boxes.length === 2 && newsBox) boxes.push(newsBox);
+    // The phone strip scrolls under the tag, the legend and the ticker, so each covers its whole band across the map.
     if (compact) boxes = boxes.map((b) => ({ x: MAP_VIEW.x, y: b.y, w: MAP_VIEW.w, h: b.h }));
-    setOverlays(boxes.length === 2 ? boxes : null);
+    setOverlays(boxes.length >= 2 ? boxes : null);
     setScale(view?.s ?? null);
-  }, [compact]);
+    // The ticker's presence is read from the card, so measure again when it comes or goes.
+  }, [compact, hasTicker]);
 
   useLayoutEffect(() => {
     let alive = true;
@@ -333,6 +349,8 @@ export function WorldMap({
     if (!svg || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => measureOverlays());
     ro.observe(svg);
+    // The tag grows with the ship count, and the ticker follows it.
+    if (tagRef.current) ro.observe(tagRef.current);
     return () => ro.disconnect();
   }, [measureOverlays]);
 
@@ -349,7 +367,10 @@ export function WorldMap({
     placeLabels(pinLabels, portLabels, {
       compact,
       k,
-      obstacles: overlays ?? DEFAULT_OBSTACLES[compact ? 'compact' : 'laptop'],
+      obstacles: overlays ?? [
+        ...DEFAULT_OBSTACLES[compact ? 'compact' : 'laptop'],
+        ...(hasTicker ? [NEWS_OBSTACLE[compact ? 'compact' : 'laptop']] : []),
+      ],
     }).map((p) => [p.port, p]),
   );
 
@@ -727,6 +748,8 @@ export function WorldMap({
           {t('map.agents', { n: state.agents.length })}
         </span>
       </div>
+
+      {ticker}
 
       {shownPort && (
         <PinPopup

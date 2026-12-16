@@ -1,0 +1,180 @@
+import { formatMoney, t, tn, type Lang } from '../../i18n';
+import type { I18n } from '../../i18n/I18nProvider';
+import { B } from '../../rules/balance';
+import type { EventId } from '../../rules/marketEvents';
+import { createGame } from '../../rules/newGame';
+import { dismissCard } from '../../rules/software';
+import { stepDay } from '../../rules/step';
+import { ship } from '../../rules/testShips';
+import type { GameState } from '../../rules/types';
+import { departNow } from '../../rules/voyage';
+import { renderMsg } from '../format';
+import { newsGroups, tickerLines } from './newsLines';
+
+const E = B.events;
+
+function i18n(lang: Lang): I18n {
+  return {
+    lang,
+    t: (key, params) => t(lang, key, params),
+    tn: (base, n, params) => tn(lang, base, n, params),
+    money: (n) => formatMoney(lang, n),
+  } as I18n;
+}
+const en = i18n('en');
+
+/** A game with events on and `schedule` as its only events, the day before `day`, with cash to last. */
+function game(day: number, schedule: { event: EventId; day: number }[], eventsSeed = 1): GameState {
+  const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', events: true });
+  s.cash = 10_000_000;
+  s.day = day - 1;
+  s.events!.schedule = schedule;
+  s.events!.rngState = eventsSeed;
+  s.customers.push({ id: 'c1', name: 'Acme Toys', officeId: 'o1', status: 'active' });
+  return s;
+}
+
+/** Plays `days` days as a player who reads every card at once. */
+function play(s: GameState, days = 1): void {
+  for (let i = 0; i < days; i++) {
+    stepDay(s);
+    s.pauseReasons = s.pauseReasons.filter((r) => r !== 'yearEnd');
+    while (s.cards.length > 0) dismissCard(s);
+  }
+}
+
+/** A sold ship sailing Taipei → Rotterdam since `departDay`, so a ship event has one to pick. */
+function sailing(s: GameState, departDay: number) {
+  const [sh] = ship(s, 1, 'origin', { fromPortId: 'TPE', toPortId: 'RTM', destination: { kind: 'agent', agentId: s.agents[0].id } });
+  const today = s.day;
+  s.day = departDay;
+  departNow(s, sh, []);
+  s.day = today;
+  return sh;
+}
+
+const live = (s: GameState) => s.events!.live;
+
+describe('tickerLines and newsGroups', () => {
+  it('announcements, running events, endings and launches each have their line, newest first', () => {
+    const s = game(400, [
+      { event: 'strike', day: 400 },
+      { event: 'congestion', day: 403 },
+    ]);
+    play(s);
+    const strike = live(s)[0];
+    const strikeHead = renderMsg(en, { key: 'ev.strike.head', params: { port: strike.portIds.join(',') } });
+    // An announcement: its headline and the days until it starts.
+    expect(tickerLines(en, s)).toEqual([{ id: expect.any(String), text: strikeHead, when: 'in 10 days' }]);
+    const city = renderMsg(en, { key: 'news.fx.strike', params: { port: strike.portIds.join(',') } }).split(':')[0];
+    expect(newsGroups(en, s)).toEqual({
+      coming: [{ id: strike.id, title: `Port strike · ${city}`, detail: `Day ${strike.startDay}`, when: 'in 10 days' }],
+      now: [],
+    });
+
+    play(s, 3);
+    const congestion = live(s)[1];
+    const congestionHead = renderMsg(en, { key: 'ev.congestion.head', params: { port: congestion.portIds.join(',') } });
+    // Newest first.
+    expect(tickerLines(en, s).map((l) => [l.text, l.when])).toEqual([
+      [congestionHead, `in ${congestion.startDay - s.day} days`],
+      [strikeHead, 'in 7 days'],
+    ]);
+
+    // Running: "has started" and the days left, counted to its end.
+    while (s.day < strike.startDay) play(s);
+    const left = strike.endDay - s.day + 1;
+    expect(tickerLines(en, s).find((l) => l.text === 'Port strike has started')?.when).toBe(`${left} days left`);
+    const strikeRow = newsGroups(en, s).now.find((r) => r.id === strike.id);
+    expect(strikeRow).toEqual({ id: strike.id, title: `Port strike · ${city}`, detail: `${city}: strike`, when: `${left} days left` });
+
+    // Over: its last line, with no timing, and nothing left coming or running for it.
+    while (live(s).some((e) => e.id === strike.id)) play(s);
+    expect(tickerLines(en, s)).toContainEqual({ id: expect.any(String), text: 'Port strike is over', when: null });
+    expect(newsGroups(en, s).coming.concat(newsGroups(en, s).now).some((r) => r.id === strike.id)).toBe(false);
+
+    // A GoFreight launch: its line, no timing, newest first.
+    s.events!.news.unshift({ day: s.day, untilDay: s.day + E.news.launch - 1, msg: { key: 'card.news.gofreightFms' }, eventId: null });
+    expect(tickerLines(en, s)[0]).toEqual({ id: expect.any(String), text: 'Startup GoFreight launches a cloud FMS.', when: null });
+    // Ids are unique, so React can key the lines.
+    const ids = tickerLines(en, s).map((l) => l.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("a ship event's row reads how late its ship is; a demand event's names its effects", () => {
+    const s = game(400, [{ event: 'accident', day: 400 }]);
+    const sh = sailing(s, 395);
+    const due = sh.arriveDay!;
+    play(s);
+    const ev = live(s)[0];
+    const late = s.shipments.find((x) => x.id === sh.id)!.arriveDay! - due;
+    expect(late).toBeGreaterThanOrEqual(E.accident.late[0]);
+    const row = newsGroups(en, s).now[0];
+    expect(row).toEqual({ id: ev.id, title: `Ship accident · ${ev.ship}`, detail: null, when: `Late by ${late} days` });
+    expect(tickerLines(en, s)[0].when).toBe(`Late by ${late} days`);
+
+    const peak = game(400, [{ event: 'peak', day: 400 }]);
+    play(peak);
+    const p = live(peak)[0];
+    expect(newsGroups(en, peak).coming).toEqual([
+      { id: p.id, title: 'Peak season', detail: `Day ${p.startDay}`, when: 'in 14 days' },
+    ]);
+    while (peak.day < p.startDay) play(peak);
+    expect(newsGroups(en, peak).now).toEqual([
+      { id: p.id, title: 'Peak season', detail: 'Requests +30% and margin +15%', when: '60 days left' },
+    ]);
+    expect(newsGroups(i18n('zh-Hant'), peak).now[0].detail).toBe('詢價 +30% 和每票毛利 +15%');
+  });
+
+  it('a tariff never shows how long its slump will last, or that it will be paused or extended', () => {
+    for (const kind of ['paused', 'extended', null] as const) {
+      let seed = 1;
+      let s: GameState;
+      for (;;) {
+        s = game(400, [{ event: 'tariff', day: 400 }], seed++);
+        play(s);
+        if ((live(s)[0].twist?.kind ?? null) === kind) break;
+      }
+      const ev = live(s)[0];
+      // Twins: one without the twist, one whose slump lasts 37 days longer. Until the twist's day, or the end, every
+      // line, row and timing reads the same in all three, in every language.
+      const plain = structuredClone(s);
+      plain.events!.live[0].twist = null;
+      const longer = structuredClone(plain);
+      longer.events!.live[0].endDay += 37;
+      const last = (ev.twist?.day ?? ev.endDay + 1) - 1;
+      const seen = new Set<string>();
+      while (s.day <= last) {
+        for (const lang of ['en', 'zh-Hant', 'zh-Hans'] as const) {
+          const read = (st: GameState) => ({ ticker: tickerLines(i18n(lang), st), list: newsGroups(i18n(lang), st) });
+          expect(read(plain)).toEqual(read(s));
+          expect(read(longer)).toEqual(read(s));
+        }
+        const timing = tickerLines(en, s)[0].when!;
+        seen.add(timing.replace(/\d+ days?/, 'n days'));
+        if (s.day >= ev.turnDay!) {
+          expect(timing).toBe('nobody knows how long');
+          expect(newsGroups(en, s).now[0].when).toBe('nobody knows how long');
+          expect(newsGroups(en, s).now[0].detail).toBe('Requests −40%');
+        } else {
+          // Before the slump: the days until the tariffs take effect, which the card already gave.
+          expect(timing).toBe(tn('en', 'news.inDays', ev.turnDay! - s.day));
+          expect(newsGroups(en, s).now[0].detail).toBe('Requests +40%');
+        }
+        play(s);
+        play(plain);
+        play(longer);
+      }
+      expect(seen).toEqual(new Set(['in n days', 'nobody knows how long']));
+    }
+  });
+
+  it('with events off, or nothing to say, there are no lines and no rows', () => {
+    const off = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
+    expect(tickerLines(en, off)).toEqual([]);
+    expect(newsGroups(en, off)).toEqual({ coming: [], now: [] });
+    const quiet = game(400, []);
+    play(quiet);
+    expect(tickerLines(en, quiet)).toEqual([]);
+  });
+});

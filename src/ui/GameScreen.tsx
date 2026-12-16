@@ -25,6 +25,10 @@ import { tourSteps } from './guide/tour';
 import { HiringDialog } from './HiringDialog';
 import { HotkeyHelpDialog } from './HotkeyHelpDialog';
 import { NewsCardDialog } from './NewsCardDialog';
+import { EventCardDialog } from './news/EventCardDialog';
+import { NewsList } from './news/NewsList';
+import { tickerLines } from './news/newsLines';
+import { NewsTicker } from './news/NewsTicker';
 import { OpenPopoverContext } from './openPopovers';
 import { HotkeyHoldContext, useHotkeys } from './useHotkeys';
 import { WorldMap } from './map/WorldMap';
@@ -77,7 +81,8 @@ export function GameScreen({
   saveFailed = false,
   onSaved,
 }: GameScreenProps) {
-  const { t } = useT();
+  const i18n = useT();
+  const { t } = i18n;
   const state = useGameState(store, (s) => s);
   // What the next played day uses: the board, the money panel and the top bar show it, worked out once per state.
   const fx = useMemo(() => nextDayEffects(state), [state]);
@@ -96,6 +101,9 @@ export function GameScreen({
   useEffect(() => {
     if (!narrow) setSheetDept(null);
   }, [narrow]);
+  // The news list: a popover under the ticker on the laptop, a bottom sheet (a modal) on the phone.
+  const [newsOpen, setNewsOpen] = useState(false);
+  const tickerRef = useRef<HTMLButtonElement>(null);
   const [hireError, setHireError] = useState<HireError | null>(null);
   // The office on screen: the owner's at first, and theirs again if the chosen one is gone.
   const ownerOfficeId = state.employees.find((e) => e.isOwner)?.officeId ?? state.offices[0]?.id ?? '';
@@ -142,7 +150,12 @@ export function GameScreen({
   // dialog shows and listens for Escape at a time.
   const upgradesShown = (upgradesOpen || officeUpgradesOpen) && !frozen;
   const shownSheet = narrow && !frozen ? sheetDept : null;
-  const dialogOpen = hiringOpen || settingsOpen || helpOpen || softwareOpen || upgradesShown || shownSheet !== null;
+  // The ticker and its list hide until their day in a guided game (§16), N with them.
+  const newsShown = isRevealed(state, 'news');
+  const listOpen = newsOpen && newsShown && !frozen;
+  const newsSheet = listOpen && narrow;
+  const dialogOpen =
+    hiringOpen || settingsOpen || helpOpen || softwareOpen || upgradesShown || shownSheet !== null || newsSheet;
   // A guided new game opens with its tour, paused on day 0: a modal like the dialogs, so cards and keys wait. The step
   // is the screen's own, so a reload starts the tour again from the top.
   const tourOpen = state.guidance?.tourPending === true && !frozen;
@@ -158,8 +171,8 @@ export function GameScreen({
   const card = !frozen && !waiting ? (state.cards[0] ?? null) : null;
   // A note about a part that has just appeared is drawn as the guide bubble; any other card as the news card.
   const note = card?.kind === 'note' ? card : null;
-  // An event card has no dialog until the news UI is built (M6 Task 8).
   const newsCard = card && (card.kind === 'launch' || card.kind === 'away') ? card : null;
+  const eventCard = card?.kind === 'event' ? card : null;
   const lastReport = state.yearReports.at(-1) ?? null;
   const yearEnded = settings.autoPause && state.pauseReasons.includes('yearEnd');
   const report = yearEnded && !frozen && !waiting && card === null ? lastReport : null;
@@ -284,6 +297,16 @@ export function GameScreen({
     },
     [store],
   );
+  // Opening the list the first time takes the ticker's new dot away.
+  const toggleNews = () => {
+    if (!newsOpen) seen('news');
+    setNewsOpen((v) => !v);
+  };
+  const closeNews = useCallback(() => setNewsOpen(false), []);
+  const lines = useMemo(() => tickerLines(i18n, state), [i18n, state]);
+  const ticker = newsShown && (
+    <NewsTicker ref={tickerRef} lines={lines} open={listOpen} fresh={fresh('news')} onOpen={toggleNews} />
+  );
   const openSoftware = () => {
     seen('software');
     setSoftwareOpen(true);
@@ -377,6 +400,7 @@ export function GameScreen({
     // A hidden part's key does nothing.
     ...(shown('software') ? { w: openSoftware } : {}),
     ...(shown('companyUpgrades') ? { u: openUpgrades } : {}),
+    ...(newsShown ? { n: toggleNews } : {}),
   });
 
   const viewedPort = state.offices.find((o) => o.id === viewedOfficeId)?.portId;
@@ -475,6 +499,7 @@ export function GameScreen({
                 onOfficeOpened={showOffice}
                 popupVariant="sheet"
                 keepInView={keepInView}
+                ticker={ticker}
               />
               <PhoneTabs sections={sections} tab={phoneTab} onTab={setPhoneTab} />
             </main>
@@ -489,6 +514,7 @@ export function GameScreen({
                   onSelectOffice={showOffice}
                   onOfficeOpened={showOffice}
                   popupVariant="anchored"
+                  ticker={ticker}
                 />
                 {switcher}
                 {board}
@@ -496,6 +522,7 @@ export function GameScreen({
               <SidePanel state={state} fx={fx} />
             </main>
           )}
+          {!narrow && <NewsList state={state} open={listOpen} variant="popover" tickerRef={tickerRef} onClose={closeNews} />}
         </div>
         {!frozen && (
           <>
@@ -515,6 +542,13 @@ export function GameScreen({
               onLater={() => putCardAway(false)}
               onClosed={focusRoot}
             />
+            <EventCardDialog
+              card={eventCard}
+              autoPause={settings.autoPause}
+              onGotIt={() => putCardAway(false)}
+              onClosed={focusRoot}
+            />
+            {narrow && <NewsList state={state} open={listOpen} variant="sheet" tickerRef={tickerRef} onClose={closeNews} />}
             {tourShown && (
               <GuidedTour
                 state={state}
@@ -552,6 +586,7 @@ export function GameScreen({
               onClosed={focusRoot}
               showSoftware={shown('software')}
               showUpgrades={shown('companyUpgrades')}
+              showNews={newsShown}
             />
             <UpgradesDialog
               open={upgradesOpen}
