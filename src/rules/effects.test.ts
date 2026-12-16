@@ -10,6 +10,7 @@ import {
   marginOf,
   minDurationOf,
   nextDayEffects,
+  progressOf,
   requestRate,
   speedOf,
   winChanceAt,
@@ -79,6 +80,7 @@ describe('the effects fold', () => {
     expect(speedOf(fx, owner)).toBe(owner.speed);
     expect(capacityOf(fx, owner)).toBe(owner.capacity);
     expect(fx.mod('workload', { officeId: 'o1', dept: 'ops', kind: 'booking' })).toEqual({ add: 0, mul: 1 });
+    expect(progressOf(fx, task())).toBe(1);
   });
 
   it('effects on one lever add, then multiply, whatever their order', () => {

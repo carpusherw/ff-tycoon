@@ -9,6 +9,8 @@ import {
   type ProductId,
   type UpgradeId,
 } from './catalog';
+import { eventEffects } from './eventEffects';
+import type { EventId } from './marketEvents';
 import { overheadAdd } from './overhead';
 import { actingUpgrades } from './upgrades';
 import {
@@ -45,7 +47,8 @@ export type Lever =
   | 'salary'
   | 'candidatesPerRoll'
   | 'rerollCost'
-  | 'handlingRate';
+  | 'handlingRate'
+  | 'progress';
 
 /**
  * One effect. `depts` missing means every department; `'covered'` is GoFreight AI's: the departments its acting
@@ -63,6 +66,7 @@ export type EffectSource =
   | { kind: 'overhead' }
   | { kind: 'outage' }
   | { kind: 'upgrade'; upgradeId: UpgradeId; level: number }
+  | { kind: 'event'; event: EventId }
   | { kind: 'ramp' };
 
 /**
@@ -123,7 +127,8 @@ function earlier(a: number | null, b: number | null): number | null {
 
 /**
  * Collects every effect acting on played day `day`: software, the GoFreight combo, cut-overs, spreadsheet overhead,
- * an outage (`today.outage`) and upgrades. `only` keeps one lever's effects. Folding draws no random numbers.
+ * an outage (`today.outage`), upgrades and market events. `only` keeps one lever's effects. Folding draws no random
+ * numbers.
  */
 export function foldEffects(s: GameState, day: number, today: { outage?: boolean } = {}, only?: Lever): EffectTable {
   const out: ActiveEffect[] = [];
@@ -177,6 +182,8 @@ export function foldEffects(s: GameState, day: number, today: { outage?: boolean
     }
   }
 
+  for (const { effect, event, untilDay } of eventEffects(s, day)) add(effect, { kind: 'event', event }, null, untilDay);
+
   return effectTable(day, out);
 }
 
@@ -224,6 +231,14 @@ export function workloadOf(fx: EffectTable, task: Task, shipment: Shipment | und
 /** A task's effective minimum duration in days, read each day against its stored base. */
 export function minDurationOf(fx: EffectTable, task: Task): number {
   return Math.max(B.effects.minDurationFloor, apply(task.minDuration, fx.mod('minDuration', taskCtx(task))));
+}
+
+/**
+ * How much of the work spent on a task counts: 1 with no effect, 0 while it's stalled (a cyberattack's bookings). A
+ * stalled task takes none of its person's day.
+ */
+export function progressOf(fx: EffectTable, task: Task): number {
+  return Math.max(0, apply(1, fx.mod('progress', taskCtx(task))));
 }
 
 /** The deadline window in days of a new task of `kind` at `officeId`. */

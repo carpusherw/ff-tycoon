@@ -171,6 +171,44 @@ describe('late fees under effects', () => {
   });
 });
 
+describe('deadlines during a cyberattack', () => {
+  it('a booking due in 3 days is still due in 3 days when a 6-day attack ends', () => {
+    const { s, customer, shipment } = setup();
+    customer.status = 'active';
+    shipment.status = 'origin';
+    const booking = createTask(s, fx(s), 'booking', shipment, 'o1');
+    const arrival = createTask(s, fx(s), 'arrival', shipment, 'o1');
+    s.day = booking.deadline - 3;
+    const start = s.day + 1;
+    s.events = { rngState: 1, schedule: [], news: [], tipShown: false, live: [{ id: 'ev1', event: 'cyber',
+      announcedDay: start, startDay: start, endDay: start + 5, turnDay: null, twist: null, gate: null, waters: null,
+      portIds: [], shipmentIds: [], ship: null, carrier: 'Blue Gull Lines', form: 1 }] };
+    const arrivalDeadline = arrival.deadline;
+
+    let made = booking;
+    for (let day = start; day <= start + 5; day++) {
+      s.day = day;
+      // A booking made during the attack moves on with the others from its first day.
+      if (day === start + 2) made = createTask(s, fx(s), 'booking', shipment, 'o1');
+      handleMissedDeadlines(s, fx(s));
+      expect(booking.deadline - s.day).toBe(3);
+    }
+    expect(booking.late).toBe(false);
+    expect(arrival.deadline).toBe(arrivalDeadline);
+    expect(made.deadline - made.createdDay).toBe(B.tasks.booking.deadlineDays + 4);
+
+    // After it, the days count down again, and a miss costs as before.
+    s.day = booking.deadline;
+    handleMissedDeadlines(s, fx(s));
+    expect(booking.late).toBe(false);
+    const cash = s.cash;
+    s.day += 1;
+    handleMissedDeadlines(s, fx(s));
+    expect(booking.late).toBe(true);
+    expect(s.cash).toBe(cash - B.penalties.opsMissFee);
+  });
+});
+
 describe('due soon', () => {
   it("flags the last 40% of each task kind's own deadline window, at least one day", () => {
     expect(B.dueSoonShare).toBe(0.4);

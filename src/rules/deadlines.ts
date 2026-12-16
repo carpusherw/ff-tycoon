@@ -1,14 +1,18 @@
 import { B } from './balance';
 import { customerName, loseQuote } from './chain';
-import { lateFeeOf, type EffectTable } from './effects';
+import { lateFeeOf, progressOf, type EffectTable } from './effects';
 import { addLog } from './log';
 import type { GameState, Task } from './types';
 
 /**
  * Applies the penalty for every task past its deadline that hasn't been penalised yet:
  * an expired quote is lost, a late Ops, invoice or local charges task is charged a fee once and stays.
+ * First, a stalled task's deadline moves on by a day (a cyberattack's bookings), so a stall costs it no time.
  */
 export function handleMissedDeadlines(s: GameState, fx: EffectTable): void {
+  for (const task of s.tasks) {
+    if (progressOf(fx, task) === 0) task.deadline += 1;
+  }
   const missed = s.tasks.filter((t) => t.deadline < s.day && !t.late);
   for (const task of missed) {
     const shipment = s.shipments.find((sh) => sh.id === task.shipmentId);
