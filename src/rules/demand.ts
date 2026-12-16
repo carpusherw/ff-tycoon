@@ -74,7 +74,7 @@ export function prospectsToday(rng: { rngState: number }, rate: number): number 
  * repeat business from its active customers, both scaled by the day's effects. An office with no lanes gets nothing.
  * Each is priced against `closures`, today's.
  */
-export function generateRequests(s: GameState, fx: EffectTable, closures: readonly Closure[] = []): void {
+export function generateRequests(s: GameState, fx: EffectTable, closures: readonly Closure[]): void {
   const regulars = s.customers.filter((c) => c.status === 'active');
   const tradingOffices = new Map<string, { office: Office; lanes: string[] }>();
   for (const office of s.offices) {

@@ -216,15 +216,18 @@ function setHold(sh: Shipment, d: number, atKm: number, until: number, place: st
   const fromKm = kmLeft(sh, d);
   const v = ensureVoyage(sh);
   const days = daysFor(atKm, v.speed);
-  if (atKm > 0) v.speed = atKm / days;
+  // A ship waiting at 0 km gets speed 0, so it stays at its port until it lands.
+  v.speed = atKm / days;
   v.hold = { since: d, fromKm, atKm, until, place, eventId: closure.eventId };
   sh.arriveDay = until + days;
   addCause(v, closure.event);
 }
 
 /**
- * Stops an event's ship where it is for `days` days, which makes it exactly that many days late. A ship already
- * held is held that much longer.
+ * Stops an event's ship where it is for `days` days, which makes it exactly that many days late. A ship due today is
+ * held at its port: it stays at 0 km, never chooses a course again, and if the port closes meanwhile it waits for
+ * the port as any ship due there does. A ship already held is held that much longer. Meant for the morning, before
+ * the day's arrivals.
  */
 export function holdShip(s: GameState, sh: Shipment, days: number, why: { event: EventId; eventId: string }): void {
   if (sh.status !== 'atSea' || sh.arriveDay === null || days <= 0) return;
@@ -238,7 +241,8 @@ export function holdShip(s: GameState, sh: Shipment, days: number, why: { event:
   const at = kmLeft(sh, s.day);
   const left = daysFor(at, v.speed);
   const arrive = sh.arriveDay + days;
-  if (at > 0) v.speed = at / left;
+  // Due today (0 km left), the speed becomes 0: it stays at its port, past every gate, until it lands.
+  v.speed = at / left;
   v.hold = { since: s.day, fromKm: at, atKm: at, until: arrive - left, place: null, eventId: why.eventId };
   sh.arriveDay = arrive;
 }
@@ -474,8 +478,8 @@ export function lateDays(sh: Shipment): number {
 
 /**
  * The days a ship leaving `from` today would take to `to`, against today's closures: the usual transit days, or
- * longer when it would wait at a closed gate or sail round it. Port closures don't count. With no closures it is
- * `transitDays`.
+ * longer when it would wait at a fully closed gate or sail round it. Queues are not priced (each ship draws its own
+ * length), nor are port closures. With no closures it is `transitDays`.
  */
 export function quotedTransitDays(s: GameState, from: PortId, to: PortId, closures: readonly Closure[]): number {
   const days = transitDays(from, to);

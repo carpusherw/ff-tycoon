@@ -512,6 +512,66 @@ describe('voyages', () => {
     expect(again.voyage!.causes).toEqual(['accident', 'pirates']);
   });
 
+  it('a ship held on the day it was due stays at its port until it lands, exactly that many days late', () => {
+    const s = game();
+    const sh = sail(s, 'TPE', 'SIN');
+    const due = sh.arriveDay!;
+    play(s, due + 5, [], [], (d) => {
+      if (d === due) holdShip(s, sh, 3, { event: 'ghost', eventId: 'g1' });
+      if (d >= due && d <= due + 3) {
+        expect(kmLeft(sh, d)).toBe(0);
+        expect(kmLeft(sh, d + 1)).toBe(0);
+      }
+      // Where last night's settle left it.
+      if (d > due && d <= due + 3) expect(kmLeft(sh, d - 1)).toBe(0);
+    });
+    expect(sh).toMatchObject({ status: 'destination', arriveDay: due + 3 });
+    expect(lateDays(sh)).toBe(3);
+  });
+
+  it('a ship held on its due day never turns or waits for a strait it has already sailed', () => {
+    // Bombay to Singapore passes Malacca on its last day; Malacca shuts the day after it was due.
+    const s = game();
+    const sh = sail(s, 'BOM', 'SIN');
+    const due = sh.arriveDay!;
+    expect(gateSpots(sh, 'malacca')).not.toEqual([]);
+    const monster = gateShut('malacca', due + 1, due + 30, 'monster');
+    play(s, due + 40, [monster], [], (d) => {
+      if (d === due) holdShip(s, sh, 3, { event: 'ghost', eventId: 'g2' });
+    });
+    expect(sh).toMatchObject({ status: 'destination', arriveDay: due + 3 });
+    expect(sh.voyage!.path).toBeNull();
+    expect(sh.voyage!.causes).toEqual(['ghost']);
+  });
+
+  it('a ship held at its port waits for the port too, if it closes meanwhile', () => {
+    const s = game();
+    const sh = sail(s, 'TPE', 'SIN');
+    const due = sh.arriveDay!;
+    const strike = portShut('SIN', due + 2, due + 6);
+    play(s, due + 10, [strike], [], (d) => {
+      if (d === due) holdShip(s, sh, 3, { event: 'ghost', eventId: 'g3' });
+      if (d >= due && sh.status === 'atSea') expect(kmLeft(sh, d)).toBe(0);
+    });
+    expect(sh).toMatchObject({ status: 'destination', arriveDay: due + 7 });
+    expect(sh.voyage!.causes).toEqual(['ghost', 'strike']);
+  });
+
+  it('a ship with a fraction of a day left, held, stays put and lands exactly that many days late', () => {
+    const s = game();
+    const sh = sail(s, 'TPE', 'SIN');
+    const due = sh.arriveDay!;
+    // 300 km out the day before it is due, sailing them in one day.
+    sh.voyage = { path: null, speed: 300, dueDay: due, hold: null, waited: [], causes: [] };
+    play(s, due + 6, [], [], (d) => {
+      if (d === due - 1) holdShip(s, sh, 4, { event: 'duck', eventId: 'd1' });
+      if (d >= due - 1 && d <= due + 3) expect(kmLeft(sh, d)).toBe(300);
+      if (d > due - 1 && d <= due + 3) expect(kmLeft(sh, d - 1)).toBe(300);
+    });
+    expect(sh).toMatchObject({ status: 'destination', arriveDay: due + 4 });
+    expect(lateDays(sh)).toBe(4);
+  });
+
   it('quotes on a lane that must detour are priced on the longer voyage; other lanes are not', () => {
     const s = game();
     const conflict = gateShut('redSea', 0, 199, 'conflict');
@@ -572,7 +632,7 @@ describe('voyages', () => {
 
 describe('voyages under random closures', () => {
   /** One run: ships on random lanes leaving on random days, closures of every kind, and the checks of each day. */
-  const seenTotals = { turned: 0, gateHolds: 0, portHolds: 0, queued: 0, waitedInPort: 0 };
+  const seenTotals = { turned: 0, gateHolds: 0, portHolds: 0, queued: 0, waitedInPort: 0, shipHolds: 0, heldDueDay: 0 };
 
   function run(seed: number): string {
     const rng = { rngState: seed };
@@ -608,7 +668,19 @@ describe('voyages under random closures', () => {
     let before = new Map<string, Shipment>();
     while (ships.some((sh) => sh.status !== 'destination') && s.day < 1000) {
       const wasOrigin = new Set(ships.filter((sh) => sh.status === 'origin').map((sh) => sh.id));
-      play(s, s.day + 1, closures, surprises);
+      // Some mornings an event holds a ship at sea, half the time one due that very day.
+      play(s, s.day + 1, closures, surprises, (day) => {
+        // Until day 200, so the last ships aren't held forever.
+        if (day > 200 || randInt(rng, 0, 2) !== 0) return;
+        const atSea = ships.filter((sh) => sh.status === 'atSea');
+        const due = atSea.filter((sh) => sh.arriveDay === day);
+        const pool = due.length > 0 && randInt(rng, 0, 1) === 0 ? due : atSea;
+        if (pool.length === 0) return;
+        const held = pool[randInt(rng, 0, pool.length - 1)];
+        if (held.arriveDay === day) seenTotals.heldDueDay += 1;
+        seenTotals.shipHolds += 1;
+        holdShip(s, held, randInt(rng, 1, 14), { event: 'ghost', eventId: `held${day}` });
+      });
       const d = s.day;
       for (const sh of ships) {
         if (wasOrigin.has(sh.id) && sh.status === 'atSea') expect(shutPort(sh.fromPortId, d, d)).toBe(false);
@@ -657,7 +729,7 @@ describe('voyages under random closures', () => {
   }
 
   it('no ship crosses a closed entrance, jumps or goes back, every ship arrives, and a seed plays the same', () => {
-    for (let seed = 1; seed <= 16; seed++) run(seed);
+    for (let seed = 1; seed <= 20; seed++) run(seed);
     // The runs did put ships through every case.
     for (const n of Object.values(seenTotals)) expect(n).toBeGreaterThan(5);
     expect(run(5)).toBe(run(5));

@@ -160,7 +160,7 @@ function completeCharges(s: GameState, task: Task, shipment: Shipment): void {
 }
 
 /** Moves a shipment along its chain once one of its tasks is finished. `closures` are today's. */
-export function onTaskCompleted(s: GameState, fx: EffectTable, task: Task, closures: readonly Closure[] = []): void {
+export function onTaskCompleted(s: GameState, fx: EffectTable, task: Task, closures: readonly Closure[]): void {
   const shipment = s.shipments.find((sh) => sh.id === task.shipmentId);
   if (!shipment) return;
   switch (task.kind) {
@@ -190,7 +190,7 @@ export function onTaskCompleted(s: GameState, fx: EffectTable, task: Task, closu
  * due today that aren't held. `closures` are today's. The ships at sea are readied for tomorrow by `settleVoyages`,
  * at the end of the day, after the day's bookings have sailed too.
  */
-export function advanceShipments(s: GameState, fx: EffectTable, closures: readonly Closure[] = []): void {
+export function advanceShipments(s: GameState, fx: EffectTable, closures: readonly Closure[]): void {
   for (const shipment of s.shipments) {
     if (shipment.agentReadyDay === s.day) depart(s, fx, shipment, closures);
     else if (shipment.status === 'origin' && shipment.readyDay !== null) depart(s, fx, shipment, closures);

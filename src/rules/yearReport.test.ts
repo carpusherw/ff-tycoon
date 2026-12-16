@@ -207,7 +207,7 @@ describe('year reports', () => {
     s.day = 40;
     const charges = createTask(s, fx(s), 'charges', s.shipments[0], lax.id);
     s.tasks = s.tasks.filter((t) => t !== charges);
-    onTaskCompleted(s, fx(s), charges);
+    onTaskCompleted(s, fx(s), charges, []);
     payYear(s, 1);
 
     recordYearReport(s);
