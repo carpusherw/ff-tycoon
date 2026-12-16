@@ -1,11 +1,15 @@
-// The survival check for market events: `npm run simulate-events -- [--seeds 200] [--players steady,steadyKeeps]
-// [--workers N] [--out results.json]`. It plays every run of `simulate-events.ts` over several processes, prints its
-// progress and how long it took, then the report. `--from results.json` prints the report of a saved check again.
-// After a change to `B.events`, `--with earlier.json` plays only the events-on runs and takes the events-off ones from
-// the earlier check, which the change can't have touched.
+// The survival check for market events: `npm run simulate-events -- [--seeds 200] [--players steady,sensible,blunt]
+// [--workers N] [--out results.jsonl]`. It plays every run of `simulate-events.ts` over several processes (half the
+// cores unless told), prints its progress and how long it took, then the report.
+//
+// `--out` writes each run as a line as soon as it ends, after a first line naming the check; run the same command
+// again after a stop and it plays only what is missing. `--from results.jsonl` prints the report of a saved check.
+// After a change to `B.events`, `--with earlier.jsonl` plays only the events-on runs and takes the events-off ones from
+// the earlier check, which refuses unless that check played the same game and players and holds every run needed.
 import { fork } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
-import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -14,6 +18,34 @@ import { runnerImport } from 'vite';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const sim = async () =>
   (await runnerImport(join(root, 'scripts/simulate-events.ts'), { configFile: false, logLevel: 'error' })).module;
+
+/**
+ * What a run's outcome rests on, as two hashes. `off` covers the rules (balance.ts aside), every number but the
+ * events', and the players: an events-off run changes only when it does. `on` adds the events' numbers.
+ */
+function fingerprints(B) {
+  const rules = join(root, 'src/rules');
+  const files = readdirSync(rules, { recursive: true })
+    .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts') && f !== 'balance.ts')
+    .sort()
+    .map((f) => join(rules, f))
+    .concat(['scripts/save-fixtures.ts', 'scripts/survival-players.ts'].map((f) => join(root, f)));
+  const hash = (...parts) => createHash('sha256').update(parts.join('\0')).digest('hex').slice(0, 16);
+  const { events, ...rest } = B;
+  const off = hash(...files.map((f) => readFileSync(f, 'utf8')), JSON.stringify(rest));
+  return { off, on: hash(off, JSON.stringify(events)) };
+}
+
+/** A saved check: its first line names it, every other line is a run. */
+function load(file) {
+  const [head, ...lines] = readFileSync(file, 'utf8').split('\n').filter((l) => l.trim() !== '');
+  return { meta: JSON.parse(head), results: lines.map((l) => JSON.parse(l)) };
+}
+
+const fail = (msg) => {
+  console.error(`simulate-events: ${msg}`);
+  process.exit(1);
+};
 
 if (process.env.SIMULATE_EVENTS_WORKER) {
   const { simulate } = await sim();
@@ -24,22 +56,48 @@ if (process.env.SIMULATE_EVENTS_WORKER) {
     options: {
       seeds: { type: 'string', default: '200' },
       players: { type: 'string' },
-      workers: { type: 'string', default: String(Math.max(1, availableParallelism() - 2)) },
+      workers: { type: 'string', default: String(Math.max(1, Math.floor(availableParallelism() / 2))) },
       out: { type: 'string' },
       from: { type: 'string' },
       with: { type: 'string' },
     },
   });
-  const { jobsFor, report } = await sim();
+  const { B, jobKey, jobsFor, offJobsFor, report, MAIN_PLAYERS } = await sim();
   let results;
   if (values.from) {
-    results = JSON.parse(readFileSync(values.from, 'utf8'));
+    results = load(values.from).results;
   } else {
-    const earlier = values.with ? JSON.parse(readFileSync(values.with, 'utf8')).filter((r) => !r.events) : [];
-    const jobs = jobsFor(Number(values.seeds), values.players?.split(','), earlier.length > 0);
+    const seeds = Number(values.seeds);
+    const players = values.players?.split(',') ?? MAIN_PLAYERS;
+    const prints = fingerprints(B);
+    // The events-off runs of an earlier check, if it played the same game and players and holds all of them.
+    let earlier = [];
+    if (values.with) {
+      const { meta, results: saved } = load(values.with);
+      if (meta.off !== prints.off) fail(`${values.with} played other rules or players; its runs don't apply`);
+      const have = new Map(saved.filter((r) => !r.events).map((r) => [jobKey(r), r]));
+      const needed = offJobsFor(seeds, players);
+      const missing = needed.filter((j) => !have.has(jobKey(j)));
+      if (missing.length > 0) fail(`${values.with} lacks ${missing.length} of the ${needed.length} events-off runs`);
+      earlier = needed.map((j) => have.get(jobKey(j)));
+    }
+    const meta = { ...prints, seeds, players };
+    // A stopped check carries on where it stopped: the runs it saved are not played again.
+    const done = new Map();
+    if (values.out && existsSync(values.out)) {
+      const saved = load(values.out);
+      if (JSON.stringify(saved.meta) !== JSON.stringify(meta)) fail(`${values.out} holds another check; name another`);
+      for (const r of saved.results) done.set(jobKey(r), r);
+      console.log(`${done.size} runs already in ${values.out}`);
+    } else if (values.out) {
+      // The events-off runs taken from the earlier check go in too, so the file holds the whole check.
+      writeFileSync(values.out, [meta, ...earlier].map((x) => `${JSON.stringify(x)}\n`).join(''));
+      for (const r of earlier) done.set(jobKey(r), r);
+    }
+    const jobs = jobsFor(seeds, players, values.with !== undefined).filter((j) => !done.has(jobKey(j)));
     // Bankrupt runs end early, so the slow full runs are spread best by handing out one job at a time.
     const queue = [...jobs];
-    results = [];
+    const fresh = [];
     const started = Date.now();
     const elapsed = () => `${((Date.now() - started) / 1000).toFixed(0)} s`;
     const workers = Math.min(Number(values.workers), jobs.length);
@@ -53,10 +111,11 @@ if (process.env.SIMULATE_EVENTS_WORKER) {
       };
       child.on('message', (msg) => {
         if (msg !== 'ready') {
-          results.push(msg);
-          if (results.length % 50 === 0 || results.length === jobs.length) {
-            const left = ((Date.now() - started) / results.length) * (jobs.length - results.length) / 1000;
-            console.log(`${results.length}/${jobs.length} runs, ${elapsed()}, about ${left.toFixed(0)} s left`);
+          fresh.push(msg);
+          if (values.out) appendFileSync(values.out, `${JSON.stringify(msg)}\n`);
+          if (fresh.length % 50 === 0 || fresh.length === jobs.length) {
+            const left = ((Date.now() - started) / fresh.length) * (jobs.length - fresh.length) / 1000;
+            console.log(`${fresh.length}/${jobs.length} runs, ${elapsed()}, about ${left.toFixed(0)} s left`);
           }
         }
         next();
@@ -64,8 +123,7 @@ if (process.env.SIMULATE_EVENTS_WORKER) {
       child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`a worker exited with ${code}`))));
     })));
     console.log(`Done: ${jobs.length} runs in ${elapsed()}`);
-    results.push(...earlier);
-    if (values.out) writeFileSync(values.out, JSON.stringify(results));
+    results = [...done.values(), ...fresh, ...earlier.filter((r) => !done.has(jobKey(r)))];
   }
   console.log(`\n${report(results)}`);
 }

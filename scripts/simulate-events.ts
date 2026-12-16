@@ -6,24 +6,13 @@
  * hands the results to `report` here.
  */
 import { B } from '../src/rules/balance';
-import { eventEffects } from '../src/rules/eventEffects';
 import type { EventId } from '../src/rules/marketEvents';
 import { companyValue } from '../src/rules/score';
-import type { GameState } from '../src/rules/types';
 import { HOME_PORTS, type HomePortId } from '../src/rules/world';
-import { carefulRun, type PlayerOptions } from './save-fixtures';
+import { carefulRun, slumpOn } from './save-fixtures';
+import { MAIN_PLAYERS, PLAYERS, type PlayerId } from './survival-players';
 
-/**
- * The players: `careful` is the fixtures' careful player, who lets staff go in a downturn. `steady` also starts with
- * an Ops and an Accounting hire and hires sooner where work is being lost. `steadyKeeps` is `steady` but never lets
- * anyone go.
- */
-export const PLAYERS = {
-  careful: { opts: {} },
-  steady: { opts: { staffUp: true } },
-  steadyKeeps: { opts: { staffUp: true, letGo: false }, offAs: 'steady' },
-} as const satisfies Record<string, { opts: PlayerOptions; offAs?: string }>;
-export type PlayerId = keyof typeof PLAYERS;
+export { B, MAIN_PLAYERS };
 
 export interface Job { player: PlayerId; port: HomePortId; seed: number; events: boolean }
 
@@ -53,14 +42,6 @@ export interface RunResult extends Job {
   letGoDays: number[];
 }
 
-/** The downturns cutting requests or margin on `s.day`: a tariff's slump, a fuel surcharge, a rate war, a crash. */
-function cutting(s: GameState): EventId[] {
-  const ids = eventEffects(s, s.day)
-    .filter(({ effect }) => effect.op === 'mul' && effect.amount < 1 && effect.lever !== 'progress')
-    .map(({ event }) => event);
-  return [...new Set(ids)];
-}
-
 /** Plays one whole run and measures it. */
 export function simulate(job: Job): RunResult {
   const seen = new Map<string, SeenEvent>();
@@ -88,7 +69,7 @@ export function simulate(job: Job): RunResult {
         if (ev.startDay > g.day) continue;
         seen.set(ev.id, { event: ev.event, startDay: ev.startDay, endDay: ev.endDay, turnDay: ev.turnDay });
       }
-      const n = cutting(g).length;
+      const n = slumpOn(g).cutting.length;
       if (n > 0) downturnDays += 1;
       overlap = n > 1 ? overlap + 1 : 0;
       if (n > 1) overlapDays += 1;
@@ -116,7 +97,7 @@ export function simulate(job: Job): RunResult {
     longestOverlap,
     cashTrail: bankrupt ? cashTrail : [],
     lastYear: bankrupt ? [...seen.values()].filter((e) => e.endDay > s.day - B.daysPerYear) : [],
-    cuttingAtEnd: bankrupt ? cutting(s) : [],
+    cuttingAtEnd: bankrupt ? slumpOn(s).cutting : [],
     letGoDays,
   };
 }
@@ -125,30 +106,29 @@ export function simulate(job: Job): RunResult {
  * The player whose events-off runs stand for `player`'s: one that differs only in how it lets staff go, which it
  * does only in a downturn, plays them exactly alike.
  */
-function offAs(player: PlayerId): PlayerId {
+export function offAs(player: PlayerId): PlayerId {
   const entry = PLAYERS[player];
   return 'offAs' in entry ? entry.offAs : player;
 }
 
+/** A run's place in a check: who played, where, which seed, events on or off. */
+export const jobKey = (j: Job) => `${j.player} ${j.port} ${j.seed} ${j.events ? 'on' : 'off'}`;
+
 /**
- * Every run of a check: each player, home port and seed, with events off and on (or only on, when the events-off
- * runs come from an earlier check: changing `B.events` doesn't change them).
+ * Every run of a check: the events-off runs of each player that stands for the others' (`offAs`), then each player's
+ * events-on runs, for every home port and seed. `onlyOn` leaves the events-off runs to an earlier check: changing
+ * `B.events` doesn't change them.
  */
-export function jobsFor(seeds: number, players: readonly PlayerId[] = Object.keys(PLAYERS) as PlayerId[],
-  onlyOn = false): Job[] {
-  const jobs: Job[] = [];
-  for (const player of players) {
-    for (const port of HOME_PORTS) {
-      for (let seed = 1; seed <= seeds; seed++) {
-        for (const events of [false, true]) {
-          if ((onlyOn || offAs(player) !== player) && !events) continue;
-          jobs.push({ player, port, seed, events });
-        }
-      }
-    }
-  }
-  return jobs;
+export function jobsFor(seeds: number, players: readonly PlayerId[] = MAIN_PLAYERS, onlyOn = false): Job[] {
+  const each = (player: PlayerId, events: boolean) =>
+    HOME_PORTS.flatMap((port) => Array.from({ length: seeds }, (_, i): Job => ({ player, port, seed: i + 1, events })));
+  const off = onlyOn ? [] : [...new Set(players.map(offAs))].flatMap((p) => each(p, false));
+  return [...off, ...players.flatMap((p) => each(p, true))];
 }
+
+/** The events-off runs a check of `players` over `seeds` pairs its events-on runs with. */
+export const offJobsFor = (seeds: number, players: readonly PlayerId[] = MAIN_PLAYERS) =>
+  jobsFor(seeds, players).filter((j) => !j.events);
 
 const pct = (n: number, of: number) => (of === 0 ? '–' : `${((100 * n) / of).toFixed(1)}%`);
 const money = (n: number) => `${n < 0 ? '−' : ''}$${Math.round(Math.abs(n)).toLocaleString('en-US')}`;
@@ -181,47 +161,73 @@ function pairs(results: readonly RunResult[], player: PlayerId, ports: readonly 
 }
 
 /** The bar (§12): no more bankruptcies with events on than off, plus 1 point. */
-export function passesBar(ps: readonly Pair[]): boolean {
-  const off = ps.filter((p) => p.off.bankrupt).length;
-  const on = ps.filter((p) => p.on.bankrupt).length;
-  return (100 * (on - off)) / ps.length <= 1;
+export const BAR = 1;
+
+/**
+ * Events on against off over the same seeds, in points of bankruptcy. Only the seeds that differ move the gap, so its
+ * standard error is √(only on + only off) / runs. The verdict compares the 95% interval with the bar: `above` or
+ * `below` when the whole interval is, `within` when the bar lies inside it and the runs can't tell.
+ */
+export interface Gap { runs: number; off: number; on: number; onlyOn: number; onlyOff: number; gap: number;
+  se: number; low: number; high: number; verdict: 'above' | 'within' | 'below' }
+
+export function gapOf(ps: readonly Pair[]): Gap {
+  const runs = ps.length;
+  const count = (f: (p: Pair) => boolean) => ps.filter(f).length;
+  const onlyOn = count((p) => p.on.bankrupt && !p.off.bankrupt);
+  const onlyOff = count((p) => p.off.bankrupt && !p.on.bankrupt);
+  const gap = (100 * (onlyOn - onlyOff)) / runs;
+  const se = (100 * Math.sqrt(onlyOn + onlyOff)) / runs;
+  const [low, high] = [gap - 1.96 * se, gap + 1.96 * se];
+  const verdict = low > BAR ? 'above' : high < BAR ? 'below' : 'within';
+  return { runs, off: count((p) => p.off.bankrupt), on: count((p) => p.on.bankrupt), onlyOn, onlyOff, gap, se, low,
+    high, verdict };
 }
+
+const points = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(1)}`;
 
 const DOWNTURNS: readonly EventId[] = ['tariff', 'fuel', 'rateWar', 'pandemic'];
 
 /** The bankruptcy table: for each player and home port, how many runs ended bankrupt with events off and on. */
 function bankruptTable(results: readonly RunResult[], players: readonly PlayerId[], groups: Group[]): string {
-  const rows = [['player', 'home', 'runs', 'bankrupt off', 'bankrupt on', 'on − off', 'only on', 'only off', 'bar']];
+  const rows = [['player', 'home', 'runs', 'bankrupt off', 'bankrupt on', 'on − off (pts) ± se', '95% interval',
+    'only on', 'only off', `vs bar (+${BAR})`]];
   for (const player of players) {
     for (const [name, ports] of groups) {
       const ps = pairs(results, player, ports);
       if (ps.length === 0) continue;
-      const off = ps.filter((p) => p.off.bankrupt).length;
-      const on = ps.filter((p) => p.on.bankrupt).length;
-      const onlyOn = ps.filter((p) => p.on.bankrupt && !p.off.bankrupt).length;
-      const onlyOff = ps.filter((p) => p.off.bankrupt && !p.on.bankrupt).length;
-      rows.push([player, name, String(ps.length), `${off} (${pct(off, ps.length)})`, `${on} (${pct(on, ps.length)})`,
-        `${((100 * (on - off)) / ps.length).toFixed(1)} pts`, String(onlyOn), String(onlyOff),
-        passesBar(ps) ? 'pass' : 'FAIL']);
+      const g = gapOf(ps);
+      rows.push([player, name, String(g.runs), `${g.off} (${pct(g.off, g.runs)})`, `${g.on} (${pct(g.on, g.runs)})`,
+        `${points(g.gap)} ± ${g.se.toFixed(1)}`, `${points(g.low)} … ${points(g.high)}`, String(g.onlyOn),
+        String(g.onlyOff), g.verdict]);
     }
   }
   return table(rows);
 }
 
-/** Final company value and the worst year, median and lowest tenth, events off and on. */
+/**
+ * Final company value and the worst year, events off and on. A bankrupt run ends with almost nothing, so values fall
+ * in two humps: the median of all runs jumps between them, and the lowest tenth is a bankrupt run's once a tenth go
+ * bankrupt. The change is given for the runs that finished only.
+ */
 function valueTable(results: readonly RunResult[], players: readonly PlayerId[], groups: Group[]): string {
-  const rows = [['player', 'home', 'value median off', 'on', 'change', 'value low tenth off', 'on', 'change',
-    'worst year median off', 'on', 'worst year low tenth off', 'on']];
-  const change = (a: number, b: number) => `${((100 * (b - a)) / Math.abs(a)).toFixed(1)}%`;
+  const rows = [['player', 'home', 'value median off', 'on', 'finished runs: median off', 'on', 'change',
+    'value low tenth off', 'on', 'worst year median off', 'on', 'worst year low tenth off', 'on']];
+  const change = (a: number, b: number) =>
+    (Number.isNaN(a + b) ? '–' : `${((100 * (b - a)) / Math.abs(a)).toFixed(1)}%`);
+  const show = (n: number) => (Number.isNaN(n) ? '–' : money(n));
   for (const player of players) {
     for (const [name, ports] of groups) {
       const ps = pairs(results, player, ports);
       if (ps.length === 0) continue;
-      const of = (on: boolean, k: 'value' | 'worstYear') => ps.map((p) => (on ? p.on : p.off)[k]);
+      const runs = (on: boolean) => ps.map((p) => (on ? p.on : p.off));
+      const of = (on: boolean, k: 'value' | 'worstYear') => runs(on).map((r) => r[k]);
+      const finished = (on: boolean) => runs(on).filter((r) => !r.bankrupt).map((r) => r.value);
       const [v0, v1, w0, w1] = [of(false, 'value'), of(true, 'value'), of(false, 'worstYear'), of(true, 'worstYear')];
-      const [m0, m1, t0, t1] = [median(v0), median(v1), quantile(v0, 0.1), quantile(v1, 0.1)];
-      rows.push([player, name, money(m0), money(m1), change(m0, m1), money(t0), money(t1), change(t0, t1),
-        money(median(w0)), money(median(w1)), money(quantile(w0, 0.1)), money(quantile(w1, 0.1))]);
+      const [f0, f1] = [median(finished(false)), median(finished(true))];
+      rows.push([player, name, money(median(v0)), money(median(v1)), show(f0), show(f1), change(f0, f1),
+        money(quantile(v0, 0.1)), money(quantile(v1, 0.1)), money(median(w0)), money(median(w1)),
+        money(quantile(w0, 0.1)), money(quantile(w1, 0.1))]);
     }
   }
   return table(rows);
@@ -268,7 +274,7 @@ type Group = [string, readonly HomePortId[]];
 
 /** The report: the tables, then every bankruptcy that happened only with events on. */
 export function report(results: readonly RunResult[]): string {
-  const players = (Object.keys(PLAYERS) as PlayerId[]).filter((p) => results.some((r) => r.player === p));
+  const players = (Object.keys(PLAYERS) as PlayerId[]).filter((p) => results.some((r) => r.player === p && r.events));
   const groups: Group[] = [...HOME_PORTS.map((p): Group => [p, [p]]), ['all', HOME_PORTS]];
   const out = [
     '## Bankruptcies, events off and on (same seeds)', '', bankruptTable(results, players, groups), '',
@@ -278,6 +284,9 @@ export function report(results: readonly RunResult[]): string {
     'Overlap days and stretches are over the runs that had any overlap; a bankrupt run stops counting there.', '',
     lifeTable(results, players, groups), '',
     '## Bankruptcies only with events on', '',
+    'Only these are listed: a bankruptcy that also happens with events off is not the events\' doing. Events also ' +
+      'move a run onto another path, which can sink it or save it, so this list holds chance as well as harm; the ' +
+      'gap above (only on − only off) is the estimate.', '',
   ];
   for (const player of players) {
     const only = pairs(results, player, HOME_PORTS).filter((p) => p.on.bankrupt && !p.off.bankrupt);
