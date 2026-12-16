@@ -9,6 +9,7 @@ import { nextDayEffects } from '../rules/effects';
 import { endGuidance, endTour } from '../rules/guidance';
 import type { UpgradeId } from '../rules/catalog';
 import { GUIDE_NOTES, GUIDE_PARTS, isFresh, isRevealed, markSeen, revealPart, type GuidePart, type GuideTargetId } from '../rules/guidance';
+import { letGo } from '../rules/letGo';
 import { dismissCard } from '../rules/software';
 import { moveOwner, startHiring } from '../rules/staff';
 import type { DeptKey } from '../rules/types';
@@ -208,6 +209,17 @@ export function GameScreen({
     [store, reveal],
   );
   const hireHere = useCallback((dept: DeptKey) => postJobAd(viewedOfficeId, dept), [postJobAd, viewedOfficeId]);
+  // Lets someone go; focus then goes to their department's Hire button, and a refusal shows under its header.
+  const letGoHere = useCallback(
+    (employeeId: string) => {
+      const e = store.getState().employees.find((x) => x.id === employeeId);
+      if (!e) return;
+      const r = runAction(store, (s) => letGo(s, nextDayEffects(s), employeeId));
+      setHireError(r.ok ? null : { officeId: e.officeId, dept: e.dept, reason: r.reason });
+      setFocusHire({ dept: e.dept });
+    },
+    [store],
+  );
 
   // The clock holds still while you pick a candidate, then comes back to the speed you had.
   useEffect(() => {
@@ -399,6 +411,7 @@ export function GameScreen({
       officeId={viewedOfficeId}
       onWorkHere={workHere}
       onHire={hireHere}
+      onLetGo={letGoHere}
       onBuyUpgrade={shown('deptUpgrades') ? buy : undefined}
       onOpenDeptUpgrades={setSheetDept}
       upgradesFresh={fresh('deptUpgrades')}

@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { useT, type I18n } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
 import { PRODUCTS, UPGRADES } from '../rules/catalog';
@@ -14,6 +14,7 @@ import {
   type EffectTable,
   type Lever,
 } from '../rules/effects';
+import { letGoCost } from '../rules/letGo';
 import { winChance } from '../rules/sales';
 import type { DeptKey, Employee, GameState } from '../rules/types';
 import { oneDecimal, upgradeNameKey } from './format';
@@ -95,6 +96,8 @@ export interface StaffRowProps {
   dept: DeptKey;
   /** Moves the owner here; offered as the row's first slot wherever the owner doesn't work. */
   onWorkHere: (dept: DeptKey) => void;
+  /** Lets that employee go; offered, after a confirm step, on every card but the owner's. */
+  onLetGo: (employeeId: string) => void;
 }
 
 /**
@@ -102,7 +105,7 @@ export interface StaffRowProps {
  * the owner's own chip where the owner works, and Work here everywhere else. A chip opens that person's stats; "+N"
  * opens the whole department's list.
  */
-export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere }: StaffRowProps) {
+export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, onLetGo }: StaffRowProps) {
   const { t, tn } = useT();
   const [openId, setOpenId] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -185,6 +188,12 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere }: 
       document.removeEventListener('scroll', update, true);
     };
   }, [isOpen, listOpen]);
+
+  // The card or list closes with them; where focus goes next is the board's call.
+  const letGo = (employeeId: string) => {
+    setOpenId(null);
+    onLetGo(employeeId);
+  };
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || !openId) return;
@@ -275,7 +284,11 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere }: 
         )}
       </ul>
       {staff.length === 0 && <p className="dept-empty">{t('dept.empty')}</p>}
-      {open && <StaffCard id={popId} employee={open} fx={fx} style={place} />}
+      {open && (
+        <StaffCard id={popId} employee={open} fx={fx} style={place}>
+          <LetGo key={open.id} employee={open} state={state} fx={fx} onLetGo={letGo} />
+        </StaffCard>
+      )}
       {listOpen && (
         <div
           ref={listRef}
@@ -290,6 +303,7 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere }: 
             {staff.map((e) => (
               <li key={e.id}>
                 <StaffStats employee={e} fx={fx} />
+                <LetGo employee={e} state={state} fx={fx} onLetGo={letGo} />
               </li>
             ))}
           </ul>
@@ -299,10 +313,75 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere }: 
   );
 }
 
-function StaffCard({ id, employee, fx, style }: { id: string; employee: Employee; fx: EffectTable; style: CSSProperties }) {
+function StaffCard({ id, employee, fx, style, children }: { id: string; employee: Employee; fx: EffectTable;
+  style: CSSProperties; children: ReactNode }) {
   return (
     <div id={id} className="staff-pop" style={style} data-own-clicks>
       <StaffStats employee={employee} fx={fx} />
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The foot of a person's card: "Let go · $X", then in its place the confirm step with the cost, the open tasks going
+ * back (left out at 0) and the monthly saving. Cancel or Esc goes back to the button. Never on the owner's card.
+ */
+function LetGo({ employee: e, state, fx, onLetGo }: { employee: Employee; state: GameState; fx: EffectTable;
+  onLetGo: (employeeId: string) => void }) {
+  const { t, tn, money } = useT();
+  const [asking, setAsking] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const askId = useId();
+  // Focus moves with the step: to Cancel when it asks, back to the button after Cancel or Esc.
+  const backedOut = useRef(false);
+  const back = () => {
+    backedOut.current = true;
+    setAsking(false);
+  };
+  useEffect(() => {
+    if (asking) cancelRef.current?.focus();
+    else if (backedOut.current) buttonRef.current?.focus();
+    backedOut.current = false;
+  }, [asking]);
+  if (e.isOwner) return null;
+  const cost = money(letGoCost(fx, e));
+  const tasks = state.tasks.filter((x) => x.assigneeId === e.id).length;
+  if (!asking) {
+    return (
+      <button ref={buttonRef} type="button" className="btn btn-soft btn-small let-go" onClick={() => setAsking(true)}>
+        {t('staff.letGoBtn', { cost })}
+      </button>
+    );
+  }
+  return (
+    <div
+      className="let-go-ask"
+      role="group"
+      aria-labelledby={askId}
+      onKeyDown={(ev) => {
+        if (ev.key !== 'Escape') return;
+        // Backs out of the question only; the card or list stays open.
+        ev.stopPropagation();
+        back();
+      }}
+    >
+      <p id={askId} className="confirm-text">
+        {t('staff.letGoAsk', { name: e.name, cost })}
+      </p>
+      <ul className="confirm-list">
+        {tasks > 0 && <li>{tn('staff.letGoTasks', tasks)}</li>}
+        <li>{t('staff.letGoSave', { cost: money(salaryOf(fx, e)) })}</li>
+      </ul>
+      <div className="confirm-actions">
+        <button ref={cancelRef} type="button" className="btn btn-soft btn-small" onClick={back}>
+          {t('software.back')}
+        </button>
+        <button type="button" className="btn btn-small" onClick={() => onLetGo(e.id)}>
+          {t('staff.letGoYes')}
+        </button>
+      </div>
     </div>
   );
 }
