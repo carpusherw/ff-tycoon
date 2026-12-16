@@ -769,7 +769,7 @@ describe('WorldMap market events', () => {
       shipmentIds: [],
       ship: null,
       carrier: null,
-      form: 1,
+      form: 1, late: null,
       ...over,
     };
     s.events!.live.push(ev);
