@@ -1,4 +1,4 @@
-import { DETOUR_EDGES, PORTS, route, SEA_NODES, seaDistances, type PortId } from '../../rules/world';
+import { DETOUR_EDGES, PORTS, route, SEA_EDGES, SEA_NODES, seaDistances, type PortId } from '../../rules/world';
 import { LAND } from './land';
 import { project, projectPath, type XY } from './projection';
 
@@ -91,5 +91,21 @@ describe('land', () => {
       }
     }
     expect(onLand).toEqual([]);
+  });
+
+  it('a detour sails no lane but the usual ones and the detour lanes, so it draws no line over land they avoid', () => {
+    // A ship that waits or turns sails only sea lanes and detour lanes, turning back or on along the lane it is on.
+    // Every sea lane is on some port's usual route, checked above with the drawn land; the detour lanes are checked
+    // above too. A sea lane added for detours alone would show up here.
+    const ids = Object.keys(PORTS) as PortId[];
+    const usual = new Set<string>();
+    for (const a of ids) {
+      for (const b of ids) {
+        if (a === b) continue;
+        const n = route(a, b).nodeIds;
+        for (let i = 1; i < n.length; i++) usual.add(`${n[i - 1]}|${n[i]}`).add(`${n[i]}|${n[i - 1]}`);
+      }
+    }
+    expect(SEA_EDGES.filter(([a, b]) => !usual.has(`${a}|${b}`))).toEqual([]);
   });
 });

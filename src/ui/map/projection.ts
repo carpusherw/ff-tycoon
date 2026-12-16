@@ -76,3 +76,11 @@ export function pointAlong(polylines: XY[][], t: number): Pose {
   const angle = (Math.atan2(seg.b[1] - seg.a[1], seg.b[0] - seg.a[0]) * 180) / Math.PI;
   return { x: seg.a[0] + (seg.b[0] - seg.a[0]) * k, y: seg.a[1] + (seg.b[1] - seg.a[1]) * k, angle };
 }
+
+/** The heading in degrees from `a` toward `b` (0 east, 90 south), the short way across the seam. */
+export function headingDeg(a: XY, b: XY): number {
+  let dx = b[0] - a[0];
+  if (dx > MAP.width / 2) dx -= MAP.width;
+  else if (dx < -MAP.width / 2) dx += MAP.width;
+  return (Math.atan2(b[1] - a[1], dx) * 180) / Math.PI;
+}

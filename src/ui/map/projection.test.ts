@@ -1,5 +1,5 @@
 import { route } from '../../rules/world';
-import { MAP, pointAlong, project, projectPath } from './projection';
+import { headingDeg, MAP, pointAlong, project, projectPath } from './projection';
 
 describe('map projection', () => {
   it('project maps the seam to x = 0', () => {
@@ -59,5 +59,14 @@ describe('map projection', () => {
     ];
     expect(pointAlong(line, 0.125)).toEqual({ x: 5, y: 0, angle: 0 });
     expect(pointAlong(line, 0.625)).toEqual({ x: 10, y: 15, angle: 90 });
+  });
+
+  it('headingDeg points from one spot to the next, the short way across the seam', () => {
+    expect(headingDeg([10, 10], [20, 10])).toBe(0);
+    expect(headingDeg([10, 10], [10, 30])).toBe(90);
+    expect(headingDeg([20, 10], [10, 10])).toBe(180);
+    // Heading west over the seam: from x 2 to x 998 is 4 units west, not 996 east.
+    expect(headingDeg([2, 50], [998, 50])).toBe(180);
+    expect(headingDeg([998, 50], [2, 50])).toBe(0);
   });
 });
