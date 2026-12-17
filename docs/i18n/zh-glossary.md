@@ -256,6 +256,7 @@ The words the event cards, the news ticker and list, the map and letting go use,
 | {place} closed | {place}關閉 | {place}关闭 | The list and the map's markers. |
 | Booking tasks make no progress (a cyberattack's row in the list) | 訂艙任務卡住不動 | 订舱任务卡住不动 | The card's own words. |
 | For you (the card's line about the company) | 對你的影響 | 对你的影响 | |
+| Now (the line on a card opened again: where things stand today) | 目前 | 目前 | Not the list's group (進行中 / 进行中): it also stands over an event still to come. |
 | You can let staff go from their card. (the first slump's tip) | 點一下員工，就能在他的資料卡上資遣。 | 点一下员工，就能在他的资料卡上辞退。 | |
 | New: the news. … (the day-150 note) | 新功能：新聞。… | 新功能：新闻。… | Opens like the M3.5 notes, with 新功能. |
 | waiting at {place} (a ship's tooltip) | 在{place}等候 | 在{place}等候 | |

@@ -12,7 +12,7 @@ import type { GameState } from '../src/rules/types';
 import { lateDays } from '../src/rules/voyage';
 import { PORTS, type PortId } from '../src/rules/world';
 import { cash } from './money';
-import { eventGame, eventGameWhere, seedSave } from './saves';
+import { eventGame, eventGameWhere, gateSigns, seedSave } from './saves';
 
 /**
  * Market events as a player meets them (§12): each test seeds a careful player's company with one event due the next
@@ -585,7 +585,7 @@ for (const size of [
       const head = t('en', 'ev.strike.head', { port: city });
       const body = t('en', 'card.strike', { port: city, n: ev.startDay - ev.announcedDay, days: lasts(ev) });
       const news = t('en', 'card.form.news');
-      const now = t('en', 'news.now');
+      const now = t('en', 'card.now');
 
       await open(page, game);
       await play(page, 1);
@@ -632,6 +632,81 @@ for (const size of [
       await expect(card).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(playing(page)).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    test("a canal's or strait's ring opens its event, or the news list for several, and the ports near it still open", async ({ page }) => {
+      const { game, at } = gateSigns();
+      await open(page, game);
+      let pressed = 0;
+      let nearby = 0;
+      for (const [gate, events] of Object.entries(at)) {
+        const ring = page.locator(`.ev-ring[data-ring-for="${gate}"]`);
+        await ring.scrollIntoViewIfNeeded();
+        const box = (await ring.boundingBox())!;
+        const [cx, cy, r] = [box.x + box.width / 2, box.y + box.height / 2, box.width / 2];
+        // Its middle and four points near its edge, inside it as drawn. Only a tag or a port's dot drawn there, or
+        // something over the map, comes before the ring.
+        const points = [[cx, cy], [cx + r * 0.7, cy], [cx - r * 0.7, cy], [cx, cy + r * 0.7], [cx, cy - r * 0.7]];
+        for (const [x, y] of points) {
+          const free = await page.evaluate(([x, y]) => {
+            const top = document.elementFromPoint(x, y);
+            if (!top?.closest('svg.world-map')) return false;
+            const on = (el: Element) => {
+              const b = el.getBoundingClientRect();
+              return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
+            };
+            return ![...document.querySelectorAll('.ev-tag .ev-bubble, circle.port')].some(on);
+          }, [x, y]);
+          if (!free) continue;
+          pressed++;
+          if (size.touch) await page.touchscreen.tap(x, y);
+          else await page.mouse.click(x, y);
+          const opened =
+            events.length > 1 ? newsList(page) : eventCard(page, t('en', `ev.${events[0].event}.name`));
+          await expect(opened, `${gate} at ${Math.round(x - cx)},${Math.round(y - cy)}`).toBeVisible();
+          await expect(page.getByRole('dialog')).toHaveCount(1);
+          await page.keyboard.press('Escape');
+          await expect(page.getByRole('dialog')).toHaveCount(0);
+        }
+        // Each agent's port near the ring still has a spot that opens it: its place (the pin's tip), the rest of its
+        // head, or its label. A tag drawn over a pin takes the spots it covers, and a pin a tag hides whole (the
+        // phone's crowded strip can place one there) has none to test.
+        const near = await page.evaluate(([cx, cy, r]) => {
+          const tags = [...document.querySelectorAll('.ev-tag .ev-bubble')].map((el) => el.getBoundingClientRect());
+          const onTag = ([x, y]: [number, number]) => tags.some((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom);
+          const out: { port: string; spots: [number, number][] }[] = [];
+          for (const pin of document.querySelectorAll('svg.world-map [role="button"][data-port]')) {
+            const shape = pin.querySelector('.pin-shape')?.getBoundingClientRect();
+            if (!shape) continue;
+            const x = shape.left + shape.width / 2;
+            const tip: [number, number] = [x, shape.bottom - 1];
+            if (Math.hypot(tip[0] - cx, tip[1] - cy) > r + 40) continue;
+            const port = pin.getAttribute('data-port')!;
+            const spots: [number, number][] = [tip, [x, shape.top + shape.height * 0.4]];
+            const label = document.querySelector(`[data-label-for="${port}"] .pin-bubble`)?.getBoundingClientRect();
+            if (label) spots.push([label.left + label.width / 2, label.top + label.height / 2]);
+            if (spots.some((p) => !onTag(p))) out.push({ port, spots: spots.filter((p) => !onTag(p)) });
+          }
+          return out;
+        }, [cx, cy, r]);
+        for (const { port, spots } of near) {
+          let opens = false;
+          for (const [x, y] of spots) {
+            if (size.touch) await page.touchscreen.tap(x, y);
+            else await page.mouse.click(x, y);
+            await expect(page.getByRole('dialog')).toHaveCount(1);
+            opens = (await page.locator(`[data-pop="${port}"]`).count()) === 1;
+            await page.keyboard.press('Escape');
+            await expect(page.getByRole('dialog')).toHaveCount(0);
+            if (opens) break;
+          }
+          expect(opens, `${port} near ${gate}`).toBe(true);
+        }
+        nearby += near.length;
+      }
+      // The case the ruling is about: ports whose pins crowd a ring.
+      expect(nearby).toBeGreaterThanOrEqual(4);
+      expect(pressed).toBeGreaterThanOrEqual(Object.keys(at).length * 3);
     });
 
     if (size.touch) {

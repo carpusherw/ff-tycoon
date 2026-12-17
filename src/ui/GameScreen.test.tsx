@@ -3223,7 +3223,7 @@ describe('GameScreen: market events and the news', () => {
       expect(dialogs()).toEqual(['News']);
     });
 
-    it('once the run has ended nothing opens', () => {
+    it('once the run has ended nothing opens, and nothing is left to open later', () => {
       stubWidth(false);
       const s = eventsGame(400, []);
       s.day = 400;
@@ -3233,8 +3233,12 @@ describe('GameScreen: market events and the news', () => {
         card: { head: { key: 'ev.stuck.name' }, body: { key: 'ev.stuck.name' }, you: { key: 'ev.stuck.name' } },
       }];
       s.ended = { reason: 'bankrupt', day: 400 };
-      mount(createGameStore(s));
+      const store = createGameStore(s);
+      mount(store);
       fireEvent.click(document.querySelector('.ev-tag .ev-label')!);
+      expect(screen.queryByRole('dialog', { name: 'Ship stuck in a canal' })).not.toBeInTheDocument();
+      // The click was refused, not merely hidden: a board that comes back to life has no card waiting from it.
+      act(() => store.update((x) => void (x.ended = null)));
       expect(screen.queryByRole('dialog', { name: 'Ship stuck in a canal' })).not.toBeInTheDocument();
     });
   });

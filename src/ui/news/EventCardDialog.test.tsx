@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import type { Lang } from '../../i18n';
+import { t, type Lang } from '../../i18n';
 import { I18nProvider } from '../../i18n/I18nProvider';
 import type { NewsCard } from '../../rules/types';
 import { EventCardDialog, type Reopened } from './EventCardDialog';
@@ -89,7 +89,30 @@ describe('EventCardDialog', () => {
     mount(STRIKE, { reopened: { day: 410, detail: 'Port strike · Rotterdam: over', when: null }, lang: 'zh-Hant' });
     const card = screen.getByRole('dialog');
     expect(card.querySelector('.launch-form')).toHaveTextContent(/^新聞 · 第 410 天$/);
-    expect(card.querySelectorAll('.news-you')[1]).toHaveTextContent(/^進行中Port strike · Rotterdam: over$/);
+    expect(card.querySelectorAll('.news-you')[1]).toHaveTextContent(/^目前Port strike · Rotterdam: over$/);
+  });
+
+  it("the Now line's label is its own, in every language, at every stage; the list's group heading is another", () => {
+    for (const [lang, label] of [['en', 'Now'], ['zh-Hant', '目前'], ['zh-Hans', '目前']] as const) {
+      for (const now of [{ detail: '第 812 天', when: '10 天後' }, { detail: 'Busan: strike', when: '4 days left' }]) {
+        const { unmount } = render(
+          <I18nProvider lang={lang}>
+            <EventCardDialog card={STRIKE} autoPause onGotIt={vi.fn()} reopened={{ day: 801, ...now }} />
+          </I18nProvider>,
+        );
+        expect(screen.getByRole('dialog').querySelectorAll('.news-you')[1].querySelector('b')).toHaveTextContent(new RegExp(`^${label}$`));
+        unmount();
+      }
+    }
+    expect(t('zh-Hant', 'news.now')).toBe('進行中');
+  });
+
+  it('opened again for an event whose end the news never tells (a ship event, a bankruptcy), it has no Now line', () => {
+    mount(STRIKE, { reopened: { day: 410, detail: null, when: null } });
+    const card = screen.getByRole('dialog');
+    expect(card.querySelectorAll('.news-you')).toHaveLength(1);
+    expect(card).not.toHaveTextContent('Now');
+    expect(card.querySelector('.launch-form')).toHaveTextContent(/^News · Day 410$/);
   });
 
   it('speaks the language of the screen', () => {

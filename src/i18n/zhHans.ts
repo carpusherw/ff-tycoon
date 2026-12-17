@@ -437,6 +437,7 @@ export const zhHans: Record<MsgKey, string> = {
   'card.launchTitle': '新软件：{product}',
   'card.awayTitle': '你不在的时候',
   'card.form.news': '新闻',
+  'card.now': '目前',
   'card.form.agent': '国外代理推荐',
   'card.form.customer': '客户说',
   'card.form.tradeShow': '在展会上',

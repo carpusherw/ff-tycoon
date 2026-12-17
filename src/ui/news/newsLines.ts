@@ -2,7 +2,7 @@ import { listOf } from '../../i18n';
 import type { I18n } from '../../i18n/I18nProvider';
 import { B } from '../../rules/balance';
 import { daysLeft, stageMsg, whereOf } from '../../rules/eventStep';
-import type { MarketEvent, NewsLine } from '../../rules/marketEvents';
+import { SHIP_EVENTS, type MarketEvent, type NewsLine } from '../../rules/marketEvents';
 import type { GameState } from '../../rules/types';
 import { PORTS, type PortId } from '../../rules/world';
 import { renderMsg, whereText } from '../format';
@@ -170,10 +170,12 @@ export function newsGroups(i18n: I18n, s: GameState): { coming: NewsRow[]; now: 
 
 /**
  * Where an event stands today, for its card opened again (§12): its row's detail and timing while it is live, and
- * once it is over (it has left `live`) the news' words for its end, "Port strike · Busan: over".
+ * once it is over (it has left `live`) the news' words for its end, "Port strike · Busan: over". The news never says
+ * a ship event or a bankruptcy is over, so then there is nothing to say (both null).
  */
 export function eventNow(i18n: I18n, s: GameState, ev: MarketEvent): { detail: string | null; when: string | null } {
   const live = s.events?.live.find((e) => e.id === ev.id);
+  if (!live && (SHIP_EVENTS.includes(ev.event) || ev.event === 'bankrupt')) return { detail: null, when: null };
   if (!live) return { detail: renderMsg(i18n, stageMsg(ev, 'over')), when: null };
   const { detail, when } = eventRow(i18n, s, live);
   return { detail, when };

@@ -327,20 +327,21 @@ export function GameScreen({
     setNewsOpen((v) => !v);
   };
   const closeNews = useCallback(() => setNewsOpen(false), []);
-  // Where a card opened again gives focus back: the ticker for one from the list, the sign for one from the map (the
-  // map puts focus on it first), or the game if it's gone.
-  const reopenedFrom = useRef<HTMLElement | SVGElement | null>(null);
+  // A card opened from the list gives focus back to the ticker. The list can't put it there itself: it closes as the
+  // card opens, when the page under the card no longer takes focus, so the card finds nothing to give it back to. One
+  // opened from the map gives it back to its sign, which the map focuses first (the card does that), or to the game if
+  // the sign has gone.
+  const reopenedFromList = useRef(false);
   /**
    * Opens an event's card again, unless its own card still waits to be read: that one comes up instead, once
    * whatever holds it is gone. Nothing opens once the run has ended.
    */
   const openEvent = useCallback(
-    (eventId: string, from: 'list' | 'map') => {
+    (eventId: string, fromList = false) => {
       const s = store.getState();
       const ev = s.events?.live.find((e) => e.id === eventId);
       if (s.ended || !ev || cardWaiting(s, ev)) return;
-      const active = document.activeElement;
-      reopenedFrom.current = from === 'list' ? tickerRef.current : active instanceof SVGElement ? active : null;
+      reopenedFromList.current = fromList;
       setReopened(ev);
     },
     [store],
@@ -361,22 +362,20 @@ export function GameScreen({
     (eventId: string | null) => {
       setNewsOpen(false);
       if (eventId === null) seeSoftware();
-      else openEvent(eventId, 'list');
+      else openEvent(eventId, true);
     },
     [seeSoftware, openEvent],
   );
-  const openFromMap = useCallback((eventId: string) => openEvent(eventId, 'map'), [openEvent]);
+  const reopenedClosed = useCallback(() => {
+    const ticker = reopenedFromList.current ? tickerRef.current : null;
+    (ticker?.isConnected ? ticker : rootRef.current)?.focus({ preventScroll: true });
+  }, []);
   // A canal's ring with several events opens the list, as the ticker does.
   const openNewsFromMap = () => {
     if (frozen) return;
     seen('news');
     setNewsOpen(true);
   };
-  const reopenedClosed = useCallback(() => {
-    const back = reopenedFrom.current;
-    reopenedFrom.current = null;
-    (back?.isConnected ? back : rootRef.current)?.focus({ preventScroll: true });
-  }, []);
   const lines = useMemo(() => tickerLines(i18n, state), [i18n, state]);
   const ticker = newsShown && (
     <NewsTicker ref={tickerRef} lines={lines} open={listOpen} fresh={fresh('news')} onOpen={toggleNews} />
@@ -575,7 +574,7 @@ export function GameScreen({
                 popupVariant="sheet"
                 keepInView={keepInView}
                 ticker={ticker}
-                onOpenEvent={openFromMap}
+                onOpenEvent={openEvent}
                 onOpenNews={openNewsFromMap}
               />
               <PhoneTabs sections={sections} tab={phoneTab} onTab={setPhoneTab} />
@@ -592,7 +591,7 @@ export function GameScreen({
                   onOfficeOpened={showOffice}
                   popupVariant="anchored"
                   ticker={ticker}
-                  onOpenEvent={openFromMap}
+                  onOpenEvent={openEvent}
                   onOpenNews={openNewsFromMap}
                 />
                 {switcher}

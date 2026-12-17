@@ -195,6 +195,18 @@ describe('tickerLines and newsGroups', () => {
     expect(eventNow(en, tariff, tr)).toEqual({ detail: 'Requests −25%', when: 'nobody knows how long' });
   });
 
+  it("once a ship event or a bankruptcy is over its Now line has nothing to say: the news never tells their end", () => {
+    const s = game(400, [{ event: 'accident', day: 400 }]);
+    sailing(s, 395);
+    play(s);
+    const ev = live(s)[0];
+    expect(eventNow(en, s, ev).when).toBe(`Late by ${ev.late} days`);
+    while (live(s).some((e) => e.id === ev.id)) play(s);
+    expect(eventNow(en, s, ev)).toEqual({ detail: null, when: null });
+    const bankrupt = { ...ev, id: 'gone', event: 'bankrupt' as const, ship: null, carrier: 'Blue Gull Lines', late: null };
+    expect(eventNow(en, s, bankrupt)).toEqual({ detail: null, when: null });
+  });
+
   it("a cyberattack's row says what it does, in the words its card uses", () => {
     const s = game(400, [{ event: 'cyber', day: 400 }]);
     play(s);

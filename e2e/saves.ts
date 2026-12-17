@@ -5,12 +5,13 @@
  * directly.
  */
 import type { Page } from '@playwright/test';
+import lateGame from '../src/app/__fixtures__/saves/v5/day-2000-late-game.json' with { type: 'json' };
 import { SAVE_KEY } from '../src/app/persistence';
 import { B } from '../src/rules/balance';
 import { nextDayEffects } from '../src/rules/effects';
 import { endTour } from '../src/rules/guidance';
 import { newId } from '../src/rules/ids';
-import type { EventId } from '../src/rules/marketEvents';
+import type { EventId, GateId, MarketEvent } from '../src/rules/marketEvents';
 import { coveredRegions, openOffice, signAgent } from '../src/rules/network';
 import { createGame } from '../src/rules/newGame';
 import { overheadTag } from '../src/rules/overhead';
@@ -347,6 +348,36 @@ export function fullNetwork(): GameState {
   // Opening an office keeps the agent already there.
   if (agentPorts() !== expected) throw new Error(`after opening offices, agents at ${agentPorts()}`);
   return s;
+}
+
+/**
+ * A late, crowded game (the day-2000 save fixture: hundreds of ships at sea, so the phone names most ports) with an
+ * agent at every port it has no office at and an event running at each canal and strait: two at the southern Red Sea,
+ * one at each of the others. For the map's signs only: events are turned on, and written into `live` as the rules keep
+ * them, not drawn.
+ */
+export function gateSigns(): { game: GameState; at: Record<GateId, MarketEvent[]> } {
+  const s = structuredClone(lateGame) as unknown as GameState;
+  s.cash = Math.max(s.cash, 1_000_000);
+  for (const port of Object.keys(PORTS) as PortId[]) {
+    if (s.agents.some((a) => a.portId === port) || s.offices.some((o) => o.portId === port)) continue;
+    const r = signAgent(s, port);
+    if (!r.ok) throw new Error(`can't sign an agent at ${port}: ${r.reason}`);
+  }
+  const running = (event: EventId, gate: GateId, days: number): MarketEvent => ({
+    id: newId(s, 'ev'), event, announcedDay: s.day - 5, startDay: s.day - 2, endDay: s.day + days, turnDay: null,
+    twist: null, gate, waters: null, portIds: [], shipmentIds: [], ship: null, carrier: null, form: 1, late: null,
+    card: { head: { key: `ev.${event}.name` }, body: { key: `ev.${event}.name` }, you: { key: `ev.${event}.name` } },
+  });
+  const at: Record<GateId, MarketEvent[]> = {
+    suez: [running('stuck', 'suez', 6)],
+    panama: [running('drought', 'panama', 80)],
+    redSea: [running('conflict', 'redSea', 120), running('monster', 'redSea', 9)],
+    malacca: [running('monster', 'malacca', 12)],
+  };
+  s.events = { rngState: s.rngState, schedule: [], live: Object.values(at).flat(), news: [], tipShown: true };
+  pruneState(s);
+  return { game: s, at };
 }
 
 /**

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { createGameStore, useGameState, type GameStore } from '../../app/store';
 import { listOf, t, tn, type Lang } from '../../i18n';
 import { I18nProvider } from '../../i18n/I18nProvider';
@@ -1074,6 +1074,151 @@ describe('WorldMap market events', () => {
       expect(container.querySelector('.ev-leader')).toHaveAttribute('pointer-events', 'none');
       unmount();
     }
+  });
+
+  /** A game with an agent at every port but the home office's, and one event at each canal or strait. */
+  function crowdedGates(): { s: GameState; at: Record<GateId, MarketEvent> } {
+    const s = eventsGame(400);
+    for (const p of Object.keys(PORTS) as PortId[]) {
+      if (!s.agents.some((a) => a.portId === p) && !s.offices.some((o) => o.portId === p)) addAgent(s, p);
+    }
+    const at = {
+      suez: addEvent(s, { event: 'stuck', gate: 'suez', startDay: 400, endDay: 407 }),
+      panama: addEvent(s, { event: 'drought', gate: 'panama', startDay: 390, endDay: 480 }),
+      redSea: addEvent(s, { event: 'conflict', gate: 'redSea', startDay: 398, endDay: 530 }),
+      malacca: addEvent(s, { event: 'monster', gate: 'malacca', startDay: 398, endDay: 410 }),
+    };
+    return { s, at };
+  }
+  const GATE_IDS: GateId[] = ['suez', 'panama', 'redSea', 'malacca'];
+
+  it.each([false, true])(
+    "inside a canal's ring as drawn the ring wins over a pin's head under it; each port nearby still opens from its dot, head or label (phone: %s)",
+    (compact) => {
+      const { s, at } = crowdedGates();
+      const onOpenEvent = vi.fn();
+      const onSelectOffice = vi.fn();
+      const { container } = mountLive(createGameStore(s), { onOpenEvent, onSelectOffice, compact });
+      const viewTop = unitScale(container);
+      const svg = container.querySelector('svg.world-map')!;
+      const kk = compact ? STRIP_PIN_SCALE : 1;
+      const ringOf = (gate: GateId) => {
+        const el = container.querySelector(`.ev-ring[data-ring-for="${gate}"]`)!;
+        return { x: +el.getAttribute('cx')!, y: +el.getAttribute('cy')!, r: +el.getAttribute('r')! };
+      };
+      const tagBoxes = [...container.querySelectorAll('.ev-tag')].map(bubbleOf);
+      const onTag = (x: number, y: number) => tagBoxes.some((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+      const dotOf = (p: PortId) => project(PORTS[p].lon, PORTS[p].lat);
+      const onDot = (x: number, y: number) =>
+        (Object.keys(PORTS) as PortId[]).some((p) => Math.hypot(dotOf(p)[0] - x, dotOf(p)[1] - y) <= DOT_RADIUS * kk);
+      const pins = hitTargets([...s.agents.map((a) => a.portId as PortId)], [], kk);
+      let overlaps = 0;
+      for (const gate of GATE_IDS) {
+        const ring = ringOf(gate);
+        // A point inside the ring and inside a pin's head (not on a dot or a tag): the ring's.
+        for (const pin of pins) {
+          const d = Math.hypot(pin.x - ring.x, pin.y - ring.y);
+          if (d >= ring.r + pin.r) continue;
+          const f = Math.max(0, d - pin.r + 0.5) / Math.max(d, 1e-9);
+          const [x, y] = [ring.x + (pin.x - ring.x) * f, ring.y + (pin.y - ring.y) * f];
+          if (onDot(x, y) || onTag(x, y) || Math.hypot(x - ring.x, y - ring.y) > ring.r) continue;
+          overlaps++;
+          onOpenEvent.mockClear();
+          fireEvent.click(svg, { clientX: x, clientY: y - viewTop });
+          expect(onOpenEvent, `${gate} over ${pin.port}`).toHaveBeenCalledWith(at[gate].id);
+          expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        }
+        // Every port near the ring opens from some spot of its own.
+        for (const p of Object.keys(PORTS) as PortId[]) {
+          const [x, y] = dotOf(p);
+          if (Math.hypot(x - ring.x, y - ring.y) > ring.r + 40 * kk) continue;
+          const head = pins.find((h) => h.port === p);
+          const label = container.querySelector(`[data-label-for="${p}"] .pin-bubble`);
+          const spots: [Element, number, number][] = [[svg, x, y]];
+          if (head) {
+            for (let a = 0; a < 8; a++) {
+              spots.push([svg, head.x + Math.cos((a * Math.PI) / 4) * head.r * 0.7, head.y + Math.sin((a * Math.PI) / 4) * head.r * 0.7]);
+            }
+          }
+          if (label) spots.push([label, +label.getAttribute('x')! + 2, +label.getAttribute('y')! + 2]);
+          const opens = spots.some(([el, cx, cy]) => {
+            onSelectOffice.mockClear();
+            fireEvent.click(el, { clientX: cx, clientY: cy - viewTop });
+            const ok = screen.queryByRole('dialog', { name: t('en', PORTS[p].cityKey) }) !== null || onSelectOffice.mock.calls.length > 0;
+            fireEvent.click(svg, { clientX: 2, clientY: 2 });
+            return ok;
+          });
+          expect(opens, `${p} near ${gate}`).toBe(true);
+        }
+      }
+      // The case the ruling is about does come up.
+      expect(overlaps).toBeGreaterThan(0);
+    },
+  );
+
+  it.each([false, true])(
+    "a finger's tap on a canal's ring is the ring's, wherever the browser moves the click (phone: %s)",
+    (compact) => {
+      const { s, at } = crowdedGates();
+      const conflict2 = addEvent(s, { event: 'monster', gate: 'redSea', startDay: 399, endDay: 420 });
+      const onOpenEvent = vi.fn();
+      const onOpenNews = vi.fn();
+      const { container } = mountLive(createGameStore(s), { onOpenEvent, onOpenNews, compact });
+      const viewTop = unitScale(container);
+      const svg = container.querySelector('svg.world-map')!;
+      // The browser moves a finger's click onto a port's label nearby: the click's target, 9 px from the finger.
+      const label = container.querySelector('[data-label-for] .pin-bubble')!;
+      const tap = (x: number, y: number) => {
+        fireEvent.pointerDown(svg, { pointerType: 'touch', clientX: x, clientY: y - viewTop });
+        fireEvent.click(label, { clientX: x + 9, clientY: y - viewTop + 9 });
+      };
+      const tagBoxes = [...container.querySelectorAll('.ev-tag')].map(bubbleOf);
+      const onTag = (x: number, y: number) => tagBoxes.some((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+      const kk = compact ? STRIP_PIN_SCALE : 1;
+      const onDot = (x: number, y: number) =>
+        (Object.keys(PORTS) as PortId[]).some((p) => Math.hypot(project(PORTS[p].lon, PORTS[p].lat)[0] - x, project(PORTS[p].lon, PORTS[p].lat)[1] - y) <= DOT_RADIUS * kk);
+      let taps = 0;
+      for (const gate of GATE_IDS) {
+        const el = container.querySelector(`.ev-ring[data-ring-for="${gate}"]`)!;
+        const [x, y, r] = ['cx', 'cy', 'r'].map((n) => +el.getAttribute(n)!);
+        // Its middle, and four points near its edge as drawn; a tag or a port's dot there is drawn on top and wins.
+        const points: [number, number][] = [[x, y], [x + r * 0.8, y], [x - r * 0.8, y], [x, y + r * 0.8], [x, y - r * 0.8]];
+        for (const [px, py] of points.filter(([px, py]) => !onTag(px, py) && !onDot(px, py))) {
+          taps++;
+          onOpenEvent.mockClear();
+          onOpenNews.mockClear();
+          tap(px, py);
+          if (gate === 'redSea') expect(onOpenNews, `${gate} at ${px},${py}`).toHaveBeenCalledTimes(1);
+          else expect(onOpenEvent, `${gate} at ${px},${py}`).toHaveBeenCalledWith(at[gate].id);
+          expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        }
+      }
+      expect(taps).toBeGreaterThanOrEqual(GATE_IDS.length * 3);
+      expect(conflict2.gate).toBe('redSea');
+      // A mouse click is taken where it lands: on the label, it is the label's port.
+      fireEvent.pointerDown(svg, { pointerType: 'mouse' });
+      fireEvent.click(label, { clientX: +label.getAttribute('x')! + 2, clientY: +label.getAttribute('y')! + 2 - viewTop });
+      expect(screen.getByRole('dialog', { name: t('en', PORTS[label.closest('[data-label-for]')!.getAttribute('data-label-for') as PortId].cityKey) })).toBeInTheDocument();
+    },
+  );
+
+  it("a tag stays the same element while other events come and go at its place, so focus stays with its event", () => {
+    const s = eventsGame(400);
+    const strike = addEvent(s, { event: 'strike', portIds: ['RTM'], startDay: 398, endDay: 403 });
+    const congestion = addEvent(s, { event: 'congestion', portIds: ['RTM'], startDay: 399, endDay: 430 });
+    const store = createGameStore(s);
+    const { container } = mountLive(store);
+    const tag = tagOf(container, congestion.id);
+    expect([...container.querySelectorAll('.ev-mark[data-mark-for="RTM"] .ev-tag')]).toEqual([tagOf(container, strike.id), tag]);
+    tag.focus();
+    // The strike ends: the congestion's tag moves up the stack, the same element, still focused.
+    act(() => store.update((x) => void (x.events!.live = x.events!.live.filter((e) => e.id !== strike.id))));
+    expect(tagOf(container, congestion.id)).toBe(tag);
+    expect(document.activeElement).toBe(tag);
+    // A new event at the same place gets a tag of its own.
+    act(() => store.update((x) => void addEvent(x, { event: 'strike', portIds: ['RTM'], startDay: 398, endDay: 405 })));
+    expect(tagOf(container, congestion.id)).toBe(tag);
+    expect(tag).toHaveTextContent(/^ships wait/);
   });
 
   it('where a tag is drawn over a pin it wins; the pin keeps its head, and a click near both goes to the nearer', () => {

@@ -440,6 +440,7 @@ export const en = {
   'card.launchTitle': 'New software: {product}',
   'card.awayTitle': 'While you were away',
   'card.form.news': 'News',
+  'card.now': 'Now',
   'card.form.agent': 'From your agent',
   'card.form.customer': 'A customer says',
   'card.form.tradeShow': 'At the trade show',

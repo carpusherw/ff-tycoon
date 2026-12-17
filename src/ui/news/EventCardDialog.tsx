@@ -19,7 +19,10 @@ export interface Reopened {
 export interface EventCardDialogProps {
   /** The card to show; null keeps the dialog closed. */
   card: Extract<NewsCard, { kind: 'event' }> | null;
-  /** Set for a card opened again: it adds the day to its News line and a Now line, and never the tip. */
+  /**
+   * Set for a card opened again: it adds the day to its News line and a Now line (none when there's nothing to say),
+   * and never the tip.
+   */
   reopened?: Reopened;
   /** "Pause for big moments": on, the card has stopped the clock; off, the game keeps running under it. */
   autoPause: boolean;
@@ -42,14 +45,16 @@ export function EventCardDialog({ card, reopened, autoPause, onGotIt, onClosed }
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const open = card !== null;
-  const before = useRef<HTMLElement | null>(null);
+  const before = useRef<HTMLElement | SVGElement | null>(null);
   const wasOpen = useRef(false);
 
   useEffect(() => {
     if (card) {
       if (!wasOpen.current) {
         const active = document.activeElement;
-        before.current = active instanceof HTMLElement && active !== document.body ? active : null;
+        // An SVG element too: a card opened from a sign on the map gives focus back to the sign.
+        const focusable = (active instanceof HTMLElement && active !== document.body) || active instanceof SVGElement;
+        before.current = focusable ? active : null;
       }
       wasOpen.current = true;
       dialogRef.current?.focus({ preventScroll: true });
@@ -87,9 +92,9 @@ export function EventCardDialog({ card, reopened, autoPause, onGotIt, onClosed }
           <b>{t('news.forYou')}</b>
           {renderMsg(i18n, card.you)}
         </div>
-        {reopened && (
+        {reopened && (reopened.detail || reopened.when) && (
           <div className="launch-facts news-you">
-            <b>{t('news.now')}</b>
+            <b>{t('card.now')}</b>
             {reopened.detail}
             {reopened.detail && reopened.when && ' · '}
             {reopened.when && <span className="is-left">{reopened.when}</span>}

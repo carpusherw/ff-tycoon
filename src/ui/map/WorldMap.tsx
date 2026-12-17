@@ -260,7 +260,8 @@ function markView(m: MarkSpec, placed: MarkPlacement, k: number, widthOf: (text:
     tags: m.lines.map((line, i) => {
       const w = markStackSize([widthOf(line.text)], k).w;
       return {
-        id: `${idBase}-${m.key}-${i}`,
+        // Named by its event, not its place in the stack: it stays the same element while others come and go.
+        id: `${idBase}-${m.key}-${line.eventId}`,
         x: rightAligned ? box.x + box.w - w : box.x,
         y: box.y + i * (MARK.tag + MARK.gap) * k,
         w,
@@ -616,10 +617,19 @@ export function WorldMap({
     onOpenEvent?.(eventIds[0]);
   };
 
+  // The port whose label (a pin's bubble or a plain port's name) is drawn at a map point.
+  const labelAt = (x: number, y: number): PortId | null => {
+    for (const [port, { box }] of placements) {
+      if (box && x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) return port;
+    }
+    return null;
+  };
+
   // A tag is drawn over everything, so a click on one is its event's. Then a click right where a port is (on its dot,
-  // or its pin's tip) goes to that port, and a click on a label to its pin or port. Anywhere else it goes to the
-  // nearest pin head, port dot, tag or canal ring within reach, counted from the edge of what is drawn, so where hit
-  // areas overlap the one you aimed at wins. Off every target, it closes the popup.
+  // or its pin's tip) goes to that port; inside a canal's ring as drawn, to the ring, over a pin's head or label under
+  // it; and on a label, to its pin or port. Anywhere else it goes to the nearest pin head, port dot, tag or canal ring
+  // within reach, counted from the edge of what is drawn, so where hit areas overlap the one you aimed at wins. Off
+  // every target, it closes the popup.
   const onMapClick = (e: MouseEvent<SVGSVGElement>) => {
     const [clientX, clientY] = touchAt.current ?? [e.clientX, e.clientY];
     touchAt.current = null;
@@ -633,23 +643,25 @@ export function WorldMap({
       const ring = ringTargets.find((x) => x.place === target.closest('[data-ring-for]')?.getAttribute('data-ring-for'));
       if (tag || ring) return openSign(tag ? { tag, gap: 0 } : { ring: ring!, gap: 0 });
     }
+    // Everything from here goes by where the click (or the finger) was, never by the element the browser picked:
+    // Chrome moves a finger's click onto a button-like element nearby, often a port's label.
     const sign = point ? signAt(tagTargets, ringTargets, ...point, hitR) : null;
     if (sign && 'tag' in sign && sign.gap === 0) return openSign(sign);
     let port: PortId | null = point ? portAtCentre(allPorts, ...point, DOT_RADIUS * k) : null;
+    if (!port && sign && sign.gap === 0) return openSign(sign);
     // How far the click is from the port's pin head or dot: 0 when it is right on its place or its label.
     let portGap = 0;
-    if (!port) {
-      const label = target.closest('[data-label-for]')?.getAttribute('data-label-for');
-      if (isPort(label)) port = label;
-      else if (point) {
+    if (!port && point) {
+      port = labelAt(...point);
+      if (!port) {
         port = nearestTarget(targets, ...point, hitR);
         const hit = targets.find((x) => x.port === port);
         if (hit) portGap = Math.max(0, Math.hypot(hit.x - point[0], hit.y - point[1]) - hit.r);
-      } else {
-        const el = target.closest('[data-port], [data-hit]');
-        const id = el?.getAttribute('data-port') ?? el?.getAttribute('data-hit');
-        port = isPort(id) ? id : null;
       }
+    } else if (!port) {
+      const el = target.closest('[data-label-for], [data-port], [data-hit]');
+      const id = el?.getAttribute('data-label-for') ?? el?.getAttribute('data-port') ?? el?.getAttribute('data-hit');
+      port = isPort(id) ? id : null;
     }
     if (sign && (!port || sign.gap < portGap)) openSign(sign);
     else if (port) activate(port);
