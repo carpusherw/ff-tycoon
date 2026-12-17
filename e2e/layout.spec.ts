@@ -1,13 +1,18 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { formatMoney, t, type Lang } from '../src/i18n';
+import { formatMoney, t, tn, type Lang } from '../src/i18n';
 import { B } from '../src/rules/balance';
 import { createGame } from '../src/rules/newGame';
+import { DEPTS, type GameState } from '../src/rules/types';
+import { stepDay } from '../src/rules/step';
 import { buyUpgrade } from '../src/rules/upgrades';
 import { COUNTRIES, PORTS, REGIONS, type PortId } from '../src/rules/world';
 import { project } from '../src/ui/map/projection';
 import {
   crowdedSales,
+  cyberattackGame,
+  eventGame,
   fullNetwork,
+  fullStaff,
   guidedGame,
   lateOperations,
   savedGame,
@@ -47,7 +52,8 @@ function expectHitTargets(hits: { port: string | null; w: number; h: number }[])
 /**
  * The page doesn't scroll sideways, and nothing in the game screen reaches past the screen's edge. The game screen
  * clips what overflows it, so the page's own width can't show this; only what sits in a strip that scrolls sideways
- * (the map, the office list) may reach past the screen.
+ * (the map, the office list), or in the news ticker's scrolling line while that line clips it, may reach past the
+ * screen. The line itself is checked like anything else.
  */
 async function expectNoSidewaysOverflow(page: Page, what: string): Promise<void> {
   const { scrollWidth, innerWidth, offScreen } = await page.evaluate(() => ({
@@ -57,7 +63,9 @@ async function expectNoSidewaysOverflow(page: Page, what: string): Promise<void>
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) return [];
       for (let a = el.parentElement; a && !a.matches('.game'); a = a.parentElement) {
-        if (['auto', 'scroll'].includes(getComputedStyle(a).overflowX)) return [];
+        const style = getComputedStyle(a);
+        if (['auto', 'scroll'].includes(style.overflowX)) return [];
+        if (a.matches('.news-line.is-scroll') && style.overflowX !== 'visible') return [];
       }
       return r.left < -0.5 || r.right > window.innerWidth + 0.5 ? [`${el.tagName}.${el.getAttribute('class')}: ${r.left}–${r.right}`] : [];
     }),
@@ -82,8 +90,8 @@ for (const locale of ['en-US', 'zh-TW', 'zh-CN']) {
       await page.locator('.city-list button').first().click();
       await expect(page.locator('.map-strip')).toBeVisible();
       const { hits, map, scrollWidth, stripScrolls } = await mapLayout(page);
-      // The map is drawn 1.6× the screen's width and scrolls inside its strip, never the page.
-      expect(Math.abs(map.w - 1.6 * 375), `map width ${map.w}`).toBeLessThanOrEqual(1);
+      // The map is drawn 1.44× the screen's width and scrolls inside its strip, never the page.
+      expect(Math.abs(map.w - 1.44 * 375), `map width ${map.w}`).toBeLessThanOrEqual(1);
       expect(stripScrolls).toBe(true);
       expect(scrollWidth).toBe(375);
       expectHitTargets(hits);
@@ -255,7 +263,8 @@ const intersects = (a: Rect, b: Rect) =>
 /**
  * Every label the map draws (a pin's bubble with its city and its office or agent line, or a port's name), with
  * what's wrong with it: a part hidden or see-through, a text outside its bubble, a part outside the map (the
- * SVG clips it) or, with `onScreen`, outside the map card on screen, or a part under the ships tag or the legend.
+ * SVG clips it) or, with `onScreen`, outside the map card on screen, or a part under the ships tag, the legend or
+ * the news ticker.
  */
 function drawnLabels(page: Page, onScreen: boolean): Promise<Label[]> {
   return page.evaluate((onScreen) => {
@@ -266,7 +275,12 @@ function drawnLabels(page: Page, onScreen: boolean): Promise<Label[]> {
       a.left + 0.5 < b.right && b.left + 0.5 < a.right && a.top + 0.5 < b.bottom && b.top + 0.5 < a.bottom;
     const map = rect(document.querySelector('.map-card .world-map')!);
     const card = rect(document.querySelector('.map-card')!);
-    const covers = ['.map-tag', '.map-legend'].map((s) => [s, rect(document.querySelector(s)!)] as const);
+    // The tag and the legend are always drawn; the ticker only in a game with market events.
+    const covers = ['.map-tag', '.map-legend', '.news-ticker'].flatMap((s) => {
+      const cover = document.querySelector(s);
+      if (!cover && s !== '.news-ticker') throw new Error(`no ${s} on the map card`);
+      return cover ? [[s, rect(cover)] as const] : [];
+    });
     return [...document.querySelectorAll('.map-card [data-label-for]')].map((label) => {
       const port = label.getAttribute('data-label-for')!;
       const parts = label.matches('text') ? [label] : [...label.querySelectorAll('.pin-bubble, .pin-city, .pin-sub')];
@@ -953,6 +967,183 @@ test.describe("every department's upgrades popover opens on screen, whole", () =
   });
 });
 
+/**
+ * A person's card (or the department's list) lies inside the window, and each of `buttons` is where the player can
+ * press it: the point at its middle is that button, not a spot cut off or something drawn over it. The card is fixed
+ * to the window, over the panels it opens from, so the window is the edge that counts.
+ */
+async function expectWholeCard(pop: Locator, page: Page, what: string, buttons: Locator): Promise<void> {
+  const box = (await pop.boundingBox())!;
+  const { width, height } = page.viewportSize()!;
+  expect(box.x, `${what} left`).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, `${what} right`).toBeLessThanOrEqual(width);
+  expect(box.y, `${what} top`).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height, `${what} bottom`).toBeLessThanOrEqual(height);
+  const blocked = await buttons.evaluateAll((els) =>
+    els.flatMap((b) => {
+      const r = b.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      const hit = x >= 0 && x < innerWidth && y >= 0 && y < innerHeight ? document.elementFromPoint(x, y) : null;
+      return hit && b.contains(hit) ? [] : [b.textContent!];
+    }),
+  );
+  expect(blocked, `${what}: buttons out of reach`).toEqual([]);
+}
+
+test.describe("a person's card stays whole on screen while it asks to let them go", () => {
+  // A common short laptop window, one just tall enough to keep the fixed-height screen, and a small phone. The
+  // lowest chips sit at the bottom of the window, or below where the screen cuts the board off, where only the
+  // keyboard reaches them.
+  for (const viewport of [{ width: 1280, height: 720 }, { width: 1280, height: 600 }, { width: 375, height: 667 }]) {
+    for (const [locale] of LANGS.slice(0, 2)) {
+      test.describe(`${viewport.width}×${viewport.height}, ${locale}`, () => {
+        test.use({ viewport, locale });
+
+        test("from every department's last chip and its full list, without the card jumping", async ({ page }) => {
+          await seedSave(page, withOverhead(fullStaff()));
+          await continuePaused(page);
+          for (const [i, dept] of DEPTS.entries()) {
+            if (viewport.width < 500) await page.locator('.dept-tabs [role=tab]').nth(i).click();
+            const column = page.locator('section.dept').filter({ has: page.locator(`[data-hire-dept="${dept}"]`) });
+            await column.locator('ul.staff .chip:not(.is-owner):not(.chip-more)').last().focus();
+            await page.keyboard.press('Enter');
+            const card = column.locator('.staff-wrap > .staff-pop');
+            const letGo = card.locator('.let-go');
+            await expect(letGo).toHaveCount(1);
+            await settle(page);
+            await expectWholeCard(card, page, `${dept} card`, letGo);
+            const before = (await card.boundingBox())!;
+
+            await letGo.focus();
+            await page.keyboard.press('Enter');
+            const asked = card.locator('.let-go-ask').getByRole('button');
+            await expect(asked.first()).toBeFocused();
+            await settle(page);
+            await expectWholeCard(card, page, `${dept} card asking`, asked);
+            await expectNoSidewaysOverflow(page, `${dept} card asking`);
+            // It grows away from the row, keeping the edge next to it: its top below the row, its bottom above it.
+            const after = (await card.boundingBox())!;
+            const sameTop = Math.abs(after.y - before.y) < 1;
+            const sameBottom = Math.abs(after.y + after.height - (before.y + before.height)) < 1;
+            expect(sameTop || sameBottom, `${dept} card kept its side: ${JSON.stringify({ before, after })}`).toBe(true);
+            await page.keyboard.press('Escape');
+            await expect(letGo).toBeFocused();
+            await page.keyboard.press('Escape');
+            await expect(card).toHaveCount(0);
+
+            await column.locator('.chip-more').focus();
+            await page.keyboard.press('Enter');
+            const list = column.locator('.staff-list');
+            const last = list.locator('.let-go').last();
+            await last.focus();
+            await settle(page);
+            await expectWholeCard(list, page, `${dept} list`, last);
+            await page.keyboard.press('Enter');
+            const listAsked = list.locator('.let-go-ask').getByRole('button');
+            await expect(listAsked.first()).toBeFocused();
+            await settle(page);
+            await expectWholeCard(list, page, `${dept} list asking`, listAsked);
+            await page.keyboard.press('Escape');
+            await page.keyboard.press('Escape');
+            await expect(list).toHaveCount(0);
+          }
+        });
+      });
+    }
+  }
+});
+
+test.describe('the full staff list says how many people are still below', () => {
+  for (const viewport of [LAPTOP, PHONE]) {
+    for (const [locale, lang] of LANGS) {
+      test.describe(`${viewport.width} px, ${locale}`, () => {
+        test.use({ viewport, locale });
+
+        test('the bar counts them, brings up the next person, and goes at the end', async ({ page }) => {
+          await seedSave(page, fullStaff());
+          await continuePaused(page);
+          const column = page.locator('section.dept').filter({ has: page.locator('[data-hire-dept="sales"]') });
+          await column.locator('.chip-more').click();
+          const list = column.locator('.staff-list');
+          const bar = list.locator('.staff-below');
+          const people = list.locator(':scope > ul > li');
+          await settle(page);
+          const total = await people.count();
+          // Everyone whose name isn't above the bar yet.
+          const below = () =>
+            list.evaluate((el) => {
+              const foot = el.querySelector('.staff-below')!.getBoundingClientRect().top;
+              return [...el.querySelectorAll(':scope > ul > li')].filter((li) => li.querySelector('h3')!.getBoundingClientRect().bottom > foot + 1).length;
+            });
+          const first = await below();
+          expect(first).toBeGreaterThan(total / 2);
+          await expect(bar).toHaveText(tn(lang, 'staff.below', first));
+          // It sits on the list's foot, as wide as the list inside its edge.
+          const box = (await list.boundingBox())!;
+          const barBox = (await bar.boundingBox())!;
+          expect(Math.abs(barBox.y + barBox.height - (box.y + box.height - 2))).toBeLessThan(1);
+          expect(Math.abs(barBox.width - (box.width - 4))).toBeLessThan(1);
+          await expectNoSidewaysOverflow(page, 'the full staff list');
+
+          // By the pointer: the locator's own click first scrolls a sticky element's list.
+          await page.mouse.click(barBox.x + barBox.width / 2, barBox.y + barBox.height / 2);
+          const nextTop = async () => (await people.nth(1).boundingBox())!.y - box.y;
+          await expect.poll(async () => Math.abs((await nextTop()) - 12)).toBeLessThan(1);
+
+          // To the end: the bar goes, and the last person's Let go is in reach.
+          await list.evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }));
+          await expect(bar).toHaveCount(0);
+          const last = list.locator('.let-go').last();
+          await expectWholeCard(list, page, 'the list at its end', last);
+          // Back up, it returns.
+          await list.evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
+          await expect(bar).toHaveText(tn(lang, 'staff.below', first));
+        });
+      });
+    }
+  }
+
+  // Too short for even one person's card above the bar: the one filling the list isn't "below".
+  for (const viewport of [{ width: 1280, height: 400 }, { width: 375, height: 420 }]) {
+    test.describe(`${viewport.width}×${viewport.height}`, () => {
+      test.use({ viewport });
+
+      test('a click on the bar takes one off the count each time, and Esc still closes the list at its end', async ({ page }) => {
+        await seedSave(page, fullStaff());
+        await continuePaused(page);
+        const column = page.locator('section.dept').filter({ has: page.locator('[data-hire-dept="sales"]') });
+        await column.locator('.chip-more').click();
+        const list = column.locator('.staff-list');
+        const bar = list.locator('.staff-below');
+        const people = list.locator(':scope > ul > li');
+        await settle(page);
+        const second = (await people.nth(1).boundingBox())!;
+        const barBox = (await bar.boundingBox())!;
+        expect(second.height, "a person's card is taller than the room above the bar").toBeGreaterThan(barBox.y - (await list.boundingBox())!.y);
+        const total = await people.count();
+        for (let i = 1; i < total; i++) {
+          await expect(bar).toHaveText(tn('en', 'staff.below', total - i));
+          await page.mouse.click(barBox.x + barBox.width / 2, barBox.y + barBox.height / 2);
+          // The list glides to the next person, or to its end.
+          await expect
+            .poll(() =>
+              people.nth(i).evaluate((li) => {
+                const el = li.closest('.staff-list')!;
+                const atEnd = el.scrollHeight - el.clientHeight - el.scrollTop < 1;
+                return atEnd || Math.abs(li.getBoundingClientRect().top - el.getBoundingClientRect().top - 12) < 1;
+              }),
+            )
+            .toBe(true);
+        }
+        await expect(bar).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await expect(list).toHaveCount(0);
+      });
+    });
+  }
+});
+
 test.describe("buying in the Office upgrades dialog never changes its height, and a track's levels stay one line", () => {
   for (const [locale, lang] of LANGS) {
     test.describe(locale, () => {
@@ -1156,6 +1347,211 @@ async function expectPinsInStrip(page: Page): Promise<void> {
     expect(pin.bottom, `${what} pin's bottom edge`).toBeLessThanOrEqual(strip.bottom);
   }
 }
+
+/**
+ * The day the careful player's company gets the tallest event card of the 22 (the pandemic's, with the tip on where to
+ * let staff go: measured in all three languages, on the phone and the laptop), with five more events announced the
+ * same day behind it. The ticker then has six lines, the newest the rubber duck spill's, its longest headline, and
+ * the news list rows of both kinds. The save opens with the cards up and the clock held for them.
+ */
+function newsDay(): GameState {
+  const s = eventGame('pandemic');
+  const day = s.events!.schedule[0].day;
+  for (const event of ['strike', 'stuck', 'tariff', 'cyber', 'duck'] as const) s.events!.schedule.push({ event, day });
+  stepDay(s);
+  if (s.cards.length !== 6) throw new Error(`${s.cards.length} cards, not 6`);
+  return s;
+}
+
+/** Continues the seeded save, whose event card is up, and waits for its layout. */
+async function continueToCard(page: Page): Promise<Locator> {
+  await page.goto('./');
+  await page.locator('.screen-card > .btn-wide').click();
+  const card = page.locator('[role="dialog"]:has(.news-you)');
+  await expect(card).toBeVisible();
+  await settle(page);
+  return card;
+}
+
+/** The element lies inside the window from side to side. */
+async function expectInWidth(target: Locator, page: Page, what: string): Promise<void> {
+  const box = (await target.boundingBox())!;
+  expect(box.x, `${what} left`).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, `${what} right`).toBeLessThanOrEqual(page.viewportSize()!.width);
+}
+
+test.describe('no page scroll at 375 px with the news ticker, the news list and the tallest event card open', () => {
+  for (const [locale, lang] of LANGS) {
+    for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+      test.describe(`${locale}, ${reducedMotion === 'reduce' ? 'reduced motion' : 'motion'}`, () => {
+        test.use({ locale, reducedMotion, viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+
+        test('the card, then the ticker, then the list as a sheet', async ({ page }) => {
+          const game = newsDay();
+          await seedSave(page, game);
+          const card = await continueToCard(page);
+          await expect(card.locator('h2')).toHaveText(t(lang, 'ev.pandemic.head'));
+          await expect(card.locator('.confirm-note')).toHaveText(t(lang, 'news.letGoTip'));
+          await expectNoSidewaysOverflow(page, `${lang} card`);
+          await expectInWidth(card, page, `${lang} card`);
+          for (let i = 0; i < game.cards.length; i++) await card.getByRole('button', { name: t(lang, 'guide.gotIt') }).tap();
+          await expect(card).toHaveCount(0);
+          // Pause, the first speed button, in any language.
+          await page.locator('.speed-btn').first().tap();
+
+          const ticker = page.locator('.news-ticker');
+          await expect(ticker).toHaveAttribute('aria-label', new RegExp(`^${t(lang, 'news.title')}: `));
+          if (reducedMotion === 'reduce') {
+            // One still line, the newest, and "+N" for the others.
+            await expect(ticker.locator('.news-track')).toHaveCount(0);
+            await expect(ticker.locator('.news-more')).toHaveText(t(lang, 'news.more', { n: 5 }));
+          } else {
+            await expect(ticker.locator('.news-track')).toHaveCount(2);
+          }
+          await settle(page);
+          await expectNoSidewaysOverflow(page, `${lang} ticker`);
+          await expectInWidth(ticker, page, `${lang} ticker`);
+
+          await ticker.tap();
+          const sheet = page.getByRole('dialog', { name: t(lang, 'news.title') });
+          await expect(sheet.locator('.news-item')).not.toHaveCount(0);
+          await settle(page);
+          await expectNoSidewaysOverflow(page, `${lang} news list`);
+          await expectInWidth(sheet, page, `${lang} news list`);
+        });
+      });
+    }
+  }
+});
+
+test.describe("the tallest event card's button is on screen", () => {
+  for (const viewport of [{ width: 1280, height: 720 }, { width: 375, height: 667 }]) {
+    for (const [locale, lang] of LANGS) {
+      test.describe(`${viewport.width}×${viewport.height}, ${locale}`, () => {
+        test.use({ viewport, locale });
+
+        test('and puts the card away', async ({ page }) => {
+          const game = eventGame('pandemic');
+          stepDay(game);
+          await seedSave(page, game);
+          const card = await continueToCard(page);
+          const gotIt = card.getByRole('button', { name: t(lang, 'guide.gotIt') });
+          await expectWholeCard(card, page, `${lang} pandemic card`, gotIt);
+          await gotIt.click();
+          await expect(card).toHaveCount(0);
+        });
+      });
+    }
+  }
+});
+
+/**
+ * What lies under the news ticker on screen: each pin's shape, port spot and label (a pin's bubble or a port's name)
+ * whose box meets the ticker's, by its port.
+ */
+function underTicker(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const box = document.querySelector('.news-ticker');
+    if (!box) throw new Error('no news ticker on the map card');
+    const ticker = box.getBoundingClientRect();
+    const parts = '.map-card .pin-shape, .map-card circle.port, .map-card .pin-bubble, .map-card .port-label';
+    return [...document.querySelectorAll(parts)].flatMap((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return [];
+      const meets = r.left < ticker.right && ticker.left < r.right && r.top < ticker.bottom && ticker.top < r.bottom;
+      if (!meets) return [];
+      const owner = el.closest('[data-port], [data-label-for], [data-dot-for], .port-btn');
+      const port =
+        owner?.getAttribute('data-port') ??
+        owner?.getAttribute('data-label-for') ??
+        owner?.getAttribute('data-dot-for') ??
+        owner?.getAttribute('aria-label');
+      return [`${el.getAttribute('class')} of ${port}`];
+    });
+  });
+}
+
+/**
+ * Checks `underTicker` across the map: on a phone at five places along its strip, which scrolls sideways under the
+ * ticker; on a laptop once.
+ */
+async function expectNothingUnderTicker(page: Page, what: string): Promise<void> {
+  const strip = page.locator('.map-strip');
+  if ((await strip.count()) === 0) {
+    expect(await underTicker(page), what).toEqual([]);
+    return;
+  }
+  for (const share of [0, 0.25, 0.5, 0.75, 1]) {
+    await strip.evaluate((el, share) => (el.scrollLeft = share * (el.scrollWidth - el.clientWidth)), share);
+    await settle(page);
+    expect(await underTicker(page), `${what}, strip scrolled ${share * 100}%`).toEqual([]);
+  }
+}
+
+test.describe("the news ticker covers no port's pin, spot or label", () => {
+  // Two phones, laptop windows under 1024 px (where the map reaches higher), the first one at 1024 px, and laptops
+  // from a short window where the page scrolls to a full one.
+  for (const viewport of [
+    PHONE,
+    { width: 375, height: 667 },
+    { width: 390, height: 844 },
+    { width: 800, height: 700 },
+    { width: 1023, height: 700 },
+    { width: 1024, height: 768 },
+    { width: 1280, height: 600 },
+    { width: 1280, height: 720 },
+    LAPTOP,
+  ]) {
+    for (const [locale, lang] of LANGS) {
+      test.describe(`${viewport.width}×${viewport.height}, ${locale}`, () => {
+        test.use({ viewport, locale });
+
+        test('with a pin at every port, and in a new game with its ports plain', async ({ page }) => {
+          await seedSave(page, fullNetwork());
+          await continuePaused(page);
+          await expect(page.locator('.news-ticker')).toBeVisible();
+          await expectNothingUnderTicker(page, `${lang}: a pin at every port`);
+
+          const fresh = await page.context().newPage();
+          await seedSave(fresh, createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', events: true }));
+          await continuePaused(fresh);
+          await expect(fresh.locator('.news-ticker')).toBeVisible();
+          await expectNothingUnderTicker(fresh, `${lang}: a new game`);
+          if (viewport.width === 1280 && viewport.height === 800) {
+            // The ticker over the map's top edge adds nothing to a full laptop window's page.
+            await settle(fresh);
+            expect(await pageHeight(fresh), `${lang}: a new game's page`).toBeLessThanOrEqual(800);
+          }
+        });
+      });
+    }
+  }
+});
+
+test.describe('a cyberattack holds every booking without making the page taller than the game screen', () => {
+  for (const viewport of [LAPTOP, { width: 375, height: 667 }]) {
+    for (const [what, more] of [['a small company', 0], ['a big company, 80 more bookings in Operations', 80]] as const) {
+      test.describe(`${viewport.width}×${viewport.height}, ${what}`, () => {
+        test.use({ viewport });
+
+        test('with its Operations list on screen', async ({ page }) => {
+          await seedSave(page, cyberattackGame(more));
+          await continuePaused(page);
+          if (viewport.width < 500) await page.locator('.dept-tabs [role=tab]').nth(DEPTS.indexOf('ops')).click();
+          const held = page.locator('li.task.is-held');
+          await expect(held.first()).toBeAttached();
+          if (more > 0) expect(await held.count()).toBeGreaterThan(more);
+          await settle(page);
+          const { page: tall, screen } = await page.evaluate(() => ({
+            page: document.documentElement.scrollHeight,
+            screen: Math.ceil(document.querySelector('.game')!.getBoundingClientRect().height),
+          }));
+          expect(tall, 'the page is as tall as the game screen').toBeLessThanOrEqual(screen);
+        });
+      });
+    }
+  }
+});
 
 /**
  * Scrolls the page (and any list it sits in) until all of `el` shows: it lies inside the window, and a tap on its
@@ -1473,6 +1869,65 @@ test.describe('the page stays put behind an open sheet or dialog', () => {
       await expect(sheet).toBeHidden();
       expect(await scrollY(page), 'the page where it was after closing').toBe(at);
       // The control: with the sheet closed, the same swipe moves the page, and has once it has been drawn.
+      await swipe(page, 187, darkY, -150);
+      expect(await scrollYDrawn(page), 'the same swipe with no sheet open').toBeLessThan(at);
+    });
+
+    test("an event card that comes up on a page scrolled down: a swipe moves nothing, and Got it leaves the page where it was", async ({
+      page,
+    }) => {
+      // The strike is announced tomorrow. The page's clock is held, so the day passes only when the test runs it, after
+      // the page has been scrolled down to the board.
+      const start = new Date('2027-01-01T00:00:00Z');
+      await seedSave(page, eventGame('strike'));
+      await page.clock.install({ time: start });
+      await page.goto('./');
+      await page.clock.pauseAt(new Date(start.getTime() + 60_000));
+      await page.locator('.screen-card > .btn-wide').click();
+      await page.locator('.speed-btn').last().click();
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const at = await scrollY(page);
+      expect(at, 'the page scrolled').toBeGreaterThan(0);
+      await page.clock.runFor(B.dayMs / 5);
+      const card = page.locator('[role="dialog"]:has(.news-you)');
+      await expect(card).toBeVisible();
+      // The card holds the game; the page's clock runs on again, so its frames are drawn.
+      await page.clock.resume();
+      await settle(page);
+      expect(await scrollY(page), 'the card came up without moving the page').toBe(at);
+      const darkY = (await card.boundingBox())!.y / 2;
+      await swipe(page, 187, darkY, -150);
+      expect(await scrollYDrawn(page), 'the page stayed').toBe(at);
+      await card.getByRole('button', { name: t('en', 'guide.gotIt') }).tap();
+      await expect(card).toBeHidden();
+      await settle(page);
+      expect(await scrollY(page), 'the page where it was after Got it').toBe(at);
+      // The control: with the card put away, the same swipe moves the page, and has once it has been drawn.
+      await swipe(page, 187, darkY, -150);
+      expect(await scrollYDrawn(page), 'the same swipe with no card open').toBeLessThan(at);
+    });
+
+    test('the news sheet on a page scrolled down: a swipe on the dark area moves nothing, and closing it leaves the page', async ({
+      page,
+    }) => {
+      await seedSave(page, createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', events: true }));
+      await continuePaused(page);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const at = await scrollY(page);
+      expect(at, 'the page scrolled').toBeGreaterThan(0);
+      // By its key: a tap on the ticker, at the top of the map, would scroll the page up to it first.
+      await page.keyboard.press('n');
+      const sheet = page.getByRole('dialog', { name: t('en', 'news.title') });
+      await expect(sheet).toBeVisible();
+      await settle(page);
+      expect(await scrollY(page), 'the sheet came up without moving the page').toBe(at);
+      const darkY = (await sheet.boundingBox())!.y / 2;
+      await swipe(page, 187, darkY, -150);
+      expect(await scrollYDrawn(page), 'the page stayed').toBe(at);
+      await sheet.getByRole('button', { name: t('en', 'pop.close') }).tap();
+      await expect(sheet).toBeHidden();
+      await settle(page);
+      expect(await scrollY(page), 'the page where it was after closing').toBe(at);
       await swipe(page, 187, darkY, -150);
       expect(await scrollYDrawn(page), 'the same swipe with no sheet open').toBeLessThan(at);
     });

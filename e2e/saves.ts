@@ -5,11 +5,13 @@
  * directly.
  */
 import type { Page } from '@playwright/test';
+import lateGame from '../src/app/__fixtures__/saves/v5/day-2000-late-game.json' with { type: 'json' };
 import { SAVE_KEY } from '../src/app/persistence';
 import { B } from '../src/rules/balance';
 import { nextDayEffects } from '../src/rules/effects';
 import { endTour } from '../src/rules/guidance';
 import { newId } from '../src/rules/ids';
+import type { EventId, GateId, MarketEvent } from '../src/rules/marketEvents';
 import { coveredRegions, openOffice, signAgent } from '../src/rules/network';
 import { createGame } from '../src/rules/newGame';
 import { overheadTag } from '../src/rules/overhead';
@@ -125,6 +127,88 @@ export function savedGame(day: number): GameState {
   return s;
 }
 
+/** The day `eventGame` plays the careful player's company to, and the first day `eventGameWhere` tries. */
+const EVENT_DAY = 400;
+/** How many days after `EVENT_DAY` `eventGameWhere` tries before it gives up. */
+const EVENT_SEARCH_DAYS = 60;
+/** The events' streams `eventGameWhere` tries on each day: the run's own (null), then these. */
+const EVENT_STREAMS = [null, 1, 2, 3, 4] as const;
+
+/**
+ * The careful player's Shanghai company played to `EVENT_DAY` with market events on but none drawn, so it plays as
+ * `savedGame` does.
+ */
+function quietCompany(): GameState {
+  const s = createGame({ seed: 1, homePortId: 'SHA', mode: 'normal', events: true });
+  s.events!.schedule = [];
+  playUntil(s, (g) => g.day >= EVENT_DAY);
+  if (s.day !== EVENT_DAY) throw new Error(`the run ended on day ${s.day}, before day ${EVENT_DAY}`);
+  return s;
+}
+
+/** A copy of `company` with `event` its one event, due tomorrow, on the events' stream `rngState` (null: its own). */
+function withEvent(company: GameState, event: EventId, rngState: number | null): GameState {
+  const s = structuredClone(company);
+  s.events!.schedule = [{ event, day: s.day + 1 }];
+  if (rngState !== null) s.events!.rngState = rngState;
+  pruneState(s);
+  return s;
+}
+
+/**
+ * The careful player's company on day 400 with `event` the one event due, on day 401, the first day the player
+ * sees. `rngState` (the run's own unless given) sets the events' stream, so a test can choose where the event
+ * strikes. It has ships at sea, at least one of them its own sale. No cash added.
+ */
+export function eventGame(event: EventId, opts: { rngState?: number } = {}): GameState {
+  const s = withEvent(quietCompany(), event, opts.rngState ?? null);
+  if (!s.shipments.some((sh) => sh.kind === 'sale' && sh.status === 'atSea')) {
+    throw new Error(`no ship of its own at sea on day ${s.day}`);
+  }
+  return s;
+}
+
+/**
+ * The careful player's company on the first day of a carrier's cyberattack, its card put away, with `more` extra
+ * bookings in its home Operations (copies of one it has, under new ids), for layout checks only: every booking then
+ * looks held.
+ */
+export function cyberattackGame(more = 0): GameState {
+  const s = eventGame('cyber');
+  stepDay(s);
+  while (s.cards.length > 0) dismissCard(s);
+  s.pauseReasons = [];
+  if (!s.events!.live.some((ev) => ev.event === 'cyber' && ev.startDay === s.day)) throw new Error('no cyberattack today');
+  const home = s.offices[0].id;
+  const model = s.tasks.find((t) => t.kind === 'booking' && t.officeId === home);
+  if (!model) throw new Error('no booking at the home office to copy');
+  for (let i = 0; i < more; i++) s.tasks.push({ ...model, id: newId(s, 't'), assigneeId: null, progress: 0 });
+  pruneState(s);
+  return s;
+}
+
+/**
+ * Like `eventGame`, the first save where `holds` (a test's premise, checked with the rules) does: day 400 on the
+ * run's own stream first, then streams 1 to 4, then each later day up to day 460 the same way. A test whose premise
+ * hangs on one draw (how long a strike's warning is, how many ships meet a closure) then survives a change of
+ * numbers in balance.ts. Throws, naming `what`, when no save holds.
+ */
+export function eventGameWhere(event: EventId, holds: (game: GameState) => boolean, what: string): GameState {
+  const company = quietCompany();
+  for (;;) {
+    for (const rngState of EVENT_STREAMS) {
+      const s = withEvent(company, event, rngState);
+      if (holds(s)) return s;
+    }
+    if (company.day >= EVENT_DAY + EVENT_SEARCH_DAYS || company.ended) break;
+    const next = company.day + 1;
+    playUntil(company, (g) => g.day >= next);
+  }
+  throw new Error(
+    `no save from day ${EVENT_DAY} to ${EVENT_DAY + EVENT_SEARCH_DAYS}, on any stream tried, where ${what}`,
+  );
+}
+
 /** A first-time player's Taipei company (seed 1 unless given, the tutorial on), on day 0 with its tour still to take. */
 export function tourGame(seed = 1): GameState {
   const s = createGame({ seed, homePortId: 'TPE', mode: 'normal', tutorial: true });
@@ -218,6 +302,24 @@ export function wideCompany(leaveOpen?: PortId): GameState {
   return s;
 }
 
+/**
+ * A Taipei company with ten hires in every department of its home office, each through a job ad, played to day 30
+ * so it has shipments and tasks, for layout checks only: cash is set directly. Every column then holds two lines of
+ * chips and a "+N", on the laptop and the phone.
+ */
+export function fullStaff(): GameState {
+  const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
+  s.cash = 1_000_000;
+  for (const dept of DEPTS) for (let i = 0; i < 10; i++) hire(s, dept, s.offices[0].id);
+  if (s.employees.length !== 31) throw new Error(`hired ${s.employees.length - 1}, not 30`);
+  while (s.day < 30) {
+    stepDay(s);
+    while (s.cards.length > 0) dismissCard(s);
+  }
+  pruneState(s);
+  return s;
+}
+
 /** Where `fullNetwork` opens its three other offices: a crowded corner each, away from the Southeast Asia cluster. */
 const FULL_NETWORK_OFFICES: PortId[] = ['SHA', 'RTM', 'LAX'];
 
@@ -246,6 +348,38 @@ export function fullNetwork(): GameState {
   // Opening an office keeps the agent already there.
   if (agentPorts() !== expected) throw new Error(`after opening offices, agents at ${agentPorts()}`);
   return s;
+}
+
+/**
+ * The map's signs at the busiest the rules allow: a late, crowded game (the day-2000 save fixture, hundreds of ships at
+ * sea, so the phone names most ports) with an agent at every port it has no office at, and an event at every canal
+ * and strait. Each event has its one place (a conflict the southern Red Sea, a sea monster Malacca, a drought Panama)
+ * but a stuck ship, at Suez or Panama, so the only pair the rules allow at one place is a drought and a stuck ship at
+ * Panama: that's here, with a stuck ship at Suez too. In simulated runs no more than three of the four had an event at
+ * once. For the map's signs only: events are turned on, and written into `live` as the rules keep them, not drawn.
+ */
+export function gateSigns(): { game: GameState; at: Record<GateId, MarketEvent[]> } {
+  const s = structuredClone(lateGame) as unknown as GameState;
+  s.cash = Math.max(s.cash, 1_000_000);
+  for (const port of Object.keys(PORTS) as PortId[]) {
+    if (s.agents.some((a) => a.portId === port) || s.offices.some((o) => o.portId === port)) continue;
+    const r = signAgent(s, port);
+    if (!r.ok) throw new Error(`can't sign an agent at ${port}: ${r.reason}`);
+  }
+  const running = (event: EventId, gate: GateId, days: number): MarketEvent => ({
+    id: newId(s, 'ev'), event, announcedDay: s.day - 5, startDay: s.day - 2, endDay: s.day + days, turnDay: null,
+    twist: null, gate, waters: null, portIds: [], shipmentIds: [], ship: null, carrier: null, form: 1, late: null,
+    card: { head: { key: `ev.${event}.name` }, body: { key: `ev.${event}.name` }, you: { key: `ev.${event}.name` } },
+  });
+  const at: Record<GateId, MarketEvent[]> = {
+    suez: [running('stuck', 'suez', 6)],
+    panama: [running('drought', 'panama', 80), running('stuck', 'panama', 9)],
+    redSea: [running('conflict', 'redSea', 120)],
+    malacca: [running('monster', 'malacca', 12)],
+  };
+  s.events = { rngState: s.rngState, schedule: [], live: Object.values(at).flat(), news: [], tipShown: true };
+  pruneState(s);
+  return { game: s, at };
 }
 
 /**

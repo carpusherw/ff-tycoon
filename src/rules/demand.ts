@@ -6,17 +6,26 @@ import { COMPANY_NAMES } from './names';
 import { farEndFor, lanesFor } from './network';
 import { chance, pick, randInt, randRange } from './rng';
 import type { Customer, EndRef, GameState, Office, Shipment } from './types';
-import { transitDays, type PortId } from './world';
+import { quotedTransitDays, type Closure } from './voyage';
+import type { PortId } from './world';
 
 /** A quote request from one of an office's customers, to or from one of its lanes picked at random. */
-function createRequest(s: GameState, fx: EffectTable, customer: Customer, office: Office, lanes: string[]): void {
+function createRequest(
+  s: GameState,
+  fx: EffectTable,
+  customer: Customer,
+  office: Office,
+  lanes: string[],
+  closures: readonly Closure[],
+): void {
   const direction: Shipment['direction'] = chance(s, B.demand.exportShare) ? 'export' : 'import';
   const far = farEndFor(s, pick(s, lanes));
   const officeEnd: EndRef = { kind: 'office', officeId: office.id };
   const isExport = direction === 'export';
   const fromPortId = isExport ? office.portId : far.portId;
   const toPortId = isExport ? far.portId : office.portId;
-  const days = transitDays(fromPortId as PortId, toPortId as PortId);
+  // Priced on the voyage a ship leaving today would sail: longer while a closure makes the lane wait or detour.
+  const days = quotedTransitDays(s, fromPortId as PortId, toPortId as PortId, closures);
   const jitter = randRange(s, B.margin.jitter[0], B.margin.jitter[1]);
   // The base margin: its effects (discount pricing, the GoFreight combo) apply when the quote is decided.
   const margin = Math.round((B.margin.base + B.margin.perTransitDay * days) * jitter);
@@ -43,6 +52,8 @@ function createRequest(s: GameState, fx: EffectTable, customer: Customer, office
     arrived: false,
     paid: false,
     arrivalDone: false,
+    voyage: null,
+    readyDay: null,
   };
   s.shipments.push(shipment);
   createTask(s, fx, 'quote', shipment, office.id);
@@ -61,8 +72,9 @@ export function prospectsToday(rng: { rngState: number }, rate: number): number 
 /**
  * Rolls today's quote requests. Each office with lanes may get new prospects, more the more lanes it has, plus
  * repeat business from its active customers, both scaled by the day's effects. An office with no lanes gets nothing.
+ * Each is priced against `closures`, today's.
  */
-export function generateRequests(s: GameState, fx: EffectTable): void {
+export function generateRequests(s: GameState, fx: EffectTable, closures: readonly Closure[]): void {
   const regulars = s.customers.filter((c) => c.status === 'active');
   const tradingOffices = new Map<string, { office: Office; lanes: string[] }>();
   for (const office of s.offices) {
@@ -78,13 +90,13 @@ export function generateRequests(s: GameState, fx: EffectTable): void {
         status: 'prospect',
       };
       s.customers.push(prospect);
-      createRequest(s, fx, prospect, office, lanes);
+      createRequest(s, fx, prospect, office, lanes, closures);
     }
   }
   for (const customer of regulars) {
     const trading = tradingOffices.get(customer.officeId);
     if (!trading) continue;
     const repeat = requestRate(fx, customer.officeId, 'repeatRequests', B.demand.repeatPerCustomerPerDay);
-    if (chance(s, repeat)) createRequest(s, fx, customer, trading.office, trading.lanes);
+    if (chance(s, repeat)) createRequest(s, fx, customer, trading.office, trading.lanes, closures);
   }
 }

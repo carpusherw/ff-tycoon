@@ -12,7 +12,7 @@ export function ship(s: GameState, n: number, status: ShipmentStatus = 'atSea', 
       direction: 'export', fromPortId: 'TPE', toPortId: 'SIN', origin: { kind: 'office', officeId: 'o1' },
       destination: { kind: 'agent', agentId: 'a1' }, status, margin: 1000, agentShare: 0, localCharges: 0,
       chargesPaid: false, departDay: null, arriveDay: null, agentReadyDay: null, arrived: false, paid: false,
-      arrivalDone: false, ...over };
+      arrivalDone: false, voyage: null, readyDay: null, ...over };
     s.shipments.push(sh);
     out.push(sh);
   }

@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
-import { carefulRun } from '../../scripts/save-fixtures';
+import { carefulRun, inDownturn } from '../../scripts/save-fixtures';
+import { PLAYERS } from '../../scripts/survival-players';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
 import { CATEGORY_OF, UPGRADE_IDS, UPGRADES, type GoFreightId, type UpgradeId } from '../rules/catalog';
@@ -93,7 +94,7 @@ const owns = (s: GameState, id: GoFreightId) => openSubscription(s, CATEGORY_OF[
 /**
  * The upgrades the stress player buys: every one bought in an office or one of its departments, except the demand
  * upgrades. Those are left out because the stress player has unlimited cash: with them it grows far past what any
- * real player can afford (R14).
+ * real player can afford.
  */
 const DEMAND_UPGRADES: readonly UpgradeId[] = ['website', 'tradeShow', 'marketing'];
 const OFFICE_UPGRADES = UPGRADE_IDS.filter((id) =>
@@ -159,8 +160,8 @@ const stress = {
 
 type Player = typeof policy;
 
-function newGame(homePortId: HomePortId = 'TPE', player: Player = policy): GameState {
-  const s = createGame({ seed: 1, homePortId, mode: 'normal' });
+function newGame(homePortId: HomePortId = 'TPE', player: Player = policy, events = false): GameState {
+  const s = createGame({ seed: 1, homePortId, mode: 'normal', events });
   player.start(s);
   return s;
 }
@@ -238,10 +239,10 @@ describe('a 10-year run with heavy hiring', () => {
 
 describe('a 10-year run growing a full network', () => {
   it.each<HomePortId>(['TPE', 'RTM'])(
-    'keeps the save within the budget at every month end through day 3600, and steps a day in under 20 ms (%s)',
+    'keeps the save within the budget at every month end through day 3600, and steps a day in under 20 ms, with market events on (%s)',
     { timeout: 60_000 },
     (port) => {
-      const s = newGame(port, stress);
+      const s = newGame(port, stress, true);
       let largest = 0;
       const fullNetworkMs: number[] = [];
       for (let day = 1; day <= B.runDays; day++) {
@@ -328,4 +329,32 @@ describe("the fixture player's 10-year saves", () => {
       expect(JSON.stringify(s).length).toBeLessThan(SAVE_BUDGET);
     },
   );
+});
+
+describe('market events (§12)', () => {
+  it('a steady player mostly survives ten years of events', { timeout: 60_000 }, () => {
+    // The main player of `npm run simulate-events`, at Shanghai and Los Angeles, seeds 1 to 5. Over 200 seeds it goes
+    // bankrupt with events in 3.5% and 6% of runs, and 8 of 10 finish in every five-seed window of the check; with the
+    // slumps as they were before the check (tariff 0.6, rate war 0.8) in 98% of them. Ten runs only notice a drastic
+    // change: with a tariff at 0.25 of requests, a rate war and fuel at 0.5 and 0.6 of margin and a crash at 0.25,
+    // these seeds and 42% of windows fall short. Whether events are fair is the script's question, not this test's.
+    let downturnDays = 0;
+    const ends: string[] = [];
+    for (const port of ['SHA', 'LAX'] as const) {
+      for (let seed = 1; seed <= 5; seed++) {
+        const s = carefulRun(seed, port, B.runDays, {
+          ...PLAYERS.steady.opts,
+          events: true,
+          everyDay(g) {
+            if (inDownturn(g)) downturnDays += 1;
+          },
+        });
+        expect(s.ended?.day, `${port} seed ${seed}`).toBe(s.day);
+        ends.push(`${port} ${seed} ${s.ended?.reason}`);
+      }
+    }
+    expect(ends.filter((e) => e.endsWith('completed')).length, ends.join(', ')).toBeGreaterThanOrEqual(8);
+    // The runs went through downturns.
+    expect(downturnDays).toBeGreaterThan(10 * 180);
+  });
 });

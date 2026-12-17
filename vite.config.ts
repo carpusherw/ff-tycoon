@@ -9,7 +9,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['src/setupTests.ts'],
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
     // Vitest empties CSS by default; the stylesheet keeps its text so tokens.test.ts can check its colors.
     css: { include: [/styles\.css/] },
   },

@@ -923,7 +923,7 @@ html:has(.game.is-fixed-height) {
   padding: 5px;
   border-radius: 18px;
 }
-/* Phone: the map is drawn 1.6× the screen's width in a strip that scrolls sideways, so the page itself never does. */
+/* Phone: the map is drawn 1.44× the screen's width in a strip that scrolls sideways, so the page itself never does. */
 .map-strip {
   overflow-x: auto;
   overflow-y: hidden;
@@ -935,12 +935,14 @@ html:has(.game.is-fixed-height) {
 .map-strip::-webkit-scrollbar {
   display: none;
 }
-/* Never taller than 40% of the screen (the map is 0.36 as tall as wide, so 40vh tall is 111.1vh wide): on a
-   landscape phone 1.6× the width would push the tabs and board off screen. A map that ends up narrower than the
-   strip sits in its middle, in the sea. svh, so it keeps its size while the browser's bars slide away. */
+/* Never taller than 40% of the screen (the strip's view is 0.4 as tall as wide, so 40vh tall is 100vh wide): on a
+   landscape phone 1.44× the width would push the tabs and board off screen. A map that ends up narrower than the
+   strip sits in its middle, in the sea. The view reaches higher than the laptop's, so the news ticker over its top
+   edge covers sea above the northernmost pins (labels.ts, STRIP_VIEW). svh, so it keeps its size while the browser's
+   bars slide away. */
 .map-strip .world-map {
-  width: min(160vw, 111.1vh);
-  width: min(160vw, 111.1svh);
+  width: min(144vw, 100vh);
+  width: min(144vw, 100svh);
   margin: 0 auto;
   border-radius: 0;
 }
@@ -1506,6 +1508,24 @@ html:has(.game.is-fixed-height) {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+/* "N more" over the list's foot while people are below it: out of the flow's height, and as wide as the list. */
+.staff-list {
+  scroll-padding-bottom: var(--more-bar-h);
+}
+.staff-below {
+  position: sticky;
+  bottom: calc(-1 * var(--list-pad));
+  display: block;
+  width: calc(100% + 24px);
+  height: var(--more-bar-h);
+  margin: calc(-1 * var(--more-bar-h)) -12px 0;
+  border: 0;
+  border-top: var(--border) solid var(--dept);
+  background: var(--dept-soft);
+  color: var(--text);
+  font: 800 12.5px/1 var(--font-body);
+  cursor: pointer;
 }
 .staff-list li + li {
   padding-top: var(--space-3);
@@ -3212,6 +3232,40 @@ kbd.kbd-combo,
   white-space: nowrap;
 }
 
+/* ===== Market events: the departments (M6) =====
+   During a carrier's cyberattack every office's Operations carries a tag like the cut-over's, in the late red. Its
+   bookings look held, assigned or not: a greyed look of their own, not the queue's fade, so every word stays readable
+   (4.5:1 or more in both themes). The card takes the page's background and a dashed edge in the muted text color
+   (3:1 or more against the column), the title the muted text, and the bar fades; the due pill keeps its colors, and a
+   due-soon one stays red but still. An incident task's tag is drawn in the late red's tint. */
+.fx-tag.is-carrier {
+  background: var(--bad-soft);
+  border: 1px dashed var(--bad);
+}
+/* Positioned, so its hidden "on hold" text stays inside the card: left to the page, it would stretch the page to the
+   whole list's height. */
+.task.is-held {
+  position: relative;
+}
+.task.is-held,
+.task.is-held.is-hot {
+  background: var(--bg);
+  border: var(--border) dashed var(--muted);
+}
+.task.is-held .task-title {
+  color: var(--muted);
+}
+.task.is-held .bar i {
+  opacity: 0.4;
+}
+.task.is-held .due.is-due {
+  animation: none;
+}
+.task-tag.is-incident {
+  background: var(--bad-soft);
+  box-shadow: inset 0 0 0 1px var(--bad);
+}
+
 /* ===== First-time guidance (M3.5): the guide bubble, its outline and dimming, and the new dot ===== */
 
 /* A guide target scrolled into view keeps room for its outline. */
@@ -3409,4 +3463,357 @@ kbd.kbd-combo,
   border-radius: 50%;
   background: var(--bad);
   pointer-events: none;
+}
+
+/* ===== Market events: an event's picture (M6) =====
+   Full width under the event card's ribbon, wordless, drawn in the map's colors (src/ui/news/EventPicture.tsx). */
+.event-pic {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-inner);
+  border: var(--border) solid var(--line);
+  margin-bottom: var(--space-4);
+}
+
+/* ===== Market events: letting an employee go (M6) =====
+   "Let go · $X" at the foot of a person's stats card, and of each card in the department's full list, in the late
+   red; it gives way in place to the confirm step: the question, the tasks going back and the saving, Cancel and
+   Let go. Never on the owner's card. */
+.staff-pop .let-go {
+  width: 100%;
+  margin-top: 10px;
+  color: var(--bad);
+}
+.let-go-ask,
+.let-go-shadow {
+  margin-top: 10px;
+  padding-top: var(--space-3);
+  border-top: var(--border) dotted var(--line);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.let-go-ask .confirm-text,
+.let-go-shadow .confirm-text {
+  margin: 0 0 var(--space-2);
+  font-weight: 700;
+}
+/* A bulleted list of its own, also inside the full list, whose entries are spaced and ruled. */
+.let-go-ask .confirm-list,
+.let-go-shadow .confirm-list {
+  display: block;
+  margin: 0 0 var(--space-3);
+  padding-left: 16px;
+  list-style: disc;
+  color: var(--muted);
+}
+.let-go-ask .confirm-list li + li,
+.let-go-shadow .confirm-list li + li {
+  margin-top: 4px;
+  padding-top: 0;
+  border-top: 0;
+}
+/* The question laid out unseen under a person's card's Let go button, in no height, so the card can measure it and
+   open on a side with room for it. */
+.let-go-shade {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+/* A card or list too tall for the room on its side of the row stops at the window and scrolls inside itself, on a
+   very short window too, where other scroll areas give way to the page's scroll. */
+.staff-wrap > .staff-pop.is-capped {
+  overflow-y: auto;
+}
+
+/* ===== Market events: the news ticker, the news list and event cards (M6) =====
+   The ticker is one line of news along the top edge of the map card, over the map, so it takes no height from the
+   board (src/ui/news/NewsTicker.tsx). It scrolls like a TV ticker and stops under the mouse or keyboard focus; with
+   reduced motion it stands still with a "+N". The list opens under it on the laptop, as a bottom sheet on the phone. */
+.news-ticker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 30px;
+  margin: 0;
+  padding: 0 6px 0 3px;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--lift-sm);
+  font: 600 12.5px/1.2 var(--font-round);
+  text-align: left;
+  cursor: pointer;
+}
+.news-ticker:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+.news-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px 2px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 700 11.5px/1.3 var(--font-round);
+}
+.news-line {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.news-item-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.news-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.news-when {
+  flex: none;
+  color: var(--muted);
+  font: 700 11.5px/1.2 var(--font-body);
+}
+.news-ticker.is-quiet .news-text {
+  color: var(--muted);
+}
+.news-more {
+  flex: none;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--panel-2);
+  color: var(--muted);
+  font: 800 11px/1.5 var(--font-body);
+}
+.news-ticker .new-dot {
+  top: -5px;
+  right: -5px;
+}
+/* Two copies side by side, each at least as wide as the strip, so the loop has no gap or jump. Its length (the
+   animation's duration) is set from the text's width, so every line passes at one speed. */
+.news-track {
+  display: flex;
+  flex: 0 0 auto;
+  min-width: 100%;
+  animation: news-scroll 26s linear infinite;
+}
+.news-track > .news-item-line {
+  flex: none;
+  padding-right: 56px;
+}
+.news-track .news-text {
+  overflow: visible;
+}
+.news-ticker:focus-visible .news-track {
+  animation-play-state: paused;
+}
+/* A tap leaves :hover stuck on touch screens, so only a pointer that hovers stops the line. */
+@media (hover: hover) {
+  .news-ticker:hover .news-track {
+    animation-play-state: paused;
+  }
+}
+@keyframes news-scroll {
+  to {
+    transform: translateX(-100%);
+  }
+}
+/* On the map card: right of the ships tag on the laptop (the map sets where the tag ends), across the strip's top
+   edge on the phone. The map's labels keep clear of it. */
+.map-card > .news-ticker {
+  position: absolute;
+  z-index: 2;
+  top: 16px;
+  left: var(--news-left, 170px);
+  right: 20px;
+}
+.map-card.is-compact > .news-ticker {
+  top: 7px;
+  left: 10px;
+  right: 10px;
+  height: 27px;
+  gap: 6px;
+  font-size: 11.5px;
+}
+.map-card.is-compact > .news-ticker .news-badge {
+  padding: 1px 7px 1px 5px;
+  font-size: 10.5px;
+}
+
+/* The news list: a popover under the ticker on the laptop (it doesn't hold the clock), a bottom sheet on the phone. */
+.news-pop {
+  position: fixed;
+  z-index: 7;
+  width: 380px;
+  max-width: calc(100vw - 20px);
+  overflow-y: auto;
+  padding: 10px 12px 12px;
+  border: var(--border) solid var(--brand);
+  border-radius: var(--radius-inner);
+  background: var(--panel);
+  box-shadow: var(--lift);
+  color: var(--text);
+  text-align: left;
+  outline: none;
+}
+.news-pop h3 {
+  margin: 0 0 8px;
+  font: 700 15px/1.2 var(--font-round);
+}
+.news-group + .news-group {
+  margin-top: 10px;
+}
+.news-group h4 {
+  margin: 0 0 5px;
+  color: var(--muted);
+  font: 800 11px/1.4 var(--font-body);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.news-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Each row is a button that opens its event's card again (a launch's: the Software screen). */
+.news-item {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-btn);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .news-item:hover {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+  }
+}
+.news-item:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 1px;
+}
+.news-item b {
+  display: block;
+  font: 600 13px/1.3 var(--font-round);
+  overflow-wrap: anywhere;
+}
+.news-item small {
+  display: block;
+  margin-top: 1px;
+  color: var(--muted);
+  font: 700 11.5px/1.35 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.news-item .is-left {
+  color: var(--text);
+}
+.news-empty {
+  margin: 0;
+  color: var(--muted);
+  font-weight: 700;
+}
+.sheet .news-group + .news-group {
+  margin-top: 12px;
+}
+
+/* An event card: the launch card's form and text, its picture under the ribbon, a "For you" box and one button. */
+.news-you {
+  margin-bottom: var(--space-4);
+}
+.news-you b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--muted);
+  font: 800 11px/1.4 var(--font-body);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* ===== Market events: the map (M6) =====
+   A closed or queuing canal, strait or port gets a dashed ring in the late red, and beside it a tag per event with
+   its days left; the tags' text says what happens, so the color is never the only sign. A tag is a button that opens
+   its event's card again, and so is a canal's ring; a port's ring leaves clicks to the port. Their hit areas, like the
+   pins', are transparent and at least 32 px across. A ship that waits has no wake. */
+.ev-tag,
+.ev-ring.is-gate,
+.ev-hit {
+  cursor: pointer;
+}
+.ev-tag {
+  outline: none;
+}
+.ev-hit {
+  fill: transparent;
+}
+.ev-focus {
+  fill: none;
+  stroke: none;
+}
+.ev-tag:focus-visible .ev-focus {
+  stroke: var(--text);
+  stroke-width: 2.5;
+}
+.ev-ring {
+  fill: color-mix(in srgb, var(--bad) 22%, transparent);
+  stroke: var(--bad);
+  stroke-width: 1.6;
+  stroke-dasharray: 3 2;
+}
+.map-card.is-compact .ev-ring {
+  stroke-width: 3.2;
+  stroke-dasharray: 6 4;
+}
+.ev-leader {
+  fill: none;
+  stroke: var(--bad);
+  stroke-width: 1.2;
+}
+.map-card.is-compact .ev-leader {
+  stroke-width: 2.4;
+}
+.ev-bubble {
+  fill: var(--panel);
+  stroke: var(--bad);
+  stroke-width: 1.4;
+}
+.map-card.is-compact .ev-bubble {
+  stroke-width: 2.8;
+}
+.ev-icon {
+  fill: var(--bad);
+}
+.ev-icon-bar {
+  fill: var(--on-bad);
+}
+.ev-label {
+  font: 700 10px var(--font-round);
+  fill: var(--text);
+}
+.ev-label .ev-days {
+  fill: var(--bad);
+}
+.ship.is-held .ship-wake {
+  display: none;
 }

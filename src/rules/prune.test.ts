@@ -14,7 +14,7 @@ function shipment(id: string, status: ShipmentStatus, customerId = 'c1'): Shipme
     id, kind: 'sale', customerId, sellingOfficeId: 'o1', direction: 'export', fromPortId: 'TPE', toPortId: 'RTM',
     origin: { kind: 'office', officeId: 'o1' }, destination: { kind: 'agent', agentId: 'a1' }, status,
     margin: 1000, agentShare: 250, localCharges: 0, chargesPaid: false, departDay: null, arriveDay: null, agentReadyDay: null,
-    arrived: false, paid: false, arrivalDone: false,
+    arrived: false, paid: false, arrivalDone: false, voyage: null, readyDay: null,
   };
 }
 
@@ -25,7 +25,7 @@ function customer(id: string, status: Customer['status']): Customer {
 function task(shipmentId: string): Task {
   return {
     id: `t-${shipmentId}`, kind: 'invoice', officeId: 'o1', dept: 'accounting', shipmentId, workload: 1,
-    progress: 0, minDuration: 1, createdDay: 0, deadline: 5, assigneeId: null, late: true,
+    progress: 0, minDuration: 1, createdDay: 0, deadline: 5, assigneeId: null, late: true, what: null,
   };
 }
 

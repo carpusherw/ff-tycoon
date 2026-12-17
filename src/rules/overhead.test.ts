@@ -29,7 +29,7 @@ function secondOffice(s: GameState): void {
 
 function addTask(s: GameState, id: string, over: Partial<Task> = {}): Task {
   const task: Task = { id, kind: 'booking', officeId: 'o1', dept: 'ops', shipmentId: s.shipments[0].id, workload: 2,
-    progress: 0, minDuration: 4, createdDay: 0, deadline: 10, assigneeId: null, late: false, ...over };
+    progress: 0, minDuration: 4, createdDay: 0, deadline: 10, assigneeId: null, late: false, what: null, ...over };
   s.tasks.push(task);
   return task;
 }

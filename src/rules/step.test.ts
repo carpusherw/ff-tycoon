@@ -1,4 +1,5 @@
 import staffHiredV2 from '../app/__fixtures__/saves/v2/day-0040-staff-hired.json?raw';
+import { carefulRun } from '../../scripts/save-fixtures';
 import { migrateSave } from '../app/migrations';
 import { B } from './balance';
 import { nextDayEffects } from './effects';
@@ -220,6 +221,22 @@ describe('stepDay', () => {
       't452', 't454', 't458', 't460', 't462', 't464', 't467', 't469', 't471', 't472', 't475', 't477', 't479', 't481',
       't482',
     ]);
+  });
+
+  it('with events off a run plays exactly as before', { timeout: 20_000 }, () => {
+    // A careful player's whole run: it hires, signs agents, opens an office and buys software and upgrades.
+    const s = carefulRun(2, 'RTM', B.runDays);
+    expect(s.events).toBeNull();
+    // FNV-1a of the saved state.
+    let hash = 0x811c9dc5;
+    const json = JSON.stringify(s);
+    for (let i = 0; i < json.length; i++) hash = Math.imul(hash ^ json.charCodeAt(i), 0x01000193);
+    // Literals from the same run on the rules before market events acted (commit 304f53e).
+    expect(s.ended).toEqual({ reason: 'completed', day: B.runDays });
+    expect(s.cash).toBe(69256292);
+    expect(s.stats.quotesWon).toBe(38642);
+    expect(s.rngState).toBe(647213213);
+    expect((hash >>> 0).toString(16)).toBe('9a2ab42a');
   });
 
   it('step is fast', () => {

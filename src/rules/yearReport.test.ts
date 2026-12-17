@@ -45,7 +45,7 @@ function lateTask(s: GameState, kind: TaskKind): Task {
     createdDay: s.day - 20,
     deadline: s.day - 1,
     assigneeId: null,
-    late: false,
+    late: false, what: null,
   };
   s.tasks.push(task);
   return task;
@@ -202,12 +202,12 @@ describe('year reports', () => {
       agentReadyDay: null,
       arrived: true,
       paid: true,
-      arrivalDone: true,
+      arrivalDone: true, voyage: null, readyDay: null,
     });
     s.day = 40;
     const charges = createTask(s, fx(s), 'charges', s.shipments[0], lax.id);
     s.tasks = s.tasks.filter((t) => t !== charges);
-    onTaskCompleted(s, fx(s), charges);
+    onTaskCompleted(s, fx(s), charges, []);
     payYear(s, 1);
 
     recordYearReport(s);

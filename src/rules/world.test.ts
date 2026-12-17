@@ -1,4 +1,15 @@
-import { COUNTRIES, HOME_PORTS, PORTS, REGIONS, route, transitDays, type PortId } from './world';
+import {
+  COUNTRIES,
+  DETOUR_EDGES,
+  GATES,
+  HOME_PORTS,
+  PORTS,
+  REGIONS,
+  route,
+  seaDistances,
+  transitDays,
+  type PortId,
+} from './world';
 
 const PORT_IDS = Object.keys(PORTS) as PortId[];
 
@@ -155,6 +166,46 @@ describe('world', () => {
     for (const { country } of Object.values(REGIONS)) {
       expect(COUNTRIES[country].pool.salaryMult).toBeGreaterThan(0);
       expect(COUNTRIES[country].rentMult).toBeGreaterThan(0);
+    }
+  });
+  it('detour lanes change no usual route', () => {
+    const sunda = new Set(DETOUR_EDGES.flat().filter((id) => id.startsWith('sunda')));
+    expect([...sunda].sort()).toEqual(['sunda', 'sundaNorth', 'sundaWest']);
+    let total = 0;
+    for (const a of PORT_IDS) {
+      for (const b of PORT_IDS) {
+        if (a === b) continue;
+        const r = route(a, b);
+        total += r.distanceKm;
+        expect(r.nodeIds.some((id) => sunda.has(id))).toBe(false);
+        // The distances to a port with nothing closed are the usual lanes'.
+        expect(Math.round(seaDistances(b, []).km.get(a)!)).toBe(r.distanceKm);
+      }
+    }
+    // Every pair's distance as it was before the Sunda nodes were added.
+    expect(total).toBe(6407798);
+  });
+
+  it('the Sunda lanes open only while Malacca is closed, and a closed gate is never sailed', () => {
+    const walk = (from: PortId, to: PortId, avoid: Parameters<typeof seaDistances>[1]) => {
+      const { next } = seaDistances(to, avoid);
+      const path: string[] = [from];
+      while (path.at(-1) !== to) path.push(next.get(path.at(-1)!)!);
+      return path;
+    };
+    const uses = (path: string[], [a, b]: [string, string]) =>
+      path.some((id, i) => (id === a && path[i + 1] === b) || (id === b && path[i + 1] === a));
+    expect(walk('SIN', 'RTM', ['malacca'])).toContain('sunda');
+    expect(walk('SIN', 'RTM', ['suez', 'panama', 'redSea'])).not.toContain('sunda');
+    for (const gate of Object.keys(GATES) as (keyof typeof GATES)[]) {
+      for (const a of PORT_IDS) {
+        for (const b of PORT_IDS) {
+          if (a === b) continue;
+          const path = walk(a, b, [gate]);
+          expect(uses(path, GATES[gate])).toBe(false);
+          expect(path.slice(1, -1).some((id) => id in PORTS)).toBe(false);
+        }
+      }
     }
   });
 });

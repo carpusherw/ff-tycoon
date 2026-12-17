@@ -69,10 +69,13 @@ describe('the guide notes', () => {
       ['officeUpgrades', 'guide.note.officeUpgrades', 'officeUpgrades'],
       ['companyUpgrades', 'guide.note.companyUpgrades', 'companyUpgrades'],
       ['software', 'guide.note.software', 'software'],
+      ['news', 'guide.note.news', 'news'],
     ]);
-    expect(B.guidance.revealDay).toEqual({ deptUpgrades: 60, officeUpgrades: 90, companyUpgrades: 120, software: 360 });
+    expect(B.guidance.revealDay).toEqual({
+      deptUpgrades: 60, officeUpgrades: 90, companyUpgrades: 120, software: 360, news: 150,
+    });
     expect(GUIDE_NOTES.map((n) => n.when.filter((w) => 'day' in w))).toEqual([
-      [{ day: 60 }], [{ day: 90 }], [{ day: 120 }], [{ day: 360 }],
+      [{ day: 60 }], [{ day: 90 }], [{ day: 120 }], [{ day: 360 }], [{ day: 150 }],
     ]);
     expect(GUIDE_NOTES[3].when).toContainEqual({ moment: overheadShows });
   });
@@ -89,7 +92,7 @@ describe('the guide notes', () => {
 });
 
 describe('parts that start hidden', () => {
-  it('parts appear on days 60, 90, 120 and 360, each with one note and the news pause', () => {
+  it('parts appear on days 60, 90, 120, 150 and 360, each with one note and the news pause', () => {
     const s = guided();
     const seen: Partial<Record<GuidePart, number>> = {};
     while (s.day < 400) {
@@ -99,17 +102,17 @@ describe('parts that start hidden', () => {
       s.pauseReasons = [];
       s.cards = [];
     }
-    expect(seen).toEqual({ deptUpgrades: 60, officeUpgrades: 90, companyUpgrades: 120, software: 360 });
+    expect(seen).toEqual({ deptUpgrades: 60, officeUpgrades: 90, companyUpgrades: 120, news: 150, software: 360 });
   });
 
   it('every part is hidden until its day, then shows with a new dot', () => {
     const s = guided();
-    expect(GUIDE_PARTS.map((p) => isRevealed(s, p))).toEqual([false, false, false, false]);
+    expect(GUIDE_PARTS.map((p) => isRevealed(s, p))).toEqual([false, false, false, false, false]);
     playAnswering(s, 89);
-    expect(GUIDE_PARTS.map((p) => isRevealed(s, p))).toEqual([true, false, false, false]);
-    expect(GUIDE_PARTS.map((p) => isFresh(s, p))).toEqual([true, false, false, false]);
+    expect(GUIDE_PARTS.map((p) => isRevealed(s, p))).toEqual([true, false, false, false, false]);
+    expect(GUIDE_PARTS.map((p) => isFresh(s, p))).toEqual([true, false, false, false, false]);
     playAnswering(s, 360);
-    expect(s.guidance!.revealed).toEqual(['deptUpgrades', 'officeUpgrades', 'companyUpgrades', 'software']);
+    expect(s.guidance!.revealed).toEqual(['deptUpgrades', 'officeUpgrades', 'companyUpgrades', 'news', 'software']);
   });
 
   it('on day 360 the year report is written and the Software note waits with it', () => {

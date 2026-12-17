@@ -137,3 +137,50 @@ export const PERSON_NAMES: readonly string[] = [
   'Daniel',
   'Chloe',
 ];
+
+/**
+ * Made-up ships for market events (§12): an accident, pirates, a rubber duck spill or a ghost ship names one of the
+ * company's ships at sea. Plain words put together, so they read like ships, and each was searched for so that none
+ * is a real carrier or forwarder. Proper names are not localized.
+ */
+export const SHIP_NAMES: readonly string[] = [
+  'Marigold Star',
+  'Puffin Bay',
+  'Copper Heron',
+  'Lantern Tide',
+  'Juniper Sound',
+  'Saffron Gale',
+  'Pebble Crest',
+  'Otter Point',
+  'Clementine Wave',
+  'Bramble Reach',
+  'Cobalt Wren',
+  'Thistle Harbor',
+  'Kestrel Dawn',
+  'Honeycomb Isle',
+  'Walrus Ridge',
+  'Fig Tree Bay',
+  'Tangerine Moon',
+  'Driftwood Song',
+  'Sparrow Cove',
+  'Persimmon Sky',
+  'Biscuit Shoal',
+  'Lilac Current',
+  'Mango Breeze',
+  'Teapot Rock',
+  'Quince Horizon',
+];
+
+/**
+ * Made-up carriers for market events (§12): a bankruptcy or a cyberattack names one. Each has its own invented word,
+ * shared with no agent or customer. Each was searched as one word, as two, in the other order and with a letter or
+ * two changed, so that none is close to a real shipping, freight or software company. Proper names are not localized.
+ */
+export const CARRIER_NAMES: readonly string[] = [
+  'Wumbleflax Lines',
+  'Plobbinsprat Lines',
+  'Wrenhollow Shipping',
+  'Ottermoss Container Line',
+  'Gubbleskiff Maritime',
+  'Saltmarrow Lines',
+];

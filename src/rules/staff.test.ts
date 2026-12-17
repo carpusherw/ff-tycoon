@@ -360,7 +360,7 @@ describe('owner moves', () => {
       createdDay: 0,
       deadline: 5,
       assigneeId: owner.id,
-      late: false,
+      late: false, what: null,
     };
     s.tasks.push(task);
 
@@ -387,7 +387,7 @@ describe('owner moves', () => {
       createdDay: 0,
       deadline: 5,
       assigneeId: owner.id,
-      late: false,
+      late: false, what: null,
     };
     s.tasks.push(task);
 
@@ -427,7 +427,7 @@ describe('owner moves', () => {
       createdDay: 0,
       deadline: 5,
       assigneeId: owner.id,
-      late: false,
+      late: false, what: null,
     };
     s.tasks.push(task);
     const dept = owner.dept;

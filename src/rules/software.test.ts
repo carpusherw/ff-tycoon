@@ -558,7 +558,7 @@ describe('Kludgeport outages', () => {
 
   function booking(s: GameState, officeId: string, assigneeId: string): Task {
     const task: Task = { id: newId(s, 't'), kind: 'booking', officeId, dept: 'ops', shipmentId: 'none', workload: 2,
-      progress: 0, minDuration: 4, createdDay: s.day, deadline: s.day + 20, assigneeId, late: false };
+      progress: 0, minDuration: 4, createdDay: s.day, deadline: s.day + 20, assigneeId, late: false, what: null };
     s.tasks.push(task);
     return task;
   }

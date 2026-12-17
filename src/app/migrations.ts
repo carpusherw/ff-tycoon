@@ -1,3 +1,5 @@
+import { B } from '../rules/balance';
+import { drawSchedule } from '../rules/marketEvents';
 import { AGENT_NAMES } from '../rules/names';
 import { launchedProducts } from '../rules/software';
 import type { Mode } from '../rules/types';
@@ -7,7 +9,7 @@ import { arrayOf, candidate, dept, isRecord, str } from './saveGuards';
  * The format of the saved game. Any change to `GameState`'s shape bumps it, adds a step to `migrations` and a new
  * fixture folder under `__fixtures__/saves/` (see AGENTS.md). `GameState['version']` must be bumped with it.
  */
-export const CURRENT_SAVE_VERSION = 4;
+export const CURRENT_SAVE_VERSION = 5;
 
 type SaveRecord = Record<string, unknown>;
 type Step = (s: SaveRecord) => unknown;
@@ -142,8 +144,40 @@ function noGuidance(s: SaveRecord): SaveRecord {
   return { ...s, guidance: null };
 }
 
+/**
+ * A run saved before market events gets the schedule a new game with its seed would have, without the events before
+ * `oldSaveDelay` days from the day it was saved (nor before `firstDay`), with nothing announced yet. A malformed seed
+ * or day is left for validation.
+ */
+function scheduleFrom(seed: unknown, day: unknown): unknown {
+  if (typeof seed !== 'number' || typeof day !== 'number') return undefined;
+  const from = Math.max(day + B.events.oldSaveDelay, B.events.firstDay);
+  return { ...drawSchedule(seed, from), live: [], news: [], tipShown: false };
+}
+
+/**
+ * Version 4 → 5: the run gets its market events, starting at least `oldSaveDelay` days on. Ships keep sailing as
+ * they were (no voyage of their own, none waiting in port) and no task is an incident. With guidance on, the news
+ * ticker shows at once, as in a run with guidance off, without a note or a "new" dot; a save still on its tour on day
+ * 0 is a new game in all but name, so the ticker appears on its day with its note. It draws nothing from the main
+ * random stream, so `rngState` and the run that follows stay as they were.
+ */
+function marketEvents(s: SaveRecord): SaveRecord {
+  const g = s.guidance;
+  const showNews = isRecord(g) && g.tourPending !== true && Array.isArray(g.revealed);
+  return {
+    ...s,
+    events: scheduleFrom(s.seed, s.day),
+    shipments: extendEach(s.shipments, () => ({ voyage: null, readyDay: null })),
+    tasks: extendEach(s.tasks, () => ({ what: null })),
+    guidance: showNews ? { ...g, revealed: [...(g.revealed as unknown[]), 'news'] } : g,
+  };
+}
+
 /** Upgrade steps for every past save version: step N takes a version-N save to version N + 1. */
-export const migrations: Record<number, Step> = { 1: namedAgentsAndLocalCharges, 2: noSoftwareYet, 3: noGuidance };
+export const migrations: Record<number, Step> = {
+  1: namedAgentsAndLocalCharges, 2: noSoftwareYet, 3: noGuidance, 4: marketEvents,
+};
 
 /** A hiring session exactly as saved before hired slots existed: no `hired`, and every other part well formed. */
 function isPreSlotsHiringSession(h: unknown): boolean {

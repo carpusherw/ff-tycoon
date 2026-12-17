@@ -49,6 +49,8 @@ export function generateHandling(s: GameState, fx: EffectTable): void {
       arrived: false,
       paid: false,
       arrivalDone: false,
+      voyage: null,
+      readyDay: null,
     };
     s.shipments.push(shipment);
     startOrigin(s, fx, shipment);

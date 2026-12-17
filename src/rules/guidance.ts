@@ -10,7 +10,7 @@ import type { GameState } from './types';
  * offers. With `guidance` null (the tutorial off, or a save from before guidance) every part shows, with no notes.
  * Nothing here draws a random number.
  */
-export const GUIDE_PARTS = ['deptUpgrades', 'officeUpgrades', 'companyUpgrades', 'software'] as const;
+export const GUIDE_PARTS = ['deptUpgrades', 'officeUpgrades', 'companyUpgrades', 'software', 'news'] as const;
 export type GuidePart = (typeof GUIDE_PARTS)[number];
 
 /** What a bubble can point at: plain ids the UI puts in `data-guide` attributes. */
@@ -27,6 +27,7 @@ export type GuideTargetId =
   | 'officeUpgrades'
   | 'companyUpgrades'
   | 'software'
+  | 'news'
   // The phone's Operations and Accounting department sub-tabs (tour step 3 on the phone).
   | 'deptTabOps'
   | 'deptTabAccounting';
@@ -48,8 +49,8 @@ export function overheadShows(s: GameState): boolean {
 const DAY = B.guidance.revealDay;
 
 /**
- * The notes, in the order their parts appear. Software also appears the first day the overhead tag shows, so the log
- * never names an FMS the player can't buy. A later milestone adds a part id and a row here.
+ * The notes, one per part in `GUIDE_PARTS` order. Software also appears the first day the overhead tag shows, so the
+ * log never names an FMS the player can't buy. A later milestone adds a part id and a row here: the news (M6).
  */
 export const GUIDE_NOTES: readonly GuideNote[] = [
   {
@@ -67,6 +68,10 @@ export const GUIDE_NOTES: readonly GuideNote[] = [
   {
     part: 'software', textKey: 'guide.note.software', target: 'software',
     when: [{ day: DAY.software }, { moment: overheadShows }],
+  },
+  {
+    part: 'news', textKey: 'guide.note.news', target: 'news',
+    when: [{ day: DAY.news }],
   },
 ];
 

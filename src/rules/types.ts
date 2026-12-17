@@ -1,10 +1,12 @@
 import type { MsgKey } from '../i18n/en';
 import type { GoFreightId, ProductId, UpgradeId } from './catalog';
 import type { GuidePart } from './guidance';
+import type { EventId, MarketEvents } from './marketEvents';
 export type Mode = 'easy' | 'normal' | 'hardcore';
 export type DeptKey = 'sales' | 'ops' | 'accounting';
 export const DEPTS: readonly DeptKey[] = ['sales', 'ops', 'accounting'];
-export type TaskKind = 'quote' | 'booking' | 'arrival' | 'invoice' | 'charges';
+/** An `'incident'` is the extra Operations work a market event brings to a ship's selling office (§12). */
+export type TaskKind = 'quote' | 'booking' | 'arrival' | 'invoice' | 'charges' | 'incident';
 /** The department that works each kind of task. */
 export const DEPT_OF: Record<TaskKind, DeptKey> = {
   quote: 'sales',
@@ -12,6 +14,7 @@ export const DEPT_OF: Record<TaskKind, DeptKey> = {
   arrival: 'ops',
   invoice: 'accounting',
   charges: 'accounting',
+  incident: 'ops',
 };
 export type ShipmentStatus = 'quoting' | 'lost' | 'origin' | 'atSea' | 'destination' | 'done';
 export type EndRef = { kind: 'office'; officeId: string } | { kind: 'agent'; agentId: string };
@@ -32,6 +35,30 @@ export interface HiringSession { officeId: string; dept: DeptKey; candidates: Ca
 export interface Office { id: string; portId: string; regionId: string; rent: number }
 export interface Agent { id: string; portId: string; regionId: string; name: string; signedDay: number }
 export interface Customer { id: string; name: string; officeId: string; status: 'prospect' | 'active' }
+/** Where and why a ship at sea stops: for a closure, a queue or an event that holds the ship itself. */
+export interface Hold {
+  /** Set at the end of this day. */
+  since: number;
+  fromKm: number;
+  atKm: number;
+  /** The last day held. */
+  until: number;
+  place: string | null;
+  eventId: string | null;
+}
+/** A ship's voyage as sailed. */
+export interface Voyage {
+  /** The whole course as sailed; null is the usual lane. A ship that turned has the point it turned at. */
+  path: (string | [number, number])[] | null;
+  speed: number;
+  /** The day it would have arrived. */
+  dueDay: number;
+  hold: Hold | null;
+  /** Queues already waited in. */
+  waited: string[];
+  /** What made it late. */
+  causes: EventId[];
+}
 /**
  * A `'sale'` is sold by one of the player's offices to its customer; a `'handling'` shipment is an agent's, worked by
  * a player office for its local charges. `customerId` and `sellingOfficeId` are null exactly for a handling shipment.
@@ -43,10 +70,13 @@ export interface Shipment { id: string; kind: 'sale' | 'handling'; customerId: s
   fromPortId: string; toPortId: string; origin: EndRef; destination: EndRef; status: ShipmentStatus;
   margin: number; agentShare: number; localCharges: number; chargesPaid: boolean;
   departDay: number | null; arriveDay: number | null;
-  agentReadyDay: number | null; arrived: boolean; paid: boolean; arrivalDone: boolean }
+  agentReadyDay: number | null; arrived: boolean; paid: boolean; arrivalDone: boolean;
+  /** Null before it sails, and for a ship at sea in a save from before market events. */ voyage: Voyage | null;
+  /** Ready to sail, but its port is closed: the first day it was ready. Only at `'origin'`. */ readyDay: number | null }
 export interface Task { id: string; kind: TaskKind; officeId: string; dept: DeptKey; shipmentId: string;
   workload: number; progress: number; minDuration: number; createdDay: number; deadline: number;
-  assigneeId: string | null; late: boolean }
+  assigneeId: string | null; late: boolean;
+  /** An incident's headline; null for every other kind. */ what: Msg | null }
 /**
  * Money received on one day: what customers paid on their invoices, and the local charges billed by the player's
  * far-end offices. One entry per day with any, in day order.
@@ -84,20 +114,22 @@ export interface Subscription { productId: ProductId; startDay: number; endDay: 
 export interface OwnedUpgrade { upgradeId: UpgradeId; officeId: string | null; level: number; startDay: number;
   endDay: number | null }
 /**
- * A card waiting for the player: a GoFreight launch, what launched while an older save was away, or the note for a
- * part of the screen that has just appeared.
+ * A card waiting for the player: a GoFreight launch, what launched while an older save was away, the note for a
+ * part of the screen that has just appeared, or a market event, with the words it was made with.
  */
 export type NewsCard =
   | { kind: 'launch'; productId: GoFreightId; form: 'news' | 'agent' | 'customer' | 'tradeShow';
       params: Record<string, string> }
   | { kind: 'away'; productIds: GoFreightId[] }
-  | { kind: 'note'; part: GuidePart };
+  | { kind: 'note'; part: GuidePart }
+  | { kind: 'event'; event: EventId; head: Msg; body: Msg; you: Msg;
+      /** It adds the line saying where to let staff go. */ tip: boolean };
 /**
  * First-time guidance for a run with the tutorial on. `revealed` lists the parts that have appeared, in the order
  * they appeared; `fresh` the ones still carrying the "new" dot.
  */
 export interface Guidance { tourPending: boolean; revealed: GuidePart[]; fresh: GuidePart[] }
-export interface GameState { version: 4; seed: number; rngState: number; mode: Mode; day: number; cash: number;
+export interface GameState { version: 5; seed: number; rngState: number; mode: Mode; day: number; cash: number;
   nextId: number; offices: Office[]; agents: Agent[]; employees: Employee[]; customers: Customer[];
   shipments: Shipment[]; tasks: Task[]; hiring: HiringSession | null; log: LogEntry[];
   pauseReasons: PauseReason[]; ended: null | { reason: 'completed' | 'bankrupt'; day: number };
@@ -108,4 +140,6 @@ export interface GameState { version: 4; seed: number; rngState: number; mode: M
   /** The day spreadsheet overhead starts ramping in for a save carried over from M2; null for a new game. */
   overheadRampFrom: number | null;
   /** Null with the tutorial off or for a save from before guidance: every part shows, with no notes. */
-  guidance: Guidance | null }
+  guidance: Guidance | null;
+  /** Null for a run without market events (every test run unless asked). */
+  events: MarketEvents | null }

@@ -15,8 +15,9 @@ import {
 import type { GameStore } from '../../app/store';
 import { useT } from '../../i18n/I18nProvider';
 import { customerName } from '../../rules/chain';
-import type { GameState } from '../../rules/types';
-import { PORTS, route, type PortId } from '../../rules/world';
+import type { GameState, Shipment } from '../../rules/types';
+import { kmLeft, pointOnCourse } from '../../rules/voyage';
+import { coords, PORTS, route, type PortId } from '../../rules/world';
 import { guideAttr } from '../guide/GuideBubble';
 import { BoatIcon } from '../Icons';
 import { useOpenPopover } from '../openPopovers';
@@ -27,26 +28,40 @@ import {
   HEAD_RISE,
   hitRadius,
   hitTargets,
+  laptopViewTop,
   nearestTarget,
   portAtCentre,
+  signAt,
   toMapPoint,
   viewScale,
+  type RingTarget,
+  type SignHit,
+  type TagTarget,
   type ViewScale,
 } from './hits';
+import { eventMarks, holdOn, shipTitles, type MarkSpec } from './eventMarks';
 import { CLOUDS, LAND, MOUNTAINS, TREES } from './land';
 import {
   DEFAULT_OBSTACLES,
   estimateWidth,
   MAP_VIEW,
+  MARK,
+  markRingBox,
+  markStackSize,
+  NEWS_OBSTACLE,
   pinBubbleSize,
   placeLabels,
+  placeMarks,
   portLabelSize,
+  STRIP_PIN_SCALE,
+  STRIP_VIEW,
   type Box,
+  type MarkPlacement,
   type Placement,
 } from './labels';
 import { PinPopup, type PopupVariant } from './PinPopup';
 import { stripScroll, type Span, type StripPin } from './strip';
-import { MAP, pointAlong, project, projectPath, type Pose, type XY } from './projection';
+import { headingDeg, MAP, project, projectPath, type Pose, type XY } from './projection';
 
 export interface WorldMapProps {
   state: GameState;
@@ -72,12 +87,25 @@ export interface WorldMapProps {
    * step shows the starter agents). Without them, or once cleared, the strip centres the office again.
    */
   keepInView?: readonly PortId[];
+  /**
+   * The news ticker, laid over the map along the card's top edge: right of the ships tag on a laptop, across the
+   * strip on the phone. The labels keep clear of it.
+   */
+  ticker?: ReactNode;
+  /**
+   * A market event's sign was clicked (its tag, or the ring at a canal or strait with only it there): open its card
+   * again. Focus is already on its tag, for the card to give back.
+   */
+  onOpenEvent?: (eventId: string) => void;
+  /** The ring at a canal or strait with several events was clicked: open the news list. */
+  onOpenNews?: () => void;
 }
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
-const COMPACT_SCALE = 1.8;
+/** Laptop windows narrower than this draw the map small enough that the news ticker would cover pins. */
+const NARROW_LAPTOP = '(max-width: 1023px)';
 /**
- * Pin size on the phone strip while it shows the whole map fitted to its width, about 0.57 as wide as the close view
+ * Pin size on the phone strip while it shows the whole map fitted to its width, about 0.63 as wide as the close view
  * at 375 px: drawn bigger on it, the pins keep about three quarters of their size on screen, which leaves their
  * labels room to show.
  */
@@ -95,36 +123,93 @@ const CLOUD_PUFFS = [
   [10, 3, 9],
 ] as const;
 
+/** The laptop's view with its top at `top`, its bottom where it was. */
+const withTop = (top: number): Box => ({ ...MAP_VIEW, y: top, h: MAP_VIEW.y + MAP_VIEW.h - top });
 const isPort = (id: string | null | undefined): id is PortId => !!id && Object.hasOwn(PORTS, id);
 const at = (id: PortId): XY => project(PORTS[id].lon, PORTS[id].lat);
 const lineD = (pts: XY[]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
 const LAND_D = LAND.map((poly) => `${lineD(poly.map(([lon, lat]) => project(lon, lat)))}Z`);
 
-const pathCache = new Map<string, XY[][]>();
-function seaPath(from: PortId, to: PortId): XY[][] {
-  const key = `${from}>${to}`;
-  let path = pathCache.get(key);
-  if (!path) {
-    path = projectPath(route(from, to).waypoints);
-    pathCache.set(key, path);
+/** The usual lanes as drawn, by `from>to`, and the courses of ships that turned, by their points. */
+const laneCache = new Map<string, XY[][]>();
+const turnCache = new Map<string, XY[][]>();
+const turnKey = (path: NonNullable<NonNullable<Shipment['voyage']>['path']>) =>
+  path.map((p) => (typeof p === 'string' ? p : `${p[0]},${p[1]}`)).join(' ');
+
+/** A ship's course as drawn: its usual lane, or the course it sailed after waiting or turning, cut at the seam. */
+function coursePath(sh: Shipment): XY[][] {
+  const path = sh.voyage?.path;
+  const cache = path ? turnCache : laneCache;
+  const key = path ? turnKey(path) : `${sh.fromPortId}>${sh.toPortId}`;
+  let pieces = cache.get(key);
+  if (!pieces) {
+    pieces = projectPath(path ? path.map((p) => (typeof p === 'string' ? coords(p) : p)) : route(sh.fromPortId as PortId, sh.toPortId as PortId).waypoints);
+    cache.set(key, pieces);
   }
-  return path;
+  return pieces;
 }
 
-interface Voyage {
+/** Forgets the turned courses no ship at sea sails any more: each turn has its own open-sea point. */
+function forgetTurns(atSea: readonly Shipment[]): void {
+  if (turnCache.size === 0) return;
+  const kept = new Set(atSea.flatMap((sh) => (sh.voyage?.path ? [turnKey(sh.voyage.path)] : [])));
+  for (const key of turnCache.keys()) if (!kept.has(key)) turnCache.delete(key);
+}
+
+/** km along the course over which a ship's heading is read. */
+const HEADING_KM = 1;
+
+/** A ship `km` from the end of its course, on the map, heading along it. */
+function poseAt(sh: Shipment, km: number): Pose {
+  const here = project(...pointOnCourse(sh, km).lonLat);
+  const angle =
+    km >= HEADING_KM
+      ? headingDeg(here, project(...pointOnCourse(sh, km - HEADING_KM).lonLat))
+      : headingDeg(project(...pointOnCourse(sh, km + HEADING_KM).lonLat), here);
+  return { x: here[0], y: here[1], angle };
+}
+
+/** Map units between two ships waiting in line, at pin scale 1, and about how many km a map unit is. */
+const QUEUE_GAP = 12;
+const KM_PER_UNIT = (180 / MAP.height) * 111.2;
+
+/**
+ * Where ships wait, as each one is drawn: ships waiting at the same spot stand in a line behind it along their
+ * courses, the first to arrive at the spot itself. A ship moves up when the one ahead sails on. Returns the km left
+ * each held ship is drawn at on `day`, for the ships at their spot that day.
+ */
+function queueKm(ships: readonly Shipment[], day: number, k: number): Map<string, number> {
+  const lines = new Map<string, Shipment[]>();
+  for (const sh of ships) {
+    const hold = sh.voyage?.hold;
+    // On the day a hold is set the ship is still sailing to its spot, and on its last day the rules have let it go
+    // already: it sails on from the spot itself.
+    if (!hold || day <= hold.since || day >= hold.until) continue;
+    const [lon, lat] = pointOnCourse(sh, hold.atKm).lonLat;
+    const key = `${hold.place}@${lon.toFixed(2)},${lat.toFixed(2)}`;
+    lines.set(key, [...(lines.get(key) ?? []), sh]);
+  }
+  const out = new Map<string, number>();
+  for (const line of lines.values()) {
+    line.sort((a, b) => a.voyage!.hold!.since - b.voyage!.hold!.since || a.id.localeCompare(b.id));
+    line.forEach((sh, i) => {
+      const hold = sh.voyage!.hold!;
+      out.set(sh.id, Math.min(hold.fromKm, hold.atKm + i * QUEUE_GAP * k * KM_PER_UNIT));
+    });
+  }
+  return out;
+}
+
+/** A ship at sea as the map draws it today. */
+interface ShipView {
   id: string;
-  from: PortId;
-  to: PortId;
-  departDay: number;
-  arriveDay: number;
-  customer: string;
+  sh: Shipment;
   path: XY[][];
-}
-
-function poseOf(v: Voyage, day: number, fraction: number): Pose {
-  const span = v.arriveDay - v.departDay;
-  const t = span > 0 ? (day + fraction - v.departDay) / span : 1;
-  return pointAlong(v.path, t);
+  /** km left drawn at the start of today and of tomorrow: it glides from one to the other. */
+  km: [number, number];
+  /** It waits all day: no wake, and nothing to move. */
+  held: boolean;
+  title: string;
 }
 
 /** Ships stay upright: they face left or right and only tilt a little with the route. */
@@ -141,7 +226,7 @@ function shipTransforms(pose: Pose, k: number): { move: string; turn: string } {
 /** One text the map measures: its class and font size decide its width. */
 interface Measure {
   text: string;
-  cls: 'pin-city' | 'pin-sub' | 'port-label';
+  cls: 'pin-city' | 'pin-sub' | 'port-label' | 'ev-label';
   size: number;
 }
 const measureKey = (m: Measure) => `${m.cls}|${m.size}|${m.text}`;
@@ -152,6 +237,38 @@ function toMapBox(rect: DOMRect, view: ViewScale): Box | null {
   const pad = 4;
   const [x, y] = toMapPoint(view, rect.left, rect.top);
   return { x: x - pad, y: y - pad, w: rect.width / view.s + pad * 2, h: rect.height / view.s + pad * 2 };
+}
+
+/** A marker as drawn: its ring's place, its leader, and its tags, one per line, stacked in the box it was given. */
+interface MarkView {
+  key: string;
+  x: number;
+  y: number;
+  leader: MarkPlacement['leader'];
+  tags: { id: string; x: number; y: number; w: number; line: MarkSpec['lines'][number] }[];
+}
+
+function markView(m: MarkSpec, placed: MarkPlacement, k: number, widthOf: (text: string) => number, idBase: string): MarkView {
+  const { box } = placed;
+  // A stack left of its place hugs its leader with its right edge.
+  const rightAligned = box.x + box.w / 2 < m.x;
+  return {
+    key: m.key,
+    x: m.x,
+    y: m.y,
+    leader: placed.leader,
+    tags: m.lines.map((line, i) => {
+      const w = markStackSize([widthOf(line.text)], k).w;
+      return {
+        // Named by its event, not its place in the stack: it stays the same element while others come and go.
+        id: `${idBase}-${m.key}-${line.eventId}`,
+        x: rightAligned ? box.x + box.w - w : box.x,
+        y: box.y + i * (MARK.tag + MARK.gap) * k,
+        w,
+        line,
+      };
+    }),
+  };
 }
 
 interface PinSpec {
@@ -173,8 +290,12 @@ export function WorldMap({
   onOfficeOpened,
   popupVariant,
   keepInView,
+  ticker,
+  onOpenEvent,
+  onOpenNews,
 }: WorldMapProps) {
-  const { t, tn } = useT();
+  const i18n = useT();
+  const { t, tn } = i18n;
   const reducedMotion = useMediaQuery(REDUCED_MOTION);
   const viewedPort = state.offices.find((o) => o.id === viewedOfficeId)?.portId;
   // Ports the phone strip keeps in view with the office, as a key (empty with none).
@@ -184,8 +305,14 @@ export function WorldMap({
   // width, at its usual height, for as long as those ports are kept.
   const [fit, setFit] = useState<{ key: string; height: number } | null>(null);
   const fitted = keepPortsKey !== '' && fit?.key === keepPortsKey;
-  const k = compact ? (fitted ? FITTED_SCALE : COMPACT_SCALE) : 1;
+  const k = compact ? (fitted ? FITTED_SCALE : STRIP_PIN_SCALE) : 1;
+  // A narrow laptop window's view reaches higher, as far as the ticker needs (measured below); the bottom stays.
+  const narrow = useMediaQuery(NARROW_LAPTOP) && !compact;
+  const [laptopTop, setLaptopTop] = useState(MAP_VIEW.y);
+  const drawn = compact ? STRIP_VIEW : withTop(laptopTop);
+  const viewBox = `${drawn.x} ${drawn.y} ${drawn.w} ${drawn.h}`;
   const wavesId = `waves-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const markIdBase = `ev-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const shipEls = useRef(new Map<string, { move: SVGGElement; turn: SVGGElement }>());
   const cardRef = useRef<HTMLElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
@@ -195,39 +322,42 @@ export function WorldMap({
   const legendRef = useRef<HTMLDivElement>(null);
   const day = state.day;
 
-  const voyages = useMemo<Voyage[]>(
-    () =>
-      state.shipments.flatMap((s) => {
-        if (s.status !== 'atSea' || s.departDay === null || s.arriveDay === null) return [];
-        if (!isPort(s.fromPortId) || !isPort(s.toPortId)) return [];
-        return [
-          {
-            id: s.id,
-            from: s.fromPortId,
-            to: s.toPortId,
-            departDay: s.departDay,
-            arriveDay: s.arriveDay,
-            customer: customerName(state, s),
-            path: seaPath(s.fromPortId, s.toPortId),
-          },
-        ];
-      }),
-    [state],
-  );
+  const voyages = useMemo<ShipView[]>(() => {
+    const atSea = state.shipments.filter(
+      (sh) => sh.status === 'atSea' && sh.departDay !== null && sh.arriveDay !== null && isPort(sh.fromPortId) && isPort(sh.toPortId),
+    );
+    const today = queueKm(atSea, state.day, k);
+    const tomorrow = queueKm(atSea, state.day + 1, k);
+    const titleOf = shipTitles(i18n, state);
+    forgetTurns(atSea);
+    return atSea.map((sh) => {
+      const km: [number, number] = [today.get(sh.id) ?? kmLeft(sh, state.day), tomorrow.get(sh.id) ?? kmLeft(sh, state.day + 1)];
+      return {
+        id: sh.id,
+        sh,
+        path: coursePath(sh),
+        km,
+        held: holdOn(sh, state.day) && Math.abs(km[0] - km[1]) < 1e-6,
+        title: titleOf(sh, customerName(state, sh)),
+      };
+    });
+  }, [state, k, i18n]);
 
-  // Between days the ships glide on every animation frame; React only redraws them when the day changes.
+  // Between days the ships glide on every animation frame; React only redraws them when the day changes. A ship that
+  // waits all day stays where React drew it.
   useEffect(() => {
-    if (reducedMotion || voyages.length === 0) return;
+    const moving = voyages.filter((v) => v.km[0] !== v.km[1]);
+    if (reducedMotion || moving.length === 0) return;
     let lastFraction = -1;
     let frame = 0;
     const tick = () => {
       const f = fraction();
       if (f !== lastFraction) {
         lastFraction = f;
-        for (const v of voyages) {
+        for (const v of moving) {
           const el = shipEls.current.get(v.id);
           if (!el) continue;
-          const { move, turn } = shipTransforms(poseOf(v, day, f), k);
+          const { move, turn } = shipTransforms(poseAt(v.sh, v.km[0] + (v.km[1] - v.km[0]) * f), k);
           el.move.setAttribute('transform', move);
           el.turn.setAttribute('transform', turn);
         }
@@ -236,7 +366,7 @@ export function WorldMap({
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [voyages, day, fraction, reducedMotion, k]);
+  }, [voyages, fraction, reducedMotion, k]);
 
   // Every office is a pin; an agent is a pin where there's no office of the player's own.
   const officePins: PinSpec[] = [];
@@ -271,7 +401,7 @@ export function WorldMap({
   const pins = [...agentPins, ...officePins];
   const pinned = new Set(pins.map((p) => p.port));
   const plainPorts = (Object.keys(PORTS) as PortId[]).filter((p) => !pinned.has(p));
-  const activePorts = new Set<PortId>(voyages.flatMap((v) => [v.from, v.to]));
+  const activePorts = new Set<PortId>(voyages.flatMap((v) => [v.sh.fromPortId as PortId, v.sh.toPortId as PortId]));
   // The phone map only names the ports in play, at the pins' size, so it stays readable.
   const portFont = compact ? 10 * k : 8;
 
@@ -289,16 +419,32 @@ export function WorldMap({
   const [scale, setScale] = useState<number | null>(null);
   const widthOf = (m: Measure) => widths.get(measureKey(m)) ?? estimateWidth(m.text, m.size);
 
+  const hasTicker = ticker != null;
   const measureOverlays = useCallback(() => {
-    const view = viewScale(svgRef.current);
-    const tag = tagRef.current?.getBoundingClientRect();
+    let view = viewScale(svgRef.current);
+    const card = cardRef.current;
+    const tagEl = tagRef.current;
+    // On a laptop the ticker starts right of the ships tag, whatever the language and the count make its width.
+    if (!compact && card && tagEl) card.style.setProperty('--news-left', `${tagEl.offsetLeft + tagEl.offsetWidth + 10}px`);
+    const tag = tagEl?.getBoundingClientRect();
     const legend = legendRef.current?.getBoundingClientRect();
+    const news = card?.querySelector(':scope > .news-ticker')?.getBoundingClientRect();
+    if (!compact && view) {
+      // The map keeps its width (and its top edge on the page), so only the view's top moves: measure in the new view.
+      const ticker = news && { left: news.left - view.left, right: news.right - view.left, bottom: news.bottom - view.top };
+      const top = narrow && ticker ? laptopViewTop(ticker, view.s) : MAP_VIEW.y;
+      setLaptopTop(top);
+      view = { ...view, view: withTop(top) };
+    }
     let boxes = view && tag && legend ? [toMapBox(tag, view), toMapBox(legend, view)].filter((b): b is Box => b !== null) : [];
-    // The phone strip scrolls under the tag and legend, so each covers its whole band across the map.
-    if (compact) boxes = boxes.map((b) => ({ x: MAP_VIEW.x, y: b.y, w: MAP_VIEW.w, h: b.h }));
-    setOverlays(boxes.length === 2 ? boxes : null);
+    const newsBox = view && news ? toMapBox(news, view) : null;
+    if (boxes.length === 2 && newsBox) boxes.push(newsBox);
+    // The phone strip scrolls under the tag, the legend and the ticker, so each covers its whole band across the map.
+    if (compact) boxes = boxes.map((b) => ({ x: STRIP_VIEW.x, y: b.y, w: STRIP_VIEW.w, h: b.h }));
+    setOverlays(boxes.length >= 2 ? boxes : null);
     setScale(view?.s ?? null);
-  }, [compact]);
+    // The ticker's presence is read from the card, so measure again when it comes or goes.
+  }, [compact, hasTicker, narrow]);
 
   useLayoutEffect(() => {
     let alive = true;
@@ -333,8 +479,39 @@ export function WorldMap({
     if (!svg || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => measureOverlays());
     ro.observe(svg);
+    // The tag grows with the ship count, and the ticker follows it.
+    if (tagRef.current) ro.observe(tagRef.current);
     return () => ro.disconnect();
   }, [measureOverlays]);
+
+  // The markers' tags, measured like the labels but on their own: their days left change every day.
+  const marks = useMemo(() => eventMarks(i18n, state), [i18n, state]);
+  const markTexts = [...new Set(marks.flatMap((m) => m.lines.map((l) => l.text)))];
+  const markSignature = `${MARK.font * k}\n${markTexts.join('\n')}`;
+  const [markWidths, setMarkWidths] = useState<Map<string, number>>(() => new Map());
+  useLayoutEffect(() => {
+    let alive = true;
+    const run = () => {
+      const el = measureRef.current;
+      if (!alive || !el || typeof el.getComputedTextLength !== 'function') return;
+      const next = new Map<string, number>();
+      el.setAttribute('class', 'ev-label');
+      el.style.fontSize = `${MARK.font * k}px`;
+      for (const text of markTexts) {
+        el.textContent = text;
+        const w = el.getComputedTextLength();
+        if (w > 0) next.set(text, w);
+      }
+      el.textContent = '';
+      setMarkWidths((prev) => (next.size === prev.size && [...next].every(([key, w]) => prev.get(key) === w) ? prev : next));
+    };
+    run();
+    document.fonts?.ready.then(run, () => {});
+    return () => {
+      alive = false;
+    };
+    // `markTexts` and `k` are fully described by `markSignature`.
+  }, [markSignature]);
 
   const pinLabels = pins.map((p) => {
     const cityW = widthOf({ text: p.city, cls: 'pin-city', size: 10 * k });
@@ -345,11 +522,26 @@ export function WorldMap({
     const w = widthOf({ text: t(PORTS[port].cityKey), cls: 'port-label', size: portFont });
     return { port, ...portLabelSize(w, portFont), labelled: !compact || activePorts.has(port) };
   });
+  const obstacles = overlays ?? [
+    ...DEFAULT_OBSTACLES[compact ? 'compact' : 'laptop'],
+    ...(hasTicker ? [NEWS_OBSTACLE[compact ? 'compact' : 'laptop']] : []),
+  ];
+  // Markers go first, beside their places; the labels then keep clear of them and of their rings.
+  const markWidthOf = (text: string) => markWidths.get(text) ?? estimateWidth(text, MARK.font * k);
+  const markPlaced = placeMarks(
+    marks.map((m) => ({ key: m.key, x: m.x, y: m.y, ...markStackSize(m.lines.map((l) => markWidthOf(l.text)), k) })),
+    pins.map((p) => p.port),
+    plainPorts,
+    { compact, k, view: drawn, obstacles },
+  );
+  const markViews = marks.map((m, i) => markView(m, markPlaced[i], k, markWidthOf, markIdBase));
+  const describedBy = new Map(markViews.map((m) => [m.key, m.tags.map((tag) => tag.id).join(' ')]));
   const placements = new Map<PortId, Placement>(
     placeLabels(pinLabels, portLabels, {
       compact,
       k,
-      obstacles: overlays ?? DEFAULT_OBSTACLES[compact ? 'compact' : 'laptop'],
+      view: drawn,
+      obstacles: [...obstacles, ...markPlaced.map((p) => p.box), ...marks.map((m) => markRingBox(m.x, m.y, k))],
     }).map((p) => [p.port, p]),
   );
 
@@ -365,6 +557,14 @@ export function WorldMap({
     plainPorts,
     k,
   );
+  // The market events' signs that take clicks: every tag, and the rings at canals and straits. A port's ring sits on
+  // its dot, which opens the port, as its pin and ring do.
+  const tagTargets: TagTarget[] = markViews.flatMap((m) =>
+    m.tags.map((tag) => ({ id: tag.id, eventId: tag.line.eventId, x: tag.x, y: tag.y, w: tag.w, h: MARK.tag * k })),
+  );
+  const ringTargets: RingTarget[] = markViews
+    .filter((m) => !isPort(m.key))
+    .map((m) => ({ place: m.key, eventIds: m.tags.map((tag) => tag.line.eventId), x: m.x, y: m.y, r: MARK.ring * k }));
 
   // Focus goes back to a pin after its popup closes, once the pin is drawn (an office just opened redraws it).
   useEffect(() => {
@@ -406,28 +606,73 @@ export function WorldMap({
     touchAt.current = null;
   };
 
-  // A click right where a port is (on its dot, or its pin's tip) goes to that port. Otherwise a click on a label goes
-  // to its pin or port, and anywhere else to the nearest pin head or port dot within reach, so where hit areas
-  // overlap the one you aimed at wins. Off every target, it closes the popup.
+  // A market event's sign: its tag takes focus (the card gives it back there) and opens its card; a canal's ring does
+  // the same for its one event, or opens the news list for several. An open popup goes.
+  const openSign = (hit: SignHit) => {
+    if (shownPort) close(false);
+    const eventIds = 'tag' in hit ? [hit.tag.eventId] : hit.ring.eventIds;
+    if (eventIds.length > 1) return onOpenNews?.();
+    const tagId = 'tag' in hit ? hit.tag.id : tagTargets.find((tag) => tag.eventId === eventIds[0])?.id;
+    svgRef.current?.querySelector<SVGGElement>(`[data-tag="${tagId}"]`)?.focus({ preventScroll: true });
+    onOpenEvent?.(eventIds[0]);
+  };
+
+  // The port whose label (a pin's bubble or a plain port's name) is drawn at a map point.
+  const labelAt = (x: number, y: number): PortId | null => {
+    for (const [port, { box }] of placements) {
+      if (box && x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) return port;
+    }
+    return null;
+  };
+
+  // A tag is drawn over everything, so a click on one is its event's. Then a click right where a port is (on its dot,
+  // or its pin's tip) goes to that port; inside a canal's ring as drawn, to the ring, over a pin's head or label under
+  // it; and on a label, to its pin or port. Anywhere else it goes to the nearest pin head, port dot, tag or canal ring
+  // within reach, counted from the edge of what is drawn, so where hit areas overlap the one you aimed at wins. Off
+  // every target, it closes the popup.
   const onMapClick = (e: MouseEvent<SVGSVGElement>) => {
     const [clientX, clientY] = touchAt.current ?? [e.clientX, e.clientY];
     touchAt.current = null;
     const target = e.target as Element;
     const view = viewScale(svgRef.current);
     const point = view ? toMapPoint(view, clientX, clientY) : null;
-    let port: PortId | null = point ? portAtCentre(allPorts, ...point, DOT_RADIUS * k) : null;
-    if (!port) {
-      const label = target.closest('[data-label-for]')?.getAttribute('data-label-for');
-      if (isPort(label)) port = label;
-      else if (point) port = nearestTarget(targets, ...point, hitR);
-      else {
-        const el = target.closest('[data-port], [data-hit]');
-        const id = el?.getAttribute('data-port') ?? el?.getAttribute('data-hit');
-        port = isPort(id) ? id : null;
-      }
+    if (!point) {
+      // Not laid out: the element clicked says.
+      const tagId = target.closest('[data-tag]')?.getAttribute('data-tag');
+      const tag = tagTargets.find((x) => x.id === tagId);
+      const ring = ringTargets.find((x) => x.place === target.closest('[data-ring-for]')?.getAttribute('data-ring-for'));
+      if (tag || ring) return openSign(tag ? { tag, gap: 0 } : { ring: ring!, gap: 0 });
     }
-    if (port) activate(port);
+    // Everything from here goes by where the click (or the finger) was, never by the element the browser picked:
+    // Chrome moves a finger's click onto a button-like element nearby, often a port's label.
+    const sign = point ? signAt(tagTargets, ringTargets, ...point, hitR) : null;
+    if (sign && 'tag' in sign && sign.gap === 0) return openSign(sign);
+    let port: PortId | null = point ? portAtCentre(allPorts, ...point, DOT_RADIUS * k) : null;
+    if (!port && sign && sign.gap === 0) return openSign(sign);
+    // How far the click is from the port's pin head or dot: 0 when it is right on its place or its label.
+    let portGap = 0;
+    if (!port && point) {
+      port = labelAt(...point);
+      if (!port) {
+        port = nearestTarget(targets, ...point, hitR);
+        const hit = targets.find((x) => x.port === port);
+        if (hit) portGap = Math.max(0, Math.hypot(hit.x - point[0], hit.y - point[1]) - hit.r);
+      }
+    } else if (!port) {
+      const el = target.closest('[data-label-for], [data-port], [data-hit]');
+      const id = el?.getAttribute('data-label-for') ?? el?.getAttribute('data-port') ?? el?.getAttribute('data-hit');
+      port = isPort(id) ? id : null;
+    }
+    if (sign && (!port || sign.gap < portGap)) openSign(sign);
+    else if (port) activate(port);
     else if (shownPort) close(true);
+  };
+
+  const onTagKey = (tag: TagTarget) => (e: KeyboardEvent) => {
+    // Enter only, as on a pin: the focus comes back here when the card closes, and Space must pause then too.
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    openSign({ tag, gap: 0 });
   };
 
   const onPinKey = (port: PortId) => (e: KeyboardEvent) => {
@@ -500,7 +745,7 @@ export function WorldMap({
     }
     const [x] = at(viewedPort);
     // Map units to px along the strip.
-    const px = (u: number) => ((u - MAP_VIEW.x) / MAP_VIEW.w) * strip.scrollWidth;
+    const px = (u: number) => ((u - STRIP_VIEW.x) / STRIP_VIEW.w) * strip.scrollWidth;
     const view = strip.clientWidth;
     // An office near the map's end can't reach the middle: the strip stops at that end, with the office in view.
     const max = Math.max(0, strip.scrollWidth - view);
@@ -534,7 +779,7 @@ export function WorldMap({
         <svg
           ref={svgRef}
           className="world-map"
-          viewBox="0 30 1000 360"
+          viewBox={viewBox}
           preserveAspectRatio="xMidYMid meet"
           role="group"
           aria-label={t('map.label')}
@@ -613,6 +858,25 @@ export function WorldMap({
             {targets.map((h) => (
               <circle key={h.port} className="pin-hit" data-hit={h.port} cx={h.x} cy={h.y} r={hitR} />
             ))}
+            {/* A tag's and a canal ring's, as far as `signAt` reaches. */}
+            {tagTargets.map((tag) => {
+              const h = Math.max(tag.h, hitR * 2);
+              const w = Math.max(tag.w, hitR * 2);
+              return (
+                <rect
+                  key={tag.id}
+                  className="ev-hit"
+                  data-hit-for={tag.id}
+                  x={tag.x + tag.w / 2 - w / 2}
+                  y={tag.y + tag.h / 2 - h / 2}
+                  width={w}
+                  height={h}
+                />
+              );
+            })}
+            {ringTargets.map((ring) => (
+              <circle key={ring.place} className="ev-hit" data-hit-for={ring.place} cx={ring.x} cy={ring.y} r={Math.max(ring.r, hitR)} />
+            ))}
           </g>
 
           <g className="map-ports">
@@ -628,6 +892,7 @@ export function WorldMap({
                   tabIndex={0}
                   aria-label={t('map.portPin', { city: t(PORTS[id].cityKey) })}
                   aria-expanded={shownPort === id}
+                  aria-describedby={describedBy.get(id)}
                   onKeyDown={onPinKey(id)}
                 >
                   <circle className="port-focus" cx={x} cy={y} r={7 * k} />
@@ -657,6 +922,7 @@ export function WorldMap({
                 placement={placements.get(p.port) ?? null}
                 viewed={p.officeId !== null && p.officeId === viewedOfficeId}
                 expanded={p.kind === 'agent' ? shownPort === p.port : undefined}
+                describedBy={describedBy.get(p.port)}
                 onKeyDown={onPinKey(p.port)}
               />
             ))}
@@ -676,12 +942,13 @@ export function WorldMap({
 
           <g className="map-ships">
             {voyages.map((v) => {
-              const { move, turn } = shipTransforms(poseOf(v, day, nowFraction), k);
+              const { move, turn } = shipTransforms(poseAt(v.sh, v.km[0] + (v.km[1] - v.km[0]) * nowFraction), k);
               return (
                 <g
                   key={v.id}
                   data-testid="ship"
-                  className="ship"
+                  data-ship={v.id}
+                  className={v.held ? 'ship is-held' : 'ship'}
                   transform={move}
                   ref={(el) => {
                     const turnEl = el?.querySelector<SVGGElement>('.ship-turn');
@@ -689,9 +956,7 @@ export function WorldMap({
                     else shipEls.current.delete(v.id);
                   }}
                 >
-                  <title>
-                    {t('map.ship', { customer: v.customer, from: t(PORTS[v.from].cityKey), to: t(PORTS[v.to].cityKey) })}
-                  </title>
+                  <title>{v.title}</title>
                   <g className="ship-turn" transform={turn}>
                     <g className="ship-bob">
                       <path className="ship-wake" d="M-12,3 q2,-2 4,0 M-15,1 q2,-2 4,0" />
@@ -704,6 +969,78 @@ export function WorldMap({
                 </g>
               );
             })}
+          </g>
+
+          {/* Market events' markers, over everything. Each tag is a button that opens its event's card again, and a
+              canal's ring opens its event (or the news list); which one a click is for is worked out from where it
+              landed (see onMapClick). A port's ring takes no clicks: they go to the port under it. Every ring is
+              drawn above every tag, so a crowded tag never hides another place's ring. */}
+          <g className="map-events">
+            {markViews.map((m) => (
+              <g key={m.key} className="ev-mark" data-mark-for={m.key}>
+                <path
+                  className="ev-leader"
+                  aria-hidden="true"
+                  pointerEvents="none"
+                  d={`M${m.leader[0]},${m.leader[1]}L${m.leader[2].toFixed(1)},${m.leader[3].toFixed(1)}`}
+                />
+                {m.tags.map((tag) => (
+                  <g
+                    key={tag.id}
+                    className="ev-tag"
+                    data-tag={tag.id}
+                    data-event-id={tag.line.eventId}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={onTagKey(tagTargets.find((x) => x.id === tag.id)!)}
+                  >
+                    <rect
+                      className="ev-focus"
+                      aria-hidden="true"
+                      x={tag.x - 2.5 * k}
+                      y={tag.y - 2.5 * k}
+                      width={tag.w + 5 * k}
+                      height={(MARK.tag + 5) * k}
+                      rx={(MARK.tag / 2 + 2.5) * k}
+                    />
+                    <rect className="ev-bubble" aria-hidden="true" x={tag.x} y={tag.y} width={tag.w} height={MARK.tag * k} rx={(MARK.tag / 2) * k} />
+                    <circle className="ev-icon" aria-hidden="true" cx={tag.x + 9 * k} cy={tag.y + (MARK.tag / 2) * k} r={5 * k} />
+                    <rect
+                      className="ev-icon-bar"
+                      aria-hidden="true"
+                      x={tag.x + 6 * k}
+                      y={tag.y + (MARK.tag / 2 - 1) * k}
+                      width={6 * k}
+                      height={2 * k}
+                      rx={k}
+                    />
+                    <text
+                      id={tag.id}
+                      className="ev-label"
+                      x={tag.x + MARK.textX * k}
+                      y={tag.y + MARK.baseline * k}
+                      style={compact ? { fontSize: MARK.font * k } : undefined}
+                    >
+                      {tag.line.lead}
+                      <tspan className="ev-days">{tag.line.days}</tspan>
+                    </text>
+                  </g>
+                ))}
+              </g>
+            ))}
+            <g className="ev-rings" aria-hidden="true">
+              {markViews.map((m) => (
+                <circle
+                  key={m.key}
+                  className={isPort(m.key) ? 'ev-ring' : 'ev-ring is-gate'}
+                  data-ring-for={m.key}
+                  pointerEvents={isPort(m.key) ? 'none' : undefined}
+                  cx={m.x}
+                  cy={m.y}
+                  r={MARK.ring * k}
+                />
+              ))}
+            </g>
           </g>
 
           {/* Measures label text in the label's own font; never shown. */}
@@ -727,6 +1064,8 @@ export function WorldMap({
           {t('map.agents', { n: state.agents.length })}
         </span>
       </div>
+
+      {ticker}
 
       {shownPort && (
         <PinPopup
@@ -778,10 +1117,12 @@ interface PinProps {
   viewed: boolean;
   /** For a pin that opens the popup: whether its popup is open. */
   expanded: boolean | undefined;
+  /** The ids of its market event marker's tags, which describe it. */
+  describedBy: string | undefined;
   onKeyDown: (e: KeyboardEvent) => void;
 }
 
-function Pin({ spec, k, placement, viewed, expanded, onKeyDown }: PinProps) {
+function Pin({ spec, k, placement, viewed, expanded, describedBy, onKeyDown }: PinProps) {
   const { port, kind, city, sub, label } = spec;
   const [x, y] = at(port);
   const box = placement?.box ?? null;
@@ -797,6 +1138,7 @@ function Pin({ spec, k, placement, viewed, expanded, onKeyDown }: PinProps) {
       tabIndex={0}
       aria-label={label}
       aria-expanded={expanded}
+      aria-describedby={describedBy}
       aria-current={viewed ? 'true' : undefined}
       onKeyDown={onKeyDown}
     >

@@ -56,7 +56,7 @@ function openTask(s: GameState, shipment: Shipment, kind: TaskKind): Task | unde
 /** Finishes a task the way the daily loop does: off the board, then into the chain. */
 function complete(s: GameState, task: Task): void {
   s.tasks = s.tasks.filter((t) => t !== task);
-  onTaskCompleted(s, fx(s), task);
+  onTaskCompleted(s, fx(s), task, []);
 }
 
 describe('agent handling tasks', () => {
@@ -97,7 +97,7 @@ describe('agent handling tasks', () => {
     expect(openTasks(s, request).map((t) => [t.kind, t.officeId])).toEqual([['charges', home.id]]);
 
     s.day = request.arriveDay!;
-    advanceShipments(s, fx(s));
+    advanceShipments(s, fx(s), []);
     expect(request.arrived).toBe(true);
     expect(request.status).toBe('destination');
     expect(openTask(s, request, 'arrival')).toBeUndefined();
@@ -134,12 +134,12 @@ describe('agent handling tasks', () => {
     expect(openTasks(s, request)).toEqual([]);
 
     s.day = request.agentReadyDay!;
-    advanceShipments(s, fx(s));
+    advanceShipments(s, fx(s), []);
     expect(request.status).toBe('atSea');
     expect(openTasks(s, request)).toEqual([]);
 
     s.day = request.arriveDay!;
-    advanceShipments(s, fx(s));
+    advanceShipments(s, fx(s), []);
     expect(openTasks(s, request).map((t) => [t.kind, t.officeId])).toEqual([['arrival', home.id]]);
 
     complete(s, openTask(s, request, 'arrival')!);

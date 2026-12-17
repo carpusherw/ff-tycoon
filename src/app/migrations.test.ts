@@ -3,6 +3,7 @@ import { deliveredSince } from '../rules/chain';
 import { nextDayEffects } from '../rules/effects';
 import { cashFlowPerMonth, revenueSince } from '../rules/money';
 import { AGENT_NAMES } from '../rules/names';
+import { drawSchedule } from '../rules/marketEvents';
 import { createGame } from '../rules/newGame';
 import { companyValue } from '../rules/score';
 import { dismissCard, isLaunched, launchDays } from '../rules/software';
@@ -32,6 +33,15 @@ const v3Saves = Object.entries(
   import.meta.glob<string>('./__fixtures__/saves/v3/*.json', { eager: true, query: '?raw', import: 'default' }),
 ).map(([path, raw]) => [path.replace('./__fixtures__/saves/v3/', ''), JSON.parse(raw) as SaveRecord] as const);
 
+/** The frozen version-4 saves, by file name. */
+const v4Saves = Object.entries(
+  import.meta.glob<string>('./__fixtures__/saves/v4/*.json', { eager: true, query: '?raw', import: 'default' }),
+).map(([path, raw]) => [path.replace('./__fixtures__/saves/v4/', ''), JSON.parse(raw) as SaveRecord] as const);
+
+/** A version-4 list of shipments or tasks as version 5 has it. */
+const v5Shipments = (list: SaveRecord[]) => list.map((sh) => ({ ...sh, voyage: null, readyDay: null }));
+const v5Tasks = (list: SaveRecord[]) => list.map((t) => ({ ...t, what: null }));
+
 /** What `migrateSave` makes of `raw`, which must succeed. */
 function migrated(raw: unknown): SaveRecord {
   const result = migrateSave(structuredClone(raw));
@@ -40,10 +50,10 @@ function migrated(raw: unknown): SaveRecord {
 }
 
 describe('migrateSave', () => {
-  it('the current version is 4, a new game has it, and versions 1 to 3 have an upgrade step', () => {
-    expect(CURRENT_SAVE_VERSION).toBe(4);
+  it('the current version is 5, a new game has it, and versions 1 to 4 have an upgrade step', () => {
+    expect(CURRENT_SAVE_VERSION).toBe(5);
     expect(newGame().version).toBe(CURRENT_SAVE_VERSION);
-    expect(Object.keys(migrations)).toEqual(['1', '2', '3']);
+    expect(Object.keys(migrations)).toEqual(['1', '2', '3', '4']);
   });
 
   it('passes a current save through unchanged', () => {
@@ -68,10 +78,10 @@ describe('migrateSave', () => {
     expect(result).toEqual({ ok: false, reason: expect.stringMatching(/newer version/) });
   });
 
-  it('a save claiming version 5 is refused as newer', () => {
-    expect(migrateSave({ ...asJson(newGame()), version: 5 })).toEqual({
+  it('a save claiming version 6 is refused as newer', () => {
+    expect(migrateSave({ ...asJson(newGame()), version: 6 })).toEqual({
       ok: false,
-      reason: expect.stringMatching(/newer version \(save version 5\)/),
+      reason: expect.stringMatching(/newer version \(save version 6\)/),
     });
   });
 
@@ -171,7 +181,7 @@ describe('migrateSave', () => {
 
   describe('version 1 to 2', () => {
     it.each(v1Saves)('v1 → v2 names every agent and keeps the rest (%s)', (_name, v1) => {
-      // The step alone: loading goes on to version 4 (checked in 'v1 and v2 saves still reach v4').
+      // The step alone: loading goes on to version 5 (checked in 'v1 to v3 saves still reach v5').
       const v2 = migrations[1](structuredClone(v1)) as SaveRecord;
 
       expect(v2.agents).toEqual(
@@ -262,9 +272,9 @@ describe('migrateSave', () => {
   });
   describe('version 2 to 3', () => {
     it.each(v2Saves)('v2 → v3 starts with no software and keeps the rest (%s)', (_name, v2) => {
-      // Loading goes on to version 4, whose step only adds `guidance`.
+      // Loading goes on to version 5; the later steps add `guidance`, `events` and the ships' voyages.
       const v3 = migrated(v2);
-      expect(v3.version).toBe(4);
+      expect(v3.version).toBe(5);
       expect(isValidSave(v3)).toBe(true);
 
       expect(v3.subscriptions).toEqual([]);
@@ -279,7 +289,9 @@ describe('migrateSave', () => {
       expect(v3.yearTotals).toEqual({ ...v2.yearTotals, software: 0, upgrades: 0 });
       expect(v3.yearReports).toEqual(v2.yearReports.map((r: SaveRecord) => ({ ...r, software: 0, upgrades: 0 })));
       expect(v3.hiring).toEqual(v2.hiring === null ? null : { ...v2.hiring, rollSize: 3 });
-      for (const key of ['shipments', 'tasks', 'cash', 'day', 'rngState', 'nextId', 'seed', 'mode', 'offices', 'agents', 'employees', 'customers', 'log', 'stats', 'yearStart', 'ended']) {
+      expect(v3.shipments).toEqual(v5Shipments(v2.shipments));
+      expect(v3.tasks).toEqual(v5Tasks(v2.tasks));
+      for (const key of ['cash', 'day', 'rngState', 'nextId', 'seed', 'mode', 'offices', 'agents', 'employees', 'customers', 'log', 'stats', 'yearStart', 'ended']) {
         expect(v3[key], key).toEqual(v2[key]);
       }
     });
@@ -300,8 +312,10 @@ describe('migrateSave', () => {
       expect(isLaunched(v3, 'gofreightRms')).toBe(true);
       expect(isLaunched(v3, 'gofreightAi')).toBe(false);
 
-      // The player reads it; FMS and RMS never get a launch card of their own. AI gets one on its launch day.
+      // The player reads it; FMS and RMS never get a launch card of their own. AI gets one on its launch day. The
+      // events the migration drew would bring cards of their own, so this run follows the launch cards alone.
       dismissCard(v3);
+      v3.events = null;
       expect(v3.pauseReasons).toEqual([]);
       while (v3.day < 1744) {
         stepDay(v3);
@@ -343,7 +357,7 @@ describe('migrateSave', () => {
       expect(v3Saves.length).toBeGreaterThan(0);
       for (const [, raw] of v3Saves) {
         const s = migrated(raw);
-        expect(s.version).toBe(4);
+        expect(s.version).toBe(5);
         expect(s.guidance).toBeNull();
         expect(isValidSave(s)).toBe(true);
         expect(s.rngState).toBe((raw as SaveRecord).rngState);
@@ -355,19 +369,63 @@ describe('migrateSave', () => {
       expect(v4).toEqual({ ...v3, guidance: null });
     });
 
+  });
+
+  describe('version 4 to 5', () => {
+    it.each(v4Saves)('v4 → v5 draws events at least 30 days ahead, leaves the random stream alone and shows the news at once (%s)', (_name, v4) => {
+      const v5 = migrated(v4);
+      expect(v5.version).toBe(5);
+      expect(isValidSave(v5)).toBe(true);
+      expect(v5.rngState).toBe(v4.rngState);
+
+      // The schedule a new game with its seed would have, from 30 days on (and never before the first event day).
+      const from = Math.max(v4.day + 30, B.events.firstDay);
+      const drawn = drawSchedule(v4.seed, from);
+      expect(v5.events).toEqual({ ...drawn, live: [], news: [], tipShown: false });
+      expect(v5.events.schedule.length).toBeGreaterThan(0);
+      expect(v5.events.schedule.every((e: SaveRecord) => e.day >= v4.day + 30)).toBe(true);
+      expect(v5.events.schedule).toEqual(drawSchedule(v4.seed).schedule.filter((e) => e.day >= from));
+
+      // Guided runs show the news ticker at once, without a note or a dot; a run still on its tour on day 0 gets it
+      // on day 150 like a new game.
+      const g = v4.guidance;
+      if (g === null) expect(v5.guidance).toBeNull();
+      else if (g.tourPending) expect(v5.guidance).toEqual(g);
+      else expect(v5.guidance).toEqual({ ...g, revealed: [...g.revealed, 'news'] });
+
+      expect(v5.shipments).toEqual(v5Shipments(v4.shipments));
+      expect(v5.tasks).toEqual(v5Tasks(v4.tasks));
+      const { events: _e, guidance: _g, shipments: _s, tasks: _t, version: _v, ...rest } = v5;
+      const { guidance: _g4, shipments: _s4, tasks: _t4, version: _v4, ...rest4 } = v4;
+      expect(rest).toEqual(rest4);
+    });
+
+    it('covers the guided v4 saves: one on its tour, one with parts revealed', () => {
+      const guided = v4Saves.map(([, v4]) => v4.guidance).filter((g) => g !== null);
+      expect(guided.some((g) => g.tourPending)).toBe(true);
+      expect(guided.some((g) => !g.tourPending && g.revealed.length > 0)).toBe(true);
+    });
+
+    it('a v4 save from before day 150 gets its first event no earlier than day 180', () => {
+      const [, v4] = v4Saves.find(([name]) => name === 'day-0040-staff-hired.json')!;
+      expect(migrated(v4).events).toEqual({ ...drawSchedule(v4.seed, 180), live: [], news: [], tipShown: false });
+    });
+
     it.each([
       ...v1Saves.map(([name, raw]) => [`v1/${name}`, raw] as const),
       ...v2Saves.map(([name, raw]) => [`v2/${name}`, raw] as const),
-    ])('v1 and v2 saves still reach v4 (%s)', (_name, old) => {
-      const steps = [1, 2, 3].map((n) => vi.spyOn(migrations, n));
+      ...v3Saves.map(([name, raw]) => [`v3/${name}`, raw] as const),
+    ])('v1 to v3 saves still reach v5 (%s)', (_name, old) => {
+      const steps = [1, 2, 3, 4].map((n) => vi.spyOn(migrations, n));
       try {
-        const v4 = migrated(old);
+        const v5 = migrated(old);
         steps.forEach((step, i) => expect(step).toHaveBeenCalledTimes(i + 1 >= old.version ? 1 : 0));
-        expect(steps[2].mock.calls[0][0].version).toBe(3);
-        expect(v4.version).toBe(4);
-        expect(v4.guidance).toBeNull();
-        expect(isValidSave(v4)).toBe(true);
-        expect(v4.rngState).toBe(old.rngState);
+        expect(steps[3].mock.calls[0][0].version).toBe(4);
+        expect(v5.version).toBe(5);
+        expect(v5.guidance).toBeNull();
+        expect(v5.events.schedule[0].day).toBeGreaterThanOrEqual(Math.max(old.day + 30, B.events.firstDay));
+        expect(isValidSave(v5)).toBe(true);
+        expect(v5.rngState).toBe(old.rngState);
       } finally {
         steps.forEach((step) => step.mockRestore());
       }
@@ -495,6 +553,151 @@ describe('migrateSave', () => {
 
     it('validation refuses a note card for an unknown part', () => {
       expect(isValidSave(at(60, { guidance: guidance(false, ['deptUpgrades']), cards: [note('map')] }))).toBe(false);
+    });
+  });
+
+  describe('version 5 events', () => {
+    const base = asJson(createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', events: true }));
+    const agentId = base.agents[0].id;
+    const shipment = (over: SaveRecord = {}) => ({
+      id: 'sh1', kind: 'handling', customerId: null, sellingOfficeId: null, direction: 'export',
+      fromPortId: 'TPE', toPortId: 'RTM', origin: { kind: 'office', officeId: 'o1' },
+      destination: { kind: 'agent', agentId }, status: 'atSea', margin: 0, agentShare: 0, localCharges: 300,
+      chargesPaid: false, departDay: 200, arriveDay: 230, agentReadyDay: null, arrived: false, paid: false,
+      arrivalDone: false, voyage: null, readyDay: null, ...over,
+    });
+    const task = (over: SaveRecord = {}) => ({
+      id: 't1', kind: 'incident', officeId: 'o1', dept: 'ops', shipmentId: 'sh1', workload: 2, progress: 0,
+      minDuration: 3, createdDay: 210, deadline: 218, assigneeId: null, late: false,
+      what: { key: 'ev.pirates.name' }, ...over,
+    });
+    const hold = { since: 210, fromKm: 8000, atKm: 8200, until: 220, place: 'aden', eventId: 'v1' };
+    const voyage = (over: SaveRecord = {}) => ({
+      path: ['TPE', [12.5, 45], 'RTM'], speed: 600, dueDay: 230, hold: null, waited: [], causes: [], ...over,
+    });
+    const live = (over: SaveRecord = {}) => ({
+      id: 'v1', event: 'pirates', announcedDay: 210, startDay: 210, endDay: 220, turnDay: null, twist: null,
+      gate: null, waters: 'aden', portIds: [], shipmentIds: ['sh1'], ship: 'Plucky Tern', carrier: null, form: 1, late: 10,
+      card: { head: { key: 'ev.pirates.name' }, body: { key: 'ev.pirates.name' }, you: { key: 'ev.pirates.name' } },
+      ...over,
+    });
+    const events = (over: SaveRecord = {}) => ({ ...base.events, schedule: [], ...over });
+    /** A save on `day` with one handling shipment and `patch` on top. */
+    const at = (day: number, patch: SaveRecord = {}) =>
+      ({ ...base, day, shipments: [shipment()], events: events(), ...patch });
+
+    it('validation accepts events off, a live event on a ship held at sea with its incident task, a ship ready in a closed port and an event card', () => {
+      expect(isValidSave(at(215, { events: null }))).toBe(true);
+      expect(isValidSave(at(215, {
+        shipments: [shipment({ voyage: voyage({ hold, waited: ['aden'], causes: ['pirates'] }) })],
+        tasks: [task()],
+        events: events({
+          live: [live()],
+          // A live event's line, the last line of one that has ended, and a launch.
+          news: [
+            { day: 210, untilDay: 220, msg: { key: 'ev.pirates.name' }, eventId: 'v1' },
+            { day: 209, untilDay: 213, msg: { key: 'news.over', params: { event: 'strike' } }, eventId: 'v0' },
+            { day: 205, untilDay: 214, msg: { key: 'card.news.gofreightFms' }, eventId: null },
+          ],
+          schedule: [{ event: 'strike', day: 240 }],
+          tipShown: true,
+        }),
+        cards: [{
+          kind: 'event', event: 'pirates', head: { key: 'ev.pirates.name' }, body: { key: 'ev.pirates.name' },
+          you: { key: 'ev.pirates.name' }, tip: false,
+        }],
+        pauseReasons: ['news'],
+      }))).toBe(true);
+      expect(isValidSave(at(215, { shipments: [shipment({ status: 'origin', departDay: null, readyDay: 214 })] }))).toBe(true);
+      // A tariff with its twist, a turning point and its ports and gate fields left empty.
+      expect(isValidSave(at(215, {
+        events: events({ live: [live({ event: 'tariff', turnDay: 240, twist: { kind: 'paused', day: 300 },
+          waters: null, shipmentIds: [], ship: null, form: 2, late: null })] }),
+      }))).toBe(true);
+    });
+
+    it('validation refuses a live event naming a shipment that is not there, and two live events with one id', () => {
+      expect(isValidSave(at(215, { events: events({ live: [live({ shipmentIds: ['sh9'] })] }) }))).toBe(false);
+      expect(isValidSave(at(215, { events: events({ live: [live(), live()] }) }))).toBe(false);
+      expect(isValidSave(at(215, { events: events({ live: [live(), live({ id: 'v2' })] }) }))).toBe(true);
+    });
+
+    it("validation refuses a live event without its card's three messages", () => {
+      const words = { head: { key: 'ev.pirates.name' }, body: { key: 'ev.pirates.name' }, you: { key: 'ev.pirates.name' } };
+      expect(isValidSave(at(215, { events: events({ live: [live({ card: undefined })] }) }))).toBe(false);
+      expect(isValidSave(at(215, { events: events({ live: [live({ card: null })] }) }))).toBe(false);
+      for (const part of ['head', 'body', 'you'] as const) {
+        const card: SaveRecord = { ...words };
+        delete card[part];
+        expect(isValidSave(at(215, { events: events({ live: [live({ card })] }) })), part).toBe(false);
+        expect(isValidSave(at(215, { events: events({ live: [live({ card: { ...words, [part]: 'ev.pirates.name' } })] }) })), part)
+          .toBe(false);
+      }
+    });
+
+    it('validation refuses a news line without its event id, or with one that is not a string', () => {
+      const line = { day: 210, untilDay: 220, msg: { key: 'ev.pirates.name' } };
+      for (const eventId of [undefined, 7, false]) {
+        expect(isValidSave(at(215, { events: events({ news: [{ ...line, eventId }] }) })), String(eventId)).toBe(false);
+      }
+      expect(isValidSave(at(215, { events: events({ news: [line] }) }))).toBe(false);
+    });
+
+    it('validation refuses a hold on a ship that is not at sea', () => {
+      expect(isValidSave(at(215, { shipments: [shipment({ voyage: voyage({ hold }) })] }))).toBe(true);
+      for (const status of ['origin', 'destination', 'done']) {
+        expect(isValidSave(at(215, { shipments: [shipment({ status, voyage: voyage({ hold }) })] })), status).toBe(false);
+      }
+      expect(isValidSave(at(215, { shipments: [shipment({ status: 'destination', voyage: voyage() })] }))).toBe(true);
+    });
+
+    it('validation refuses a ready day on a shipment that is not at its origin', () => {
+      for (const status of ['quoting', 'atSea', 'destination', 'done']) {
+        expect(isValidSave(at(215, { shipments: [shipment({ status, readyDay: 214 })] })), status).toBe(false);
+      }
+    });
+
+    it('validation refuses an incident task with no headline, and a headline on any other task', () => {
+      expect(isValidSave(at(215, { tasks: [task({ what: null })] }))).toBe(false);
+      expect(isValidSave(at(215, { tasks: [task({ kind: 'arrival' })] }))).toBe(false);
+      expect(isValidSave(at(215, { tasks: [task({ kind: 'arrival', what: null })] }))).toBe(true);
+    });
+
+    it('validation refuses schedule days out of order or already past; pirates may wait up to 10 days for a ship', () => {
+      const sched = (...entries: [string, number][]) => events({ schedule: entries.map(([event, day]) => ({ event, day })) });
+      expect(isValidSave(at(215, { events: sched(['strike', 216], ['fuel', 240]) }))).toBe(true);
+      expect(isValidSave(at(215, { events: sched(['fuel', 240], ['strike', 216]) }))).toBe(false);
+      expect(isValidSave(at(215, { events: sched(['strike', 240], ['fuel', 240]) }))).toBe(false);
+      expect(isValidSave(at(215, { events: sched(['strike', 215]) }))).toBe(false);
+      // Pirates waiting for one of the player's ships in their waters: day 206 is the ninth day of the wait.
+      expect(isValidSave(at(215, { events: sched(['pirates', 206], ['fuel', 240]) }))).toBe(true);
+      expect(isValidSave(at(215, { events: sched(['pirates', 205], ['fuel', 240]) }))).toBe(false);
+    });
+
+    it.each<[string, (s: SaveRecord) => void]>([
+      ['a missing events field', (s) => delete s.events],
+      ['an unknown event in the schedule', (s) => (s.events.schedule = [{ event: 'meteor', day: 300 }])],
+      ['events with no news list', (s) => delete s.events.news],
+      ['a live event in a third form', (s) => (s.events.live = [live({ form: 3 })])],
+      ['a live event at an unknown gate', (s) => (s.events.live = [live({ gate: 'kiel' })])],
+      ['a live event with an unknown twist', (s) => (s.events.live = [live({ twist: { kind: 'doubled', day: 300 } })])],
+      ['a ship event with no delay', (s) => (s.events.live = [live({ late: null })])],
+      ['a ship event with no delay field', (s) => (s.events.live = [(({ late: _l, ...e }) => e)(live())])],
+      ['a bankruptcy with one delay for its ships', (s) => (s.events.live = [live({ event: 'bankrupt', waters: null,
+        carrier: 'Blue Gull Lines' })])],
+      ['a shipment with no voyage field', (s) => delete s.shipments[0].voyage],
+      ['a shipment with no ready day field', (s) => delete s.shipments[0].readyDay],
+      ['a voyage with a malformed point', (s) => (s.shipments[0].voyage = voyage({ path: ['TPE', [12.5]] }))],
+      ['a voyage late for an unknown cause', (s) => (s.shipments[0].voyage = voyage({ causes: ['meteor'] }))],
+      ['a hold with no last day', (s) => (s.shipments[0].voyage = voyage({ hold: { ...hold, until: undefined } }))],
+      ['a task with no headline field', (s) => (s.tasks = [(({ what: _w, ...t }) => t)(task({ kind: 'arrival' }))])],
+      ['an event card for an unknown event', (s) => (s.cards = [{ kind: 'event', event: 'meteor', head: { key: 'a' },
+        body: { key: 'a' }, you: { key: 'a' }, tip: false }])],
+    ])('validation refuses %s', (_name, spoil) => {
+      const s = structuredClone(at(215, { tasks: [task({ kind: 'arrival', what: null })] }));
+      expect(isValidSave(s)).toBe(true);
+      spoil(s);
+      expect(isValidSave(s)).toBe(false);
     });
   });
 });

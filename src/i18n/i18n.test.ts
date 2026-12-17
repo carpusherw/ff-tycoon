@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import { createElement } from 'react';
+import { EVENT_IDS } from '../rules/marketEvents';
 import { en } from './en';
-import { detectLang, formatMoney, listOf, t, tn } from './index';
+import { detectLang, formatMoney, listOf, t, tn, type MsgKey } from './index';
 import { I18nProvider, useT } from './I18nProvider';
 import { zhHans } from './zhHans';
 import { zhHant } from './zhHant';
@@ -144,6 +145,39 @@ describe('i18n', () => {
         expect(dict[`${base}.one`], `${base}.one`).toBeTruthy();
         expect(dict[`${base}.other`], `${base}.other`).toBeTruthy();
       }
+    }
+  });
+
+  it('every event has a name, a headline and a card text in all three languages', () => {
+    for (const id of EVENT_IDS) {
+      for (const key of [`ev.${id}.name`, `ev.${id}.head`, `card.${id}`]) {
+        for (const dict of [en, zhHant, zhHans] as Record<string, string>[]) {
+          expect(typeof dict[key], key).toBe('string');
+          expect(dict[key].trim(), key).not.toBe('');
+        }
+      }
+    }
+  });
+
+  it('no tariff or conflict text names a country', () => {
+    const latin = [
+      'America', 'American', 'United States', 'US', 'USA', 'China', 'Chinese', 'EU', 'European Union', 'Iran',
+      'Iranian', 'Israel', 'Israeli', 'Yemen', 'Yemeni', 'Houthi', 'Saudi', 'Egypt', 'Egyptian', 'Russia', 'Russian',
+      'Ukraine', 'Ukrainian', 'Taiwan', 'Taiwanese', 'Japan', 'Japanese', 'Mexico', 'Mexican', 'Canada', 'Canadian',
+      'India', 'Indian', 'Somalia', 'Somali', 'Eritrea', 'Djibouti',
+    ];
+    const han = [
+      '美國', '美国', '中國', '中国', '大陸', '大陆', '歐盟', '欧盟', '伊朗', '以色列', '葉門', '也门', '胡塞', '沙烏地', '沙特',
+      '埃及', '俄羅斯', '俄罗斯', '烏克蘭', '乌克兰', '台灣', '臺灣', '台湾', '日本', '墨西哥', '加拿大', '印度', '索馬利亞',
+      '索马里', '厄利垂亞', '厄立特里亚', '吉布地', '吉布提',
+    ];
+    const named = new RegExp(`\\b(${latin.join('|')})\\b|${han.join('|')}`);
+    const keys = (Object.keys(en) as MsgKey[]).filter(
+      (k) => k.startsWith('ev.tariff.') || k.startsWith('ev.conflict.') || k.startsWith('card.tariff') || k === 'card.conflict',
+    );
+    expect(keys.length).toBeGreaterThanOrEqual(7);
+    for (const key of keys) {
+      for (const dict of [en, zhHant, zhHans]) expect(dict[key], key).not.toMatch(named);
     }
   });
 

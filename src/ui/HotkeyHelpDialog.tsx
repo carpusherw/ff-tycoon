@@ -14,9 +14,10 @@ export interface HotkeyHelpDialogProps {
   onClose: () => void;
   /** Called after the dialog closes when the element focused before it is gone. */
   onClosed?: () => void;
-  /** Whether the Software (W) and company Upgrades (U) rows show: not while their buttons are hidden. */
+  /** Whether the Software (W), company Upgrades (U) and news (N) rows show: not while their parts are hidden. */
   showSoftware?: boolean;
   showUpgrades?: boolean;
+  showNews?: boolean;
 }
 
 type Row = { keys: KeyCombo[]; what: MsgKey };
@@ -34,6 +35,7 @@ const GROUPS: { title?: MsgKey; rows: Row[] }[] = [
       { keys: [OFFICE_HOTKEYS.prev, OFFICE_HOTKEYS.next], what: 'hotkey.office' },
       { keys: ['W'], what: 'hotkey.software' },
       { keys: [UPGRADES_HOTKEY], what: 'hotkey.upgrades' },
+      { keys: ['N'], what: 'hotkey.news' },
       { keys: ['?', '/'], what: 'hotkey.help' },
     ],
   },
@@ -54,7 +56,14 @@ const GROUPS: { title?: MsgKey; rows: Row[] }[] = [
 ];
 
 /** The modal list of keyboard shortcuts, toggled with `?` or `/`. Renders nothing while closed. */
-export function HotkeyHelpDialog({ open, onClose, onClosed, showSoftware = true, showUpgrades = true }: HotkeyHelpDialogProps) {
+export function HotkeyHelpDialog({
+  open,
+  onClose,
+  onClosed,
+  showSoftware = true,
+  showUpgrades = true,
+  showNews = true,
+}: HotkeyHelpDialogProps) {
   const { t } = useT();
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -83,7 +92,10 @@ export function HotkeyHelpDialog({ open, onClose, onClosed, showSoftware = true,
 
   if (!open) return null;
   // A hidden part's key does nothing, so its row is left out.
-  const shown = (what: MsgKey) => (what !== 'hotkey.software' || showSoftware) && (what !== 'hotkey.upgrades' || showUpgrades);
+  const shown = (what: MsgKey) =>
+    (what !== 'hotkey.software' || showSoftware) &&
+    (what !== 'hotkey.upgrades' || showUpgrades) &&
+    (what !== 'hotkey.news' || showNews);
   return (
     <div className="dialog-backdrop" {...backdrop}>
       <div ref={dialogRef} className="card small-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>

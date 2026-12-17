@@ -7,7 +7,8 @@ import { newId } from './ids';
 import { addAgent, farEndFor, lanesFor, openOffice } from './network';
 import { createGame } from './newGame';
 import type { GameState } from './types';
-import { PORTS, type PortId } from './world';
+import type { Closure } from './voyage';
+import { PORTS, transitDays, type PortId } from './world';
 
 /** Today's effects, as the daily loop folds them. */
 const fx = (s: GameState): EffectTable => foldEffects(s, s.day);
@@ -40,7 +41,7 @@ describe('generateRequests', () => {
     s.customers.push({ id: 'c99', name: 'Test Co', officeId: 'o1', status: 'active' });
     for (let day = 1; day <= 100; day++) {
       s.day = day;
-      generateRequests(s, fx(s));
+      generateRequests(s, fx(s), []);
     }
     expect(s.shipments).toEqual([]);
     expect(s.tasks).toEqual([]);
@@ -53,7 +54,7 @@ describe('generateRequests', () => {
     const agentPorts = new Set(s.agents.map((a) => a.portId));
     for (let day = 1; day <= 200; day++) {
       s.day = day;
-      generateRequests(s, fx(s));
+      generateRequests(s, fx(s), []);
       // Turn prospects into regulars so repeat requests are exercised too.
       if (day === 100) for (const c of s.customers) c.status = 'active';
     }
@@ -87,7 +88,7 @@ describe('generateRequests', () => {
     const sin = s.offices[1];
     for (let day = 1; day <= 200; day++) {
       s.day = day;
-      generateRequests(s, fx(s));
+      generateRequests(s, fx(s), []);
       if (day === 100) for (const c of s.customers) c.status = 'active';
     }
 
@@ -114,7 +115,7 @@ describe('generateRequests', () => {
       let prospects = 0;
       for (let day = 1; day <= days; day++) {
         s.day = day;
-        generateRequests(s, fx(s));
+        generateRequests(s, fx(s), []);
         prospects += s.customers.length;
         s.customers = [];
         s.shipments = [];
@@ -161,7 +162,7 @@ describe('generateRequests', () => {
     for (let day = 1; day <= days; day++) {
       s.day = day;
       s.customers = [...regulars];
-      generateRequests(s, fx);
+      generateRequests(s, fx, []);
       for (const c of s.customers) {
         if (c.status === 'prospect') prospects.set(c.officeId, (prospects.get(c.officeId) ?? 0) + 1);
       }
@@ -195,7 +196,7 @@ describe('generateRequests', () => {
     for (let day = 1; day <= 200; day++) {
       for (const s of [full, discounted]) {
         s.day = day;
-        generateRequests(s, foldEffects(s, day));
+        generateRequests(s, foldEffects(s, day), []);
       }
     }
     expect(discounted.rngState).toBe(full.rngState);
@@ -212,7 +213,7 @@ describe('generateRequests', () => {
     expect(s.agents).toEqual([agent]);
     for (let day = 1; day <= 200; day++) {
       s.day = day;
-      generateRequests(s, fx(s));
+      generateRequests(s, fx(s), []);
     }
 
     expect(new Set(s.shipments.map((sh) => sh.sellingOfficeId))).toEqual(new Set(['o1', lax.id]));
@@ -237,13 +238,13 @@ describe('generateRequests', () => {
     const cash = s.cash;
     for (let day = 1; day <= 120; day++) {
       s.day = day;
-      advanceShipments(s, fx(s));
-      generateRequests(s, fx(s));
+      advanceShipments(s, fx(s), []);
+      generateRequests(s, fx(s), []);
       // The home office finishes its own work the same day; the empty office works nothing.
       for (const task of s.tasks.filter((t) => t.officeId === 'o1')) {
         task.assigneeId = owner.id;
         s.tasks = s.tasks.filter((t) => t !== task);
-        onTaskCompleted(s, fx(s), task);
+        onTaskCompleted(s, fx(s), task, []);
       }
       handleMissedDeadlines(s, fx(s));
     }
@@ -267,7 +268,7 @@ describe('generateRequests', () => {
     const before = s.shipments.length;
     for (let day = 121; day <= 160; day++) {
       s.day = day;
-      generateRequests(s, fx(s));
+      generateRequests(s, fx(s), []);
     }
     const later = s.shipments.slice(before).filter((sh) => sh.sellingOfficeId === 'o1');
     expect(later.length).toBeGreaterThan(0);
@@ -275,5 +276,72 @@ describe('generateRequests', () => {
       expect(farEnd(sh)).toEqual({ kind: 'office', officeId: lax.id });
       expect(sh.localCharges).toBeGreaterThan(0);
     }
+  });
+  it('quotes on a lane that must detour are priced on the longer voyage; other lanes are not', () => {
+    const conflict: Closure = { eventId: 'ev1', event: 'conflict', from: 1, until: 200, at: { gate: 'redSea' }, queue: null };
+    const open = bareGame();
+    addAgent(open, 'RTM');
+    addAgent(open, 'LAX');
+    const shut = structuredClone(open);
+    for (let day = 1; day <= 60; day++) {
+      open.day = day;
+      shut.day = day;
+      generateRequests(open, fx(open), []);
+      generateRequests(shut, fx(shut), [conflict]);
+    }
+    expect(shut.shipments.length).toBe(open.shipments.length);
+    const lanes = new Set<string>();
+    shut.shipments.forEach((sh, i) => {
+      const same = open.shipments[i];
+      expect([sh.fromPortId, sh.toPortId]).toEqual([same.fromPortId, same.toPortId]);
+      const europe = sh.fromPortId === 'RTM' || sh.toPortId === 'RTM';
+      lanes.add(europe ? 'RTM' : 'LAX');
+      if (europe) {
+        // Round the Cape this lane is 37 days instead of 26, each day worth perTransitDay.
+        expect(transitDays('TPE', 'RTM')).toBe(26);
+        expect(sh.margin / same.margin).toBeCloseTo((B.margin.base + B.margin.perTransitDay * 37) /
+          (B.margin.base + B.margin.perTransitDay * 26), 2);
+      } else {
+        expect(sh.margin).toBe(same.margin);
+      }
+    });
+    expect([...lanes].sort()).toEqual(['LAX', 'RTM']);
+  });
+  it('a quote decided before a closure keeps its amount when the closure starts', () => {
+    const s = bareGame();
+    addAgent(s, 'RTM');
+    const owner = s.employees.find((e) => e.isOwner)!;
+    owner.winRate = 2;
+    const toEurope = () => s.shipments.find((sh) => sh.direction === 'export' && sh.toPortId === 'RTM');
+    while (!toEurope()) {
+      s.day += 1;
+      generateRequests(s, fx(s), []);
+    }
+    const sh = toEurope()!;
+    const work = (kind: string, closures: Closure[]) => {
+      const task = s.tasks.find((t) => t.shipmentId === sh.id && t.kind === kind)!;
+      task.assigneeId = owner.id;
+      s.tasks = s.tasks.filter((t) => t !== task);
+      onTaskCompleted(s, fx(s), task, closures);
+    };
+    // Decided today, with the Red Sea open: rngState 1 draws 0.627, under the 95% win chance.
+    s.rngState = 1;
+    work('quote', []);
+    expect(sh.status).toBe('origin');
+    const amount = sh.margin;
+    const owed = amount - sh.agentShare;
+
+    // The next day the Red Sea shuts: the booking sails round the Cape, and the invoice bills what was decided.
+    const conflict: Closure = { eventId: 'ev1', event: 'conflict', from: s.day + 1, until: s.day + 200,
+      at: { gate: 'redSea' }, queue: null };
+    s.day += 1;
+    generateRequests(s, fx(s), [conflict]);
+    work('booking', [conflict]);
+    expect(sh.voyage!.path).toContain('capeAgulhas');
+    expect(sh.arriveDay! - sh.departDay!).toBe(37);
+    const cash = s.cash;
+    work('invoice', [conflict]);
+    expect(sh.margin).toBe(amount);
+    expect(s.cash - cash).toBe(owed);
   });
 });
