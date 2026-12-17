@@ -409,9 +409,9 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
 
 /**
  * "↓ N more" over the foot of the full list while people are still below it, so it's plain that the list scrolls (a
- * Mac hides the scrollbar): N counts everyone not yet shown whole. A click brings the next person to the top. It's
- * gone at the end of the list. For the eye and the pointer only: the list itself has everyone in it, and the keyboard
- * scrolls it.
+ * Mac hides the scrollbar): N counts everyone whose name isn't in view yet. A click brings the next person to the
+ * top. It's gone once the last name shows. For the eye and the pointer only: the list itself has everyone in it, and
+ * the keyboard scrolls it.
  */
 function MoreBelow({ listRef }: { listRef: RefObject<HTMLDivElement | null> }) {
   const { tn } = useT();
@@ -423,10 +423,9 @@ function MoreBelow({ listRef }: { listRef: RefObject<HTMLDivElement | null> }) {
     const list = listRef.current;
     if (!list) return;
     const count = () => {
-      // With no more than the bar's own height left to scroll, what the bar covers is the end of the list.
-      const left = list.scrollHeight - list.clientHeight - list.scrollTop;
+      // By the name, the top of a person's card: a whole card can be taller than the room above the bar.
       const foot = list.getBoundingClientRect().bottom - MORE_BAR_H;
-      setBelow(left <= MORE_BAR_H ? 0 : people().filter((li) => li.getBoundingClientRect().bottom > foot).length);
+      setBelow(people().filter((li) => li.querySelector('h3')!.getBoundingClientRect().bottom > foot).length);
     };
     count();
     list.addEventListener('scroll', count);
@@ -448,7 +447,15 @@ function MoreBelow({ listRef }: { listRef: RefObject<HTMLDivElement | null> }) {
     if (li) list.scrollBy({ top: li.getBoundingClientRect().top - top, behavior: reducedMotion ? 'instant' : 'smooth' });
   };
   return (
-    <button type="button" className="staff-below" tabIndex={-1} aria-hidden="true" onClick={next}>
+    <button
+      type="button"
+      className="staff-below"
+      tabIndex={-1}
+      aria-hidden="true"
+      // Never takes the focus: it goes away at the end of the list, and Esc would no longer reach the list.
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={next}
+    >
       {tn('staff.below', below)}
     </button>
   );

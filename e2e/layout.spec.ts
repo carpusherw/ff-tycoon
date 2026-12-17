@@ -1070,11 +1070,11 @@ test.describe('the full staff list says how many people are still below', () => 
           const people = list.locator(':scope > ul > li');
           await settle(page);
           const total = await people.count();
-          // Everyone not shown whole above the bar.
+          // Everyone whose name isn't above the bar yet.
           const below = () =>
             list.evaluate((el) => {
               const foot = el.querySelector('.staff-below')!.getBoundingClientRect().top;
-              return [...el.querySelectorAll(':scope > ul > li')].filter((li) => li.getBoundingClientRect().bottom > foot + 1).length;
+              return [...el.querySelectorAll(':scope > ul > li')].filter((li) => li.querySelector('h3')!.getBoundingClientRect().bottom > foot + 1).length;
             });
           const first = await below();
           expect(first).toBeGreaterThan(total / 2);
@@ -1102,6 +1102,45 @@ test.describe('the full staff list says how many people are still below', () => 
         });
       });
     }
+  }
+
+  // Too short for even one person's card above the bar: the one filling the list isn't "below".
+  for (const viewport of [{ width: 1280, height: 400 }, { width: 375, height: 420 }]) {
+    test.describe(`${viewport.width}×${viewport.height}`, () => {
+      test.use({ viewport });
+
+      test('a click on the bar takes one off the count each time, and Esc still closes the list at its end', async ({ page }) => {
+        await seedSave(page, fullStaff());
+        await continuePaused(page);
+        const column = page.locator('section.dept').filter({ has: page.locator('[data-hire-dept="sales"]') });
+        await column.locator('.chip-more').click();
+        const list = column.locator('.staff-list');
+        const bar = list.locator('.staff-below');
+        const people = list.locator(':scope > ul > li');
+        await settle(page);
+        const second = (await people.nth(1).boundingBox())!;
+        const barBox = (await bar.boundingBox())!;
+        expect(second.height, "a person's card is taller than the room above the bar").toBeGreaterThan(barBox.y - (await list.boundingBox())!.y);
+        const total = await people.count();
+        for (let i = 1; i < total; i++) {
+          await expect(bar).toHaveText(tn('en', 'staff.below', total - i));
+          await page.mouse.click(barBox.x + barBox.width / 2, barBox.y + barBox.height / 2);
+          // The list glides to the next person, or to its end.
+          await expect
+            .poll(() =>
+              people.nth(i).evaluate((li) => {
+                const el = li.closest('.staff-list')!;
+                const atEnd = el.scrollHeight - el.clientHeight - el.scrollTop < 1;
+                return atEnd || Math.abs(li.getBoundingClientRect().top - el.getBoundingClientRect().top - 12) < 1;
+              }),
+            )
+            .toBe(true);
+        }
+        await expect(bar).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await expect(list).toHaveCount(0);
+      });
+    });
   }
 });
 
