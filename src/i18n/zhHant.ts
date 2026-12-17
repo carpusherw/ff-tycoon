@@ -483,7 +483,7 @@ export const zhHant: Record<MsgKey, string> = {
   'staff.source': '{amount} {source}',
   'staff.sourcePoints': '{amount} 個百分點 {source}',
   'staff.winChance': '成交機率',
-  'staff.winBase': '基準 {pct}%（粗估運價）',
+  'staff.winBase': '成交率 {pct}% × {factor}（粗估運價）',
   'staff.winFloor': '最低 {pct}%',
   'staff.winCap': '最高 {pct}%',
   'fx.cutover': '系統切換期',

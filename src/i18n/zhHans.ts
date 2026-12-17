@@ -483,7 +483,7 @@ export const zhHans: Record<MsgKey, string> = {
   'staff.source': '{amount} {source}',
   'staff.sourcePoints': '{amount} 个百分点 {source}',
   'staff.winChance': '成单概率',
-  'staff.winBase': '基准 {pct}%（粗估运价）',
+  'staff.winBase': '成单率 {pct}% × {factor}（粗估运价）',
   'staff.winFloor': '最低 {pct}%',
   'staff.winCap': '最高 {pct}%',
   'fx.cutover': '系统切换期',

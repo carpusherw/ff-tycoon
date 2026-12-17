@@ -617,13 +617,13 @@ function Sources({ first, lines }: { first: string; lines: string[] }) {
 }
 
 /**
- * How a quote's win chance comes about, always shown: the person's rate at rough rates, each source that adds points,
+ * How a quote's win chance comes about, always shown: the person's win rate and the rough rates' factor, each source that adds points,
  * and the floor or cap when the clamp holds it there. Quotes are answered at the office's Sales desk, so that's where
  * the effects are read.
  */
 function WinChanceSources({ employee: e, fx }: { employee: Employee; fx: EffectTable }) {
   const i18n = useT();
-  const { t } = i18n;
+  const { t, lang } = i18n;
   const pct = (v: number) => Math.round(v * 100);
   const base = e.winRate * B.roughRateFactor;
   const raw = winChanceAt(fx, e.officeId, base);
@@ -634,7 +634,7 @@ function WinChanceSources({ employee: e, fx }: { employee: Employee; fx: EffectT
   return (
     <dd className="src-list">
       <ul>
-        <li>{t('staff.winBase', { pct: pct(base) })}</li>
+        <li>{t('staff.winBase', { pct: pct(e.winRate), factor: oneDecimal(lang, B.roughRateFactor) })}</li>
         {lines.map((line, i) => (
           <li key={i}>{line}</li>
         ))}

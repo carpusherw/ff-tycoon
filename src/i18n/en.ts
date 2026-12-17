@@ -487,7 +487,7 @@ export const en = {
   'staff.source': '{amount} {source}',
   'staff.sourcePoints': '{amount} points {source}',
   'staff.winChance': 'Win chance',
-  'staff.winBase': '{pct}% base (rough rates)',
+  'staff.winBase': '{pct}% win rate × {factor} (rough rates)',
   'staff.winFloor': 'raised to the {pct}% floor',
   'staff.winCap': 'held to the {pct}% cap',
   'fx.cutover': 'cut-over',

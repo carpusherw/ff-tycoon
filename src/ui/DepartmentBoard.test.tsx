@@ -1050,7 +1050,7 @@ describe('DepartmentBoard: effects on the board', () => {
     expect(value(owner, 'Win rate')).toHaveTextContent('45%');
     expect(value(owner, 'Win rate').nextElementSibling).toHaveTextContent('Win chance');
     expect(value(owner, 'Win chance')).toHaveTextContent('32%');
-    expect(sources(owner, 'Win chance')).toEqual(['27% base (rough rates)', '+5 points GoFreight RMS']);
+    expect(sources(owner, 'Win chance')).toEqual(['45% win rate × 0.6 (rough rates)', '+5 points GoFreight RMS']);
     expect(winChance(s.employees[0], nextDayEffects(s), 'o1')).toBeCloseTo(0.32, 12);
     // Nothing changes the owner's capacity, so it has no list.
     expect(value(owner, 'Capacity').nextElementSibling).toHaveTextContent('Win rate');
@@ -1073,12 +1073,12 @@ describe('DepartmentBoard: effects on the board', () => {
 
     const low = card(/^Wren,/);
     expect(value(low, 'Win chance')).toHaveTextContent('5%');
-    expect(sources(low)).toEqual(['3% base (rough rates)', 'raised to the 5% floor']);
+    expect(sources(low)).toEqual(['5% win rate × 0.6 (rough rates)', 'raised to the 5% floor']);
     expect(winChance(weak, fx, 'o1')).toBe(0.05);
 
     const high = card(/^Stella,/);
     expect(value(high, 'Win chance')).toHaveTextContent('95%');
-    expect(sources(high)).toEqual(['102% base (rough rates)', 'held to the 95% cap']);
+    expect(sources(high)).toEqual(['170% win rate × 0.6 (rough rates)', 'held to the 95% cap']);
     expect(winChance(star, fx, 'o1')).toBe(0.95);
   });
 
@@ -1327,7 +1327,7 @@ describe('DepartmentBoard: market events', () => {
     const expectNamed = (card: HTMLElement) => {
       expect(lines(card, 'Speed')).toEqual(['1.2 on their own', '+30% Peak season']);
       expect(lines(card, 'Capacity')).toEqual(['3 on their own', '+1 E-commerce boom']);
-      expect(lines(card, 'Win chance')).toEqual(['27% base (rough rates)', '−5 points Tariff']);
+      expect(lines(card, 'Win chance')).toEqual(['45% win rate × 0.6 (rough rates)', '−5 points Tariff']);
       // No end date anywhere, the tariff's included.
       expect(card).not.toHaveTextContent(/d left|day \d|until/i);
     };
