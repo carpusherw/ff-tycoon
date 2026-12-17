@@ -474,7 +474,7 @@ To avoid micromanagement, only a few upgrades are bought per office; the rest ar
 
 ## 12. Market events **(owner)**
 
-*M6:* built ([#13](https://github.com/carpusherw/ff-tycoon/issues/13)), waiting for the owner's play-test. Designed with the owner on 2026-12-15; the owner reviewed the first round of the mockup on 2026-12-16 ([`docs/mockups/m6-events.html`](../../mockups/m6-events.html)) and settled its last questions the same day. Every number below is a placeholder for M7 Balance & polish (#14) and lives in `src/rules/balance.ts` (`B.events`).
+*M6:* built ([#13](https://github.com/carpusherw/ff-tycoon/issues/13)) and play-tested by the owner on 2026-12-17. Designed with the owner on 2026-12-15; the owner reviewed the first round of the mockup on 2026-12-16 ([`docs/mockups/m6-events.html`](../../mockups/m6-events.html)) and settled its last questions the same day. Every number below is a placeholder for M7 Balance & polish (#14) and lives in `src/rules/balance.ts` (`B.events`).
 
 A random event system makes every run tell a different story and keeps the map alive.
 
@@ -1063,8 +1063,8 @@ The roadmap and the milestone order live in [GitHub milestones](https://github.c
 - **M3.5 First-time guidance:** [#24](https://github.com/carpusherw/ff-tycoon/issues/24), built 2026-12-10 (§16, and above). The owner added it on 2026-12-10, before M4: the screen had become too much for a first-time player, and M4 adds more to it. **(owner)**
 - **M4 Specialist departments & satisfaction:** [#10](https://github.com/carpusherw/ff-tycoon/issues/10), after M6; #11 and #24, which it needed, are built (§6, §7, §9, the customer portal from §11, and the three events that need it from §12).
 - **M5 Staff depth & loans:** [#12](https://github.com/carpusherw/ff-tycoon/issues/12), independent (§8, §14). Letting staff go moved from here to M6 and is built there.
-- **M6 Market events:** [#13](https://github.com/carpusherw/ff-tycoon/issues/13), built 2026-12-16 and waiting for the owner's play-test (§12, letting staff go from §8, and above).
-- **M6.5 Difficulty modes:** [#35](https://github.com/carpusherw/ff-tycoon/issues/35), blocked by #13, which is built but not yet released (§13).
+- **M6 Market events:** [#13](https://github.com/carpusherw/ff-tycoon/issues/13), built 2026-12-16 and play-tested by the owner on 2026-12-17 (§12, letting staff go from §8, and above).
+- **M6.5 Difficulty modes:** [#35](https://github.com/carpusherw/ff-tycoon/issues/35), after #13, which it needs and which is built (§13).
 - **M7 Balance & polish:** [#14](https://github.com/carpusherw/ff-tycoon/issues/14), blocked by all of the above.
 
 From M4 on, every milestone's design includes the guidance for what it adds (§16, First-time guidance). **(owner)**
