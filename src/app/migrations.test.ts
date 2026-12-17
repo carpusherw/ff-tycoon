@@ -578,6 +578,7 @@ describe('migrateSave', () => {
     const live = (over: SaveRecord = {}) => ({
       id: 'v1', event: 'pirates', announcedDay: 210, startDay: 210, endDay: 220, turnDay: null, twist: null,
       gate: null, waters: 'aden', portIds: [], shipmentIds: ['sh1'], ship: 'Plucky Tern', carrier: null, form: 1, late: 10,
+      card: { head: { key: 'ev.pirates.name' }, body: { key: 'ev.pirates.name' }, you: { key: 'ev.pirates.name' } },
       ...over,
     });
     const events = (over: SaveRecord = {}) => ({ ...base.events, schedule: [], ...over });
@@ -619,6 +620,19 @@ describe('migrateSave', () => {
       expect(isValidSave(at(215, { events: events({ live: [live({ shipmentIds: ['sh9'] })] }) }))).toBe(false);
       expect(isValidSave(at(215, { events: events({ live: [live(), live()] }) }))).toBe(false);
       expect(isValidSave(at(215, { events: events({ live: [live(), live({ id: 'v2' })] }) }))).toBe(true);
+    });
+
+    it("validation refuses a live event without its card's three messages", () => {
+      const words = { head: { key: 'ev.pirates.name' }, body: { key: 'ev.pirates.name' }, you: { key: 'ev.pirates.name' } };
+      expect(isValidSave(at(215, { events: events({ live: [live({ card: undefined })] }) }))).toBe(false);
+      expect(isValidSave(at(215, { events: events({ live: [live({ card: null })] }) }))).toBe(false);
+      for (const part of ['head', 'body', 'you'] as const) {
+        const card: SaveRecord = { ...words };
+        delete card[part];
+        expect(isValidSave(at(215, { events: events({ live: [live({ card })] }) })), part).toBe(false);
+        expect(isValidSave(at(215, { events: events({ live: [live({ card: { ...words, [part]: 'ev.pirates.name' } })] }) })), part)
+          .toBe(false);
+      }
     });
 
     it('validation refuses a news line without its event id, or with one that is not a string', () => {

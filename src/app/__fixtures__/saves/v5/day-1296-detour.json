@@ -7124,9 +7124,10 @@
       "day": 1296,
       "tone": "bad",
       "msg": {
-        "key": "news.started",
+        "key": "news.startedAt",
         "params": {
-          "event": "conflict"
+          "event": "conflict",
+          "where": "redSea"
         }
       }
     },
@@ -10662,7 +10663,26 @@
         "ship": null,
         "carrier": null,
         "form": 1,
-        "late": null
+        "late": null,
+        "card": {
+          "head": {
+            "key": "ev.conflict.head"
+          },
+          "body": {
+            "key": "card.conflict",
+            "params": {
+              "n": 7,
+              "days": 131
+            }
+          },
+          "you": {
+            "key": "news.you.pass.other",
+            "params": {
+              "n": 30,
+              "place": "redSea"
+            }
+          }
+        }
       }
     ],
     "news": [
@@ -10670,9 +10690,10 @@
         "day": 1296,
         "untilDay": 1426,
         "msg": {
-          "key": "news.started",
+          "key": "news.startedAt",
           "params": {
-            "event": "conflict"
+            "event": "conflict",
+            "where": "redSea"
           }
         },
         "eventId": "ev14103"

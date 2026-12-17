@@ -562,3 +562,106 @@ test.describe('on the phone', () => {
     await expect(ticker(page)).toBeFocused();
   });
 });
+
+/**
+ * A click on the news list's row, or on the event's tag on the map, opens its card again (§12): the same words, the
+ * day they're from and where things stand now. Real pointer and touch input, at laptop and phone size.
+ */
+for (const size of [
+  { name: 'laptop', viewport: { width: 1280, height: 800 }, touch: false },
+  { name: 'phone', viewport: { width: 375, height: 667 }, touch: true },
+]) {
+  test.describe(`on the ${size.name} (${size.viewport.width}×${size.viewport.height})`, () => {
+    test.use(size.touch ? { viewport: size.viewport, hasTouch: true, isMobile: true } : { viewport: size.viewport });
+    const press = (target: Locator) => (size.touch ? target.tap() : target.click());
+    const noSideScroll = (page: Page) =>
+      expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.viewport.width);
+
+    test("the news list's row and the map's tag open the event's card again", async ({ page }) => {
+      const game = eventGame('strike');
+      const ev = announced(game);
+      const port = ev.portIds[0] as PortId;
+      const city = t('en', PORTS[port].cityKey);
+      const head = t('en', 'ev.strike.head', { port: city });
+      const body = t('en', 'card.strike', { port: city, n: ev.startDay - ev.announcedDay, days: lasts(ev) });
+      const news = t('en', 'card.form.news');
+      const now = t('en', 'news.now');
+
+      await open(page, game);
+      await play(page, 1);
+      await press(gotIt(eventCard(page, head)));
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await play(page, 2);
+
+      // From the list: the row closes it and opens the card as it was announced, with its day and where it stands.
+      await press(ticker(page));
+      await press(newsRow(newsList(page), `${t('en', 'ev.strike.name')} · ${city}`));
+      await expect(newsList(page)).toBeHidden();
+      const card = eventCard(page, head);
+      await expect(card).toBeVisible();
+      await expect(card.locator('.launch-form')).toHaveText(`${news} · ${t('en', 'game.day', { day: ev.announcedDay })}`);
+      await expect(card.locator('.launch-text')).toHaveText(body);
+      await expect(card.locator('.news-you').nth(1)).toHaveText(
+        `${now}${t('en', 'game.day', { day: ev.startDay })} · ${tn('en', 'news.inDays', ev.startDay - ev.announcedDay - 2)}`,
+      );
+      await noSideScroll(page);
+      await expectHeld(page, ev.announcedDay + 2);
+      await press(gotIt(card));
+      await expect(card).toBeHidden();
+      await expect(ticker(page)).toBeFocused();
+      await expect(playing(page)).toHaveAttribute('aria-pressed', 'true');
+
+      // From the map, once the strike has started and its tag is there.
+      await playTo(page, ev.startDay + 1);
+      const tag = page.locator(`.ev-tag[data-event-id="${ev.id}"]`);
+      const left = tn('en', 'news.daysLeft', lasts(ev) - 1);
+      await press(tag);
+      await expect(card).toBeVisible();
+      await expect(card.locator('.news-you').nth(1)).toHaveText(`${now}${t('en', 'news.fx.strike', { port: city })} · ${left}`);
+      await noSideScroll(page);
+      await expectHeld(page, ev.startDay + 1);
+      await page.keyboard.press('Escape');
+      await expect(card).toBeHidden();
+      await expect(tag).toBeFocused();
+      // Enter on the focused tag opens it again; Space does too, and neither pauses nor plays the game.
+      await page.keyboard.press('Enter');
+      await expect(card).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(playing(page)).toHaveAttribute('aria-pressed', 'true');
+      await page.keyboard.press('Space');
+      await expect(card).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(playing(page)).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    if (size.touch) {
+      test('a finger dragged across a tag scrolls the map strip and opens nothing', async ({ page }) => {
+        const game = eventGame('strike');
+        const ev = announced(game);
+        await open(page, game);
+        await play(page, 1);
+        await gotIt(page.getByRole('dialog')).tap();
+        await playTo(page, ev.startDay);
+        const tag = page.locator(`.ev-tag[data-event-id="${ev.id}"]`);
+        await tag.scrollIntoViewIfNeeded();
+        const strip = page.locator('.map-strip');
+        const box = (await tag.boundingBox())!;
+        const before = await strip.evaluate((el) => el.scrollLeft);
+        // Real touch events, as `swipe` in layout.spec.ts sends them: a sideways drag starting on the tag.
+        const cdp = await page.context().newCDPSession(page);
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+        const dx = before > 100 ? 120 : -120;
+        let time = Date.now() / 1000;
+        const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at: number | null, after = 0.016) =>
+          cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at === null ? [] : [{ x: at, y }], timestamp: (time += after) });
+        await touch('touchStart', x);
+        for (let i = 1; i <= 10; i++) await touch('touchMove', x + (dx * i) / 10);
+        await touch('touchMove', x + dx, 0.2);
+        await touch('touchEnd', null);
+        await cdp.detach();
+        await expect.poll(() => strip.evaluate((el) => el.scrollLeft)).not.toBe(before);
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+      });
+    }
+  });
+}

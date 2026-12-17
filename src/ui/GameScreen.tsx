@@ -9,7 +9,9 @@ import { nextDayEffects } from '../rules/effects';
 import { endGuidance, endTour } from '../rules/guidance';
 import type { UpgradeId } from '../rules/catalog';
 import { GUIDE_NOTES, GUIDE_PARTS, isFresh, isRevealed, markSeen, revealPart, type GuidePart, type GuideTargetId } from '../rules/guidance';
+import { cardWaiting } from '../rules/eventStep';
 import { letGo } from '../rules/letGo';
+import type { MarketEvent } from '../rules/marketEvents';
 import { dismissCard } from '../rules/software';
 import { moveOwner, startHiring } from '../rules/staff';
 import type { DeptKey } from '../rules/types';
@@ -27,7 +29,7 @@ import { HotkeyHelpDialog } from './HotkeyHelpDialog';
 import { NewsCardDialog } from './NewsCardDialog';
 import { EventCardDialog } from './news/EventCardDialog';
 import { NewsList } from './news/NewsList';
-import { tickerLines } from './news/newsLines';
+import { eventNow, tickerLines } from './news/newsLines';
 import { NewsTicker } from './news/NewsTicker';
 import { OpenPopoverContext } from './openPopovers';
 import { HotkeyHoldContext, useHotkeys } from './useHotkeys';
@@ -154,8 +156,24 @@ export function GameScreen({
   const newsShown = isRevealed(state, 'news');
   const listOpen = newsOpen && newsShown && !frozen;
   const newsSheet = listOpen && narrow;
+  // An event's card opened again from the news list or the map (§12), with the event as it was then, so it stays
+  // readable after the event is over. A modal like the Software screen.
+  const [reopened, setReopened] = useState<MarketEvent | null>(null);
+  const reopenedShown = reopened !== null && !frozen;
+  // The same card object while it's open, so the dialog takes focus once, not again with every day played under it.
+  const reopenedCard = useMemo(
+    () => reopened && ({ kind: 'event', event: reopened.event, ...reopened.card, tip: false } as const),
+    [reopened],
+  );
   const dialogOpen =
-    hiringOpen || settingsOpen || helpOpen || softwareOpen || upgradesShown || shownSheet !== null || newsSheet;
+    hiringOpen ||
+    settingsOpen ||
+    helpOpen ||
+    softwareOpen ||
+    upgradesShown ||
+    shownSheet !== null ||
+    newsSheet ||
+    reopenedShown;
   // A guided new game opens with its tour, paused on day 0: a modal like the dialogs, so cards and keys wait. The step
   // is the screen's own, so a reload starts the tour again from the top.
   const tourOpen = state.guidance?.tourPending === true && !frozen;
@@ -254,6 +272,11 @@ export function GameScreen({
     if (!softwareOpen || !settings.autoPause) return;
     return pauseFor('software');
   }, [softwareOpen, settings.autoPause, pauseFor]);
+  // So does an event's card opened again; it adds no news pause.
+  useEffect(() => {
+    if (!reopenedShown || !settings.autoPause) return;
+    return pauseFor('eventCard');
+  }, [reopenedShown, settings.autoPause, pauseFor]);
 
   // Puts the front card away, and with See software opens the software screen. A card that stopped the clock lets
   // it play again once nothing else holds it; a year end still waiting brings its report up instead.
@@ -304,6 +327,56 @@ export function GameScreen({
     setNewsOpen((v) => !v);
   };
   const closeNews = useCallback(() => setNewsOpen(false), []);
+  // Where a card opened again gives focus back: the ticker for one from the list, the sign for one from the map (the
+  // map puts focus on it first), or the game if it's gone.
+  const reopenedFrom = useRef<HTMLElement | SVGElement | null>(null);
+  /**
+   * Opens an event's card again, unless its own card still waits to be read: that one comes up instead, once
+   * whatever holds it is gone. Nothing opens once the run has ended.
+   */
+  const openEvent = useCallback(
+    (eventId: string, from: 'list' | 'map') => {
+      const s = store.getState();
+      const ev = s.events?.live.find((e) => e.id === eventId);
+      if (s.ended || !ev || cardWaiting(s, ev)) return;
+      const active = document.activeElement;
+      reopenedFrom.current = from === 'list' ? tickerRef.current : active instanceof SVGElement ? active : null;
+      setReopened(ev);
+    },
+    [store],
+  );
+  // A GoFreight launch's row does what its card's main button does: it shows Software (even a hidden one, already
+  // opened) and opens it.
+  const seeSoftware = useCallback(() => {
+    const s = store.getState();
+    if (!isRevealed(s, 'software') || isFresh(s, 'software')) {
+      store.update((x) => {
+        revealPart(x, 'software', { note: false });
+        markSeen(x, 'software');
+      });
+    }
+    setSoftwareOpen(true);
+  }, [store]);
+  const openFromList = useCallback(
+    (eventId: string | null) => {
+      setNewsOpen(false);
+      if (eventId === null) seeSoftware();
+      else openEvent(eventId, 'list');
+    },
+    [seeSoftware, openEvent],
+  );
+  const openFromMap = useCallback((eventId: string) => openEvent(eventId, 'map'), [openEvent]);
+  // A canal's ring with several events opens the list, as the ticker does.
+  const openNewsFromMap = () => {
+    if (frozen) return;
+    seen('news');
+    setNewsOpen(true);
+  };
+  const reopenedClosed = useCallback(() => {
+    const back = reopenedFrom.current;
+    reopenedFrom.current = null;
+    (back?.isConnected ? back : rootRef.current)?.focus({ preventScroll: true });
+  }, []);
   const lines = useMemo(() => tickerLines(i18n, state), [i18n, state]);
   const ticker = newsShown && (
     <NewsTicker ref={tickerRef} lines={lines} open={listOpen} fresh={fresh('news')} onOpen={toggleNews} />
@@ -502,6 +575,8 @@ export function GameScreen({
                 popupVariant="sheet"
                 keepInView={keepInView}
                 ticker={ticker}
+                onOpenEvent={openFromMap}
+                onOpenNews={openNewsFromMap}
               />
               <PhoneTabs sections={sections} tab={phoneTab} onTab={setPhoneTab} />
             </main>
@@ -517,6 +592,8 @@ export function GameScreen({
                   onOfficeOpened={showOffice}
                   popupVariant="anchored"
                   ticker={ticker}
+                  onOpenEvent={openFromMap}
+                  onOpenNews={openNewsFromMap}
                 />
                 {switcher}
                 {board}
@@ -524,7 +601,16 @@ export function GameScreen({
               <SidePanel state={state} fx={fx} />
             </main>
           )}
-          {!narrow && <NewsList state={state} open={listOpen} variant="popover" tickerRef={tickerRef} onClose={closeNews} />}
+          {!narrow && (
+            <NewsList
+              state={state}
+              open={listOpen}
+              variant="popover"
+              tickerRef={tickerRef}
+              onClose={closeNews}
+              onOpen={openFromList}
+            />
+          )}
         </div>
         {!frozen && (
           <>
@@ -550,7 +636,24 @@ export function GameScreen({
               onGotIt={() => putCardAway(false)}
               onClosed={focusRoot}
             />
-            {narrow && <NewsList state={state} open={listOpen} variant="sheet" tickerRef={tickerRef} onClose={closeNews} />}
+            {narrow && (
+              <NewsList
+                state={state}
+                open={listOpen}
+                variant="sheet"
+                tickerRef={tickerRef}
+                onClose={closeNews}
+                onOpen={openFromList}
+              />
+            )}
+            {/* After the sheet, so it takes focus after the sheet has given its own back as it closed. */}
+            <EventCardDialog
+              card={reopenedCard}
+              reopened={reopened ? { day: reopened.announcedDay, ...eventNow(i18n, state, reopened) } : undefined}
+              autoPause={settings.autoPause}
+              onGotIt={() => setReopened(null)}
+              onClosed={reopenedClosed}
+            />
             {tourShown && (
               <GuidedTour
                 state={state}

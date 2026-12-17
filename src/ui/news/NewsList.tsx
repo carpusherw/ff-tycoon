@@ -17,6 +17,8 @@ export interface NewsListProps {
   /** The ticker, which the popover hangs from and focus goes back to. */
   tickerRef: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
+  /** A row was clicked: its event's id, to open its card again, or null for a GoFreight launch. */
+  onOpen: (eventId: string | null) => void;
 }
 
 /**
@@ -24,19 +26,16 @@ export interface NewsListProps {
  * effect and timing. It never holds the clock. On the laptop it's a popover under the ticker, like a department's
  * upgrades list: cards and the year report wait for it, and Esc or a click anywhere else closes it. On the phone it's
  * a bottom sheet, a modal like a department's Upgrades sheet. N opens and closes it (the screen's key, and the
- * sheet's own while it's open). Renders nothing while closed.
+ * sheet's own while it's open). Each row is a button: an event's opens its card again, a launch's the Software
+ * screen; the screen closes the list as it does. Renders nothing while closed.
  */
-export function NewsList({ state, open, variant, tickerRef, onClose }: NewsListProps) {
-  return variant === 'sheet' ? (
-    <NewsSheet state={state} open={open} tickerRef={tickerRef} onClose={onClose} />
-  ) : (
-    <NewsPopover state={state} open={open} tickerRef={tickerRef} onClose={onClose} />
-  );
+export function NewsList({ variant, ...props }: NewsListProps) {
+  return variant === 'sheet' ? <NewsSheet {...props} /> : <NewsPopover {...props} />;
 }
 
 type PartProps = Omit<NewsListProps, 'variant'>;
 
-function NewsPopover({ state, open, tickerRef, onClose }: PartProps) {
+function NewsPopover({ state, open, tickerRef, onClose, onOpen }: PartProps) {
   const { t } = useT();
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -131,12 +130,12 @@ function NewsPopover({ state, open, tickerRef, onClose }: PartProps) {
       }}
     >
       <h3 id={titleId}>{t('news.title')}</h3>
-      <NewsGroups state={state} />
+      <NewsGroups state={state} onOpen={onOpen} />
     </div>
   );
 }
 
-function NewsSheet({ state, open, tickerRef, onClose }: PartProps) {
+function NewsSheet({ state, open, tickerRef, onClose, onOpen }: PartProps) {
   const { t } = useT();
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -166,14 +165,14 @@ function NewsSheet({ state, open, tickerRef, onClose }: PartProps) {
             </button>
           </Tooltip>
         </div>
-        <NewsGroups state={state} />
+        <NewsGroups state={state} onOpen={onOpen} />
       </div>
     </div>
   );
 }
 
-/** "Coming" and "Now", each only when it has rows; the quiet line when neither does. */
-function NewsGroups({ state }: { state: GameState }) {
+/** "Coming" and "Now", each only when it has rows, each row a button; the quiet line when neither does. */
+function NewsGroups({ state, onOpen }: { state: GameState; onOpen: (eventId: string | null) => void }) {
   const i18n = useT();
   const { t } = i18n;
   const { coming, now } = newsGroups(i18n, state);
@@ -184,15 +183,17 @@ function NewsGroups({ state }: { state: GameState }) {
         <h4>{title}</h4>
         <ul className="news-list">
           {rows.map((r) => (
-            <li key={r.id} className="news-item">
-              <b>{r.title}</b>
-              {(r.detail || r.when) && (
-                <small>
-                  {r.detail}
-                  {r.detail && r.when && ' · '}
-                  {r.when && <span className="is-left">{r.when}</span>}
-                </small>
-              )}
+            <li key={r.id}>
+              <button type="button" className="news-item" onClick={() => onOpen(r.eventId)}>
+                <b>{r.title}</b>
+                {(r.detail || r.when) && (
+                  <small>
+                    {r.detail}
+                    {r.detail && r.when && ' · '}
+                    {r.when && <span className="is-left">{r.when}</span>}
+                  </small>
+                )}
+              </button>
             </li>
           ))}
         </ul>

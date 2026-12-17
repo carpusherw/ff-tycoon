@@ -1,7 +1,7 @@
 import { isValidSave } from '../app/validateSave';
 import { carefulRun } from '../../scripts/save-fixtures';
 import { B } from './balance';
-import { closuresOn, createIncidentTask, daysLeft, stepEvents, whereOf } from './eventStep';
+import { cardWaiting, closuresOn, createIncidentTask, daysLeft, stepEvents, whereOf } from './eventStep';
 import { foldEffects } from './effects';
 import { EVENT_IDS, type EventId, type MarketEvent, type WatersId } from './marketEvents';
 import { createGame } from './newGame';
@@ -189,7 +189,8 @@ describe('the life of an event', () => {
     /** An event already running since day 390 that closes `at` through `until`. */
     const closing = (event: EventId, until: number, at: Partial<MarketEvent>): MarketEvent => ({
       id: 'evShut', event, announcedDay: 380, startDay: 390, endDay: until, turnDay: null, twist: null, gate: null,
-      waters: null, portIds: [], shipmentIds: [], ship: null, carrier: null, form: 1, late: null, ...at,
+      waters: null, portIds: [], shipmentIds: [], ship: null, carrier: null, form: 1, late: null,
+      card: { head: { key: `ev.${event}.name` }, body: { key: `ev.${event}.name` }, you: { key: `ev.${event}.name` } }, ...at,
     });
     /** Leaves from `from` to `to` so as to be due on `due`. */
     const dueOn = (s: GameState, from: PortId, to: PortId, due: number) => sailing(s, from, to, due - transitDays(from, to));
@@ -280,6 +281,28 @@ describe('the life of an event', () => {
         expect(bankrupt.shipmentIds.every((id) => free.some((sh) => sh.id === id))).toBe(true);
       }
     });
+  });
+
+  it.each(EVENT_IDS)("an announced event keeps its card's words, the card it brought, until it is over: %s", (event) => {
+    const s = withEvent(event);
+    stepDay(s);
+    const [card] = eventCards(s);
+    const ev = live(s).find((e) => e.event === event)!;
+    expect(ev.card).toEqual({ head: card.head, body: card.body, you: card.you });
+    // Its card waits until it is read, in the save too.
+    expect(cardWaiting(s, ev)).toBe(true);
+    expect(cardWaiting(JSON.parse(JSON.stringify(s)) as GameState, ev)).toBe(true);
+    dismissCard(s);
+    expect(cardWaiting(s, ev)).toBe(false);
+    const words = structuredClone(ev.card);
+    // The words stay as they were made, whatever happens after the card is put away.
+    play(s, 3);
+    const still = live(s).find((e) => e.id === ev.id);
+    if (still) expect(still.card).toEqual(words);
+    // A save with them loads; the words come back as they were.
+    const saved = JSON.parse(JSON.stringify(s)) as GameState;
+    expect(isValidSave(saved)).toBe(true);
+    if (still) expect(saved.events!.live.find((e) => e.id === ev.id)!.card).toEqual(words);
   });
 
   it('a warned event pauses at the warning, a surprise when it starts, and neither pauses again later', () => {
@@ -890,6 +913,7 @@ describe('a ship event keeps the delay its card promised', () => {
       s.events!.live = [{
         id: 'evShut', event: 'strike', announcedDay: 385, startDay: 402, endDay: 430, turnDay: null, twist: null,
         gate: null, waters: null, portIds: DESTINATIONS, shipmentIds: [], ship: null, carrier: null, form: 1, late: null,
+        card: { head: { key: 'ev.strike.name' }, body: { key: 'ev.strike.name' }, you: { key: 'ev.strike.name' } },
       }];
     }
     play(s, 10);

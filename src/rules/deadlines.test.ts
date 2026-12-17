@@ -177,7 +177,8 @@ describe('late fees under effects', () => {
 function attack(s: GameState, from: number, to: number): void {
   s.events = { rngState: 1, schedule: [], news: [], tipShown: false, live: [{ id: 'ev1', event: 'cyber',
     announcedDay: from, startDay: from, endDay: to, turnDay: null, twist: null, gate: null, waters: null,
-    portIds: [], shipmentIds: [], ship: null, carrier: 'Blue Gull Lines', form: 1, late: null }] };
+    portIds: [], shipmentIds: [], ship: null, carrier: 'Blue Gull Lines', form: 1, late: null,
+    card: { head: { key: 'ev.cyber.name' }, body: { key: 'ev.cyber.name' }, you: { key: 'ev.cyber.name' } } }] };
 }
 
 /** An unworked booking (nobody is in Ops) due `daysLeft` days after today, made with a normal window. */

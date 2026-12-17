@@ -1,5 +1,5 @@
 import { PORTS, type PortId } from '../../rules/world';
-import { dotsUnderHeads, HIT_RADIUS, hitRadius, hitTargets, nearestTarget } from './hits';
+import { DOT_RADIUS, dotsUnderHeads, HEAD_RADIUS, HIT_RADIUS, hitRadius, hitTargets, nearestTarget, signAt, type RingTarget, type TagTarget } from './hits';
 import { STRIP_PIN_SCALE } from './labels';
 import { project } from './projection';
 
@@ -83,5 +83,50 @@ describe('hitRadius', () => {
       expect(r * 2 * s, `s ${s}`).toBeGreaterThanOrEqual(32);
       expect(r * 2 * s, `s ${s}`).toBeLessThan(32.2);
     }
+  });
+});
+
+describe('signAt', () => {
+  const tag = (id: string, x: number, y: number, w = 80, h = 16): TagTarget => ({ id, eventId: `ev-${id}`, x, y, w, h });
+  const ring = (place: string, x: number, y: number, eventIds = [`ev-${place}`]): RingTarget => ({ place, eventIds, x, y, r: 7 });
+
+  it('a tap on a tag is that tag, at no distance; where two tags overlap the one drawn last, on top, wins', () => {
+    const tags = [tag('a', 100, 100), tag('b', 150, 108)];
+    expect(signAt(tags, [], 120, 105, 18)).toEqual({ tag: tags[0], gap: 0 });
+    expect(signAt(tags, [], 160, 110, 18)).toEqual({ tag: tags[1], gap: 0 });
+  });
+
+  it('a tag reaches past its edge until it is `reach` × 2 tall, and a tap there is as far from it as from its edge', () => {
+    const tags = [tag('a', 100, 100)];
+    // 16 tall, so 10 more above and below for a 36-unit target.
+    expect(signAt(tags, [], 140, 91, 18)).toEqual({ tag: tags[0], gap: 9 });
+    expect(signAt(tags, [], 140, 125, 18)).toEqual({ tag: tags[0], gap: 9 });
+    expect(signAt(tags, [], 140, 89, 18)).toBeNull();
+    // Not beside it: it is wide enough already.
+    expect(signAt(tags, [], 99, 108, 18)).toBeNull();
+  });
+
+  it("a gate ring is hit within `reach` of its centre, or its own radius if that's more, and counts from its edge", () => {
+    const rings = [ring('suez', 300, 200)];
+    expect(signAt([], rings, 300, 200, 18)).toEqual({ ring: rings[0], gap: 0 });
+    expect(signAt([], rings, 315, 200, 18)).toEqual({ ring: rings[0], gap: 8 });
+    expect(signAt([], rings, 319, 200, 18)).toBeNull();
+    expect(signAt([], rings, 306, 200, 4)).toEqual({ ring: rings[0], gap: 0 });
+  });
+
+  it('the sign nearest a tap wins; a tag on top wins outright', () => {
+    const tags = [tag('a', 100, 100)];
+    const rings = [ring('suez', 140, 128)];
+    expect(signAt(tags, rings, 140, 120, 18)).toEqual({ ring: rings[0], gap: 1 });
+    expect(signAt(tags, rings, 140, 117, 18)).toEqual({ tag: tags[0], gap: 1 });
+    expect(signAt(tags, [ring('suez', 140, 110)], 140, 110, 18)).toEqual({ tag: tags[0], gap: 0 });
+  });
+});
+
+describe('hitTargets', () => {
+  it("each target knows the radius of what is drawn there: a pin's head or a port's dot", () => {
+    const [pin, port] = hitTargets(['SYD'], ['DUR'], 2);
+    expect(pin.r).toBe(HEAD_RADIUS * 2);
+    expect(port.r).toBe(DOT_RADIUS * 2);
   });
 });

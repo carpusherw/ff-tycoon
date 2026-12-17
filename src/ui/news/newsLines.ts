@@ -1,7 +1,7 @@
 import { listOf } from '../../i18n';
 import type { I18n } from '../../i18n/I18nProvider';
 import { B } from '../../rules/balance';
-import { daysLeft, whereOf } from '../../rules/eventStep';
+import { daysLeft, stageMsg, whereOf } from '../../rules/eventStep';
 import type { MarketEvent, NewsLine } from '../../rules/marketEvents';
 import type { GameState } from '../../rules/types';
 import { PORTS, type PortId } from '../../rules/world';
@@ -20,9 +20,13 @@ export interface TickerLine {
   when: string | null;
 }
 
-/** One row of the news list: the event and where, then its start day or its effect, then its timing. */
+/**
+ * One row of the news list: the event and where, then its start day or its effect, then its timing. `eventId` is the
+ * event a click on it opens the card of; null for a GoFreight launch.
+ */
 export interface NewsRow {
   id: string;
+  eventId: string | null;
   title: string;
   detail: string | null;
   when: string | null;
@@ -128,6 +132,18 @@ function detailOf(i18n: I18n, s: GameState, ev: MarketEvent): string | null {
   }
 }
 
+/** A live event's row: before it starts its first day and the days until then, after that its effect and timing. */
+function eventRow(i18n: I18n, s: GameState, ev: MarketEvent): NewsRow {
+  const where = whereOf(ev);
+  const name = i18n.t(`ev.${ev.event}.name`);
+  const title = where ? `${name} · ${whereText(i18n, where)}` : name;
+  if (s.day < ev.startDay) {
+    const detail = i18n.t('game.day', { day: ev.startDay });
+    return { id: ev.id, eventId: ev.id, title, detail, when: i18n.tn('news.inDays', ev.startDay - s.day) };
+  }
+  return { id: ev.id, eventId: ev.id, title, detail: detailOf(i18n, s, ev), when: runningWhen(i18n, s, ev, false) };
+}
+
 /**
  * The news list: what is coming, soonest first, with its first day and the days until then; and what is happening
  * now, newest first, with what it does and its timing, then GoFreight's launches from the ticker, with neither. An
@@ -136,28 +152,29 @@ function detailOf(i18n: I18n, s: GameState, ev: MarketEvent): string | null {
 export function newsGroups(i18n: I18n, s: GameState): { coming: NewsRow[]; now: NewsRow[] } {
   const events = s.events;
   if (!events) return { coming: [], now: [] };
-  const title = (ev: MarketEvent) => {
-    const where = whereOf(ev);
-    const name = i18n.t(`ev.${ev.event}.name`);
-    return where ? `${name} · ${whereText(i18n, where)}` : name;
-  };
   const coming = events.live
     .filter((ev) => s.day < ev.startDay)
     .sort((a, b) => a.startDay - b.startDay)
-    .map((ev) => ({
-      id: ev.id,
-      title: title(ev),
-      detail: i18n.t('game.day', { day: ev.startDay }),
-      when: i18n.tn('news.inDays', ev.startDay - s.day),
-    }));
-  const now: NewsRow[] = events.live
+    .map((ev) => eventRow(i18n, s, ev));
+  const now = events.live
     .filter((ev) => ev.startDay <= s.day)
     .reverse()
-    .map((ev) => ({ id: ev.id, title: title(ev), detail: detailOf(i18n, s, ev), when: runningWhen(i18n, s, ev, false) }));
+    .map((ev) => eventRow(i18n, s, ev));
   // GoFreight's launches, from the ticker. An event that is over has no row: the ticker and the log say so.
   const lines = showing(s);
   const others = tickerLines(i18n, s)
     .filter((_, i) => lines[i].eventId === null)
-    .map((l) => ({ id: l.id, title: l.text, detail: null, when: null }));
+    .map((l) => ({ id: l.id, eventId: null, title: l.text, detail: null, when: null }));
   return { coming, now: [...now, ...others] };
+}
+
+/**
+ * Where an event stands today, for its card opened again (§12): its row's detail and timing while it is live, and
+ * once it is over (it has left `live`) the news' words for its end, "Port strike · Busan: over".
+ */
+export function eventNow(i18n: I18n, s: GameState, ev: MarketEvent): { detail: string | null; when: string | null } {
+  const live = s.events?.live.find((e) => e.id === ev.id);
+  if (!live) return { detail: renderMsg(i18n, stageMsg(ev, 'over')), when: null };
+  const { detail, when } = eventRow(i18n, s, live);
+  return { detail, when };
 }

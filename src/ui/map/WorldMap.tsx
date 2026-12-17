@@ -31,8 +31,12 @@ import {
   laptopViewTop,
   nearestTarget,
   portAtCentre,
+  signAt,
   toMapPoint,
   viewScale,
+  type RingTarget,
+  type SignHit,
+  type TagTarget,
   type ViewScale,
 } from './hits';
 import { eventMarks, holdOn, shipTitles, type MarkSpec } from './eventMarks';
@@ -88,6 +92,13 @@ export interface WorldMapProps {
    * strip on the phone. The labels keep clear of it.
    */
   ticker?: ReactNode;
+  /**
+   * A market event's sign was clicked (its tag, or the ring at a canal or strait with only it there): open its card
+   * again. Focus is already on its tag, for the card to give back.
+   */
+  onOpenEvent?: (eventId: string) => void;
+  /** The ring at a canal or strait with several events was clicked: open the news list. */
+  onOpenNews?: () => void;
 }
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
@@ -279,6 +290,8 @@ export function WorldMap({
   popupVariant,
   keepInView,
   ticker,
+  onOpenEvent,
+  onOpenNews,
 }: WorldMapProps) {
   const i18n = useT();
   const { t, tn } = i18n;
@@ -543,6 +556,14 @@ export function WorldMap({
     plainPorts,
     k,
   );
+  // The market events' signs that take clicks: every tag, and the rings at canals and straits. A port's ring sits on
+  // its dot, which opens the port, as its pin and ring do.
+  const tagTargets: TagTarget[] = markViews.flatMap((m) =>
+    m.tags.map((tag) => ({ id: tag.id, eventId: tag.line.eventId, x: tag.x, y: tag.y, w: tag.w, h: MARK.tag * k })),
+  );
+  const ringTargets: RingTarget[] = markViews
+    .filter((m) => !isPort(m.key))
+    .map((m) => ({ place: m.key, eventIds: m.tags.map((tag) => tag.line.eventId), x: m.x, y: m.y, r: MARK.ring * k }));
 
   // Focus goes back to a pin after its popup closes, once the pin is drawn (an office just opened redraws it).
   useEffect(() => {
@@ -584,28 +605,63 @@ export function WorldMap({
     touchAt.current = null;
   };
 
-  // A click right where a port is (on its dot, or its pin's tip) goes to that port. Otherwise a click on a label goes
-  // to its pin or port, and anywhere else to the nearest pin head or port dot within reach, so where hit areas
-  // overlap the one you aimed at wins. Off every target, it closes the popup.
+  // A market event's sign: its tag takes focus (the card gives it back there) and opens its card; a canal's ring does
+  // the same for its one event, or opens the news list for several. An open popup goes.
+  const openSign = (hit: SignHit) => {
+    if (shownPort) close(false);
+    const eventIds = 'tag' in hit ? [hit.tag.eventId] : hit.ring.eventIds;
+    if (eventIds.length > 1) return onOpenNews?.();
+    const tagId = 'tag' in hit ? hit.tag.id : tagTargets.find((tag) => tag.eventId === eventIds[0])?.id;
+    svgRef.current?.querySelector<SVGGElement>(`[data-tag="${tagId}"]`)?.focus({ preventScroll: true });
+    onOpenEvent?.(eventIds[0]);
+  };
+
+  // A tag is drawn over everything, so a click on one is its event's. Then a click right where a port is (on its dot,
+  // or its pin's tip) goes to that port, and a click on a label to its pin or port. Anywhere else it goes to the
+  // nearest pin head, port dot, tag or canal ring within reach, counted from the edge of what is drawn, so where hit
+  // areas overlap the one you aimed at wins. Off every target, it closes the popup.
   const onMapClick = (e: MouseEvent<SVGSVGElement>) => {
     const [clientX, clientY] = touchAt.current ?? [e.clientX, e.clientY];
     touchAt.current = null;
     const target = e.target as Element;
     const view = viewScale(svgRef.current);
     const point = view ? toMapPoint(view, clientX, clientY) : null;
+    if (!point) {
+      // Not laid out: the element clicked says.
+      const tagId = target.closest('[data-tag]')?.getAttribute('data-tag');
+      const tag = tagTargets.find((x) => x.id === tagId);
+      const ring = ringTargets.find((x) => x.place === target.closest('[data-ring-for]')?.getAttribute('data-ring-for'));
+      if (tag || ring) return openSign(tag ? { tag, gap: 0 } : { ring: ring!, gap: 0 });
+    }
+    const sign = point ? signAt(tagTargets, ringTargets, ...point, hitR) : null;
+    if (sign && 'tag' in sign && sign.gap === 0) return openSign(sign);
     let port: PortId | null = point ? portAtCentre(allPorts, ...point, DOT_RADIUS * k) : null;
+    // How far the click is from the port's pin head or dot: 0 when it is right on its place or its label.
+    let portGap = 0;
     if (!port) {
       const label = target.closest('[data-label-for]')?.getAttribute('data-label-for');
       if (isPort(label)) port = label;
-      else if (point) port = nearestTarget(targets, ...point, hitR);
-      else {
+      else if (point) {
+        port = nearestTarget(targets, ...point, hitR);
+        const hit = targets.find((x) => x.port === port);
+        if (hit) portGap = Math.max(0, Math.hypot(hit.x - point[0], hit.y - point[1]) - hit.r);
+      } else {
         const el = target.closest('[data-port], [data-hit]');
         const id = el?.getAttribute('data-port') ?? el?.getAttribute('data-hit');
         port = isPort(id) ? id : null;
       }
     }
-    if (port) activate(port);
+    if (sign && (!port || sign.gap < portGap)) openSign(sign);
+    else if (port) activate(port);
     else if (shownPort) close(true);
+  };
+
+  // Enter or Space on a tag opens its event. Space is the game's pause key everywhere else, so here it stops.
+  const onTagKey = (tag: TagTarget) => (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    e.stopPropagation();
+    openSign({ tag, gap: 0 });
   };
 
   const onPinKey = (port: PortId) => (e: KeyboardEvent) => {
@@ -791,6 +847,25 @@ export function WorldMap({
             {targets.map((h) => (
               <circle key={h.port} className="pin-hit" data-hit={h.port} cx={h.x} cy={h.y} r={hitR} />
             ))}
+            {/* A tag's and a canal ring's, as far as `signAt` reaches. */}
+            {tagTargets.map((tag) => {
+              const h = Math.max(tag.h, hitR * 2);
+              const w = Math.max(tag.w, hitR * 2);
+              return (
+                <rect
+                  key={tag.id}
+                  className="ev-hit"
+                  data-hit-for={tag.id}
+                  x={tag.x + tag.w / 2 - w / 2}
+                  y={tag.y + tag.h / 2 - h / 2}
+                  width={w}
+                  height={h}
+                />
+              );
+            })}
+            {ringTargets.map((ring) => (
+              <circle key={ring.place} className="ev-hit" data-hit-for={ring.place} cx={ring.x} cy={ring.y} r={Math.max(ring.r, hitR)} />
+            ))}
           </g>
 
           <g className="map-ports">
@@ -885,14 +960,38 @@ export function WorldMap({
             })}
           </g>
 
-          {/* Market events' markers, over everything and taking no clicks: a click goes to the port under it. Every
-              ring is drawn above every tag, so a crowded tag never hides another place's ring. */}
-          <g className="map-events" pointerEvents="none">
+          {/* Market events' markers, over everything. Each tag is a button that opens its event's card again, and a
+              canal's ring opens its event (or the news list); which one a click is for is worked out from where it
+              landed (see onMapClick). A port's ring takes no clicks: they go to the port under it. Every ring is
+              drawn above every tag, so a crowded tag never hides another place's ring. */}
+          <g className="map-events">
             {markViews.map((m) => (
               <g key={m.key} className="ev-mark" data-mark-for={m.key}>
-                <path className="ev-leader" aria-hidden="true" d={`M${m.leader[0]},${m.leader[1]}L${m.leader[2].toFixed(1)},${m.leader[3].toFixed(1)}`} />
+                <path
+                  className="ev-leader"
+                  aria-hidden="true"
+                  pointerEvents="none"
+                  d={`M${m.leader[0]},${m.leader[1]}L${m.leader[2].toFixed(1)},${m.leader[3].toFixed(1)}`}
+                />
                 {m.tags.map((tag) => (
-                  <g key={tag.id} className="ev-tag">
+                  <g
+                    key={tag.id}
+                    className="ev-tag"
+                    data-tag={tag.id}
+                    data-event-id={tag.line.eventId}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={onTagKey(tagTargets.find((x) => x.id === tag.id)!)}
+                  >
+                    <rect
+                      className="ev-focus"
+                      aria-hidden="true"
+                      x={tag.x - 2.5 * k}
+                      y={tag.y - 2.5 * k}
+                      width={tag.w + 5 * k}
+                      height={(MARK.tag + 5) * k}
+                      rx={(MARK.tag / 2 + 2.5) * k}
+                    />
                     <rect className="ev-bubble" aria-hidden="true" x={tag.x} y={tag.y} width={tag.w} height={MARK.tag * k} rx={(MARK.tag / 2) * k} />
                     <circle className="ev-icon" aria-hidden="true" cx={tag.x + 9 * k} cy={tag.y + (MARK.tag / 2) * k} r={5 * k} />
                     <rect
@@ -920,7 +1019,15 @@ export function WorldMap({
             ))}
             <g className="ev-rings" aria-hidden="true">
               {markViews.map((m) => (
-                <circle key={m.key} className="ev-ring" data-ring-for={m.key} cx={m.x} cy={m.y} r={MARK.ring * k} />
+                <circle
+                  key={m.key}
+                  className={isPort(m.key) ? 'ev-ring' : 'ev-ring is-gate'}
+                  data-ring-for={m.key}
+                  pointerEvents={isPort(m.key) ? 'none' : undefined}
+                  cx={m.x}
+                  cy={m.y}
+                  r={MARK.ring * k}
+                />
               ))}
             </g>
           </g>

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { Lang } from '../../i18n';
 import { I18nProvider } from '../../i18n/I18nProvider';
 import type { NewsCard } from '../../rules/types';
-import { EventCardDialog } from './EventCardDialog';
+import { EventCardDialog, type Reopened } from './EventCardDialog';
 import { EventPicture } from './EventPicture';
 
 type EventCard = Extract<NewsCard, { kind: 'event' }>;
@@ -24,11 +24,11 @@ const FUEL: EventCard = {
   tip: true,
 };
 
-function mount(card: EventCard | null, { autoPause = true, lang = 'en' as Lang } = {}) {
+function mount(card: EventCard | null, { autoPause = true, lang = 'en' as Lang, reopened = undefined as Reopened | undefined } = {}) {
   const onGotIt = vi.fn();
   render(
     <I18nProvider lang={lang}>
-      <EventCardDialog card={card} autoPause={autoPause} onGotIt={onGotIt} />
+      <EventCardDialog card={card} autoPause={autoPause} onGotIt={onGotIt} reopened={reopened} />
     </I18nProvider>,
   );
   return onGotIt;
@@ -58,6 +58,38 @@ describe('EventCardDialog', () => {
     expect(card).toHaveTextContent('Margin −15% in every office.');
     expect(card).toHaveTextContent('You can let staff go from their card.');
     expect(card).toHaveTextContent('“Pause for big moments” is off, so the game keeps running.');
+  });
+
+  it('as announced, its News line has no day and it has no Now line', () => {
+    mount(STRIKE);
+    const card = screen.getByRole('dialog');
+    expect(card.querySelector('.launch-form')).toHaveTextContent(/^News$/);
+    expect(card).not.toHaveTextContent('Now');
+    expect(card.querySelectorAll('.news-you')).toHaveLength(1);
+  });
+
+  it("opened again: the same words, the day they're from on the News line, where things stand Now, and no tip", () => {
+    const onGotIt = mount(FUEL, { reopened: { day: 798, detail: 'Margin −15%', when: '12 days left' } });
+    const card = screen.getByRole('dialog', { name: 'Fuel prices jump: carriers add a surcharge' });
+    expect(card).toHaveAttribute('aria-modal', 'true');
+    expect(card.querySelector('svg.event-pic')).not.toBeNull();
+    expect(card.querySelector('.launch-form')).toHaveTextContent(/^News · Day 798$/);
+    expect(card).toHaveTextContent('Margin −15% in every office.');
+    const [forYou, now] = card.querySelectorAll('.news-you');
+    expect(forYou).toHaveTextContent(/^For you/);
+    expect(now).toHaveTextContent(/^NowMargin −15% · 12 days left$/);
+    expect(now.querySelector('.is-left')).toHaveTextContent('12 days left');
+    expect(card).not.toHaveTextContent('You can let staff go');
+    expect(within(card).getAllByRole('button').map((b) => b.textContent)).toEqual(['Got it']);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onGotIt).toHaveBeenCalledTimes(1);
+  });
+
+  it('opened again for an event that is over, or one without a timing, reads the one part it has', () => {
+    mount(STRIKE, { reopened: { day: 410, detail: 'Port strike · Rotterdam: over', when: null }, lang: 'zh-Hant' });
+    const card = screen.getByRole('dialog');
+    expect(card.querySelector('.launch-form')).toHaveTextContent(/^新聞 · 第 410 天$/);
+    expect(card.querySelectorAll('.news-you')[1]).toHaveTextContent(/^進行中Port strike · Rotterdam: over$/);
   });
 
   it('speaks the language of the screen', () => {

@@ -3672,11 +3672,29 @@ kbd.kbd-combo,
   padding: 0;
   list-style: none;
 }
+/* Each row is a button that opens its event's card again (a launch's: the Software screen). */
 .news-item {
+  display: block;
+  width: 100%;
+  min-height: 32px;
   padding: 7px 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-btn);
   background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .news-item:hover {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+  }
+}
+.news-item:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 1px;
 }
 .news-item b {
   display: block;
@@ -3717,8 +3735,28 @@ kbd.kbd-combo,
 
 /* ===== Market events: the map (M6) =====
    A closed or queuing canal, strait or port gets a dashed ring in the late red, and beside it a tag per event with
-   its days left; the tags' text says what happens, so the color is never the only sign. They take no clicks. A ship
-   that waits has no wake. */
+   its days left; the tags' text says what happens, so the color is never the only sign. A tag is a button that opens
+   its event's card again, and so is a canal's ring; a port's ring leaves clicks to the port. Their hit areas, like the
+   pins', are transparent and at least 32 px across. A ship that waits has no wake. */
+.ev-tag,
+.ev-ring.is-gate,
+.ev-hit {
+  cursor: pointer;
+}
+.ev-tag {
+  outline: none;
+}
+.ev-hit {
+  fill: transparent;
+}
+.ev-focus {
+  fill: none;
+  stroke: none;
+}
+.ev-tag:focus-visible .ev-focus {
+  stroke: var(--text);
+  stroke-width: 2.5;
+}
 .ev-ring {
   fill: color-mix(in srgb, var(--bad) 22%, transparent);
   stroke: var(--bad);

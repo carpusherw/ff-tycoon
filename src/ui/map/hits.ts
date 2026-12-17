@@ -96,10 +96,12 @@ export function dotsUnderHeads(pins: readonly PortId[], plainPorts: readonly Por
   });
 }
 
+/** Where a pin or port is tapped, and the radius of what is drawn there. */
 export interface HitTarget {
   port: PortId;
   x: number;
   y: number;
+  r: number;
 }
 
 /** The point each pin (its head) and each plain port (its dot) is tapped at. */
@@ -108,11 +110,11 @@ export function hitTargets(pins: readonly PortId[], plainPorts: readonly PortId[
   return [
     ...pins.map((port) => {
       const [x, y] = at(port);
-      return { port, x, y: y - HEAD_RISE * k };
+      return { port, x, y: y - HEAD_RISE * k, r: HEAD_RADIUS * k };
     }),
     ...plainPorts.map((port) => {
       const [x, y] = at(port);
-      return { port, x, y };
+      return { port, x, y, r: DOT_RADIUS * k };
     }),
   ];
 }
@@ -148,6 +150,55 @@ export function nearestTarget(targets: readonly HitTarget[], x: number, y: numbe
       best = t.port;
       bestD = d;
     }
+  }
+  return best;
+}
+
+/** A market event's tag on the map as drawn (its box, in map units), its element's id, and the event it opens. */
+export interface TagTarget {
+  id: string;
+  eventId: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A ring at a canal or strait (`place`, a gate id), with the events there. A port's ring opens the port instead. */
+export interface RingTarget {
+  place: string;
+  eventIds: string[];
+  x: number;
+  y: number;
+  r: number;
+}
+
+/** The sign a tap is for, and how far the tap is from what is drawn of it (0 on it). */
+export type SignHit = { tag: TagTarget; gap: number } | { ring: RingTarget; gap: number };
+
+/**
+ * The market event sign a tap at (x, y) is for. Tags are drawn over the map, so a tap on one is that tag's (the last
+ * drawn, on top, where two overlap). Otherwise each tag reaches until it is `reach` × 2 tall and wide, and each gate
+ * ring `reach` around its centre (or its own radius), so every sign is a big enough target; the nearest to the tap,
+ * counted from its edge, wins. Null when the tap is out of every sign's reach. The map weighs the `gap` against the
+ * pin or port the tap is nearest, so the one aimed at wins (see `WorldMap`'s click).
+ */
+export function signAt(tags: readonly TagTarget[], rings: readonly RingTarget[], x: number, y: number, reach: number): SignHit | null {
+  const gapX = (t: TagTarget) => Math.max(0, t.x - x, x - (t.x + t.w));
+  const gapY = (t: TagTarget) => Math.max(0, t.y - y, y - (t.y + t.h));
+  for (let i = tags.length - 1; i >= 0; i--) if (gapX(tags[i]) === 0 && gapY(tags[i]) === 0) return { tag: tags[i], gap: 0 };
+  let best: SignHit | null = null;
+  for (const tag of tags) {
+    const [dx, dy] = [gapX(tag), gapY(tag)];
+    if (dx > Math.max(0, reach - tag.w / 2) || dy > Math.max(0, reach - tag.h / 2)) continue;
+    const gap = Math.hypot(dx, dy);
+    if (!best || gap < best.gap) best = { tag, gap };
+  }
+  for (const ring of rings) {
+    const d = Math.hypot(ring.x - x, ring.y - y);
+    if (d > Math.max(ring.r, reach)) continue;
+    const gap = Math.max(0, d - ring.r);
+    if (!best || gap < best.gap) best = { ring, gap };
   }
   return best;
 }

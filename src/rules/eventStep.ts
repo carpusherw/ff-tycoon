@@ -44,7 +44,7 @@ export function daysLeft(ev: MarketEvent, day: number): number {
   return ev.endDay - day + 1;
 }
 
-const lengthOf = (ev: MarketEvent) => ev.endDay - ev.startDay + 1;
+const lengthOf = (ev: Pick<MarketEvent, 'startDay' | 'endDay'>) => ev.endDay - ev.startDay + 1;
 const between = (ev: MarketEvent, day: number) => ev.startDay <= day && day <= ev.endDay;
 
 /** The ports of the company's offices and agents, each once, offices first. */
@@ -208,8 +208,11 @@ function pickPirateShip(s: GameState): { sh: Shipment; waters: WatersId } | null
   return found.length > 0 ? pick(s.events!, found) : null;
 }
 
+/** An event being prepared: everything but its card's words, which it keeps once it is announced. */
+type Draft = Omit<MarketEvent, 'card'>;
+
 /** An announced event with nothing picked yet; it gets its id once it is announced. */
-function blank(s: GameState, event: EventId): MarketEvent {
+function blank(s: GameState, event: EventId): Draft {
   return {
     id: '',
     event,
@@ -230,7 +233,7 @@ function blank(s: GameState, event: EventId): MarketEvent {
 }
 
 /** Sets a warned event's start `warning` days ahead and its length. */
-function schedule(ev: MarketEvent, warning: number, lasts: number): void {
+function schedule(ev: Draft, warning: number, lasts: number): void {
   ev.startDay = ev.announcedDay + warning;
   ev.endDay = ev.startDay + lasts - 1;
 }
@@ -268,7 +271,7 @@ function gateYou(s: GameState, gate: GateId): Msg {
 
 /** The card's words, as announced, and for a ship event how many days its ship is held. */
 interface Announced {
-  ev: MarketEvent;
+  ev: Draft;
   head: Msg;
   body: Msg;
   you: Msg;
@@ -506,15 +509,23 @@ function begin(s: GameState, ev: MarketEvent, ship?: { what: Msg; late: number }
 /** Announces a scheduled event: its card, the news pause, its first log and news line; it starts now if unwarned. */
 function announce(s: GameState, a: Announced): void {
   const events = s.events!;
-  const { ev } = a;
+  const ev: MarketEvent = Object.assign(a.ev, { card: { head: a.head, body: a.body, you: a.you } });
   ev.id = newId(s, 'ev');
   events.live.push(ev);
   const tip = DOWNTURNS.includes(ev.event) && !events.tipShown;
   if (tip) events.tipShown = true;
-  s.cards.push({ kind: 'event', event: ev.event, head: a.head, body: a.body, you: a.you, tip });
+  s.cards.push({ kind: 'event', event: ev.event, ...ev.card, tip });
   if (!s.pauseReasons.includes('news')) s.pauseReasons.push('news');
   if (ev.startDay === s.day) begin(s, ev, a.late === undefined ? undefined : { what: a.head, late: a.late });
   tell(s, ev, toneOf(ev.event), firstLineUntil(ev), a.head);
+}
+
+/** Whether the card `ev` was announced with still waits to be read: one with its words, in `s.cards`. */
+export function cardWaiting(s: GameState, ev: MarketEvent): boolean {
+  const same = (a: Msg, b: Msg) => JSON.stringify(a) === JSON.stringify(b);
+  return s.cards.some(
+    (c) => c.kind === 'event' && c.event === ev.event && same(c.head, ev.card.head) && same(c.body, ev.card.body) && same(c.you, ev.card.you),
+  );
 }
 
 /**
@@ -528,7 +539,7 @@ export function whereOf(ev: MarketEvent): string | null {
 }
 
 /** A start or an end in the news: the event, then where, as the news list names it. */
-function stageMsg(ev: MarketEvent, stage: 'started' | 'over'): Msg {
+export function stageMsg(ev: MarketEvent, stage: 'started' | 'over'): Msg {
   const where = whereOf(ev);
   if (where === null) return { key: `news.${stage}`, params: { event: ev.event } };
   return { key: `news.${stage}At`, params: { event: ev.event, where } };

@@ -9,7 +9,7 @@ import { ship } from '../../rules/testShips';
 import type { GameState, NewsCard } from '../../rules/types';
 import { departNow, lateDays } from '../../rules/voyage';
 import { renderMsg } from '../format';
-import { newsGroups, tickerLines } from './newsLines';
+import { eventNow, newsGroups, tickerLines } from './newsLines';
 
 const E = B.events;
 
@@ -68,7 +68,7 @@ describe('tickerLines and newsGroups', () => {
     expect(tickerLines(en, s)).toEqual([{ id: expect.any(String), text: strikeHead, when: 'in 10 days' }]);
     const city = renderMsg(en, { key: 'news.fx.strike', params: { port: strike.portIds.join(',') } }).split(':')[0];
     expect(newsGroups(en, s)).toEqual({
-      coming: [{ id: strike.id, title: `Port strike · ${city}`, detail: `Day ${strike.startDay}`, when: 'in 10 days' }],
+      coming: [{ id: strike.id, eventId: strike.id, title: `Port strike · ${city}`, detail: `Day ${strike.startDay}`, when: 'in 10 days' }],
       now: [],
     });
 
@@ -86,7 +86,7 @@ describe('tickerLines and newsGroups', () => {
     const left = strike.endDay - s.day + 1;
     expect(tickerLines(en, s).find((l) => l.text === `Port strike · ${city}: started`)?.when).toBe(`${left} days left`);
     const strikeRow = newsGroups(en, s).now.find((r) => r.id === strike.id);
-    expect(strikeRow).toEqual({ id: strike.id, title: `Port strike · ${city}`, detail: `${city}: strike`, when: `${left} days left` });
+    expect(strikeRow).toEqual({ id: strike.id, eventId: strike.id, title: `Port strike · ${city}`, detail: `${city}: strike`, when: `${left} days left` });
 
     // Over: its last line in the ticker, with no timing; the list has no row for it, under "Now" or anywhere.
     while (live(s).some((e) => e.id === strike.id)) play(s);
@@ -97,7 +97,9 @@ describe('tickerLines and newsGroups', () => {
     // A GoFreight launch: its line, no timing, newest first.
     s.events!.news.unshift({ day: s.day, untilDay: s.day + E.news.launch - 1, msg: { key: 'card.news.gofreightFms' }, eventId: null });
     expect(tickerLines(en, s)[0]).toEqual({ id: expect.any(String), text: 'Startup GoFreight launches a cloud FMS.', when: null });
-    expect(newsGroups(en, s).now).toContainEqual({ id: expect.any(String), title: 'Startup GoFreight launches a cloud FMS.', detail: null, when: null });
+    expect(newsGroups(en, s).now).toContainEqual({
+      id: expect.any(String), eventId: null, title: 'Startup GoFreight launches a cloud FMS.', detail: null, when: null,
+    });
     // Ids are unique, so React can key the lines.
     const ids = tickerLines(en, s).map((l) => l.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -153,27 +155,51 @@ describe('tickerLines and newsGroups', () => {
     const late = s.shipments.find((x) => x.id === sh.id)!.arriveDay! - due;
     expect(late).toBeGreaterThanOrEqual(E.accident.late[0]);
     const row = newsGroups(en, s).now[0];
-    expect(row).toEqual({ id: ev.id, title: `Ship accident · ${ev.ship}`, detail: null, when: `Late by ${late} days` });
+    expect(row).toEqual({ id: ev.id, eventId: ev.id, title: `Ship accident · ${ev.ship}`, detail: null, when: `Late by ${late} days` });
     expect(tickerLines(en, s)[0].when).toBe(`Late by ${late} days`);
 
     const peak = game(400, [{ event: 'peak', day: 400 }]);
     play(peak);
     const p = live(peak)[0];
     expect(newsGroups(en, peak).coming).toEqual([
-      { id: p.id, title: 'Peak season', detail: `Day ${p.startDay}`, when: 'in 14 days' },
+      { id: p.id, eventId: p.id, title: 'Peak season', detail: `Day ${p.startDay}`, when: 'in 14 days' },
     ]);
     while (peak.day < p.startDay) play(peak);
     expect(newsGroups(en, peak).now).toEqual([
-      { id: p.id, title: 'Peak season', detail: 'Requests +30% and margin +15%', when: '60 days left' },
+      { id: p.id, eventId: p.id, title: 'Peak season', detail: 'Requests +30% and margin +15%', when: '60 days left' },
     ]);
     expect(newsGroups(i18n('zh-Hant'), peak).now[0].detail).toBe('詢價 +30% 和每票毛利 +15%');
+  });
+
+  it("an event's Now line is its row's detail and timing, in every language, and says it's over once it is", () => {
+    const s = game(400, [{ event: 'strike', day: 400 }]);
+    play(s);
+    const ev = live(s)[0];
+    const city = renderMsg(en, { key: 'news.fx.strike', params: { port: ev.portIds.join(',') } }).split(':')[0];
+    expect(eventNow(en, s, ev)).toEqual({ detail: `Day ${ev.startDay}`, when: 'in 10 days' });
+    expect(eventNow(i18n('zh-Hant'), s, ev)).toEqual({ detail: `第 ${ev.startDay} 天`, when: '10 天後' });
+    while (s.day < ev.startDay + 2) play(s);
+    const left = ev.endDay - s.day + 1;
+    const row = newsGroups(en, s).now.find((r) => r.id === ev.id)!;
+    expect(eventNow(en, s, ev)).toEqual({ detail: row.detail, when: row.when });
+    expect(eventNow(en, s, ev)).toEqual({ detail: `${city}: strike`, when: `${left} days left` });
+    // Over: the news' own words for it, as its last ticker line says them.
+    while (live(s).some((e) => e.id === ev.id)) play(s);
+    expect(eventNow(en, s, ev)).toEqual({ detail: `Port strike · ${city}: over`, when: null });
+
+    // A tariff never says how long its slump will last.
+    const tariff = game(400, [{ event: 'tariff', day: 400 }]);
+    play(tariff);
+    const tr = live(tariff)[0];
+    while (tariff.day < tr.turnDay!) play(tariff);
+    expect(eventNow(en, tariff, tr)).toEqual({ detail: 'Requests −25%', when: 'nobody knows how long' });
   });
 
   it("a cyberattack's row says what it does, in the words its card uses", () => {
     const s = game(400, [{ event: 'cyber', day: 400 }]);
     play(s);
     const ev = live(s)[0];
-    const row = { id: ev.id, title: `Cyberattack on a carrier · ${ev.carrier}`, when: `${ev.endDay - s.day + 1} days left` };
+    const row = { id: ev.id, eventId: ev.id, title: `Cyberattack on a carrier · ${ev.carrier}`, when: `${ev.endDay - s.day + 1} days left` };
     expect(newsGroups(en, s).now).toEqual([{ ...row, detail: 'Booking tasks make no progress' }]);
     expect(newsGroups(i18n('zh-Hant'), s).now[0].detail).toBe('訂艙任務卡住不動');
     expect(newsGroups(i18n('zh-Hans'), s).now[0].detail).toBe('订舱任务卡住不动');

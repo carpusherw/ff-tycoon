@@ -73,6 +73,15 @@ export interface MarketEvent {
    * event, a bankruptcy too (each of its ships draws its own).
    */
   late: number | null;
+  /** Its card's words as announced, kept so the news and the map can open the same card again (§12). */
+  card: EventCardWords;
+}
+
+/** An event card's headline, what happens, and what it means for the company ("For you"). */
+export interface EventCardWords {
+  head: Msg;
+  body: Msg;
+  you: Msg;
 }
 
 /**

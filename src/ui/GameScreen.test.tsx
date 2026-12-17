@@ -3026,4 +3026,216 @@ describe('GameScreen: market events and the news', () => {
     expect(second).toHaveTextContent('Margin −10% in every office.');
     expect(second).not.toHaveTextContent(TIP);
   });
+
+  describe("a click on the news or the map opens an event's card again", () => {
+    /** The strike's headline and its row's title, read from the game. */
+    function strikeWords(store: GameStore) {
+      const ev = store.getState().events!.live.find((e) => e.event === 'strike')!;
+      const city = t('en', PORTS[ev.portIds[0] as PortId].cityKey);
+      return { ev, head: `Dock workers at ${city} threaten to strike`, row: `Port strike · ${city}`, city };
+    }
+    const row = (title: string) =>
+      within(newsList()!).getAllByRole('button').find((b) => b.querySelector('b')?.textContent === title)!;
+    const nowLine = (card: HTMLElement) => [...card.querySelectorAll('.news-you')].find((d) => d.querySelector('b')?.textContent === 'Now');
+
+    it.each([false, true])(
+      'from the list (phone: %s): the same card with its day and Now, the clock held, no state changed; Got it gives focus back to the ticker',
+      (narrow) => {
+        vi.useFakeTimers();
+        stubWidth(narrow);
+        const store = createGameStore(eventsGame(400, [{ event: 'strike', day: 400 }]));
+        mount(store);
+        playTo(store, 400);
+        const first = screen.getByRole('dialog');
+        const body = first.querySelector('.launch-text')!.textContent;
+        const forYou = first.querySelector('.news-you')!.textContent;
+        fireEvent.click(within(first).getByRole('button', { name: 'Got it' }));
+        expect(pressed('1×')).toBe('true');
+        playTo(store, 402);
+        const { head, row: title } = strikeWords(store);
+        fireEvent.click(ticker()!);
+        fireEvent.click(row(title));
+        expect(newsList()).not.toBeInTheDocument();
+        const before = store.getState();
+        const card = screen.getByRole('dialog', { name: head });
+        expect(dialogs()).toEqual([head]);
+        expect(card).toHaveAttribute('aria-modal', 'true');
+        expect(card.querySelector('.launch-form')).toHaveTextContent(/^News · Day 400$/);
+        // The words the card was announced with, then where things stand today.
+        expect(body).toMatch(/in 10 days/);
+        expect(card.querySelector('.launch-text')).toHaveTextContent(body!);
+        expect(card.querySelector('.news-you')).toHaveTextContent(forYou!);
+        expect(nowLine(card)).toHaveTextContent(/^NowDay 410 · in 8 days$/);
+        expect(card.contains(document.activeElement)).toBe(true);
+        // It holds the clock like the Software screen: no news pause, no card, nothing in the game changed.
+        expect(pressed('Pause')).toBe('true');
+        act(() => {
+          vi.advanceTimersByTime(B.dayMs * 3);
+        });
+        expect(store.getState()).toBe(before);
+        expect(before.pauseReasons).toEqual([]);
+        expect(before.cards).toEqual([]);
+        fireEvent.click(within(card).getByRole('button', { name: 'Got it' }));
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(document.activeElement).toBe(ticker());
+        expect(store.getState()).toBe(before);
+        expect(pressed('1×')).toBe('true');
+        playTo(store, 403);
+      },
+    );
+
+    it('the reopened card reads as announced: the first slump card says where to let staff go, opened again it does not', () => {
+      vi.useFakeTimers();
+      stubWidth(false);
+      const store = createGameStore(eventsGame(400, [{ event: 'fuel', day: 400 }]));
+      mount(store);
+      playTo(store, 400);
+      expect(screen.getByRole('dialog', { name: FUEL_HEAD })).toHaveTextContent(TIP);
+      fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+      fireEvent.click(ticker()!);
+      fireEvent.click(row('Fuel surcharge jump'));
+      const card = screen.getByRole('dialog', { name: FUEL_HEAD });
+      expect(card).toHaveTextContent('In 7 days carriers add a fuel surcharge that lasts 60 days.');
+      expect(card).toHaveTextContent('Margin −15% in every office.');
+      expect(card).not.toHaveTextContent(TIP);
+      expect(nowLine(card)).toHaveTextContent(/^NowDay 407 · in 7 days$/);
+    });
+
+    it('with Pause for big moments off the clock runs under it, and when its event ends the card stays, saying it is over', () => {
+      vi.useFakeTimers();
+      stubWidth(false);
+      const store = createGameStore(eventsGame(400, [{ event: 'gulls', day: 400 }]));
+      mount(store, { ...baseSettings, autoPause: false });
+      playTo(store, 400);
+      fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+      const ev = store.getState().events!.live[0];
+      const city = t('en', PORTS[ev.portIds[0] as PortId].cityKey);
+      fireEvent.click(ticker()!);
+      fireEvent.click(row(`Seagulls take over the cranes · ${city}`));
+      const card = screen.getByRole('dialog', { name: `Seagulls take over the cranes at ${city}` });
+      expect(card).toHaveTextContent('“Pause for big moments” is off, so the game keeps running.');
+      expect(pressed('1×')).toBe('true');
+      expect(nowLine(card)).toHaveTextContent(new RegExp(`^Now${city} closed · \\d days? left$`));
+      // Focus stays where the player put it as the days go by under the card.
+      within(card).getByRole('button', { name: 'Got it' }).focus();
+      playTo(store, ev.endDay + 1);
+      expect(document.activeElement).toBe(within(card).getByRole('button', { name: 'Got it' }));
+      expect(store.getState().events!.live).toEqual([]);
+      expect(screen.getByRole('dialog', { name: `Seagulls take over the cranes at ${city}` })).toBe(card);
+      expect(nowLine(card)).toHaveTextContent(`NowSeagulls take over the cranes · ${city}: over`);
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(document.activeElement).toBe(ticker());
+    });
+
+    it("an event's own card still waiting just comes up, never twice; another event's waits for the reopened one", () => {
+      vi.useFakeTimers();
+      stubWidth(false);
+      const store = createGameStore(eventsGame(400, [{ event: 'strike', day: 400 }, { event: 'fuel', day: 401 }]));
+      mount(store);
+      playTo(store, 400);
+      fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+      const { head } = strikeWords(store);
+      // The list is open as the fuel surcharge is announced: its card waits for the list.
+      fireEvent.click(ticker()!);
+      playTo(store, 401);
+      expect(dialogs()).toEqual(['News']);
+      fireEvent.click(row('Fuel surcharge jump'));
+      expect(dialogs()).toEqual([FUEL_HEAD]);
+      expect(screen.getByRole('dialog', { name: FUEL_HEAD }).querySelector('.launch-form')).toHaveTextContent(/^News$/);
+      fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+      expect(dialogs()).toEqual([]);
+      expect(store.getState().cards).toEqual([]);
+
+      // Again with the strike's row: its card opens again first, and the waiting card follows it.
+      const s2 = createGameStore(eventsGame(400, [{ event: 'strike', day: 400 }, { event: 'fuel', day: 401 }]));
+      cleanup();
+      mount(s2);
+      playTo(s2, 400);
+      fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+      fireEvent.click(ticker()!);
+      playTo(s2, 401);
+      fireEvent.click(row(strikeWords(s2).row));
+      expect(dialogs()).toEqual([head]);
+      expect(pressed('Pause')).toBe('true');
+      fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+      expect(dialogs()).toEqual([FUEL_HEAD]);
+      expect(pressed('Pause')).toBe('true');
+      fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+      expect(dialogs()).toEqual([]);
+      expect(pressed('1×')).toBe('true');
+    });
+
+    it("a GoFreight launch's row opens the Software screen", () => {
+      stubWidth(false);
+      const s = eventsGame(400, []);
+      s.day = 400;
+      s.events!.news.unshift({ day: 398, untilDay: 407, msg: { key: 'card.news.gofreightFms' }, eventId: null });
+      mount(createGameStore(s));
+      fireEvent.click(ticker()!);
+      fireEvent.click(row('Startup GoFreight launches a cloud FMS.'));
+      expect(newsList()).not.toBeInTheDocument();
+      expect(dialogs()).toEqual(['Software']);
+    });
+
+    it("from the map: a tag opens its card, focus comes back to the tag, and the ticker's new dot stays", () => {
+      vi.useFakeTimers();
+      stubWidth(false);
+      const s = eventsGame(400, [{ event: 'stuck', day: 400 }], true);
+      for (const part of GUIDE_PARTS) revealPart(s, part, { note: false });
+      const store = createGameStore(s);
+      mount(store);
+      expect(isFresh(store.getState(), 'news')).toBe(true);
+      playTo(store, 400);
+      const head = screen.getByRole('dialog').querySelector('h2')!.textContent!;
+      fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+      const ev = store.getState().events!.live[0];
+      const tag = document.querySelector<SVGGElement>(`.ev-tag[data-event-id="${ev.id}"]`)!;
+      fireEvent.click(tag.querySelector('.ev-label')!);
+      const card = screen.getByRole('dialog', { name: head });
+      expect(card.querySelector('.launch-form')).toHaveTextContent(/^News · Day 400$/);
+      expect(pressed('Pause')).toBe('true');
+      fireEvent.click(within(card).getByRole('button', { name: 'Got it' }));
+      expect(document.activeElement).toBe(tag);
+      expect(isFresh(store.getState(), 'news')).toBe(true);
+      expect(ticker()).toHaveClass('has-dot');
+      // Keyboard: Enter on the tag, and Space, which opens it without pausing or playing.
+      fireEvent.keyDown(tag, { key: ' ', code: 'Space' });
+      expect(screen.getByRole('dialog', { name: head })).toBeInTheDocument();
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(document.activeElement).toBe(tag);
+      expect(pressed('1×')).toBe('true');
+    });
+
+    it("from the map, a canal's ring with several events opens the news list", () => {
+      stubWidth(false);
+      const s = eventsGame(400, []);
+      s.day = 400;
+      const base = { announcedDay: 390, turnDay: null, twist: null, waters: null, portIds: [], shipmentIds: [], ship: null,
+        carrier: null, form: 1 as const, late: null };
+      const words = (event: EventId) => ({ head: { key: `ev.${event}.name` as const }, body: { key: `ev.${event}.name` as const }, you: { key: `ev.${event}.name` as const } });
+      s.events!.live = [
+        { ...base, id: 'e1', event: 'stuck', gate: 'panama', startDay: 399, endDay: 405, card: words('stuck') },
+        { ...base, id: 'e2', event: 'drought', gate: 'panama', startDay: 395, endDay: 480, card: words('drought') },
+      ];
+      mount(createGameStore(s));
+      fireEvent.click(document.querySelector('.ev-ring[data-ring-for="panama"]')!);
+      expect(dialogs()).toEqual(['News']);
+    });
+
+    it('once the run has ended nothing opens', () => {
+      stubWidth(false);
+      const s = eventsGame(400, []);
+      s.day = 400;
+      s.events!.live = [{
+        id: 'e1', event: 'stuck', gate: 'suez', announcedDay: 398, startDay: 398, endDay: 405, turnDay: null, twist: null,
+        waters: null, portIds: [], shipmentIds: [], ship: 'Plucky Tern', carrier: null, form: 1, late: null,
+        card: { head: { key: 'ev.stuck.name' }, body: { key: 'ev.stuck.name' }, you: { key: 'ev.stuck.name' } },
+      }];
+      s.ended = { reason: 'bankrupt', day: 400 };
+      mount(createGameStore(s));
+      fireEvent.click(document.querySelector('.ev-tag .ev-label')!);
+      expect(screen.queryByRole('dialog', { name: 'Ship stuck in a canal' })).not.toBeInTheDocument();
+    });
+  });
 });

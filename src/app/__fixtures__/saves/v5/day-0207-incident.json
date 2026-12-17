@@ -2048,7 +2048,29 @@
         "ship": "Driftwood Song",
         "carrier": null,
         "form": 1,
-        "late": 8
+        "late": 8,
+        "card": {
+          "head": {
+            "key": "ev.pirates.head",
+            "params": {
+              "ship": "Driftwood Song",
+              "waters": "malacca"
+            }
+          },
+          "body": {
+            "key": "card.pirates",
+            "params": {
+              "days": 8
+            }
+          },
+          "you": {
+            "key": "news.you.ship",
+            "params": {
+              "ship": "Driftwood Song",
+              "customer": "Gumbuckleroo Gizmos"
+            }
+          }
+        }
       }
     ],
     "news": [

@@ -33,6 +33,7 @@ import { GUIDE_PARTS } from '../rules/guidance';
 import {
   EVENT_IDS,
   SHIP_EVENTS,
+  type EventCardWords,
   type GateId,
   type MarketEvent,
   type MarketEvents,
@@ -167,6 +168,7 @@ const marketEventFields = shape<MarketEvent>({
   twist: nullOr(shape<NonNullable<MarketEvent['twist']>>({ kind: oneOf({ paused: true, extended: true }), day: num })),
   gate: nullOr(gateId), waters: nullOr(watersId), portIds: arrayOf(str), shipmentIds: arrayOf(str),
   ship: nullOr(str), carrier: nullOr(str), form: (v) => v === 1 || v === 2, late: nullOr(num),
+  card: shape<EventCardWords>({ head: msg, body: msg, you: msg }),
 });
 /** A ship event has its delay; every other event has none. */
 const marketEvent: Guard = (v) =>

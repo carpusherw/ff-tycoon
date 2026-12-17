@@ -770,6 +770,7 @@ describe('WorldMap market events', () => {
       ship: null,
       carrier: null,
       form: 1, late: null,
+      card: { head: { key: `ev.${over.event}.name` }, body: { key: `ev.${over.event}.name` }, you: { key: `ev.${over.event}.name` } },
       ...over,
     };
     s.events!.live.push(ev);
@@ -1001,17 +1002,163 @@ describe('WorldMap market events', () => {
     }
   });
 
-  it('a click on a marker reaches the port under it', () => {
+  it("a click on a port's ring, or on its dot under the ring, opens the port as before; a tag there opens its event", () => {
     const s = eventsGame(400);
-    addEvent(s, { event: 'strike', portIds: ['SYD'], startDay: 398, endDay: 403 });
-    const { container } = mountLive(createGameStore(s));
+    const strike = addEvent(s, { event: 'strike', portIds: ['SYD'], startDay: 398, endDay: 403 });
+    const onOpenEvent = vi.fn();
+    const { container } = mountLive(createGameStore(s), { onOpenEvent });
     const viewTop = unitScale(container);
-    const mark = container.querySelector('.ev-mark[data-mark-for="SYD"]')!;
-    // The marker takes no clicks: they fall through to the map, which gives them to the port.
-    expect(mark.closest('[pointer-events="none"]')).not.toBeNull();
+    // A port's ring takes no clicks: they fall through to the map, which gives them to the port.
+    expect(container.querySelector('.ev-ring[data-ring-for="SYD"]')).toHaveAttribute('pointer-events', 'none');
     const [x, y] = project(PORTS.SYD.lon, PORTS.SYD.lat);
-    fireEvent.click(container.querySelector('.ev-ring[data-ring-for="SYD"]')!, { clientX: x + 2, clientY: y - viewTop - 2 });
-    expect(screen.getByRole('dialog', { name: 'Sydney' })).toBeInTheDocument();
+    for (const [dx, dy] of [[2, -2], [0, 0], [6, 0]]) {
+      fireEvent.click(container.querySelector('.ev-ring[data-ring-for="SYD"]')!, { clientX: x + dx, clientY: y - viewTop + dy });
+      expect(screen.getByRole('dialog', { name: 'Sydney' }), `${dx},${dy}`).toBeInTheDocument();
+      fireEvent.click(container.querySelector('svg.world-map')!, { clientX: 5, clientY: 5 });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    }
+    expect(onOpenEvent).not.toHaveBeenCalled();
+    const tag = tagOf(container, strike.id);
+    fireEvent.click(tag.querySelector('.ev-label')!, centreOf(tag, viewTop));
+    expect(onOpenEvent).toHaveBeenCalledWith(strike.id);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  /** An event's tag on the map: its button. */
+  const tagOf = (container: HTMLElement, eventId: string) =>
+    container.querySelector<SVGGElement>(`.ev-tag[data-event-id="${eventId}"]`)!;
+  /** A tag's bubble, in map units. */
+  const bubbleOf = (tag: Element): Box => {
+    const r = tag.querySelector('.ev-bubble')!;
+    return { x: +r.getAttribute('x')!, y: +r.getAttribute('y')!, w: +r.getAttribute('width')!, h: +r.getAttribute('height')! };
+  };
+  /** A click at the middle of a tag's bubble, on a map drawn at 1 px a unit. */
+  const centreOf = (tag: Element, viewTop: number) => {
+    const b = bubbleOf(tag);
+    return { clientX: b.x + b.w / 2, clientY: b.y + b.h / 2 - viewTop };
+  };
+
+  it("a tag opens its own event; a canal's ring opens its one event, or the news list when several are there", () => {
+    const s = eventsGame(400);
+    const suez = addEvent(s, { event: 'stuck', gate: 'suez', startDay: 400, endDay: 407 });
+    const stuck = addEvent(s, { event: 'stuck', gate: 'panama', startDay: 399, endDay: 405 });
+    const drought = addEvent(s, { event: 'drought', gate: 'panama', startDay: 390, endDay: 480 });
+    for (const compact of [false, true]) {
+      const onOpenEvent = vi.fn();
+      const onOpenNews = vi.fn();
+      const { container, unmount } = mountLive(createGameStore(s), { onOpenEvent, onOpenNews, compact });
+      const viewTop = unitScale(container);
+      for (const ev of [suez, stuck, drought]) {
+        fireEvent.click(tagOf(container, ev.id), centreOf(tagOf(container, ev.id), viewTop));
+        expect(onOpenEvent).toHaveBeenLastCalledWith(ev.id);
+        // Focus goes to the sign, so it comes back there when the card is put away.
+        expect(document.activeElement).toBe(tagOf(container, ev.id));
+      }
+      expect(onOpenEvent).toHaveBeenCalledTimes(3);
+      const ring = (gate: GateId) => container.querySelector(`.ev-ring[data-ring-for="${gate}"]`)!;
+      const [sx, sy] = [+ring('suez').getAttribute('cx')!, +ring('suez').getAttribute('cy')!];
+      // At its centre, and as far out as half of 32 px (16 map units at 1 px a unit) where the ring is drawn smaller.
+      const r = +ring('suez').getAttribute('r')!;
+      for (const dx of [0, Math.max(r, 16) - 0.5]) {
+        fireEvent.click(ring('suez'), { clientX: sx + dx, clientY: sy - viewTop });
+        expect(onOpenEvent).toHaveBeenLastCalledWith(suez.id);
+        expect(document.activeElement).toBe(tagOf(container, suez.id));
+      }
+      expect(onOpenNews).not.toHaveBeenCalled();
+      const [px, py] = [+ring('panama').getAttribute('cx')!, +ring('panama').getAttribute('cy')!];
+      fireEvent.click(ring('panama'), { clientX: px, clientY: py - viewTop });
+      expect(onOpenNews).toHaveBeenCalledTimes(1);
+      expect(onOpenEvent).toHaveBeenCalledTimes(5);
+      // Gate rings take clicks (and show the pointer); the leader does not.
+      expect(ring('suez')).not.toHaveAttribute('pointer-events', 'none');
+      expect(container.querySelector('.ev-leader')).toHaveAttribute('pointer-events', 'none');
+      unmount();
+    }
+  });
+
+  it('where a tag is drawn over a pin it wins; the pin keeps its head, and a click near both goes to the nearer', () => {
+    const s = eventsGame(400);
+    if (!s.agents.some((a) => a.portId === 'SIN')) addAgent(s, 'SIN');
+    const strike = addEvent(s, { event: 'strike', portIds: ['SIN'], startDay: 398, endDay: 403 });
+    const onOpenEvent = vi.fn();
+    const { container } = mountLive(createGameStore(s), { onOpenEvent });
+    const viewTop = unitScale(container);
+    const b = bubbleOf(tagOf(container, strike.id));
+    const head = hitTargets(['SIN'], [], 1)[0];
+    // The point of the tag nearest the pin's head, just inside it: within the pin's 18-unit reach, but on the tag.
+    const cx = Math.min(Math.max(head.x, b.x + 0.5), b.x + b.w - 0.5);
+    const cy = Math.min(Math.max(head.y, b.y + 0.5), b.y + b.h - 0.5);
+    expect(Math.hypot(cx - head.x, cy - head.y)).toBeLessThan(18);
+    fireEvent.click(container.querySelector('svg.world-map')!, { clientX: cx, clientY: cy - viewTop });
+    expect(onOpenEvent).toHaveBeenCalledWith(strike.id);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // On the pin's head: the pin.
+    fireEvent.click(container.querySelector('svg.world-map')!, { clientX: head.x, clientY: head.y - viewTop });
+    expect(onOpenEvent).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('dialog', { name: 'Singapore' })).toBeInTheDocument();
+  });
+
+  it('a click on a tag while a port popup is open closes the popup and opens the event', () => {
+    const s = eventsGame(400);
+    const strike = addEvent(s, { event: 'strike', portIds: ['SYD'], startDay: 398, endDay: 403 });
+    const onOpenEvent = vi.fn();
+    const { container } = mountLive(createGameStore(s), { onOpenEvent });
+    const viewTop = unitScale(container);
+    const plain = uncovered(s);
+    fireEvent.keyDown(pinButton(container, plain), { key: 'Enter', code: 'Enter' });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(tagOf(container, strike.id), centreOf(tagOf(container, strike.id), viewTop));
+    expect(onOpenEvent).toHaveBeenCalledWith(strike.id);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('each tag is a button named by its text, with a focus ring; Enter and Space open its event, and Space does not pause', () => {
+    const s = eventsGame(400);
+    const suez = addEvent(s, { event: 'stuck', gate: 'suez', startDay: 400, endDay: 407 });
+    const onOpenEvent = vi.fn();
+    const onSpace = vi.fn();
+    function PauseKey() {
+      useHotkeys(true, { space: onSpace });
+      return null;
+    }
+    const { container } = render(
+      <I18nProvider lang="en">
+        <PauseKey />
+        <LiveMap store={createGameStore(s)} onOpenEvent={onOpenEvent} />
+      </I18nProvider>,
+    );
+    const tag = screen.getByRole('button', { name: 'Suez Canal closed · 8 d' });
+    expect(tag).toBe(tagOf(container, suez.id));
+    expect(tag).toHaveAttribute('tabindex', '0');
+    expect(tag.querySelector('.ev-focus')).not.toBeNull();
+    tag.focus();
+    fireEvent.keyDown(tag, { key: 'Enter', code: 'Enter' });
+    fireEvent.keyDown(tag, { key: ' ', code: 'Space' });
+    fireEvent.keyUp(tag, { key: ' ', code: 'Space' });
+    expect(onOpenEvent.mock.calls).toEqual([[suez.id], [suez.id]]);
+    expect(onSpace).not.toHaveBeenCalled();
+    // Another key on it is the game's.
+    fireEvent.keyDown(tag, { key: 'a', code: 'KeyA' });
+    expect(onOpenEvent).toHaveBeenCalledTimes(2);
+  });
+
+  it('every tag and canal ring is a target at least 32 px across at the size the map is drawn', () => {
+    const s = eventsGame(400);
+    addEvent(s, { event: 'stuck', gate: 'suez', startDay: 400, endDay: 407 });
+    addEvent(s, { event: 'strike', portIds: ['RTM'], startDay: 398, endDay: 403 });
+    const drawn = { left: 0, top: 0, right: 491, bottom: 196.4, width: 491, height: 196.4, x: 0, y: 0, toJSON: () => ({}) };
+    vi.spyOn(SVGSVGElement.prototype, 'getBoundingClientRect').mockReturnValue(drawn as DOMRect);
+    const { container } = mountLive(createGameStore(s), { compact: true });
+    const px = 491 / 1000;
+    const tagHits = container.querySelectorAll('rect.ev-hit');
+    expect(tagHits).toHaveLength(2);
+    for (const hit of tagHits) {
+      expect(Number(hit.getAttribute('height')) * px).toBeGreaterThanOrEqual(32);
+      expect(Number(hit.getAttribute('width')) * px).toBeGreaterThanOrEqual(32);
+    }
+    const ringHits = container.querySelectorAll('circle.ev-hit');
+    expect([...ringHits].map((h) => h.getAttribute('data-hit-for'))).toEqual(['suez']);
+    expect(Number(ringHits[0].getAttribute('r')) * 2 * px).toBeGreaterThanOrEqual(32);
   });
 
   it('a ship stranded while it waited names the closure, then the bankruptcy, not where it waits', () => {

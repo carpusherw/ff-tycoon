@@ -33,7 +33,8 @@ function game(day = 400): GameState {
 function live(s: GameState, event: EventId, startDay: number, endDay: number,
   over: Partial<MarketEvent> = {}): MarketEvent {
   const ev: MarketEvent = { id: `ev-${event}`, event, announcedDay: startDay - 1, startDay, endDay, turnDay: null,
-    twist: null, gate: null, waters: null, portIds: [], shipmentIds: [], ship: null, carrier: null, form: 1, late: null, ...over };
+    twist: null, gate: null, waters: null, portIds: [], shipmentIds: [], ship: null, carrier: null, form: 1, late: null,
+    card: { head: { key: `ev.${event}.name` }, body: { key: `ev.${event}.name` }, you: { key: `ev.${event}.name` } }, ...over };
   s.events!.live.push(ev);
   return ev;
 }

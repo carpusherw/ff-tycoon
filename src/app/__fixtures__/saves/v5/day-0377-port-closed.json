@@ -1291,9 +1291,10 @@
       "day": 374,
       "tone": "bad",
       "msg": {
-        "key": "news.started",
+        "key": "news.startedAt",
         "params": {
-          "event": "strike"
+          "event": "strike",
+          "where": "SHA"
         }
       }
     },
@@ -3310,7 +3311,30 @@
         "ship": null,
         "carrier": null,
         "form": 1,
-        "late": null
+        "late": null,
+        "card": {
+          "head": {
+            "key": "ev.strike.head",
+            "params": {
+              "port": "SHA"
+            }
+          },
+          "body": {
+            "key": "card.strike",
+            "params": {
+              "port": "SHA",
+              "n": 10,
+              "days": 12
+            }
+          },
+          "you": {
+            "key": "news.you.heading.other",
+            "params": {
+              "n": 5,
+              "port": "SHA"
+            }
+          }
+        }
       }
     ],
     "news": [
@@ -3318,9 +3342,10 @@
         "day": 374,
         "untilDay": 385,
         "msg": {
-          "key": "news.started",
+          "key": "news.startedAt",
           "params": {
-            "event": "strike"
+            "event": "strike",
+            "where": "SHA"
           }
         },
         "eventId": "ev1387"

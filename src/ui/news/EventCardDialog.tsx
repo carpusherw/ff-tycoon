@@ -6,9 +6,21 @@ import { useBackdropDismiss } from '../useBackdropDismiss';
 import { useModalKeys } from '../useModalKeys';
 import { EventPicture } from './EventPicture';
 
+/**
+ * A card opened again from the news list or the map: the day its words are from, and where the event stands today,
+ * in its news row's words (`eventNow`).
+ */
+export interface Reopened {
+  day: number;
+  detail: string | null;
+  when: string | null;
+}
+
 export interface EventCardDialogProps {
   /** The card to show; null keeps the dialog closed. */
   card: Extract<NewsCard, { kind: 'event' }> | null;
+  /** Set for a card opened again: it adds the day to its News line and a Now line, and never the tip. */
+  reopened?: Reopened;
   /** "Pause for big moments": on, the card has stopped the clock; off, the game keeps running under it. */
   autoPause: boolean;
   /** Got it (or Escape): the caller puts the card away. */
@@ -21,9 +33,10 @@ export interface EventCardDialogProps {
  * A market event's card (§12): its headline, its picture, what happens and for how long, what it means for the
  * company now ("For you"), and for the first downturn of the run where to let staff go. One button, Got it. The
  * words are the ones the card was made with, so a card read late still makes sense. Queue, pause and focus work as
- * for a GoFreight launch card (`NewsCardDialog`).
+ * for a GoFreight launch card (`NewsCardDialog`). Opened again, it is the same card with the day it's from and a Now
+ * line under For you.
  */
-export function EventCardDialog({ card, autoPause, onGotIt, onClosed }: EventCardDialogProps) {
+export function EventCardDialog({ card, reopened, autoPause, onGotIt, onClosed }: EventCardDialogProps) {
   const i18n = useT();
   const { t } = i18n;
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -65,13 +78,24 @@ export function EventCardDialog({ card, autoPause, onGotIt, onClosed }: EventCar
           </div>
         </div>
         <EventPicture event={card.event} head={card.head.key} />
-        <p className="launch-form">{t('card.form.news')}</p>
+        <p className="launch-form">
+          {t('card.form.news')}
+          {reopened && ` · ${t('game.day', { day: reopened.day })}`}
+        </p>
         <p className="launch-text">{renderMsg(i18n, card.body)}</p>
         <div className="launch-facts news-you">
           <b>{t('news.forYou')}</b>
           {renderMsg(i18n, card.you)}
         </div>
-        {card.tip && <p className="confirm-note">{t('news.letGoTip')}</p>}
+        {reopened && (
+          <div className="launch-facts news-you">
+            <b>{t('news.now')}</b>
+            {reopened.detail}
+            {reopened.detail && reopened.when && ' · '}
+            {reopened.when && <span className="is-left">{reopened.when}</span>}
+          </div>
+        )}
+        {card.tip && !reopened && <p className="confirm-note">{t('news.letGoTip')}</p>}
         {!autoPause && <p className="launch-clock">{t('card.running')}</p>}
         <div className="confirm-actions">
           <button type="button" className="btn" onClick={onGotIt}>
