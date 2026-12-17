@@ -408,9 +408,10 @@ describe("StaffRow: a person's card stays in the window while it asks to let the
     }
   });
 
+  // The list shows 360 px, less its "N more" bar.
   it.each([
-    ['a question that fits shows whole', 120, 840 + 120 - 360],
-    ['a question taller than the list shows its foot, where both buttons are', 420, 840 + 420 - 360],
+    ['a question that fits shows whole', 120, 840 + 120 - (360 - 32)],
+    ['a question taller than the list shows its foot, where both buttons are', 420, 840 + 420 - (360 - 32)],
   ])('a list already at its full height brings the question into view when it opens: %s', (_what, askH, scrollTop) => {
     const { box, scrollTopOf, restore } = layout(300, 768, { card: { at: 240, h: 210 }, list: { at: 840, h: askH } });
     try {

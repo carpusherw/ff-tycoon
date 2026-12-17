@@ -26,6 +26,8 @@ export const zhHant: Record<MsgKey, string> = {
   'staff.showAll.one': '顯示全部 {n} 位員工',
   'staff.showAll.other': '顯示全部 {n} 位員工',
   'staff.listTitle': '{dept}的員工',
+  'staff.below.one': '↓ 還有 {n} 人',
+  'staff.below.other': '↓ 還有 {n} 人',
 
   'top.cash': '現金',
   'top.date': '第 {year} 年（共 {years} 年）· 第 {day} 天',

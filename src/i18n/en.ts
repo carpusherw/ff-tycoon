@@ -24,6 +24,8 @@ export const en = {
   'staff.showAll.one': 'Show all {n} staff',
   'staff.showAll.other': 'Show all {n} staff',
   'staff.listTitle': '{dept} staff',
+  'staff.below.one': '↓ {n} more',
+  'staff.below.other': '↓ {n} more',
 
   'top.cash': 'cash',
   'top.date': 'Year {year} of {years} · Day {day}',

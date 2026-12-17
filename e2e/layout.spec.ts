@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { formatMoney, t, type Lang } from '../src/i18n';
+import { formatMoney, t, tn, type Lang } from '../src/i18n';
 import { B } from '../src/rules/balance';
 import { createGame } from '../src/rules/newGame';
 import { DEPTS, type GameState } from '../src/rules/types';
@@ -1048,6 +1048,57 @@ test.describe("a person's card stays whole on screen while it asks to let them g
             await page.keyboard.press('Escape');
             await expect(list).toHaveCount(0);
           }
+        });
+      });
+    }
+  }
+});
+
+test.describe('the full staff list says how many people are still below', () => {
+  for (const viewport of [LAPTOP, PHONE]) {
+    for (const [locale, lang] of LANGS) {
+      test.describe(`${viewport.width} px, ${locale}`, () => {
+        test.use({ viewport, locale });
+
+        test('the bar counts them, brings up the next person, and goes at the end', async ({ page }) => {
+          await seedSave(page, fullStaff());
+          await continuePaused(page);
+          const column = page.locator('section.dept').filter({ has: page.locator('[data-hire-dept="sales"]') });
+          await column.locator('.chip-more').click();
+          const list = column.locator('.staff-list');
+          const bar = list.locator('.staff-below');
+          const people = list.locator(':scope > ul > li');
+          await settle(page);
+          const total = await people.count();
+          // Everyone not shown whole above the bar.
+          const below = () =>
+            list.evaluate((el) => {
+              const foot = el.querySelector('.staff-below')!.getBoundingClientRect().top;
+              return [...el.querySelectorAll(':scope > ul > li')].filter((li) => li.getBoundingClientRect().bottom > foot + 1).length;
+            });
+          const first = await below();
+          expect(first).toBeGreaterThan(total / 2);
+          await expect(bar).toHaveText(tn(lang, 'staff.below', first));
+          // It sits on the list's foot, as wide as the list inside its edge.
+          const box = (await list.boundingBox())!;
+          const barBox = (await bar.boundingBox())!;
+          expect(Math.abs(barBox.y + barBox.height - (box.y + box.height - 2))).toBeLessThan(1);
+          expect(Math.abs(barBox.width - (box.width - 4))).toBeLessThan(1);
+          await expectNoSidewaysOverflow(page, 'the full staff list');
+
+          // By the pointer: the locator's own click first scrolls a sticky element's list.
+          await page.mouse.click(barBox.x + barBox.width / 2, barBox.y + barBox.height / 2);
+          const nextTop = async () => (await people.nth(1).boundingBox())!.y - box.y;
+          await expect.poll(async () => Math.abs((await nextTop()) - 12)).toBeLessThan(1);
+
+          // To the end: the bar goes, and the last person's Let go is in reach.
+          await list.evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }));
+          await expect(bar).toHaveCount(0);
+          const last = list.locator('.let-go').last();
+          await expectWholeCard(list, page, 'the list at its end', last);
+          // Back up, it returns.
+          await list.evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
+          await expect(bar).toHaveText(tn(lang, 'staff.below', first));
         });
       });
     }

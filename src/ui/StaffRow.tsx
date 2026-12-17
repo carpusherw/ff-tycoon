@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
 import { useT, type I18n } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
 import { PRODUCTS, UPGRADES } from '../rules/catalog';
@@ -23,6 +23,7 @@ import { Tooltip } from './Tooltip';
 import { POPOVER_EDGE, POPOVER_GAP, popoverPlace, ROMAN } from './Upgrades';
 import { useOpenPopover } from './openPopovers';
 import { DEPT_HOTKEYS, useHoldHotkeys } from './useHotkeys';
+import { useMediaQuery } from './useMediaQuery';
 
 /** Chip widths in px, set on the row as CSS variables so the fit below matches what is drawn. */
 const CHIP_W = 64;
@@ -37,6 +38,9 @@ const LINES = 2;
 const CARD_W = 280;
 /** The whole department's list scrolls past this height. */
 const LIST_H = 360;
+/** The full list's "N more" bar, over the foot of the list; the list's padding there, which the bar covers too. */
+const MORE_BAR_H = 32;
+const LIST_PAD = 10;
 /** The card or list is never cut shorter than this (a few lines of stats), unless the window itself is. */
 const POP_MIN_H = 120;
 
@@ -106,7 +110,7 @@ export interface StaffRowProps {
 /**
  * Up to two lines of staff chips (as many as fit) and a "+N" chip for the rest; it never scrolls. The first slot is
  * the owner's own chip where the owner works, and Work here everywhere else. A chip opens that person's stats; "+N"
- * opens the whole department's list.
+ * opens the whole department's list, whose foot says how many people are still below.
  */
 export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, onLetGo }: StaffRowProps) {
   const { t, tn } = useT();
@@ -265,11 +269,13 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
     const pop = listOpen ? listRef.current : cardRef.current;
     const ask = pop?.querySelector<HTMLElement>('.let-go-ask');
     if (!pop || !ask || pop.scrollHeight <= pop.clientHeight) return;
+    // The list's "N more" bar covers its foot.
+    const seen = pop.clientHeight - (listOpen ? MORE_BAR_H : 0);
     const box = ask.getBoundingClientRect();
     const top = box.top - pop.getBoundingClientRect().top - pop.clientTop + pop.scrollTop;
     const bottom = top + box.height;
-    if (bottom > pop.scrollTop + pop.clientHeight) pop.scrollTop = bottom - pop.clientHeight;
-    if (top < pop.scrollTop && box.height <= pop.clientHeight) pop.scrollTop = top;
+    if (bottom > pop.scrollTop + seen) pop.scrollTop = bottom - seen;
+    if (top < pop.scrollTop && box.height <= seen) pop.scrollTop = top;
   }, [listOpen]);
   useLayoutEffect(() => {
     if (place.capped) showAsk();
@@ -296,6 +302,7 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
     '--chip-more-w': `${MORE_CHIP_W}px`,
     '--chip-gap': `${GAP}px`,
   } as CSSProperties;
+  const listVars = { ...place.style, '--more-bar-h': `${MORE_BAR_H}px`, '--list-pad': `${LIST_PAD}px` } as CSSProperties;
 
   return (
     <div className="staff-wrap" ref={wrapRef} onKeyDown={onKeyDown}>
@@ -383,7 +390,7 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
           role="dialog"
           aria-label={t('staff.listTitle', { dept: title })}
           tabIndex={-1}
-          style={place.style}
+          style={listVars}
         >
           <ul>
             {staff.map((e) => (
@@ -393,9 +400,57 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
               </li>
             ))}
           </ul>
+          <MoreBelow listRef={listRef} />
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * "↓ N more" over the foot of the full list while people are still below it, so it's plain that the list scrolls (a
+ * Mac hides the scrollbar): N counts everyone not yet shown whole. A click brings the next person to the top. It's
+ * gone at the end of the list. For the eye and the pointer only: the list itself has everyone in it, and the keyboard
+ * scrolls it.
+ */
+function MoreBelow({ listRef }: { listRef: RefObject<HTMLDivElement | null> }) {
+  const { tn } = useT();
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const [below, setBelow] = useState(0);
+  const people = () => [...(listRef.current?.querySelectorAll<HTMLElement>(':scope > ul > li') ?? [])];
+  // Not a layout effect: those run before the list around this has its ref.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const count = () => {
+      // With no more than the bar's own height left to scroll, what the bar covers is the end of the list.
+      const left = list.scrollHeight - list.clientHeight - list.scrollTop;
+      const foot = list.getBoundingClientRect().bottom - MORE_BAR_H;
+      setBelow(left <= MORE_BAR_H ? 0 : people().filter((li) => li.getBoundingClientRect().bottom > foot).length);
+    };
+    count();
+    list.addEventListener('scroll', count);
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(count);
+    ro?.observe(list);
+    const rows = list.querySelector(':scope > ul');
+    if (rows) ro?.observe(rows);
+    return () => {
+      list.removeEventListener('scroll', count);
+      ro?.disconnect();
+    };
+  }, [listRef]);
+  if (below === 0) return null;
+  const next = () => {
+    const list = listRef.current;
+    if (!list) return;
+    const top = list.getBoundingClientRect().top + list.clientTop + LIST_PAD;
+    const li = people().find((x) => x.getBoundingClientRect().top > top + 1);
+    if (li) list.scrollBy({ top: li.getBoundingClientRect().top - top, behavior: reducedMotion ? 'instant' : 'smooth' });
+  };
+  return (
+    <button type="button" className="staff-below" tabIndex={-1} aria-hidden="true" onClick={next}>
+      {tn('staff.below', below)}
+    </button>
   );
 }
 

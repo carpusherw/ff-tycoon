@@ -1509,6 +1509,24 @@ html:has(.game.is-fixed-height) {
   padding: 0;
   list-style: none;
 }
+/* "N more" over the list's foot while people are below it: out of the flow's height, and as wide as the list. */
+.staff-list {
+  scroll-padding-bottom: var(--more-bar-h);
+}
+.staff-below {
+  position: sticky;
+  bottom: calc(-1 * var(--list-pad));
+  display: block;
+  width: calc(100% + 24px);
+  height: var(--more-bar-h);
+  margin: calc(-1 * var(--more-bar-h)) -12px 0;
+  border: 0;
+  border-top: var(--border) solid var(--dept);
+  background: var(--dept-soft);
+  color: var(--text);
+  font: 800 12.5px/1 var(--font-body);
+  cursor: pointer;
+}
 .staff-list li + li {
   padding-top: var(--space-3);
   border-top: var(--border) dotted var(--line);

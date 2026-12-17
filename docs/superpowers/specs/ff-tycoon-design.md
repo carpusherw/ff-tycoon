@@ -232,7 +232,7 @@ Stats grow with experience toward potential. **(owner: the idea of potential; th
 **The owner** starts with speed 1.2, capacity 3 and a 45% win rate, and takes no salary. **(builder numbers)**
 
 **Staff on screen** **(owner)**:
-- Each department shows its staff as small **chips** (avatar plus "open / capacity"), in **at most two lines**. When more staff don't fit, a **"+N"** chip opens the full list. The row never scrolls, so task lists start at about the same height in every column. **(owner asked; the two-line limit is builder)**
+- Each department shows its staff as small **chips** (avatar plus "open / capacity"), in **at most two lines**. When more staff don't fit, a **"+N"** chip opens the full list, everyone with their full stats. While people are still below, a bar over the list's foot says how many ("↓ 14 more"), since nothing else shows that it scrolls; a click on it brings up the next person. **(owner, from the M6 play-test)** The row never scrolls, so task lists start at about the same height in every column. **(owner asked; the two-line limit is builder)**
 - Clicking a chip, **including the owner's** ("You"), opens a small **stats card**: speed per day, capacity, win rate (for Sales staff and the owner), and salary per month or "No salary".
 - *M3:* chips and cards show the stats as the game uses them today. Under each changed stat the card lists where it comes from, e.g. "1.2 on their own", "−20% cut-over", "+10% Overtime". The card keeps the person's own **win rate** and adds a **win chance** line, the figure quotes actually use, with "27% base (rough rates)" and "+5 points GoFreight RMS" under it. **(builder)**
 
