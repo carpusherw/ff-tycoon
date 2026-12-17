@@ -44,7 +44,7 @@ export function YearReportDialog({ report, onContinue, onClosed }: YearReportDia
       wasOpen.current = false;
       const back = before.current;
       before.current = null;
-      if (back?.isConnected) back.focus();
+      if (back?.isConnected) back.focus({ preventScroll: true });
       if (document.activeElement !== back || !back) onClosed?.();
     }
   }, [open, onClosed]);

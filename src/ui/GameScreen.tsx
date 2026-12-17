@@ -188,9 +188,9 @@ export function GameScreen({
   useEffect(() => {
     if (!focusHire) return;
     const root = rootRef.current;
-    (root?.querySelector<HTMLElement>(`[data-hire-dept="${focusHire.dept}"]:not(:disabled)`) ?? root)?.focus();
+    (root?.querySelector<HTMLElement>(`[data-hire-dept="${focusHire.dept}"]:not(:disabled)`) ?? root)?.focus({ preventScroll: true });
   }, [focusHire]);
-  const focusRoot = useCallback(() => rootRef.current?.focus(), []);
+  const focusRoot = useCallback(() => rootRef.current?.focus({ preventScroll: true }), []);
   const workHere = useCallback(
     (dept: DeptKey) => store.update((s) => moveOwner(s, dept, viewedOfficeId)),
     [store, viewedOfficeId],
@@ -421,7 +421,8 @@ export function GameScreen({
   };
 
   return (
-    // The screen is exactly the viewport's height, so growing queues scroll in place instead of moving the page.
+    // The screen fills the window (or, on a short one, just the height the board needs, and the page scrolls), so
+    // growing queues scroll in place instead of moving the page.
     <ScreenContexts hold={hold} popoverOpen={popoverOpen}>
       <div ref={rootRef} className={narrow ? 'game is-fixed-height is-narrow' : 'game is-fixed-height'} tabIndex={-1}>
         {/* Outside the board, which goes inert under dialogs and the end of the run; once frozen it sits above
