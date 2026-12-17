@@ -352,11 +352,11 @@ export function fullNetwork(): GameState {
 
 /**
  * A late, crowded game (the day-2000 save fixture: hundreds of ships at sea, so the phone names most ports) with an
- * agent at every port it has no office at and an event running at each canal and strait: two at the southern Red Sea,
- * one at each of the others. For the map's signs only: events are turned on, and written into `live` as the rules keep
+ * agent at every port it has no office at and an event running at each canal and strait: two at the southern Red Sea
+ * (or `redSea`), one at each of the others. For the map's signs only: events are turned on, and written into `live` as the rules keep
  * them, not drawn.
  */
-export function gateSigns(): { game: GameState; at: Record<GateId, MarketEvent[]> } {
+export function gateSigns(opts: { redSea?: 1 | 2 } = {}): { game: GameState; at: Record<GateId, MarketEvent[]> } {
   const s = structuredClone(lateGame) as unknown as GameState;
   s.cash = Math.max(s.cash, 1_000_000);
   for (const port of Object.keys(PORTS) as PortId[]) {
@@ -372,7 +372,7 @@ export function gateSigns(): { game: GameState; at: Record<GateId, MarketEvent[]
   const at: Record<GateId, MarketEvent[]> = {
     suez: [running('stuck', 'suez', 6)],
     panama: [running('drought', 'panama', 80)],
-    redSea: [running('conflict', 'redSea', 120), running('monster', 'redSea', 9)],
+    redSea: [running('conflict', 'redSea', 120), running('monster', 'redSea', 9)].slice(0, opts.redSea ?? 2),
     malacca: [running('monster', 'malacca', 12)],
   };
   s.events = { rngState: s.rngState, schedule: [], live: Object.values(at).flat(), news: [], tipShown: true };
