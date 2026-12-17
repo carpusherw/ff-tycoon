@@ -1160,7 +1160,8 @@ describe('WorldMap market events', () => {
     "a finger's tap on a canal's ring is the ring's, wherever the browser moves the click (phone: %s)",
     (compact) => {
       const { s, at } = crowdedGates();
-      const conflict2 = addEvent(s, { event: 'monster', gate: 'redSea', startDay: 399, endDay: 420 });
+      // The one pair the rules allow at one place: a stuck ship where a drought already is.
+      const stuck2 = addEvent(s, { event: 'stuck', gate: 'panama', startDay: 399, endDay: 420 });
       const onOpenEvent = vi.fn();
       const onOpenNews = vi.fn();
       const { container } = mountLive(createGameStore(s), { onOpenEvent, onOpenNews, compact });
@@ -1188,13 +1189,13 @@ describe('WorldMap market events', () => {
           onOpenEvent.mockClear();
           onOpenNews.mockClear();
           tap(px, py);
-          if (gate === 'redSea') expect(onOpenNews, `${gate} at ${px},${py}`).toHaveBeenCalledTimes(1);
+          if (gate === 'panama') expect(onOpenNews, `${gate} at ${px},${py}`).toHaveBeenCalledTimes(1);
           else expect(onOpenEvent, `${gate} at ${px},${py}`).toHaveBeenCalledWith(at[gate].id);
           expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         }
       }
       expect(taps).toBeGreaterThanOrEqual(GATE_IDS.length * 3);
-      expect(conflict2.gate).toBe('redSea');
+      expect(stuck2.gate).toBe('panama');
       // A mouse click is taken where it lands: on the label, it is the label's port.
       fireEvent.pointerDown(svg, { pointerType: 'mouse' });
       fireEvent.click(label, { clientX: +label.getAttribute('x')! + 2, clientY: +label.getAttribute('y')! + 2 - viewTop });
