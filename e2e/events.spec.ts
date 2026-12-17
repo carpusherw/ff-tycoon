@@ -567,6 +567,17 @@ test.describe('on the phone', () => {
  * A click on the news list's row, or on the event's tag on the map, opens its card again (§12): the same words, the
  * day they're from and where things stand now. Real pointer and touch input, at laptop and phone size.
  */
+/** Space pauses the running game and resumes it, whatever has the focus, and opens nothing. */
+async function expectSpacePauses(page: Page): Promise<void> {
+  const pause = page.locator('.speed-btn').first();
+  await page.keyboard.press('Space');
+  await expect(pause).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.keyboard.press('Space');
+  await expect(playing(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
 for (const size of [
   { name: 'laptop', viewport: { width: 1280, height: 800 }, touch: false },
   { name: 'phone', viewport: { width: 375, height: 667 }, touch: true },
@@ -610,6 +621,7 @@ for (const size of [
       await expect(card).toBeHidden();
       await expect(ticker(page)).toBeFocused();
       await expect(playing(page)).toHaveAttribute('aria-pressed', 'true');
+      await expectSpacePauses(page);
 
       // From the map, once the strike has started and its tag is there.
       await playTo(page, ev.startDay + 1);
@@ -620,15 +632,13 @@ for (const size of [
       await expect(card.locator('.news-you').nth(1)).toHaveText(`${now}${t('en', 'news.fx.strike', { port: city })} · ${left}`);
       await noSideScroll(page);
       await expectHeld(page, ev.startDay + 1);
-      await page.keyboard.press('Escape');
+      await press(gotIt(card));
       await expect(card).toBeHidden();
       await expect(tag).toBeFocused();
-      // Enter on the focused tag opens it again; Space does too, and neither pauses nor plays the game.
-      await page.keyboard.press('Enter');
-      await expect(card).toBeVisible();
-      await page.keyboard.press('Escape');
       await expect(playing(page)).toHaveAttribute('aria-pressed', 'true');
-      await page.keyboard.press('Space');
+      await expectSpacePauses(page);
+      // Enter on the focused tag opens it again.
+      await page.keyboard.press('Enter');
       await expect(card).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(playing(page)).toHaveAttribute('aria-pressed', 'true');

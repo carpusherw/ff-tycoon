@@ -1258,7 +1258,7 @@ describe('WorldMap market events', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('each tag is a button named by its text, with a focus ring; Enter and Space open its event, and Space does not pause', () => {
+  it('each tag is a button named by its text, with a focus ring; Enter opens its event, and Space is left to the game, which pauses', () => {
     const s = eventsGame(400);
     const suez = addEvent(s, { event: 'stuck', gate: 'suez', startDay: 400, endDay: 407 });
     const onOpenEvent = vi.fn();
@@ -1281,11 +1281,11 @@ describe('WorldMap market events', () => {
     fireEvent.keyDown(tag, { key: 'Enter', code: 'Enter' });
     fireEvent.keyDown(tag, { key: ' ', code: 'Space' });
     fireEvent.keyUp(tag, { key: ' ', code: 'Space' });
-    expect(onOpenEvent.mock.calls).toEqual([[suez.id], [suez.id]]);
-    expect(onSpace).not.toHaveBeenCalled();
+    expect(onOpenEvent.mock.calls).toEqual([[suez.id]]);
+    expect(onSpace).toHaveBeenCalledTimes(1);
     // Another key on it is the game's.
     fireEvent.keyDown(tag, { key: 'a', code: 'KeyA' });
-    expect(onOpenEvent).toHaveBeenCalledTimes(2);
+    expect(onOpenEvent).toHaveBeenCalledTimes(1);
   });
 
   it('every tag and canal ring is a target at least 32 px across at the size the map is drawn', () => {

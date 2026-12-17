@@ -3199,12 +3199,15 @@ describe('GameScreen: market events and the news', () => {
       expect(document.activeElement).toBe(tag);
       expect(isFresh(store.getState(), 'news')).toBe(true);
       expect(ticker()).toHaveClass('has-dot');
-      // Keyboard: Enter on the tag, and Space, which opens it without pausing or playing.
-      fireEvent.keyDown(tag, { key: ' ', code: 'Space' });
-      expect(screen.getByRole('dialog', { name: head })).toBeInTheDocument();
-      fireEvent.keyDown(document.body, { key: 'Escape' });
-      expect(document.activeElement).toBe(tag);
+      // Space on the tag pauses and resumes, as everywhere; Enter opens the card.
       expect(pressed('1×')).toBe('true');
+      fireEvent.keyDown(tag, { key: ' ', code: 'Space' });
+      expect(dialogs()).toEqual([]);
+      expect(pressed('Pause')).toBe('true');
+      fireEvent.keyDown(tag, { key: ' ', code: 'Space' });
+      expect(pressed('1×')).toBe('true');
+      fireEvent.keyDown(tag, { key: 'Enter', code: 'Enter' });
+      expect(screen.getByRole('dialog', { name: head })).toBeInTheDocument();
     });
 
     it("from the map, a canal's ring with several events opens the news list", () => {

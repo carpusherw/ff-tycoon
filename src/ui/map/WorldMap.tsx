@@ -668,11 +668,10 @@ export function WorldMap({
     else if (shownPort) close(true);
   };
 
-  // Enter or Space on a tag opens its event. Space is the game's pause key everywhere else, so here it stops.
   const onTagKey = (tag: TagTarget) => (e: KeyboardEvent) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
+    // Enter only, as on a pin: the focus comes back here when the card closes, and Space must pause then too.
+    if (e.key !== 'Enter') return;
     e.preventDefault();
-    e.stopPropagation();
     openSign({ tag, gap: 0 });
   };
 
