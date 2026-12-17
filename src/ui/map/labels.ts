@@ -139,23 +139,59 @@ export function placeMarks(
   const rings = marks.map((m) => markRingBox(m.x, m.y, k));
   const dots = plainPorts.map((p) => dotBox(...at(p), k));
   const clear = (b: Box, boxes: readonly Box[]) => inView(b, view) && !boxes.some((t) => overlaps(b, t));
+  const stacks: Box[] = [];
+  // Whether a stack at `b` leaves at least half of every pin head it touches showing, counting what the stacks placed
+  // so far cover. A head already under half shows (from a stack that had no better spot) may lose no more of it.
+  const keepsHeads = (b: Box) =>
+    heads.every((h) => {
+      if (!overlaps(b, h)) return true;
+      const after = shownShare(h, [...stacks, b]);
+      return after >= 0.5 || after === shownShare(h, stacks);
+    });
   return marks.map((m, i) => {
     const spots = markSpots(m.x, m.y, m.w, m.h, k).map(([x, y]) => ({ x, y, w: m.w, h: m.h }));
     const close = (b: Box) => !compact || gapTo(m.x, m.y, b) <= COMPACT_MAX_LEADER;
     const all = [...overlays, ...heads, ...rings, ...dots];
     const core = [...overlays, ...heads, rings[i]];
     // On the phone strip a stack stays near its place before it keeps off other rings and dots: farther out, it would
-    // read as another place's. With no spot clear of pins, it still keeps off the overlays and the other stacks.
+    // read as another place's. With no spot clear of pins, it still keeps off the overlays and the other stacks, and
+    // leaves at least half of every pin head showing (near its place first), so a sign never hides a whole pin.
     const box =
       spots.find((b) => close(b) && clear(b, all)) ??
       spots.find((b) => close(b) && clear(b, core)) ??
       spots.find((b) => clear(b, all)) ??
+      spots.find((b) => close(b) && clear(b, overlays) && keepsHeads(b)) ??
+      spots.find((b) => clear(b, overlays) && keepsHeads(b)) ??
       spots.find((b) => clear(b, overlays)) ??
       spots[0];
     overlays.push(box);
+    stacks.push(box);
     const [nx, ny] = nearestPoint(m.x, m.y, box);
     return { key: m.key, box, leader: [m.x, m.y, nx, ny] };
   });
+}
+
+/** How much of `box` is left showing under `covers`, from 0 to 1, counting the area under several of them once. */
+export function shownShare(box: Box, covers: readonly Box[]): number {
+  const cut = covers
+    .map((c) => ({
+      x0: Math.max(box.x, c.x),
+      y0: Math.max(box.y, c.y),
+      x1: Math.min(box.x + box.w, c.x + c.w),
+      y1: Math.min(box.y + box.h, c.y + c.h),
+    }))
+    .filter((c) => c.x0 < c.x1 && c.y0 < c.y1);
+  if (cut.length === 0) return 1;
+  const xs = [...new Set(cut.flatMap((c) => [c.x0, c.x1]))].sort((a, b) => a - b);
+  const ys = [...new Set(cut.flatMap((c) => [c.y0, c.y1]))].sort((a, b) => a - b);
+  let covered = 0;
+  for (let i = 0; i + 1 < xs.length; i++) {
+    for (let j = 0; j + 1 < ys.length; j++) {
+      const [cx, cy] = [(xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2];
+      if (cut.some((c) => cx > c.x0 && cx < c.x1 && cy > c.y0 && cy < c.y1)) covered += (xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j]);
+    }
+  }
+  return 1 - covered / (box.w * box.h);
 }
 
 /** A pin's label bubble to place: its port and the bubble's size. */
