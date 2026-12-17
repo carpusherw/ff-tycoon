@@ -155,6 +155,24 @@ function Ship({ x, y, s = 1, rot = 0, cells = FULL, o }: {
   );
 }
 
+/** A container ship far bigger than the others, seen from the side; (0, 0) is the middle of its waterline. */
+function BigShip({ x, y }: { x: number; y: number }) {
+  const colors = ['cargo-1', 'cargo-2', 'sales', 'cargo-2', 'cargo-1'];
+  const cells = [6, 6, 5].flatMap((n, row) =>
+    Array.from({ length: n }, (_, i): Cell => [-92 + i * 21, -52 - row * 13, colors[(i * 2 + row * 3) % 5] ?? 'cargo-1']),
+  );
+  return (
+    <G x={x} y={y}>
+      <Boxes cells={cells} />
+      <R x={46} y={-92} w={34} h={54} f="cabin" rx={3} sw={2} />
+      {[-85, -71].map((top) => (
+        <R key={top} x={52} y={top} w={22} h={7} f="agent" rx={1} />
+      ))}
+      <P d="M-116,-40 L100,-40 L90,14 L-94,14 Z" f="hull" sw={2} />
+    </G>
+  );
+}
+
 /** A ship seen from above, bow to the right. */
 function TopShip({ x, y, s = 1, rot = 0 }: { x: number; y: number; s?: number; rot?: number }) {
   return (
@@ -176,7 +194,7 @@ function Crane({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
     <G x={x} y={y} s={s}>
       <L d="M-18,0 L-18,-72 M18,0 L18,-72 M-18,-34 L18,-34 M-18,-34 L18,-72" s="ops" w={5} />
       <L d="M-72,-74 L34,-74 M0,-94 L-60,-74 M0,-94 L30,-74 M0,-94 L0,-74" s="ops" w={5} />
-      <L d="M-48,-72 L-48,-48" s="cargo-edge" w={2} />
+      <L d="M-48,-72 L-48,-48" s="text" w={2} />
     </G>
   );
 }
@@ -191,10 +209,25 @@ function Worker({ x, y, f, sign }: { x: number; y: number; f: string; sign: bool
       {sign && (
         <>
           <L d="M8,-12 L13,-46" s="tree-trunk" />
-          <R x={0} y={-64} w={27} h={20} f="panel" rx={3} sw={2} />
+          <R x={0} y={-64} w={27} h={20} f="cabin" rx={3} sw={2} />
           <L d="M13,-59 L13,-53 M13,-49 L13,-48.5" s="bad" w={3.5} />
         </>
       )}
+    </G>
+  );
+}
+
+/** A gray warship, its guns to the left, with no flag; (0, 0) is the middle of its waterline. */
+function Warship({ x, y, s = 1, flip = false }: { x: number; y: number; s?: number; flip?: boolean }) {
+  return (
+    <G x={x} y={y} s={s} flip={flip}>
+      <L d="M14,-44 L14,-70 M4,-60 L24,-60 M8,-66 L20,-66" s="text" w={2.2} />
+      <R x={-10} y={-46} w={34} h={14} f="muted" sw={1.8} />
+      <R x={-18} y={-33} w={56} h={17} f="muted" sw={1.8} />
+      <L d="M-4,-40 L18,-40" s="cabin" w={3.5} />
+      <L d="M-42,-24 L-64,-33" s="text" w={4} />
+      <P d="M-50,-16 Q-50,-28 -38,-28 L-28,-28 L-24,-16 Z" f="muted" sw={1.8} />
+      <P d="M-76,-20 L62,-17 L56,8 L-58,8 Z" f="muted" sw={2} />
     </G>
   );
 }
@@ -218,6 +251,69 @@ function ArrowSign({ x, y, f, up }: { x: number; y: number; f: string; up: boole
       <P d="M-24,-20 L12,-20 L28,0 L12,20 L-24,20 Z" f={f} />
       <C x={15} y={0} r={3.5} f="panel" />
       <L d={up ? 'M-8,9 L-8,-11 M-15,-3 L-8,-11 L-1,-3' : 'M-8,-11 L-8,9 M-15,2 L-8,10 L-1,2'} s="on-bad" w={4} />
+    </G>
+  );
+}
+
+/** A worried ship's captain holding both trouser pockets inside out; (0, 0) is between the feet. */
+function Captain({ x, y }: { x: number; y: number }) {
+  return (
+    <G x={x} y={y}>
+      <P d="M-15,-36 L15,-36 L16,0 L3,0 L0,-22 L-3,0 L-16,0 Z" f="agent-strong-shadow" sw={1.8} />
+      <P d="M-15,-34 L-33,-30 L-30,-14 L-14,-24 Z M15,-34 L33,-30 L30,-14 L14,-24 Z" f="cabin" sw={1.8} />
+      <L d="M-15,-58 L-36,-46 L-30,-30 M15,-58 L36,-46 L30,-30" s="cargo-edge" w={9} />
+      <L d="M-15,-58 L-36,-46 L-31,-33 M15,-58 L36,-46 L31,-33" s="agent-strong" w={6} />
+      {[-30, 30].map((hand) => (
+        <g key={hand}>
+          <C x={hand} y={-30} r={4} f="cabin" sw={1.2} />
+          <C x={hand} y={-30} r={3.4} f="ops" o={0.35} />
+        </g>
+      ))}
+      <R x={-17} y={-66} w={34} h={33} f="agent-strong" rx={7} sw={1.8} />
+      {[-56, -46].map((b) => (
+        <g key={b}>
+          <C x={-5} y={b} r={1.8} f="star" />
+          <C x={5} y={b} r={1.8} f="star" />
+        </g>
+      ))}
+      <C x={0} y={-78} r={14} f="cabin" sw={1.8} />
+      <C x={0} y={-78} r={13} f="ops" o={0.35} />
+      <C x={-5} y={-78} r={1.9} f="cargo-edge" />
+      <C x={5} y={-78} r={1.9} f="cargo-edge" />
+      <L d="M-9,-84 L-4,-86 M9,-84 L4,-86 M-5,-69 Q0,-74 5,-69" s="cargo-edge" w={1.8} />
+      <P d="M-18,-95 Q0,-108 18,-95 L14,-87 L-14,-87 Z" f="cabin" sw={1.8} />
+      <R x={-15} y={-90} w={30} h={5} f="cargo-edge" rx={2} />
+      <C x={0} y={-94} r={2.5} f="star" />
+    </G>
+  );
+}
+
+/** A politician with swept-back fair hair, a navy suit and a long red tie; (0, 0) is the waist. */
+function Politician({ x, y }: { x: number; y: number }) {
+  return (
+    <G x={x} y={y}>
+      <P d="M-30,0 Q-32,-40 -14,-44 L14,-44 Q32,-40 30,0 Z" f="agent-strong-shadow" s="text" sw={1.5} />
+      <P d="M-9,-44 L9,-44 L0,-22 Z" f="cabin" />
+      <P d="M-4,-42 L4,-42 L3,-36 L6,-6 L0,1 L-6,-6 L-3,-36 Z" f="bad" sw={1} />
+      <P d="M-14,-62 Q-15,-44 0,-42 Q15,-44 14,-62 Q12,-76 0,-76 Q-12,-76 -14,-62 Z" f="cabin" sw={1.8} />
+      <P d="M-14,-62 Q-15,-44 0,-42 Q15,-44 14,-62 Q12,-76 0,-76 Q-12,-76 -14,-62 Z" f="ops" o={0.4} />
+      <P d="M-17,-58 Q-21,-74 -10,-80 Q4,-88 18,-80 Q24,-74 16,-70 Q4,-74 -8,-68 Q-13,-65 -13,-57 Z" f="star" s="ops" sw={1.8} />
+      <L d="M-12,-74 Q0,-82 14,-77" s="ops" w={1.8} />
+      <L d="M-9,-64 L-3,-63 M9,-64 L3,-63" s="ops" w={2.2} />
+      <C x={-6} y={-59} r={1.6} f="cargo-edge" />
+      <C x={6} y={-59} r={1.6} f="cargo-edge" />
+      <C x={0} y={-50} r={2.8} f="cargo-edge" />
+    </G>
+  );
+}
+
+/** A percent sign, `s` 1 about 24 px tall. */
+function Percent({ x, y, s = 1, f = 'cargo-edge' }: { x: number; y: number; s?: number; f?: string }) {
+  return (
+    <G x={x} y={y} s={s}>
+      <L d="M-8,10 L8,-10" s={f} w={4} />
+      <C x={-7} y={-6} r={4} f={f} />
+      <C x={7} y={6} r={4} f={f} />
     </G>
   );
 }
@@ -343,29 +439,19 @@ const PICTURES: Record<EventId, () => ReactElement> = {
     </>
   ),
 
-  // Ships on their way to a closed strait turn round: a line of buoys and a no-entry sign close it.
+  // Two warships fire at each other across the strait, and a container ship sails away from them.
   conflict: () => (
     <>
-      <R x={0} y={0} w={420} h={140} f="sand" rx={0} />
-      <P d="M0,22 L230,22 C290,22 300,50 340,50 L420,50 L420,90 L340,90 C300,90 290,118 230,118 L0,118 Z" f="sea" />
-      <L
-        d="M0,22 L230,22 C290,22 300,50 340,50 L420,50 M0,118 L230,118 C290,118 300,90 340,90 L420,90"
-        s="tree-trunk"
-      />
-      <L d="M40,46 L236,46 C306,46 306,94 236,94 L158,94 M168,86 L156,94 L168,102" s="wave" w={3} dash="9 8" />
-      <L d="M372,50 L372,90" s="text" w={2} />
-      {[56, 66, 76, 86].map((y, i) => (
-        <C key={y} x={372} y={y} r={5} f={i % 2 ? 'cabin' : 'bad'} sw={1.5} />
-      ))}
-      <L d="M398,48 L398,26" s="tree-trunk" />
-      <C x={398} y={20} r={12} f="bad" sw={1.5} />
-      <R x={390} y={18} w={16} h={4} f="on-bad" rx={1} />
-      <TopShip x={150} y={46} s={0.55} />
-      <TopShip x={290} y={70} s={0.55} rot={90} />
-      <TopShip x={110} y={94} s={0.55} rot={180} />
-      <C x={30} y={130} r={7} f="tree" />
-      <C x={42} y={133} r={5} f="tree-2" />
-      <C x={250} y={10} r={7} f="tree-2" />
+      <Sky />
+      <Cloud x={110} y={26} s={0.8} />
+      <Sea y={88} />
+      <Ship x={62} y={104} s={0.72} />
+      <L d="M112,124 L30,124 M40,117 L30,124 L40,131" s="cabin" w={3} dash="9 7" />
+      <Warship x={206} y={100} s={0.72} flip />
+      <Warship x={368} y={104} s={0.8} />
+      <L d="M256,72 Q284,36 310,68" s="ops" w={3} dash="2 7" />
+      <P d="M286,30 L291,40 L302,36 L298,47 L309,52 L298,57 L302,68 L291,64 L286,74 L281,64 L270,68 L274,57 L263,52 L274,47 L270,36 L281,40 Z" f="star" s="ops" sw={2.5} />
+      <P d="M286,43 L289,49 L295,52 L289,55 L286,61 L283,55 L277,52 L283,49 Z" f="bad" />
     </>
   ),
 
@@ -462,21 +548,20 @@ const PICTURES: Record<EventId, () => ReactElement> = {
     </>
   ),
 
-  // Pirates (a tricorn hat, an eye patch and a parrot) climb aboard from a skiff.
+  // A small pirate (a tricorn hat, an eye patch and a parrot) in a skiff, at the ladder up a ship many times the size.
   pirates: () => (
     <>
       <Sky />
-      <Cloud x={40} y={30} />
-      <Cloud x={182} y={22} s={0.7} />
-      <Sea y={88} />
-      <Ship x={292} y={102} s={1.05} />
+      <Cloud x={34} y={30} />
+      <Cloud x={132} y={20} s={0.7} />
+      <Sea y={96} />
+      <BigShip x={308} y={120} />
       <L
-        d="M234,84 L234,104 M240,84 L240,104 M234,90 L240,90 M234,96 L240,96 M234,102 L240,102"
-        s="cargo-edge"
-        w={1.8}
+        d="M206,82 L214,124 M216,82 L224,124 M208,91 L218,91 M209,100 L219,100 M211,109 L221,109 M213,118 L223,118"
+        s="cabin"
+        w={2}
       />
-      <L d="M230,84 Q234,78 240,84" s="cargo-edge" w={2.5} />
-      <G x={170} y={118} s={1.15}>
+      <G x={160} y={126} s={0.72}>
         <P d="M-42,-10 L42,-10 Q38,6 24,8 L-34,8 Z" f="tree-trunk" sw={2} />
         <R x={-50} y={-14} w={10} h={14} f="muted" rx={2} sw={1.5} />
         <R x={-8} y={-32} w={16} h={22} f="bad" rx={5} />
@@ -496,30 +581,23 @@ const PICTURES: Record<EventId, () => ReactElement> = {
     </>
   ),
 
-  // A carrier out of money: a cracked, empty piggy bank, a moth flying out, and its ship at anchor.
+  // A carrier out of money: stacks of coins shrinking to none, its captain turning out empty pockets (a moth flies
+  // out), and its ship at anchor with nothing aboard.
   bankrupt: () => (
     <>
       <Sky />
-      <Cloud x={312} y={28} />
+      <Cloud x={330} y={26} />
       <Sea y={92} />
-      <Quay x={0} y={96} w={170} />
-      <Ship x={292} y={106} s={0.95} cells={FULL.slice(0, 3)} />
-      <L d="M334,104 L346,132" s="text" w={2} dash="3 3" />
-      <L d="M338,132 Q346,140 354,132 M346,122 L346,134" s="text" w={2.5} />
-      <G x={84} y={84}>
-        <L d="M-26,10 L-26,22 M-12,14 L-12,24 M14,14 L14,24 M26,10 L26,22" s="sales" w={7} />
-        <P d="M-36,-2 Q-34,-30 0,-30 Q34,-30 38,-4 Q36,18 0,18 Q-34,18 -36,-2 Z" f="sales" sw={2} />
-        <R x={36} y={-12} w={12} h={14} f="sales" rx={5} sw={2} />
-        <C x={40} y={-5} r={1.6} f="cargo-edge" />
-        <C x={44} y={-5} r={1.6} f="cargo-edge" />
-        <C x={20} y={-14} r={2.5} f="cargo-edge" />
-        <P d="M8,-28 L14,-42 L20,-28 Z" f="sales" sw={2} />
-        <R x={-12} y={-33} w={18} h={5} f="cargo-edge" rx={2} />
-        <L d="M-8,-29 L-14,-14 L-4,-8 L-12,6" s="cargo-edge" w={2.5} />
-        <L d="M-40,0 q-8,-2 -6,-10" s="sales" w={3} />
-      </G>
-      <L d="M84,46 Q92,30 108,32" s="muted" w={1.6} dash="2 4" />
-      <G x={124} y={26} rot={15}>
+      <Quay x={0} y={104} w={252} />
+      {[5, 3, 1].flatMap((n, i) =>
+        Array.from({ length: n }, (_, k) => (
+          <R key={`${i}-${k}`} x={18 + i * 36} y={94 - k * 10} w={30} h={10} f="star" rx={4} sw={1.8} />
+        )),
+      )}
+      <L d="M34,30 Q84,34 106,72 M92,68 L107,74 L111,58" s="bad" w={4.5} />
+      <Captain x={176} y={112} />
+      <L d="M211,66 Q222,60 224,46" s="muted" w={1.6} dash="2 4" />
+      <G x={226} y={32} rot={15} s={0.8}>
         <P d="M0,0 Q-16,-14 -20,-2 Q-12,6 0,0 Z" f="muted" />
         <P d="M0,0 Q16,-14 20,-2 Q12,6 0,0 Z" f="muted" />
         <P d="M0,2 Q-10,4 -10,12 Q-4,12 0,2 Z" f="muted" o={0.7} />
@@ -527,6 +605,9 @@ const PICTURES: Record<EventId, () => ReactElement> = {
         <R x={-2} y={-6} w={4} h={14} f="text" />
         <L d="M-1,-6 L-5,-12 M1,-6 L5,-12" s="text" w={1.5} />
       </G>
+      <Ship x={336} y={108} cells={[]} />
+      <L d="M378,106 L390,132" s="text" w={2} dash="3 3" />
+      <L d="M382,131 Q390,139 398,131 M390,121 L390,134" s="text" w={2.5} />
     </>
   ),
 
@@ -630,27 +711,48 @@ const PICTURES: Record<EventId, () => ReactElement> = {
     </>
   ),
 
+  // Boxes held at a barrier, each with a percent tag, while a politician at a podium shows a chart of higher rates.
   tariff: () => (
     <>
       <Sky />
-      <Cloud x={36} y={34} />
-      <R x={0} y={108} w={420} h={32} f="land" rx={0} />
+      <Cloud x={176} y={26} s={0.8} />
+      <R x={0} y={112} w={420} h={28} f="land" rx={0} />
       <BigBoxes
         cells={[
-          [34, 78, 'cargo-1'],
-          [90, 78, 'cargo-2'],
-          [34, 48, 'sales'],
-          [146, 78, 'sales'],
+          [14, 82, 'cargo-1'],
+          [70, 82, 'cargo-2'],
+          [42, 52, 'sales'],
         ]}
       />
-      <R x={236} y={60} w={14} h={50} f="text" rx={3} />
-      {[0, 1, 2, 3, 4, 5].map((i) => (
-        <R key={i} x={248 + i * 24} y={66} w={24} h={10} f={i % 2 ? 'cabin' : 'bad'} rx={1} />
+      {[
+        [41, 98],
+        [97, 98],
+        [69, 68],
+      ].map(([x, y]) => (
+        <g key={x}>
+          <C x={x} y={y} r={12} f="cabin" sw={1.8} />
+          <Percent x={x} y={y} s={0.6} />
+        </g>
       ))}
-      <C x={326} y={46} r={30} f="star" s="ops" sw={4} />
-      <L d="M315,58 L337,34" s="cargo-edge" w={5} />
-      <C x={316} y={38} r={4.5} f="cargo-edge" />
-      <C x={336} y={54} r={4.5} f="cargo-edge" />
+      <R x={136} y={62} w={11} h={52} f="text" rx={3} />
+      {[0, 1, 2].map((i) => (
+        <R key={i} x={147 + i * 18} y={70} w={18} h={9} f={i % 2 ? 'cabin' : 'bad'} rx={1} />
+      ))}
+      <Politician x={258} y={98} />
+      <L d="M282,62 L312,58" s="text" w={13} />
+      <L d="M282,62 L311,58" s="agent-strong-shadow" w={10} />
+      <R x={310} y={14} w={92} h={84} f="cabin" rx={5} sw={2.2} />
+      <Percent x={332} y={36} s={1.1} f="cargo-edge" />
+      {[12, 24, 38].map((h, i) => (
+        <R key={h} x={322 + i * 24} y={90 - h} w={17} h={h} f="hull" sw={1.5} />
+      ))}
+      <L d="M352,46 L388,26 M376,25 L389,25 L386,38" s="cargo-edge" w={3.5} />
+      <C x={312} y={58} r={6} f="cabin" sw={1.5} />
+      <C x={312} y={58} r={5.3} f="ops" o={0.4} />
+      <P d="M222,100 L294,100 L287,138 L229,138 Z" f="tree-trunk" sw={2} />
+      <R x={216} y={94} w={84} h={9} f="tree-trunk" rx={3} sw={2} />
+      <L d="M236,94 L242,80" s="cabin" w={2.5} />
+      <C x={243} y={78} r={4} f="cabin" />
     </>
   ),
 
@@ -674,8 +776,8 @@ const PICTURES: Record<EventId, () => ReactElement> = {
       <L d="M112,46 Q144,46 144,80 Q144,112 196,112 L236,104" s="text" w={5} />
       <P d="M232,98 L252,96 L254,104 L236,110 Z" f="muted" sw={1.5} />
       <G x={166} y={34}>
-        <P d="M0,-20 Q14,-2 14,8 A14,14 0 0 1 -14,8 Q-14,-2 0,-20 Z" f="text" />
-        <L d="M-6,4 A7,7 0 0 0 0,13" s="brand-soft" />
+        <P d="M0,-20 Q14,-2 14,8 A14,14 0 0 1 -14,8 Q-14,-2 0,-20 Z" f="cargo-edge" s="text" sw={2} />
+        <L d="M-6,4 A7,7 0 0 0 0,13" s="cloud" />
       </G>
       <Ship x={320} y={106} s={0.95} />
     </>
@@ -800,7 +902,7 @@ const PICTURES: Record<EventId, () => ReactElement> = {
       <G x={330} y={104}>
         <L d="M-18,0 L-18,-72 M18,0 L18,-72 M-18,-34 L18,-34 M-18,-34 L18,-72" s="ops" w={5} />
         <L d="M-112,-74 L34,-74 M0,-94 L-92,-74 M0,-94 L30,-74 M0,-94 L0,-74" s="ops" w={5} />
-        <L d="M-80,-72 L-80,-52" s="cargo-edge" w={2} />
+        <L d="M-80,-72 L-80,-52" s="text" w={2} />
       </G>
       {[228, 270, 292, 314, 340, 360].map((x, i) => (
         <Gull key={x} x={x} y={27.5} s={1.05} flip={i % 3 === 1} />
@@ -814,12 +916,10 @@ const PICTURES: Record<EventId, () => ReactElement> = {
     </>
   ),
 
-  // A ship half lost in fog under the moon, and a friendly ghost.
+  // A ship half lost in fog, and a friendly ghost.
   ghost: () => (
     <>
       <Sky />
-      <C x={360} y={32} r={18} f="star" />
-      <C x={370} y={26} r={16} f="brand-soft" />
       <Sea y={96} />
       <Ship x={210} y={106} o={0.45} />
       <G x={0} y={0} o={0.85}>
