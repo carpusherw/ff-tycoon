@@ -634,11 +634,11 @@ for (const size of [
       await expect(playing(page)).toHaveAttribute('aria-pressed', 'true');
     });
 
-    test("a canal's or strait's ring opens its event, or the news list for several, and the ports near it still open", async ({ page }) => {
+    test("at the busiest the rules allow, each canal's or strait's ring opens its event or the news list, and every agent's port still opens", async ({ page }) => {
+      test.slow();
       const { game, at } = gateSigns();
       await open(page, game);
       let pressed = 0;
-      let nearby = 0;
       for (const [gate, events] of Object.entries(at)) {
         const ring = page.locator(`.ev-ring[data-ring-for="${gate}"]`);
         await ring.scrollIntoViewIfNeeded();
@@ -661,53 +661,66 @@ for (const size of [
           pressed++;
           if (size.touch) await page.touchscreen.tap(x, y);
           else await page.mouse.click(x, y);
-          const opened =
-            events.length > 1 ? newsList(page) : eventCard(page, t('en', `ev.${events[0].event}.name`));
+          // Panama, with its two events, opens the news list; every other ring its one event's card.
+          const opened = gate === 'panama' ? newsList(page) : eventCard(page, t('en', `ev.${events[0].event}.name`));
+          expect(events.length).toBe(gate === 'panama' ? 2 : 1);
           await expect(opened, `${gate} at ${Math.round(x - cx)},${Math.round(y - cy)}`).toBeVisible();
           await expect(page.getByRole('dialog')).toHaveCount(1);
           await page.keyboard.press('Escape');
           await expect(page.getByRole('dialog')).toHaveCount(0);
         }
-        // Each agent's port near the ring still has a spot that opens it: its place (the pin's tip), the rest of its
-        // head, or its label. A tag drawn over a pin takes the spots it covers, and a pin a tag hides whole (the
-        // phone's crowded strip can place one there) has none to test.
-        const near = await page.evaluate(([cx, cy, r]) => {
-          const tags = [...document.querySelectorAll('.ev-tag .ev-bubble')].map((el) => el.getBoundingClientRect());
-          const onTag = ([x, y]: [number, number]) => tags.some((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom);
-          const out: { port: string; spots: [number, number][] }[] = [];
-          for (const pin of document.querySelectorAll('svg.world-map [role="button"][data-port]')) {
-            const shape = pin.querySelector('.pin-shape')?.getBoundingClientRect();
-            if (!shape) continue;
-            const x = shape.left + shape.width / 2;
-            const tip: [number, number] = [x, shape.bottom - 1];
-            if (Math.hypot(tip[0] - cx, tip[1] - cy) > r + 40) continue;
-            const port = pin.getAttribute('data-port')!;
-            const spots: [number, number][] = [tip, [x, shape.top + shape.height * 0.4]];
-            const label = document.querySelector(`[data-label-for="${port}"] .pin-bubble`)?.getBoundingClientRect();
-            if (label) spots.push([label.left + label.width / 2, label.top + label.height / 2]);
-            if (spots.some((p) => !onTag(p))) out.push({ port, spots: spots.filter((p) => !onTag(p)) });
-          }
-          return out;
-        }, [cx, cy, r]);
-        for (const { port, spots } of near) {
-          let opens = false;
-          for (const [x, y] of spots) {
-            if (size.touch) await page.touchscreen.tap(x, y);
-            else await page.mouse.click(x, y);
-            await expect(page.getByRole('dialog')).toHaveCount(1);
-            opens = (await page.locator(`[data-pop="${port}"]`).count()) === 1;
-            await page.keyboard.press('Escape');
-            await expect(page.getByRole('dialog')).toHaveCount(0);
-            if (opens) break;
-          }
-          expect(opens, `${port} near ${gate}`).toBe(true);
-        }
-        nearby += near.length;
       }
-      // The case the ruling is about: ports whose pins crowd a ring.
-      expect(nearby).toBeGreaterThanOrEqual(4);
       expect(pressed).toBeGreaterThanOrEqual(Object.keys(at).length * 3);
+
+      // A tag wins over what it's drawn on, so every agent's port must keep a spot of its own that a tag doesn't
+      // cover: its place (the pin's tip), the rest of its head, or its label. None may be hidden whole.
+      const ports = await page.locator('svg.world-map [role="button"][data-port]').evaluateAll((pins) =>
+        pins.filter((pin) => !pin.querySelector('.pin-house')).map((pin) => pin.getAttribute('data-port')!),
+      );
+      expect(ports.length).toBeGreaterThanOrEqual(20);
+      const hidden: string[] = [];
+      for (const port of ports) {
+        await page.locator(`svg.world-map [role="button"][data-port="${port}"]`).scrollIntoViewIfNeeded();
+        const pin = await agentSpots(page, port);
+        if (pin.spots.length === 0) hidden.push(port);
+        else await expectOpens(page, pin);
+      }
+      expect(hidden).toEqual([]);
     });
+
+    /**
+     * An agent's pin with the spots that could open it: its place (the pin's tip), the rest of its head and its label,
+     * less those under a tag or out of view (off the map, or under something else on the page).
+     */
+    async function agentSpots(page: Page, port: string) {
+      return page.evaluate((port) => {
+        const tags = [...document.querySelectorAll('.ev-tag .ev-bubble')].map((el) => el.getBoundingClientRect());
+        const onTag = ([x, y]: [number, number]) => tags.some((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom);
+        const inView = ([x, y]: [number, number]) => !!document.elementFromPoint(x, y)?.closest('svg.world-map');
+        const pin = document.querySelector(`svg.world-map [role="button"][data-port="${port}"]`)!;
+        const shape = pin.querySelector('.pin-shape')!.getBoundingClientRect();
+        const x = shape.left + shape.width / 2;
+        const spots: [number, number][] = [[x, shape.bottom - 1], [x, shape.top + shape.height * 0.4]];
+        const label = document.querySelector(`[data-label-for="${port}"] .pin-bubble`)?.getBoundingClientRect();
+        if (label) spots.push([label.left + label.width / 2, label.top + label.height / 2]);
+        return { port, spots: spots.filter((p) => inView(p) && !onTag(p)) };
+      }, port);
+    }
+
+    /** One of the pin's spots, pressed, opens its port's popup. */
+    async function expectOpens(page: Page, pin: { port: string; spots: [number, number][] }) {
+      let opens = false;
+      for (const [x, y] of pin.spots) {
+        if (size.touch) await page.touchscreen.tap(x, y);
+        else await page.mouse.click(x, y);
+        await expect(page.getByRole('dialog')).toHaveCount(1);
+        opens = (await page.locator(`[data-pop="${pin.port}"]`).count()) === 1;
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        if (opens) break;
+      }
+      expect(opens, `${pin.port} opens from one of ${JSON.stringify(pin.spots)}`).toBe(true);
+    }
 
     if (size.touch) {
       test('a finger dragged across a tag scrolls the map strip and opens nothing', async ({ page }) => {

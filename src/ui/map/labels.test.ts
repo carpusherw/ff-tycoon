@@ -7,6 +7,7 @@ import {
   estimateWidth,
   headBox,
   MAP_VIEW,
+  MARK,
   markRingBox,
   markStackSize,
   NEWS_OBSTACLE,
@@ -14,6 +15,7 @@ import {
   pinBubbleSize,
   placeLabels,
   portLabelSize,
+  shownShare,
   STRIP_PIN_SCALE,
   STRIP_VIEW,
   type Box,
@@ -200,6 +202,86 @@ describe('placeMarks', () => {
   it('a stack of tags is as tall as its lines with a gap between them, and as wide as the widest', () => {
     expect(markStackSize([80, 120], 1)).toEqual({ w: 120 + 25, h: 16 * 2 + 3 });
     expect(markStackSize([80], 2)).toEqual({ w: 80 + 50, h: 32 });
+  });
+
+  describe('with no spot clear of every pin, a stack still leaves half of each pin head showing', () => {
+    const ALL_PINS = Object.keys(PORTS) as PortId[];
+    const head = (p: PortId, k: number) => headBox(...project(PORTS[p].lon, PORTS[p].lat), k);
+    const obstaclesOf = (compact: boolean) => [...DEFAULT_OBSTACLES[compact ? 'compact' : 'laptop'], NEWS_OBSTACLE[compact ? 'compact' : 'laptop']];
+    /** The share of each pin's head the stacks leave showing, for the pins they touch. */
+    const shares = (placed: readonly { box: Box }[], k: number): Record<string, number> =>
+      Object.fromEntries(
+        ALL_PINS.map((p) => [p, shownShare(head(p, k), placed.map((m) => m.box))] as const).filter(([, s]) => s < 1),
+      );
+    /** A marker at a canal or strait, or a port, with its tags' text widths (at pin scale 1). */
+    const mark = (key: string, [lon, lat]: [number, number], widths: number[], k: number): MarkLabel => {
+      const [x, y] = project(lon, lat);
+      return { key, x, y, ...markStackSize(widths.map((w) => w * k), k) };
+    };
+    const GATES: Record<string, [number, number]> = {
+      suez: [32.475, 30.725],
+      redSea: [42.675, 13.55],
+      malacca: [100.6, 3.2],
+      panama: [-79.65, 9.1],
+    };
+    /**
+     * The busiest the rules allow (a drought and a stuck ship at Panama, an event at each other canal and strait),
+     * with an agent at every port, its tags' widths as the map estimates them before the font has loaded.
+     */
+    const busiest = (k: number): MarkLabel[] => {
+      const w = (text: string) => estimateWidth(text, MARK.font);
+      return [
+        mark('suez', GATES.suez, [w('Suez Canal closed · 7 d')], k),
+        mark('panama', GATES.panama, [w('ships wait 3–6 days at Panama Canal · 81 d'), w('Panama Canal closed · 10 d')], k),
+        mark('redSea', GATES.redSea, [w('Southern Red Sea closed · 121 d')], k),
+        mark('malacca', GATES.malacca, [w('Strait of Malacca closed · 13 d')], k),
+      ];
+    };
+
+    it('on the phone at the busiest, where the last resort lay Panama\'s stack over Manzanillo\'s whole pin', () => {
+      const k = STRIP_PIN_SCALE;
+      const placed = placeMarks(busiest(k), ALL_PINS, [], { compact: true, k, obstacles: obstaclesOf(true) });
+      for (const [port, share] of Object.entries(shares(placed, k))) expect(share, port).toBeGreaterThanOrEqual(0.5);
+      expect(shares(placed, k).ZLO ?? 1).toBeGreaterThanOrEqual(0.5);
+    });
+
+    it('counting what the stacks placed before already cover: two stacks never take more than half a head between them', () => {
+      // Found by search: a later stack here has spots that each leave half of Busan's head showing by themselves, but
+      // with what an earlier stack already covers of it, under a fifth (19.5%).
+      const k = STRIP_PIN_SCALE;
+      const at = (p: PortId): [number, number] => [PORTS[p].lon, PORTS[p].lat];
+      const marks = [
+        mark('panama', GATES.panama, [101], k),
+        mark('malacca', GATES.malacca, [106], k),
+        mark('SIN', at('SIN'), [69], k),
+        mark('SHA', at('SHA'), [75, 150], k),
+        mark('LAX', at('LAX'), [117], k),
+        mark('HAM', at('HAM'), [183], k),
+      ];
+      const placed = placeMarks(marks, ALL_PINS, [], { compact: true, k, obstacles: obstaclesOf(true) });
+      const touched = Object.entries(shares(placed, k));
+      expect(touched.length).toBeGreaterThan(0);
+      for (const [port, share] of touched) expect(share, port).toBeGreaterThanOrEqual(0.5);
+    });
+
+    it('where every stack fits clear of the pins, nothing moves: the busiest on a laptop', () => {
+      const placed = placeMarks(busiest(1), ALL_PINS, [], { compact: false, k: 1, obstacles: obstaclesOf(false) });
+      expect(placed.map((p) => [p.key, Math.round(p.box.x), Math.round(p.box.y)])).toEqual([
+        ['suez', 83, 135],
+        ['panama', 576, 233],
+        ['redSea', 89, 226],
+        ['malacca', 138, 249],
+      ]);
+      expect(shares(placed, 1)).toEqual({});
+    });
+
+    it('a head\'s share showing counts the area under every box once', () => {
+      const h: Box = { x: 0, y: 0, w: 10, h: 20 };
+      expect(shownShare(h, [])).toBe(1);
+      expect(shownShare(h, [{ x: -5, y: -5, w: 30, h: 15 }])).toBe(0.5);
+      expect(shownShare(h, [{ x: 0, y: 0, w: 10, h: 10 }, { x: 0, y: 5, w: 10, h: 10 }])).toBe(0.25);
+      expect(shownShare(h, [{ x: 20, y: 0, w: 5, h: 5 }])).toBe(1);
+    });
   });
 
   it('labels placed after the markers keep clear of them', () => {

@@ -351,10 +351,12 @@ export function fullNetwork(): GameState {
 }
 
 /**
- * A late, crowded game (the day-2000 save fixture: hundreds of ships at sea, so the phone names most ports) with an
- * agent at every port it has no office at and an event running at each canal and strait: two at the southern Red Sea,
- * one at each of the others. For the map's signs only: events are turned on, and written into `live` as the rules keep
- * them, not drawn.
+ * The map's signs at the busiest the rules allow: a late, crowded game (the day-2000 save fixture, hundreds of ships at
+ * sea, so the phone names most ports) with an agent at every port it has no office at, and an event at every canal
+ * and strait. Each event has its one place (a conflict the southern Red Sea, a sea monster Malacca, a drought Panama)
+ * but a stuck ship, at Suez or Panama, so the only pair the rules allow at one place is a drought and a stuck ship at
+ * Panama: that's here, with a stuck ship at Suez too. In simulated runs no more than three of the four had an event at
+ * once. For the map's signs only: events are turned on, and written into `live` as the rules keep them, not drawn.
  */
 export function gateSigns(): { game: GameState; at: Record<GateId, MarketEvent[]> } {
   const s = structuredClone(lateGame) as unknown as GameState;
@@ -371,8 +373,8 @@ export function gateSigns(): { game: GameState; at: Record<GateId, MarketEvent[]
   });
   const at: Record<GateId, MarketEvent[]> = {
     suez: [running('stuck', 'suez', 6)],
-    panama: [running('drought', 'panama', 80)],
-    redSea: [running('conflict', 'redSea', 120), running('monster', 'redSea', 9)],
+    panama: [running('drought', 'panama', 80), running('stuck', 'panama', 9)],
+    redSea: [running('conflict', 'redSea', 120)],
     malacca: [running('monster', 'malacca', 12)],
   };
   s.events = { rngState: s.rngState, schedule: [], live: Object.values(at).flat(), news: [], tipShown: true };
