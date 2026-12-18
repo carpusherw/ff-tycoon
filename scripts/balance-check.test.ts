@@ -148,8 +148,8 @@ describe('a month-end sample', () => {
   it('counts the deliveries of the last 30 days only, per Operations employee', () => {
     const s = gameOn(300);
     // Day 270 is 30 days ago, so it belongs to the month before.
-    s.stats.delivered = [{ day: 240, count: 50 }, { day: 270, count: 100 }, { day: 271, count: 3 },
-      { day: 300, count: 5 }];
+    s.stats.delivered = [{ day: 240, count: 50, sold: 50 }, { day: 270, count: 100, sold: 100 },
+      { day: 271, count: 3, sold: 3 }, { day: 300, count: 5, sold: 5 }];
     addEmployee(s, 'ops');
     addEmployee(s, 'ops');
     addEmployee(s, 'accounting');
@@ -159,7 +159,7 @@ describe('a month-end sample', () => {
 
   it('divides by 1 when Operations has nobody', () => {
     const s = gameOn(300);
-    s.stats.delivered = [{ day: 280, count: 6 }];
+    s.stats.delivered = [{ day: 280, count: 6, sold: 6 }];
     addEmployee(s, 'accounting');
     expect(sampleMonth(s).perOperator).toBe(6);
   });

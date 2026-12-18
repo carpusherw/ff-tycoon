@@ -1,0 +1,1513 @@
+{
+  "version": 6,
+  "seed": 2,
+  "rngState": 996084751,
+  "mode": "normal",
+  "day": 40,
+  "cash": 59304,
+  "nextId": 181,
+  "offices": [
+    {
+      "id": "o1",
+      "portId": "SHA",
+      "regionId": "CN-N",
+      "rent": 2000
+    }
+  ],
+  "agents": [
+    {
+      "id": "a3",
+      "portId": "SIN",
+      "regionId": "SG",
+      "name": "Keeltrunsy Shipping",
+      "signedDay": 0
+    },
+    {
+      "id": "a4",
+      "portId": "NYC",
+      "regionId": "US-E",
+      "name": "Gullyfrasp Lines",
+      "signedDay": 0
+    },
+    {
+      "id": "a124",
+      "portId": "TPE",
+      "regionId": "TW",
+      "name": "Capstanirk Cargo",
+      "signedDay": 30
+    }
+  ],
+  "employees": [
+    {
+      "id": "e2",
+      "name": "",
+      "officeId": "o1",
+      "dept": "sales",
+      "isOwner": true,
+      "salary": 0,
+      "hiredDay": 0,
+      "speed": 1.2,
+      "capacity": 6,
+      "winRate": 0.45
+    },
+    {
+      "id": "e14",
+      "name": "Zoe",
+      "officeId": "o1",
+      "dept": "ops",
+      "isOwner": false,
+      "salary": 3128,
+      "hiredDay": 3,
+      "speed": 1.2076276160031556,
+      "capacity": 10,
+      "winRate": 0
+    },
+    {
+      "id": "e48",
+      "name": "Jack",
+      "officeId": "o1",
+      "dept": "accounting",
+      "isOwner": false,
+      "salary": 2613,
+      "hiredDay": 12,
+      "speed": 0.9340915811841841,
+      "capacity": 9,
+      "winRate": 0
+    }
+  ],
+  "customers": [
+    {
+      "id": "c8",
+      "name": "Jellyquorp Sweets",
+      "officeId": "o1",
+      "status": "active"
+    },
+    {
+      "id": "c15",
+      "name": "Bumblesprockle Bikes",
+      "officeId": "o1",
+      "status": "active"
+    },
+    {
+      "id": "c31",
+      "name": "Snorkablo Swimwear",
+      "officeId": "o1",
+      "status": "active"
+    },
+    {
+      "id": "c59",
+      "name": "Snugglebork Bedding",
+      "officeId": "o1",
+      "status": "active"
+    },
+    {
+      "id": "c64",
+      "name": "Kerfloppity Kites",
+      "officeId": "o1",
+      "status": "active"
+    },
+    {
+      "id": "c73",
+      "name": "Mossmufflet Rugs",
+      "officeId": "o1",
+      "status": "active"
+    },
+    {
+      "id": "c82",
+      "name": "Crumblesnick Biscuits",
+      "officeId": "o1",
+      "status": "active"
+    },
+    {
+      "id": "c91",
+      "name": "Mossmufflet Rugs",
+      "officeId": "o1",
+      "status": "active"
+    },
+    {
+      "id": "c118",
+      "name": "Zigzaggle Gadgets",
+      "officeId": "o1",
+      "status": "active"
+    },
+    {
+      "id": "c133",
+      "name": "Ratatumble Coffee",
+      "officeId": "o1",
+      "status": "active"
+    },
+    {
+      "id": "c142",
+      "name": "Wobbleflonk Furniture",
+      "officeId": "o1",
+      "status": "active"
+    },
+    {
+      "id": "c149",
+      "name": "Tiddlefloon Flooring",
+      "officeId": "o1",
+      "status": "active"
+    },
+    {
+      "id": "c164",
+      "name": "Cobblesquinch Cookware",
+      "officeId": "o1",
+      "status": "active"
+    }
+  ],
+  "shipments": [
+    {
+      "id": "sh37",
+      "kind": "sale",
+      "customerId": "c15",
+      "sellingOfficeId": "o1",
+      "direction": "export",
+      "fromPortId": "SHA",
+      "toPortId": "NYC",
+      "origin": {
+        "kind": "office",
+        "officeId": "o1"
+      },
+      "destination": {
+        "kind": "agent",
+        "agentId": "a4"
+      },
+      "status": "atSea",
+      "margin": 2152,
+      "agentShare": 538,
+      "localCharges": 0,
+      "chargesPaid": false,
+      "departDay": 16,
+      "arriveDay": 43,
+      "agentReadyDay": null,
+      "arrived": false,
+      "paid": true,
+      "arrivalDone": false,
+      "voyage": null,
+      "readyDay": null
+    },
+    {
+      "id": "sh39",
+      "kind": "handling",
+      "customerId": null,
+      "sellingOfficeId": null,
+      "direction": "export",
+      "fromPortId": "SHA",
+      "toPortId": "NYC",
+      "origin": {
+        "kind": "office",
+        "officeId": "o1"
+      },
+      "destination": {
+        "kind": "agent",
+        "agentId": "a4"
+      },
+      "status": "atSea",
+      "margin": 0,
+      "agentShare": 0,
+      "localCharges": 172,
+      "chargesPaid": true,
+      "departDay": 14,
+      "arriveDay": 41,
+      "agentReadyDay": null,
+      "arrived": false,
+      "paid": false,
+      "arrivalDone": false,
+      "voyage": null,
+      "readyDay": null
+    },
+    {
+      "id": "sh60",
+      "kind": "sale",
+      "customerId": "c59",
+      "sellingOfficeId": "o1",
+      "direction": "export",
+      "fromPortId": "SHA",
+      "toPortId": "NYC",
+      "origin": {
+        "kind": "office",
+        "officeId": "o1"
+      },
+      "destination": {
+        "kind": "agent",
+        "agentId": "a4"
+      },
+      "status": "atSea",
+      "margin": 1724,
+      "agentShare": 431,
+      "localCharges": 0,
+      "chargesPaid": false,
+      "departDay": 20,
+      "arriveDay": 47,
+      "agentReadyDay": null,
+      "arrived": false,
+      "paid": true,
+      "arrivalDone": false,
+      "voyage": null,
+      "readyDay": null
+    },
+    {
+      "id": "sh65",
+      "kind": "sale",
+      "customerId": "c64",
+      "sellingOfficeId": "o1",
+      "direction": "export",
+      "fromPortId": "SHA",
+      "toPortId": "NYC",
+      "origin": {
+        "kind": "office",
+        "officeId": "o1"
+      },
+      "destination": {
+        "kind": "agent",
+        "agentId": "a4"
+      },
+      "status": "atSea",
+      "margin": 2083,
+      "agentShare": 521,
+      "localCharges": 0,
+      "chargesPaid": false,
+      "departDay": 21,
+      "arriveDay": 48,
+      "agentReadyDay": null,
+      "arrived": false,
+      "paid": true,
+      "arrivalDone": false,
+      "voyage": null,
+      "readyDay": null
+    },
+    {
+      "id": "sh86",
+      "kind": "handling",
+      "customerId": null,
+      "sellingOfficeId": null,
+      "direction": "export",
+      "fromPortId": "SHA",
+      "toPortId": "NYC",
+      "origin": {
+        "kind": "office",
+        "officeId": "o1"
+      },
+      "destination": {
+        "kind": "agent",
+        "agentId": "a4"
+      },
+      "status": "atSea",
+      "margin": 0,
+      "agentShare": 0,
+      "localCharges": 217,
+      "chargesPaid": true,
+      "departDay": 25,
+      "arriveDay": 52,
+      "agentReadyDay": null,
+      "arrived": false,
+      "paid": false,
+      "arrivalDone": false,
+      "voyage": null,
+      "readyDay": null
+    },
+    {
+      "id": "sh92",
+      "kind": "sale",
+      "customerId": "c91",
+      "sellingOfficeId": "o1",
+      "direction": "export",
+      "fromPortId": "SHA",
+      "toPortId": "NYC",
+      "origin": {
+        "kind": "office",
+        "officeId": "o1"
+      },
+      "destination": {
+        "kind": "agent",
+        "agentId": "a4"
+      },
+      "status": "atSea",
+      "margin": 2212,
+      "agentShare": 553,
+      "localCharges": 0,
+      "chargesPaid": false,
+      "departDay": 28,
+      "arriveDay": 55,
+      "agentReadyDay": null,
+      "arrived": false,
+      "paid": true,
+      "arrivalDone": false,
+      "voyage": null,
+      "readyDay": null
+    },
+    {
+      "id": "sh128",
+      "kind": "sale",
+      "customerId": "c82",
+      "sellingOfficeId": "o1",
+      "direction": "import",
+      "fromPortId": "NYC",
+      "toPortId": "SHA",
+      "origin": {
+        "kind": "agent",
+        "agentId": "a4"
+      },
+      "destination": {
+        "kind": "office",
+        "officeId": "o1"
+      },
+      "status": "atSea",
+      "margin": 1954,
+      "agentShare": 489,
+      "localCharges": 0,
+      "chargesPaid": false,
+      "departDay": 38,
+      "arriveDay": 65,
+      "agentReadyDay": 38,
+      "arrived": false,
+      "paid": false,
+      "arrivalDone": false,
+      "voyage": null,
+      "readyDay": null
+    },
+    {
+      "id": "sh134",
+      "kind": "sale",
+      "customerId": "c133",
+      "sellingOfficeId": "o1",
+      "direction": "import",
+      "fromPortId": "NYC",
+      "toPortId": "SHA",
+      "origin": {
+        "kind": "agent",
+        "agentId": "a4"
+      },
+      "destination": {
+        "kind": "office",
+        "officeId": "o1"
+      },
+      "status": "atSea",
+      "margin": 1809,
+      "agentShare": 452,
+      "localCharges": 0,
+      "chargesPaid": false,
+      "departDay": 38,
+      "arriveDay": 65,
+      "agentReadyDay": 38,
+      "arrived": false,
+      "paid": false,
+      "arrivalDone": false,
+      "voyage": null,
+      "readyDay": null
+    },
+    {
+      "id": "sh136",
+      "kind": "sale",
+      "customerId": "c8",
+      "sellingOfficeId": "o1",
+      "direction": "export",
+      "fromPortId": "SHA",
+      "toPortId": "TPE",
+      "origin": {
+        "kind": "office",
+        "officeId": "o1"
+      },
+      "destination": {
+        "kind": "agent",
+        "agentId": "a124"
+      },
+      "status": "atSea",
+      "margin": 541,
+      "agentShare": 135,
+      "localCharges": 0,
+      "chargesPaid": false,
+      "departDay": 38,
+      "arriveDay": 41,
+      "agentReadyDay": null,
+      "arrived": false,
+      "paid": true,
+      "arrivalDone": false,
+      "voyage": null,
+      "readyDay": null
+    },
+    {
+      "id": "sh143",
+      "kind": "sale",
+      "customerId": "c142",
+      "sellingOfficeId": "o1",
+      "direction": "import",
+      "fromPortId": "SIN",
+      "toPortId": "SHA",
+      "origin": {
+        "kind": "agent",
+        "agentId": "a3"
+      },
+      "destination": {
+        "kind": "office",
+        "officeId": "o1"
+      },
+      "status": "atSea",
+      "margin": 743,
+      "agentShare": 186,
+      "localCharges": 0,
+      "chargesPaid": false,
+      "departDay": 40,
+      "arriveDay": 46,
+      "agentReadyDay": 40,
+      "arrived": false,
+      "paid": false,
+      "arrivalDone": false,
+      "voyage": null,
+      "readyDay": null
+    },
+    {
+      "id": "sh145",
+      "kind": "handling",
+      "customerId": null,
+      "sellingOfficeId": null,
+      "direction": "export",
+      "fromPortId": "SHA",
+      "toPortId": "NYC",
+      "origin": {
+        "kind": "office",
+        "officeId": "o1"
+      },
+      "destination": {
+        "kind": "agent",
+        "agentId": "a4"
+      },
+      "status": "atSea",
+      "margin": 0,
+      "agentShare": 0,
+      "localCharges": 230,
+      "chargesPaid": true,
+      "departDay": 37,
+      "arriveDay": 64,
+      "agentReadyDay": null,
+      "arrived": false,
+      "paid": false,
+      "arrivalDone": false,
+      "voyage": null,
+      "readyDay": null
+    },
+    {
+      "id": "sh150",
+      "kind": "sale",
+      "customerId": "c149",
+      "sellingOfficeId": "o1",
+      "direction": "import",
+      "fromPortId": "TPE",
+      "toPortId": "SHA",
+      "origin": {
+        "kind": "agent",
+        "agentId": "a124"
+      },
+      "destination": {
+        "kind": "office",
+        "officeId": "o1"
+      },
+      "status": "origin",
+      "margin": 610,
+      "agentShare": 153,
+      "localCharges": 0,
+      "chargesPaid": false,
+      "departDay": null,
+      "arriveDay": null,
+      "agentReadyDay": 41,
+      "arrived": false,
+      "paid": false,
+      "arrivalDone": false,
+      "voyage": null,
+      "readyDay": null
+    },
+    {
+      "id": "sh157",
+      "kind": "handling",
+      "customerId": null,
+      "sellingOfficeId": null,
+      "direction": "export",
+      "fromPortId": "SHA",
+      "toPortId": "TPE",
+      "origin": {
+        "kind": "office",
+        "officeId": "o1"
+      },
+      "destination": {
+        "kind": "agent",
+        "agentId": "a124"
+      },
+      "status": "atSea",
+      "margin": 0,
+      "agentShare": 0,
+      "localCharges": 220,
+      "chargesPaid": true,
+      "departDay": 39,
+      "arriveDay": 42,
+      "agentReadyDay": null,
+      "arrived": false,
+      "paid": false,
+      "arrivalDone": false,
+      "voyage": null,
+      "readyDay": null
+    },
+    {
+      "id": "sh162",
+      "kind": "handling",
+      "customerId": null,
+      "sellingOfficeId": null,
+      "direction": "import",
+      "fromPortId": "TPE",
+      "toPortId": "SHA",
+      "origin": {
+        "kind": "agent",
+        "agentId": "a124"
+      },
+      "destination": {
+        "kind": "office",
+        "officeId": "o1"
+      },
+      "status": "origin",
+      "margin": 0,
+      "agentShare": 0,
+      "localCharges": 194,
+      "chargesPaid": false,
+      "departDay": null,
+      "arriveDay": null,
+      "agentReadyDay": 42,
+      "arrived": false,
+      "paid": false,
+      "arrivalDone": false,
+      "voyage": null,
+      "readyDay": null
+    },
+    {
+      "id": "sh165",
+      "kind": "sale",
+      "customerId": "c164",
+      "sellingOfficeId": "o1",
+      "direction": "export",
+      "fromPortId": "SHA",
+      "toPortId": "NYC",
+      "origin": {
+        "kind": "office",
+        "officeId": "o1"
+      },
+      "destination": {
+        "kind": "agent",
+        "agentId": "a4"
+      },
+      "status": "origin",
+      "margin": 2067,
+      "agentShare": 517,
+      "localCharges": 0,
+      "chargesPaid": false,
+      "departDay": null,
+      "arriveDay": null,
+      "agentReadyDay": null,
+      "arrived": false,
+      "paid": false,
+      "arrivalDone": false,
+      "voyage": null,
+      "readyDay": null
+    },
+    {
+      "id": "sh177",
+      "kind": "sale",
+      "customerId": "c82",
+      "sellingOfficeId": "o1",
+      "direction": "export",
+      "fromPortId": "SHA",
+      "toPortId": "SIN",
+      "origin": {
+        "kind": "office",
+        "officeId": "o1"
+      },
+      "destination": {
+        "kind": "agent",
+        "agentId": "a3"
+      },
+      "status": "quoting",
+      "margin": 772,
+      "agentShare": 193,
+      "localCharges": 0,
+      "chargesPaid": false,
+      "departDay": null,
+      "arriveDay": null,
+      "agentReadyDay": null,
+      "arrived": false,
+      "paid": false,
+      "arrivalDone": false,
+      "voyage": null,
+      "readyDay": null
+    },
+    {
+      "id": "sh179",
+      "kind": "handling",
+      "customerId": null,
+      "sellingOfficeId": null,
+      "direction": "export",
+      "fromPortId": "SHA",
+      "toPortId": "TPE",
+      "origin": {
+        "kind": "office",
+        "officeId": "o1"
+      },
+      "destination": {
+        "kind": "agent",
+        "agentId": "a124"
+      },
+      "status": "origin",
+      "margin": 0,
+      "agentShare": 0,
+      "localCharges": 151,
+      "chargesPaid": false,
+      "departDay": null,
+      "arriveDay": null,
+      "agentReadyDay": null,
+      "arrived": false,
+      "paid": false,
+      "arrivalDone": false,
+      "voyage": null,
+      "readyDay": null
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t168",
+      "kind": "booking",
+      "officeId": "o1",
+      "dept": "ops",
+      "shipmentId": "sh165",
+      "workload": 1.2061759112402797,
+      "progress": 0.6030879556201398,
+      "minDuration": 4,
+      "createdDay": 38,
+      "deadline": 48,
+      "assigneeId": "e14",
+      "late": false,
+      "what": null
+    },
+    {
+      "id": "t178",
+      "kind": "quote",
+      "officeId": "o1",
+      "dept": "sales",
+      "shipmentId": "sh177",
+      "workload": 0.8946375322993845,
+      "progress": 0.4132650050334632,
+      "minDuration": 1,
+      "createdDay": 40,
+      "deadline": 45,
+      "assigneeId": "e2",
+      "late": false,
+      "what": null
+    },
+    {
+      "id": "t180",
+      "kind": "booking",
+      "officeId": "o1",
+      "dept": "ops",
+      "shipmentId": "sh179",
+      "workload": 1.2328287091804668,
+      "progress": 0.3082071772951167,
+      "minDuration": 4,
+      "createdDay": 40,
+      "deadline": 50,
+      "assigneeId": "e14",
+      "late": false,
+      "what": null
+    }
+  ],
+  "hiring": null,
+  "log": [
+    {
+      "day": 40,
+      "tone": "bad",
+      "msg": {
+        "key": "log.quoteLost",
+        "params": {
+          "customer": "Picklezorp Snacks"
+        }
+      }
+    },
+    {
+      "day": 40,
+      "tone": "good",
+      "msg": {
+        "key": "log.chargesPaid",
+        "params": {
+          "city": "SHA",
+          "amount": 234
+        }
+      }
+    },
+    {
+      "day": 40,
+      "tone": "good",
+      "msg": {
+        "key": "log.chargesPaid",
+        "params": {
+          "city": "SHA",
+          "amount": 220
+        }
+      }
+    },
+    {
+      "day": 40,
+      "tone": "good",
+      "msg": {
+        "key": "log.handlingRequest",
+        "params": {
+          "agent": "Capstanirk Cargo",
+          "from": "SHA",
+          "to": "TPE"
+        }
+      }
+    },
+    {
+      "day": 39,
+      "tone": "bad",
+      "msg": {
+        "key": "log.quoteLost",
+        "params": {
+          "customer": "Sprocketoodle Toys"
+        }
+      }
+    },
+    {
+      "day": 39,
+      "tone": "good",
+      "msg": {
+        "key": "log.paid",
+        "params": {
+          "customer": "Jellyquorp Sweets",
+          "amount": 406
+        }
+      }
+    },
+    {
+      "day": 38,
+      "tone": "good",
+      "msg": {
+        "key": "log.quoteWon",
+        "params": {
+          "customer": "Cobblesquinch Cookware"
+        }
+      }
+    },
+    {
+      "day": 38,
+      "tone": "good",
+      "msg": {
+        "key": "log.chargesPaid",
+        "params": {
+          "city": "SHA",
+          "amount": 230
+        }
+      }
+    },
+    {
+      "day": 38,
+      "tone": "bad",
+      "msg": {
+        "key": "log.quoteLost",
+        "params": {
+          "customer": "Jellyquorp Sweets"
+        }
+      }
+    },
+    {
+      "day": 37,
+      "tone": "bad",
+      "msg": {
+        "key": "log.quoteLost",
+        "params": {
+          "customer": "Jellyquorp Sweets"
+        }
+      }
+    },
+    {
+      "day": 37,
+      "tone": "bad",
+      "msg": {
+        "key": "log.quoteLost",
+        "params": {
+          "customer": "Bumblesprockle Bikes"
+        }
+      }
+    },
+    {
+      "day": 37,
+      "tone": "good",
+      "msg": {
+        "key": "log.handlingRequest",
+        "params": {
+          "agent": "Capstanirk Cargo",
+          "from": "TPE",
+          "to": "SHA"
+        }
+      }
+    },
+    {
+      "day": 36,
+      "tone": "good",
+      "msg": {
+        "key": "log.quoteWon",
+        "params": {
+          "customer": "Tiddlefloon Flooring"
+        }
+      }
+    },
+    {
+      "day": 36,
+      "tone": "good",
+      "msg": {
+        "key": "log.handlingRequest",
+        "params": {
+          "agent": "Capstanirk Cargo",
+          "from": "SHA",
+          "to": "TPE"
+        }
+      }
+    },
+    {
+      "day": 35,
+      "tone": "good",
+      "msg": {
+        "key": "log.paid",
+        "params": {
+          "customer": "Zigzaggle Gadgets",
+          "amount": 574
+        }
+      }
+    },
+    {
+      "day": 35,
+      "tone": "good",
+      "msg": {
+        "key": "log.quoteWon",
+        "params": {
+          "customer": "Wobbleflonk Furniture"
+        }
+      }
+    },
+    {
+      "day": 35,
+      "tone": "bad",
+      "msg": {
+        "key": "log.quoteLost",
+        "params": {
+          "customer": "Mossmufflet Rugs"
+        }
+      }
+    },
+    {
+      "day": 34,
+      "tone": "good",
+      "msg": {
+        "key": "log.paid",
+        "params": {
+          "customer": "Jellyquorp Sweets",
+          "amount": 1351
+        }
+      }
+    },
+    {
+      "day": 34,
+      "tone": "good",
+      "msg": {
+        "key": "log.quoteWon",
+        "params": {
+          "customer": "Jellyquorp Sweets"
+        }
+      }
+    },
+    {
+      "day": 34,
+      "tone": "good",
+      "msg": {
+        "key": "log.handlingRequest",
+        "params": {
+          "agent": "Gullyfrasp Lines",
+          "from": "SHA",
+          "to": "NYC"
+        }
+      }
+    },
+    {
+      "day": 33,
+      "tone": "good",
+      "msg": {
+        "key": "log.quoteWon",
+        "params": {
+          "customer": "Ratatumble Coffee"
+        }
+      }
+    },
+    {
+      "day": 33,
+      "tone": "good",
+      "msg": {
+        "key": "log.quoteWon",
+        "params": {
+          "customer": "Crumblesnick Biscuits"
+        }
+      }
+    },
+    {
+      "day": 32,
+      "tone": "good",
+      "msg": {
+        "key": "log.paid",
+        "params": {
+          "customer": "Crumblesnick Biscuits",
+          "amount": 511
+        }
+      }
+    },
+    {
+      "day": 32,
+      "tone": "good",
+      "msg": {
+        "key": "log.chargesPaid",
+        "params": {
+          "city": "SHA",
+          "amount": 153
+        }
+      }
+    },
+    {
+      "day": 32,
+      "tone": "bad",
+      "msg": {
+        "key": "log.quoteLost",
+        "params": {
+          "customer": "Lollyfrimble Loungewear"
+        }
+      }
+    },
+    {
+      "day": 31,
+      "tone": "bad",
+      "msg": {
+        "key": "log.quoteLost",
+        "params": {
+          "customer": "Snugglebork Bedding"
+        }
+      }
+    },
+    {
+      "day": 30,
+      "tone": "good",
+      "msg": {
+        "key": "log.agentSigned",
+        "params": {
+          "name": "Capstanirk Cargo",
+          "city": "TPE"
+        }
+      }
+    },
+    {
+      "day": 30,
+      "tone": "info",
+      "msg": {
+        "key": "log.payroll",
+        "params": {
+          "amount": 7741
+        }
+      }
+    },
+    {
+      "day": 30,
+      "tone": "good",
+      "msg": {
+        "key": "log.quoteWon",
+        "params": {
+          "customer": "Zigzaggle Gadgets"
+        }
+      }
+    },
+    {
+      "day": 30,
+      "tone": "good",
+      "msg": {
+        "key": "log.paid",
+        "params": {
+          "customer": "Mossmufflet Rugs",
+          "amount": 566
+        }
+      }
+    },
+    {
+      "day": 30,
+      "tone": "bad",
+      "msg": {
+        "key": "log.quoteLost",
+        "params": {
+          "customer": "Mossmufflet Rugs"
+        }
+      }
+    },
+    {
+      "day": 29,
+      "tone": "bad",
+      "msg": {
+        "key": "log.quoteLost",
+        "params": {
+          "customer": "Kerfloppity Kites"
+        }
+      }
+    },
+    {
+      "day": 29,
+      "tone": "good",
+      "msg": {
+        "key": "log.paid",
+        "params": {
+          "customer": "Mossmufflet Rugs",
+          "amount": 1659
+        }
+      }
+    },
+    {
+      "day": 28,
+      "tone": "good",
+      "msg": {
+        "key": "log.chargesPaid",
+        "params": {
+          "city": "SHA",
+          "amount": 232
+        }
+      }
+    },
+    {
+      "day": 28,
+      "tone": "good",
+      "msg": {
+        "key": "log.handlingRequest",
+        "params": {
+          "agent": "Keeltrunsy Shipping",
+          "from": "SHA",
+          "to": "SIN"
+        }
+      }
+    },
+    {
+      "day": 27,
+      "tone": "bad",
+      "msg": {
+        "key": "log.quoteLost",
+        "params": {
+          "customer": "Whiskerwhizzle Pet Supplies"
+        }
+      }
+    },
+    {
+      "day": 26,
+      "tone": "bad",
+      "msg": {
+        "key": "log.quoteLost",
+        "params": {
+          "customer": "Crumblesnick Biscuits"
+        }
+      }
+    },
+    {
+      "day": 26,
+      "tone": "good",
+      "msg": {
+        "key": "log.chargesPaid",
+        "params": {
+          "city": "SHA",
+          "amount": 217
+        }
+      }
+    },
+    {
+      "day": 25,
+      "tone": "bad",
+      "msg": {
+        "key": "log.quoteLost",
+        "params": {
+          "customer": "Thimbleplorf Textiles"
+        }
+      }
+    },
+    {
+      "day": 24,
+      "tone": "good",
+      "msg": {
+        "key": "log.quoteWon",
+        "params": {
+          "customer": "Mossmufflet Rugs"
+        }
+      }
+    },
+    {
+      "day": 24,
+      "tone": "good",
+      "msg": {
+        "key": "log.handlingRequest",
+        "params": {
+          "agent": "Keeltrunsy Shipping",
+          "from": "SHA",
+          "to": "SIN"
+        }
+      }
+    },
+    {
+      "day": 23,
+      "tone": "bad",
+      "msg": {
+        "key": "log.quoteLost",
+        "params": {
+          "customer": "Zigzaggle Gadgets"
+        }
+      }
+    },
+    {
+      "day": 22,
+      "tone": "good",
+      "msg": {
+        "key": "log.paid",
+        "params": {
+          "customer": "Kerfloppity Kites",
+          "amount": 1562
+        }
+      }
+    },
+    {
+      "day": 22,
+      "tone": "good",
+      "msg": {
+        "key": "log.handlingRequest",
+        "params": {
+          "agent": "Gullyfrasp Lines",
+          "from": "SHA",
+          "to": "NYC"
+        }
+      }
+    },
+    {
+      "day": 21,
+      "tone": "good",
+      "msg": {
+        "key": "log.quoteWon",
+        "params": {
+          "customer": "Crumblesnick Biscuits"
+        }
+      }
+    },
+    {
+      "day": 21,
+      "tone": "good",
+      "msg": {
+        "key": "log.paid",
+        "params": {
+          "customer": "Snorkablo Swimwear",
+          "amount": 610
+        }
+      }
+    },
+    {
+      "day": 21,
+      "tone": "good",
+      "msg": {
+        "key": "log.paid",
+        "params": {
+          "customer": "Snugglebork Bedding",
+          "amount": 1293
+        }
+      }
+    },
+    {
+      "day": 20,
+      "tone": "bad",
+      "msg": {
+        "key": "log.quoteLost",
+        "params": {
+          "customer": "Higglewump Home Decor"
+        }
+      }
+    },
+    {
+      "day": 19,
+      "tone": "good",
+      "msg": {
+        "key": "log.quoteWon",
+        "params": {
+          "customer": "Mossmufflet Rugs"
+        }
+      }
+    },
+    {
+      "day": 18,
+      "tone": "bad",
+      "msg": {
+        "key": "log.quoteLost",
+        "params": {
+          "customer": "Snugglebork Bedding"
+        }
+      }
+    },
+    {
+      "day": 18,
+      "tone": "good",
+      "msg": {
+        "key": "log.chargesPaid",
+        "params": {
+          "city": "SHA",
+          "amount": 169
+        }
+      }
+    },
+    {
+      "day": 18,
+      "tone": "good",
+      "msg": {
+        "key": "log.chargesPaid",
+        "params": {
+          "city": "SHA",
+          "amount": 218
+        }
+      }
+    },
+    {
+      "day": 17,
+      "tone": "good",
+      "msg": {
+        "key": "log.quoteWon",
+        "params": {
+          "customer": "Kerfloppity Kites"
+        }
+      }
+    },
+    {
+      "day": 17,
+      "tone": "good",
+      "msg": {
+        "key": "log.paid",
+        "params": {
+          "customer": "Bumblesprockle Bikes",
+          "amount": 1614
+        }
+      }
+    },
+    {
+      "day": 16,
+      "tone": "good",
+      "msg": {
+        "key": "log.quoteWon",
+        "params": {
+          "customer": "Snugglebork Bedding"
+        }
+      }
+    },
+    {
+      "day": 15,
+      "tone": "bad",
+      "msg": {
+        "key": "log.quoteLost",
+        "params": {
+          "customer": "Snugglebork Bedding"
+        }
+      }
+    },
+    {
+      "day": 15,
+      "tone": "good",
+      "msg": {
+        "key": "log.chargesPaid",
+        "params": {
+          "city": "SHA",
+          "amount": 172
+        }
+      }
+    },
+    {
+      "day": 14,
+      "tone": "bad",
+      "msg": {
+        "key": "log.quoteLost",
+        "params": {
+          "customer": "Marbleflonx Ceramics"
+        }
+      }
+    },
+    {
+      "day": 14,
+      "tone": "good",
+      "msg": {
+        "key": "log.handlingRequest",
+        "params": {
+          "agent": "Keeltrunsy Shipping",
+          "from": "SHA",
+          "to": "SIN"
+        }
+      }
+    },
+    {
+      "day": 13,
+      "tone": "bad",
+      "msg": {
+        "key": "log.quoteLost",
+        "params": {
+          "customer": "Bramblequist Teas"
+        }
+      }
+    }
+  ],
+  "pauseReasons": [],
+  "ended": null,
+  "stats": {
+    "quotesWon": 16,
+    "quotesLost": 24,
+    "delivered": [
+      {
+        "day": 18,
+        "count": 1,
+        "sold": 0
+      },
+      {
+        "day": 23,
+        "count": 2,
+        "sold": 1
+      },
+      {
+        "day": 32,
+        "count": 1,
+        "sold": 1
+      },
+      {
+        "day": 33,
+        "count": 1,
+        "sold": 0
+      },
+      {
+        "day": 34,
+        "count": 1,
+        "sold": 1
+      },
+      {
+        "day": 35,
+        "count": 1,
+        "sold": 1
+      },
+      {
+        "day": 36,
+        "count": 1,
+        "sold": 1
+      },
+      {
+        "day": 37,
+        "count": 1,
+        "sold": 0
+      },
+      {
+        "day": 40,
+        "count": 2,
+        "sold": 1
+      }
+    ],
+    "revenue": [
+      {
+        "day": 13,
+        "invoices": 1654,
+        "charges": 0
+      },
+      {
+        "day": 15,
+        "invoices": 0,
+        "charges": 172
+      },
+      {
+        "day": 17,
+        "invoices": 1614,
+        "charges": 0
+      },
+      {
+        "day": 18,
+        "invoices": 0,
+        "charges": 387
+      },
+      {
+        "day": 21,
+        "invoices": 1903,
+        "charges": 0
+      },
+      {
+        "day": 22,
+        "invoices": 1562,
+        "charges": 0
+      },
+      {
+        "day": 26,
+        "invoices": 0,
+        "charges": 217
+      },
+      {
+        "day": 28,
+        "invoices": 0,
+        "charges": 232
+      },
+      {
+        "day": 29,
+        "invoices": 1659,
+        "charges": 0
+      },
+      {
+        "day": 30,
+        "invoices": 566,
+        "charges": 0
+      },
+      {
+        "day": 32,
+        "invoices": 511,
+        "charges": 153
+      },
+      {
+        "day": 34,
+        "invoices": 1351,
+        "charges": 0
+      },
+      {
+        "day": 35,
+        "invoices": 574,
+        "charges": 0
+      },
+      {
+        "day": 38,
+        "invoices": 0,
+        "charges": 230
+      },
+      {
+        "day": 39,
+        "invoices": 406,
+        "charges": 0
+      },
+      {
+        "day": 40,
+        "invoices": 0,
+        "charges": 454
+      }
+    ]
+  },
+  "yearReports": [],
+  "yearStart": {
+    "cash": 60000,
+    "quotesWon": 0,
+    "quotesLost": 0
+  },
+  "yearTotals": {
+    "salaries": 5741,
+    "rent": 2000,
+    "software": 0,
+    "fees": 0,
+    "hiring": 1600,
+    "expansion": 5000,
+    "upgrades": 0
+  },
+  "subscriptions": [],
+  "upgrades": [],
+  "cards": [],
+  "overheadNoticed": false,
+  "overheadRampFrom": null,
+  "guidance": null,
+  "events": null
+}

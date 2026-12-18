@@ -83,7 +83,8 @@ export interface Task { id: string; kind: TaskKind; officeId: string; dept: Dept
  */
 export interface DayRevenue { day: number; invoices: number; charges: number }
 /** Shipments delivered on one day. One entry per day with any, in day order. */
-export interface DayDeliveries { day: number; count: number }
+/** The shipments delivered on `day`; `sold` of them are the company's own sales, the rest agents' shipments. */
+export interface DayDeliveries { day: number; count: number; sold: number }
 /** `'news'` is held while `cards` isn't empty. */
 export type PauseReason = 'yearEnd' | 'bankrupt' | 'runEnded' | 'news';
 export interface LogEntry { day: number; tone: 'good' | 'bad' | 'info'; msg: Msg }
@@ -129,7 +130,7 @@ export type NewsCard =
  * they appeared; `fresh` the ones still carrying the "new" dot.
  */
 export interface Guidance { tourPending: boolean; revealed: GuidePart[]; fresh: GuidePart[] }
-export interface GameState { version: 5; seed: number; rngState: number; mode: Mode; day: number; cash: number;
+export interface GameState { version: 6; seed: number; rngState: number; mode: Mode; day: number; cash: number;
   nextId: number; offices: Office[]; agents: Agent[]; employees: Employee[]; customers: Customer[];
   shipments: Shipment[]; tasks: Task[]; hiring: HiringSession | null; log: LogEntry[];
   pauseReasons: PauseReason[]; ended: null | { reason: 'completed' | 'bankrupt'; day: number };

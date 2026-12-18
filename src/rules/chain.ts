@@ -83,16 +83,24 @@ function arrive(s: GameState, fx: EffectTable, shipment: Shipment): void {
   maybeFinish(s, shipment);
 }
 
-/** Counts a shipment delivered today in today's entry. */
-export function recordDelivery(s: GameState): void {
+/** Counts a shipment delivered today in today's entry, and as sold when it is a sale. */
+export function recordDelivery(s: GameState, kind: Shipment['kind']): void {
+  const sold = kind === 'sale' ? 1 : 0;
   const today = s.stats.delivered.at(-1);
-  if (today?.day === s.day) today.count += 1;
-  else s.stats.delivered.push({ day: s.day, count: 1 });
+  if (today?.day === s.day) {
+    today.count += 1;
+    today.sold += sold;
+  } else s.stats.delivered.push({ day: s.day, count: 1, sold });
 }
 
 /** Shipments delivered after day `since`, up to today. */
 export function deliveredSince(s: GameState, since: number): number {
   return s.stats.delivered.reduce((sum, d) => (d.day > since ? sum + d.count : sum), 0);
+}
+
+/** The company's own sales delivered after day `since`, up to today: agents' shipments don't count. */
+export function soldSince(s: GameState, since: number): number {
+  return s.stats.delivered.reduce((sum, d) => (d.day > since ? sum + d.sold : sum), 0);
 }
 
 function maybeFinish(s: GameState, shipment: Shipment): void {
@@ -102,7 +110,7 @@ function maybeFinish(s: GameState, shipment: Shipment): void {
   const chargesDone = shipment.localCharges === 0 || shipment.chargesPaid;
   if (shipment.arrived && paid && destinationDone && chargesDone) {
     shipment.status = 'done';
-    recordDelivery(s);
+    recordDelivery(s, shipment.kind);
   }
 }
 

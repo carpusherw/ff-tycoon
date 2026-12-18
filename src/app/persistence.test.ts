@@ -307,11 +307,14 @@ describe('persistence', () => {
       expect(loaded).not.toBeNull();
       expect(loaded!.hiring).toBeNull();
       // The v2 → v3 step starts the M3 fields afresh: the overhead ramps in from the save's day, not yet noticed. The
-      // v4 → v5 step draws the run's market events from 30 days on.
+      // v4 → v5 step draws the run's market events from 30 days on. The v5 → v6 step doubles everyone's capacity and
+      // counts every delivery as sold.
       const from = Math.max(s.day + B.events.oldSaveDelay, B.events.firstDay);
       const events = { ...drawSchedule(s.seed, from), live: [], news: [], tipShown: false };
+      const employees = s.employees.map((e) => ({ ...e, capacity: e.capacity * 2 }));
+      const stats = { ...s.stats, delivered: s.stats.delivered.map((d) => ({ ...d, sold: d.count })) };
       expect(loaded).toEqual({ ...s, hiring: null, agents: namedAsMigrated(s), overheadNoticed: false,
-        overheadRampFrom: s.day, events });
+        overheadRampFrom: s.day, events, employees, stats });
     });
 
     it('still rejects a pre-fix session that is itself corrupt', () => {
@@ -520,7 +523,7 @@ describe('persistence', () => {
     const template = s.shipments[0];
     s.shipments.unshift({ ...template, id: 'sh-old-done', status: 'done' }, { ...template, id: 'sh-old-lost', status: 'lost' });
     s.stats.revenue.unshift({ day: 3, invoices: 900, charges: 0 });
-    s.stats.delivered.unshift({ day: 3, count: 1 });
+    s.stats.delivered.unshift({ day: 3, count: 1, sold: 1 });
     expect(saveGame(storage, s)).toBe(true);
 
     const loaded = loadGame(storage)!;

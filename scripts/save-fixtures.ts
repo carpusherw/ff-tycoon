@@ -284,12 +284,12 @@ function m3Fixtures(): Record<string, GameState> {
   const launchCard = newGame(2, 'RTM');
   playTo(launchCard, cardDay);
 
-  // Seed 1 TPE has Kludgeport when GoFreight FMS launches. On the launch day the player reads the card and switches,
+  // Seed 3 TPE has Kludgeport when GoFreight FMS launches. On the launch day the player reads the card and switches,
   // mid-month, so the save is a week into the cut-over with Kludgeport ended and its last month not billed yet.
-  const switchDay = launchDays(1, 'normal').gofreightFms;
+  const switchDay = launchDays(3, 'normal').gofreightFms;
   const cutoverDay = switchDay + 7;
   if (cutoverDay >= nextMonthEnd(switchDay)) throw new Error(`the switch on day ${switchDay} is too near a month end`);
-  const cutover = newGame(1, 'TPE');
+  const cutover = newGame(3, 'TPE');
   playTo(cutover, switchDay);
   dismissCards(cutover);
   const switched = subscribe(cutover, 'gofreightFms');
@@ -298,7 +298,7 @@ function m3Fixtures(): Record<string, GameState> {
 
   // A player who never buys software, busy enough that paperwork was just lost.
   const overheadDay = 1000;
-  const overhead = newGame(2, 'RTM');
+  const overhead = newGame(5, 'RTM');
   playTo(overhead, overheadDay, { software: false });
 
   // The whole GoFreight set, ten days after the month end that bought AI. Then overtime on, a trade-show booth and
@@ -434,7 +434,7 @@ export function buildSaveFixtures(): Record<string, GameState> {
 /** The M6 scenarios, each a careful player's run with market events on, saved the first day its case holds. */
 function m6Fixtures(): Record<string, GameState> {
   // Seed 3 Taipei: an incident task is open in Operations.
-  const incidentDay = 207;
+  const incidentDay = 204;
   const incident = newGame(3, 'TPE', true);
   playTo(incident, incidentDay);
 

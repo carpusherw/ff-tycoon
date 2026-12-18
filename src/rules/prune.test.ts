@@ -54,7 +54,7 @@ describe('pruneState', () => {
     // Day 640 is 360 days back: the oldest day any reader still counts is 641.
     const days = [10, 640, 641, 900, 1000];
     s.stats.revenue = days.map((day) => ({ day, invoices: day, charges: 1 }));
-    s.stats.delivered = days.map((day) => ({ day, count: 2 }));
+    s.stats.delivered = days.map((day) => ({ day, count: 2, sold: 2 }));
     pruneState(s);
     expect(s.stats.revenue.map((r) => r.day)).toEqual([641, 900, 1000]);
     expect(s.stats.delivered.map((d) => d.day)).toEqual([641, 900, 1000]);

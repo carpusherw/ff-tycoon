@@ -74,7 +74,13 @@ const gateId = oneOf<GateId>({ suez: true, panama: true, redSea: true, malacca: 
 const watersId = oneOf<WatersId>({ aden: true, malacca: true, guinea: true, caribbean: true });
 
 const dayRevenue = shape<DayRevenue>({ day: num, invoices: num, charges: num });
-const dayDeliveries = shape<DayDeliveries>({ day: num, count: num });
+const dayDeliveryFields = shape<DayDeliveries>({ day: num, count: num, sold: num });
+/** Of the day's deliveries, a whole number from none to all were sold by the company itself. */
+const dayDeliveries: Guard = (v) => {
+  if (!dayDeliveryFields(v)) return false;
+  const { count, sold } = v as DayDeliveries;
+  return Number.isInteger(sold) && sold >= 0 && sold <= count;
+};
 
 const office = shape<Office>({ id: str, portId: str, regionId: str, rent: num });
 const agent = shape<Agent>({ id: str, portId: str, regionId: str, name: str, signedDay: num });
