@@ -5,7 +5,7 @@ import { addLog } from './log';
 import { addRevenue } from './money';
 import { chance, randRange } from './rng';
 import { winChance } from './sales';
-import { DEPT_OF, type GameState, type Shipment, type Task, type TaskKind } from './types';
+import { DEPT_OF, type Customer, type GameState, type Shipment, type Task, type TaskKind } from './types';
 import { departNow, portClosed, type Closure } from './voyage';
 
 /** A new task with its base workload and minimum duration; its deadline window is read through the effects. */
@@ -30,13 +30,19 @@ export function createTask(s: GameState, fx: EffectTable, kind: TaskKind, shipme
   return task;
 }
 
-/** Who a shipment is for: its customer, or for a handling shipment the agent that sent it. */
-export function customerName(s: GameState, shipment: Shipment): string {
+/**
+ * Who a shipment is for: its customer, or for a handling shipment the agent that sent it. `customers`, when given,
+ * is `customersById(s)`.
+ */
+export function customerName(s: GameState, shipment: Shipment, customers?: ReadonlyMap<string, Customer>): string {
   if (shipment.kind === 'handling') {
     const end = shipment.origin.kind === 'agent' ? shipment.origin : shipment.destination;
     return (end.kind === 'agent' && s.agents.find((a) => a.id === end.agentId)?.name) || '';
   }
-  return s.customers.find((c) => c.id === shipment.customerId)?.name ?? '';
+  const customer = customers
+    ? customers.get(shipment.customerId ?? '')
+    : s.customers.find((c) => c.id === shipment.customerId);
+  return customer?.name ?? '';
 }
 
 /** Bills the customer. Only a sale has one, and its selling office sends the invoice. */
@@ -83,16 +89,24 @@ function arrive(s: GameState, fx: EffectTable, shipment: Shipment): void {
   maybeFinish(s, shipment);
 }
 
-/** Counts a shipment delivered today in today's entry. */
-export function recordDelivery(s: GameState): void {
+/** Counts a shipment delivered today in today's entry, and as sold when it is a sale. */
+export function recordDelivery(s: GameState, kind: Shipment['kind']): void {
+  const sold = kind === 'sale' ? 1 : 0;
   const today = s.stats.delivered.at(-1);
-  if (today?.day === s.day) today.count += 1;
-  else s.stats.delivered.push({ day: s.day, count: 1 });
+  if (today?.day === s.day) {
+    today.count += 1;
+    today.sold += sold;
+  } else s.stats.delivered.push({ day: s.day, count: 1, sold });
 }
 
 /** Shipments delivered after day `since`, up to today. */
 export function deliveredSince(s: GameState, since: number): number {
   return s.stats.delivered.reduce((sum, d) => (d.day > since ? sum + d.count : sum), 0);
+}
+
+/** The company's own sales delivered after day `since`, up to today: agents' shipments don't count. */
+export function soldSince(s: GameState, since: number): number {
+  return s.stats.delivered.reduce((sum, d) => (d.day > since ? sum + d.sold : sum), 0);
 }
 
 function maybeFinish(s: GameState, shipment: Shipment): void {
@@ -102,7 +116,7 @@ function maybeFinish(s: GameState, shipment: Shipment): void {
   const chargesDone = shipment.localCharges === 0 || shipment.chargesPaid;
   if (shipment.arrived && paid && destinationDone && chargesDone) {
     shipment.status = 'done';
-    recordDelivery(s);
+    recordDelivery(s, shipment.kind);
   }
 }
 
@@ -116,8 +130,9 @@ function priceWonQuote(fx: EffectTable, officeId: string, shipment: Shipment): v
   shipment.agentShare = far.kind === 'office' ? 0 : Math.round(shipment.margin * B.agents.profitShare);
 }
 
-function completeQuote(s: GameState, fx: EffectTable, task: Task, shipment: Shipment): void {
-  const customer = s.customers.find((c) => c.id === shipment.customerId);
+function completeQuote(s: GameState, fx: EffectTable, task: Task, shipment: Shipment,
+  customers: Map<string, Customer>): void {
+  const customer = customers.get(shipment.customerId ?? '');
   const assignee = s.employees.find((e) => e.id === task.assigneeId);
   const won = assignee !== undefined && chance(s, winChance(assignee, fx, task.officeId));
   const params = { customer: customer?.name ?? '' };
@@ -128,24 +143,37 @@ function completeQuote(s: GameState, fx: EffectTable, task: Task, shipment: Ship
     addLog(s, 'good', { key: 'log.quoteWon', params });
     startOrigin(s, fx, shipment);
   } else {
-    loseQuote(s, shipment);
+    loseQuote(s, shipment, customers);
     addLog(s, 'bad', { key: 'log.quoteLost', params });
   }
 }
 
-/** Marks a shipment's quote as lost and drops the customer if they were only a prospect. */
-export function loseQuote(s: GameState, shipment: Shipment): void {
+/**
+ * Marks a shipment's quote as lost and drops the customer if they were only a prospect. `customers`, when given, is
+ * `customersById(s)` and drops them too.
+ */
+export function loseQuote(s: GameState, shipment: Shipment, customers?: Map<string, Customer>): void {
   shipment.status = 'lost';
   s.stats.quotesLost += 1;
-  s.customers = s.customers.filter((c) => c.id !== shipment.customerId || c.status !== 'prospect');
+  const id = shipment.customerId;
+  if (customers && customers.get(id ?? '')?.status !== 'prospect') return;
+  // Ids are unique, and a prospect joined the book when it asked for this quote: searched from the end, it is near.
+  for (let i = s.customers.length - 1; i >= 0; i--) {
+    if (s.customers[i].id !== id) continue;
+    if (s.customers[i].status === 'prospect') {
+      s.customers.splice(i, 1);
+      customers?.delete(id!);
+    }
+    return;
+  }
 }
 
-function completeInvoice(s: GameState, shipment: Shipment): void {
+function completeInvoice(s: GameState, shipment: Shipment, customers: ReadonlyMap<string, Customer>): void {
   const amount = shipment.margin - shipment.agentShare;
   s.cash += amount;
   addRevenue(s, 'invoices', amount);
   shipment.paid = true;
-  addLog(s, 'good', { key: 'log.paid', params: { customer: customerName(s, shipment), amount } });
+  addLog(s, 'good', { key: 'log.paid', params: { customer: customerName(s, shipment, customers), amount } });
   maybeFinish(s, shipment);
 }
 
@@ -159,13 +187,34 @@ function completeCharges(s: GameState, task: Task, shipment: Shipment): void {
   maybeFinish(s, shipment);
 }
 
-/** Moves a shipment along its chain once one of its tasks is finished. `closures` are today's. */
-export function onTaskCompleted(s: GameState, fx: EffectTable, task: Task, closures: readonly Closure[]): void {
-  const shipment = s.shipments.find((sh) => sh.id === task.shipmentId);
+/** Each shipment by its id. */
+export function shipmentsById(s: GameState): Map<string, Shipment> {
+  return new Map(s.shipments.map((sh) => [sh.id, sh]));
+}
+
+/** Each customer by its id. */
+export function customersById(s: GameState): Map<string, Customer> {
+  return new Map(s.customers.map((c) => [c.id, c]));
+}
+
+/**
+ * Moves a shipment along its chain once one of its tasks is finished. `closures` are today's; `shipments` is
+ * `shipmentsById(s)` and `customers` is `customersById(s)`, built once for the day's finished tasks (a lost quote
+ * drops its prospect from both the book and `customers`).
+ */
+export function onTaskCompleted(
+  s: GameState,
+  fx: EffectTable,
+  task: Task,
+  closures: readonly Closure[],
+  shipments: ReadonlyMap<string, Shipment>,
+  customers: Map<string, Customer> = customersById(s),
+): void {
+  const shipment = shipments.get(task.shipmentId);
   if (!shipment) return;
   switch (task.kind) {
     case 'quote':
-      completeQuote(s, fx, task, shipment);
+      completeQuote(s, fx, task, shipment, customers);
       break;
     case 'booking':
       billFarOffice(s, fx, task, shipment);
@@ -177,7 +226,7 @@ export function onTaskCompleted(s: GameState, fx: EffectTable, task: Task, closu
       maybeFinish(s, shipment);
       break;
     case 'invoice':
-      completeInvoice(s, shipment);
+      completeInvoice(s, shipment, customers);
       break;
     case 'charges':
       completeCharges(s, task, shipment);

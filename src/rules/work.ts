@@ -62,9 +62,17 @@ export function progressTasks(s: GameState, fx: EffectTable): Task[] {
   const shipments = new Map(s.shipments.map((sh) => [sh.id, sh]));
   const workload = new Map(s.tasks.map((t) => [t, workloadOf(fx, t, shipments.get(t.shipmentId))]));
   const pace = new Map(s.tasks.map((t) => [t, progressOf(fx, t)]));
+  // Each employee's open tasks, in the order of `s.tasks`.
+  const held = new Map<string, Task[]>();
+  for (const t of s.tasks) {
+    if (t.assigneeId === null) continue;
+    const list = held.get(t.assigneeId);
+    if (list) list.push(t);
+    else held.set(t.assigneeId, [t]);
+  }
   for (const e of s.employees) {
     let budget = speedOf(fx, e);
-    const mine = s.tasks.filter((t) => t.assigneeId === e.id).sort(byUrgency);
+    const mine = (held.get(e.id) ?? []).sort(byUrgency);
     for (const task of mine) {
       if (budget <= 0) break;
       const p = pace.get(task)!;

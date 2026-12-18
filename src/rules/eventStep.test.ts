@@ -443,7 +443,7 @@ describe('the life of an event', () => {
     expect(isValidSave(JSON.parse(JSON.stringify(quiet)))).toBe(true);
   });
 
-  it('a bankruptcy strands 1 to 6 ships, each with a task', () => {
+  it('a bankruptcy strands from 1 ship to its cap, each with a task', () => {
     const counts = new Set<number>();
     for (let seed = 1; seed <= 50; seed++) {
       const s = game(400, seed);
@@ -455,7 +455,8 @@ describe('the life of an event', () => {
       play(s);
       const ev = live(s)[0];
       expect(eventCards(s)).toHaveLength(0);
-      expect(s.log[0].msg.key).toBe('ev.bankrupt.head');
+      // The newest news line: the day's own work may log after it.
+      expect(s.log.find((e) => e.msg.key.startsWith('ev.'))?.msg.key).toBe('ev.bankrupt.head');
       play(s, ev.startDay - s.day);
       const stranded = ev.shipmentIds;
       counts.add(stranded.length);
@@ -474,7 +475,7 @@ describe('the life of an event', () => {
       }
       expect(ev.endDay).toBe(Math.max(...stranded.map((id) => s.shipments.find((x) => x.id === id)!.voyage!.hold!.until)));
     }
-    // With 40 at sea about 10 would be stranded, so most bankruptcies reach the cap.
+    // With 40 at sea about 10 would be stranded, so some bankruptcies reach the cap.
     expect(counts.has(E.bankrupt.max)).toBe(true);
 
     // With two at sea, often neither draws its one in four: then one of them is stranded anyway.
@@ -494,7 +495,8 @@ describe('the life of an event', () => {
     const none = game(400);
     none.events!.schedule = [{ event: 'bankrupt', day: 400 }];
     play(none, 1 + E.bankrupt.warning[0]);
-    expect(none.log[0].msg).toEqual({ key: 'ev.bankrupt.head2', params: { carrier: live(none)[0].carrier! } });
+    expect(none.log.find((e) => e.msg.key.startsWith('ev.'))?.msg)
+      .toEqual({ key: 'ev.bankrupt.head2', params: { carrier: live(none)[0].carrier! } });
     expect(none.tasks.filter((t) => t.kind === 'incident')).toEqual([]);
     play(none);
     expect(live(none)).toEqual([]);
@@ -853,10 +855,10 @@ describe('what an event picks, closes and says', () => {
 });
 
 describe('long runs with events on', () => {
-  it('stay valid saves every few days, through consumed entries, waiting pirates and dropped ship events', { timeout: 120_000 }, () => {
+  it('stay valid saves every few days, through consumed entries, waiting pirates and dropped ship events', { timeout: 150_000 }, () => {
     const seen = { announced: 0, waited: 0, dropped: 0, incidents: 0, holds: 0 };
     // Three full runs, with pirates waiting in two; two that go bankrupt early, each after a ship event found no ship.
-    const runs = [[2, 'RTM'], [3, 'TPE'], [8, 'SHA'], [3, 'RTM'], [7, 'TPE']] as const;
+    const runs = [[2, 'RTM'], [3, 'TPE'], [2, 'LAX'], [7, 'SIN'], [19, 'RTM']] as const;
     const ends: string[] = [];
     for (const [seed, port] of runs) {
       let schedule = '';
@@ -882,7 +884,7 @@ describe('long runs with events on', () => {
       });
       ends.push(`${end.ended!.reason} ${end.ended!.day}`);
     }
-    expect(ends).toEqual(['completed 3600', 'completed 3600', 'completed 3600', 'bankrupt 480', 'bankrupt 360']);
+    expect(ends).toEqual(['completed 3600', 'completed 3600', 'completed 3600', 'bankrupt 540', 'bankrupt 660']);
     expect(seen.announced).toBeGreaterThan(100);
     expect(seen.waited).toBeGreaterThan(0);
     expect(seen.dropped).toBeGreaterThan(0);

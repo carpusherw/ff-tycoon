@@ -1,5 +1,5 @@
 import { B } from './balance';
-import { advanceShipments, customerName, onTaskCompleted } from './chain';
+import { advanceShipments, customerName, onTaskCompleted, shipmentsById } from './chain';
 import { handleMissedDeadlines } from './deadlines';
 import { foldEffects, handlingRate, type EffectTable } from './effects';
 import { generateHandling } from './handling';
@@ -56,12 +56,12 @@ function openTask(s: GameState, shipment: Shipment, kind: TaskKind): Task | unde
 /** Finishes a task the way the daily loop does: off the board, then into the chain. */
 function complete(s: GameState, task: Task): void {
   s.tasks = s.tasks.filter((t) => t !== task);
-  onTaskCompleted(s, fx(s), task, []);
+  onTaskCompleted(s, fx(s), task, [], shipmentsById(s));
 }
 
 describe('agent handling tasks', () => {
   it("uses the plan's numbers", () => {
-    expect(B.handling).toEqual({ requestPerAgentPerDay: 0.08, fee: [300, 500], exportShare: 0.5 });
+    expect(B.handling).toEqual({ requestPerAgentPerDay: 0.16, fee: [160, 260], exportShare: 0.5 });
     expect(B.agents.handlingDays).toBe(5);
   });
 
@@ -87,8 +87,8 @@ describe('agent handling tasks', () => {
       agentReadyDay: null,
     });
     expect(Number.isInteger(request.localCharges)).toBe(true);
-    expect(request.localCharges).toBeGreaterThanOrEqual(300);
-    expect(request.localCharges).toBeLessThanOrEqual(500);
+    expect(request.localCharges).toBeGreaterThanOrEqual(B.handling.fee[0]);
+    expect(request.localCharges).toBeLessThanOrEqual(B.handling.fee[1]);
     // Straight to Ops: a booking at the office, no quote.
     expect(openTasks(s, request).map((t) => [t.kind, t.officeId])).toEqual([['booking', home.id]]);
 
@@ -109,6 +109,8 @@ describe('agent handling tasks', () => {
     expect(openTasks(s, request)).toEqual([]);
     expect(s.cash).toBe(cashStart + request.localCharges);
     expect(s.stats.revenue).toEqual([{ day: s.day, invoices: 0, charges: request.localCharges }]);
+    // Delivered, but not sold by the company: the agent sold it.
+    expect(s.stats.delivered).toEqual([{ day: s.day, count: 1, sold: 0 }]);
   });
 
   it('handling import: agent origin, arrival at the office, then charges', () => {
@@ -195,8 +197,8 @@ describe('agent handling tasks', () => {
       if (end.kind === 'office') counts.set(end.officeId, counts.get(end.officeId)! + 1);
     }
     const total = [...counts.values()].reduce((a, b) => a + b, 0);
-    // 3000 days at 8% a day is about 240 requests, about 80 per office.
-    expect(total).toBeGreaterThan(180);
+    // 3000 days at the one agent's daily rate, shared by three offices; at least three quarters of that arrive.
+    expect(total).toBeGreaterThan(0.75 * 3000 * B.handling.requestPerAgentPerDay);
     for (const n of counts.values()) {
       expect(n / total).toBeGreaterThan(0.25);
       expect(n / total).toBeLessThan(0.42);

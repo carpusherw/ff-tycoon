@@ -43,10 +43,11 @@ function guided(): GameState {
   return staffed(s);
 }
 
-/** Acme Toys and 45 of its shipments booked at the home office: enough for the overhead tag to show. */
+/** Acme Toys and its shipments booked at the home office: just enough for the overhead tag to show. */
 function overheadTagShows(s: GameState): void {
+  const { free, full, fullAdd, noticeable } = B.overhead;
   s.customers.push({ id: 'c1', name: 'Acme Toys', officeId: 'o1', status: 'active' });
-  ship(s, 45, 'origin');
+  ship(s, Math.ceil(free + (noticeable * (full - free)) / fullAdd), 'origin');
 }
 
 /** Steps to `day`, resuming after each year end and putting away every card, as a player answering them would. */

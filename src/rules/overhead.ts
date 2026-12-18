@@ -38,7 +38,7 @@ function rampOf(s: GameState, day: number): number {
   return Math.min(1, Math.max(0, (day - s.overheadRampFrom) / B.overhead.rampDays));
 }
 
-/** The active-shipment count where overhead becomes noticeable, before any ramp (45). */
+/** The active-shipment count where overhead becomes noticeable, before any ramp (90). */
 const NOTICEABLE_AT = B.overhead.free + (B.overhead.noticeable * (B.overhead.full - B.overhead.free)) /
   B.overhead.fullAdd;
 

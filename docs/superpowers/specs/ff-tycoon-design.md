@@ -1,7 +1,7 @@
 # FF Tycoon — Game Design
 
-- **Revised:** 2026-12-18
-- **Status:** Milestone 1 shipped 2026-11-05 and Milestone 2 on 2026-11-27; the game is live at <https://carpusherw.github.io/ff-tycoon/>. Milestone 3 (software and GoFreight, §11) shipped on 2026-12-10. Milestone 3.5 (first-time guidance, §16) was designed and built on 2026-12-10. Milestone 6 (market events, §12) was designed on 2026-12-15 and built on 2026-12-16; the owner play-tested it on 2026-12-17 and it is live. A first round of balancing (§14, Balance) was designed on 2026-12-18 and isn't built yet. Later milestones are planned (§19).
+- **Revised:** 2026-12-19
+- **Status:** Milestone 1 shipped 2026-11-05 and Milestone 2 on 2026-11-27; the game is live at <https://carpusherw.github.io/ff-tycoon/>. Milestone 3 (software and GoFreight, §11) shipped on 2026-12-10. Milestone 3.5 (first-time guidance, §16) was designed and built on 2026-12-10. Milestone 6 (market events, §12) was designed on 2026-12-15 and built on 2026-12-16; the owner play-tested it on 2026-12-17 and it is live. A first round of balancing, Milestone 6.2 (§14, Balance), was designed on 2026-12-18 and built on 2026-12-19; the owner hasn't play-tested it yet. Later milestones are planned (§19).
 - **Tracking:** [#1](https://github.com/carpusherw/ff-tycoon/issues/1) (design), [#3](https://github.com/carpusherw/ff-tycoon/issues/3) (Milestone 1 build), [#9](https://github.com/carpusherw/ff-tycoon/issues/9) (Milestone 2 build), [#11](https://github.com/carpusherw/ff-tycoon/issues/11) (Milestone 3 build), [#24](https://github.com/carpusherw/ff-tycoon/issues/24) (Milestone 3.5 build), [#13](https://github.com/carpusherw/ff-tycoon/issues/13) (Milestone 6 build), [#42](https://github.com/carpusherw/ff-tycoon/issues/42) (Balance round 1)
 - **Visual style:** [`2026-11-04-visual-style.md`](2026-11-04-visual-style.md), the owner's pick: "Cozy tycoon" in GoFreight green.
 - **Reference mockup:** [`docs/mockups/2026-11-03-game-screen-v1.html`](../../mockups/2026-11-03-game-screen-v1.html). It's a throwaway that shows the map, departments and upgrade panel. Open it in a browser. Its numbers and art are placeholders, and it's out of date in several ways:
@@ -18,7 +18,7 @@ Each decision below is labeled by who made it:
 - **(design call)**: chosen during design and not yet confirmed by the owner. The owner should check these while reviewing.
 - **(builder)**: left to whoever builds it. Where Milestone 1 already made the choice, the text says what was built.
 
-Each section says what **Milestone 1 (M1)**, **Milestone 2 (M2)**, **Milestone 3 (M3)**, **Milestone 3.5 (M3.5)** and **Milestone 6 (M6)** built. Anything marked *Planned (…)* isn't in the game yet; the marker names the GitHub milestone and its scope issue, and §19 links the roadmap. Exact tuning numbers live in `src/rules/balance.ts` (per-country numbers in `src/rules/world.ts`); the ones quoted here are the values as built.
+Each section says what **Milestone 1 (M1)**, **Milestone 2 (M2)**, **Milestone 3 (M3)**, **Milestone 3.5 (M3.5)**, **Milestone 6 (M6)** and **Milestone 6.2 (M6.2)** built. Anything marked *Planned (…)* isn't in the game yet; the marker names the GitHub milestone and its scope issue, and §19 links the roadmap. Exact tuning numbers live in `src/rules/balance.ts` (per-country numbers in `src/rules/world.ts`); the ones quoted here are the values as built.
 
 ---
 
@@ -75,7 +75,7 @@ FF Tycoon is a short, web-based **management** game in which the player runs a f
 ## 4. The run at a glance
 
 1. **Setup.** The player picks a difficulty mode (§13) and a city for their first office from a short list of major freight cities. **(owner)** The company starts with a bootstrap fund, the **owner as its only employee**, and a few **starter agents** in other countries, so shipping is possible from day one (§10). **How many starter agents depends on the difficulty.** **(owner)**
-   - *M1:* five cities (Taipei, Shanghai, Singapore, Los Angeles, Rotterdam), $60,000 starting cash, Normal mode only with 2 starter agents. The mode picker is *Planned (M6.5 Difficulty modes, #35)*.
+   - *M1:* five cities (Taipei, Shanghai, Singapore, Los Angeles, Rotterdam), $60,000 starting cash, Normal mode only with 2 starter agents. The mode picker is *Planned (M6.5 Difficulty modes, #35)*. *M6.2:* $50,000 starting cash (§14, Balance).
 2. **Play.** In-game time runs day by day. The player can pause or speed up (except in Hardcore, §13). Tasks flow through the departments, staff work them automatically, and the player makes management decisions: hire, open departments, buy software, sign agents, open offices, take loans, and react to market events.
    - *M1:* the decisions are hiring and choosing which department the owner works in. *M2* adds signing agents, opening offices and choosing which office the owner works in (§10). The rest arrive with later milestones (§19).
 3. **End.** The run ends after **10 in-game years**, or earlier through bankruptcy. The end screen shows the company value breakdown and a "Book a demo" button (§15).
@@ -97,22 +97,22 @@ This is the heart of the game and was the owner's idea.
 - Each **department has a queue of tasks**.
 - A **task** has a **deadline**, a **workload**, and a **minimum duration**. The minimum duration is the time it can't be done faster than, because someone else has to reply: the carrier confirming a booking, the customer sending documents, a sailing cut-off. **(owner)**
 - An **employee** keeps up to **capacity** tasks open at once and spreads their **speed** across them each day. A task can only absorb so much per day: **workload ÷ minimum duration**. Speed it can't absorb goes to the employee's other open tasks. **(owner)**
-- **Example:** a booking with workload 2 and a minimum duration of 4 days absorbs at most 0.5 per day. An operator with speed 2 and capacity 1 spends most of the day waiting. With capacity 4, the same operator's whole day is used. This is why real operators juggle many shipments, and why software that raises capacity (§11) is valuable.
+- **Example:** a booking with workload 1 and a minimum duration of 4 days absorbs at most 0.25 per day. An operator with speed 2 and capacity 2 spends most of the day waiting. With capacity 8, the same operator's whole day is used. This is why real operators juggle many shipments, and why software that raises capacity (§11) is valuable.
 - When every employee's capacity is full, the remaining tasks wait in the queue.
 - When a task is finished it **creates the next task(s) in the chain** below. The final tasks bring in the money.
 - Software, upgrades and the spreadsheet overhead of a company without an FMS change workload, speed and capacity through effects (§11). *M3:* built. Task cards show progress against the changed workload ("0.0 / 2.3"), and staff chips show the changed capacity, so a chip can read "3/2" when an effect cuts capacity below what someone already holds. Nobody drops a task because of it; they just open no new ones until they're below it.
 
 **Queue order:** earliest deadline first decides which waiting task gets opened next (ties go to the oldest task). Each employee also works their own open tasks in that order. **(design call, built)** The player doesn't reorder tasks, because that would be micromanagement.
 
-**The tasks built so far** **(builder)** (M1, plus local charges in M2):
+**The tasks built so far** **(builder)** (M1, plus local charges in M2). *M6.2* halved every workload, so the table shows half of M1's; minimum durations and deadlines are M1's (§14, Balance):
 
 | Task | Department | Workload | Minimum duration | Deadline |
 |---|---|---|---|---|
-| Quote | Sales | 1–2 | 1 day | 5 days |
-| Booking (origin) | Operations | 1.5–2.5 | 4 days | 10 days |
-| Arrival (destination) | Operations | 1–2 | 3 days | 8 days |
-| Invoice | Accounting | 0.5–1 | 1 day | 5 days |
-| Local charges | Accounting | 0.5–1 | 1 day | 5 days |
+| Quote | Sales | 0.5–1 | 1 day | 5 days |
+| Booking (origin) | Operations | 0.75–1.25 | 4 days | 10 days |
+| Arrival (destination) | Operations | 0.5–1 | 3 days | 8 days |
+| Invoice | Accounting | 0.25–0.5 | 1 day | 5 days |
+| Local charges | Accounting | 0.25–0.5 | 1 day | 5 days |
 
 **Due labels** **(owner)**: each task card says **"due in N d"** while more than 3 days are left, a red **"due soon"** from 3 days down to the deadline day, and a red **"overdue"** once the deadline has passed. Each department's header shows a red **"N late"** badge while it has overdue tasks, and hides it at zero.
 
@@ -154,7 +154,7 @@ SELLING OFFICE      Accounting: invoice the customer ──► cash
 - **Destination work waits for the ship to arrive.** Route disruptions (§12) delay arrival and everything after it, including the money. **The voyage is part of the rules, not decoration.** **(owner)** Ships cover 750 km a day, about real slow-steaming speed: Shanghai → Los Angeles takes about 15 days and Shenzhen → Rotterdam about 25. **(builder)**
 - **Billing** **(owner)**:
   - The selling office invoices its customer: an export customer when the ship departs, an import customer when it arrives. **(design call on timing, built)**
-  - Any other office of the player's on the shipment bills its own local charges (origin or destination charges). This is one reason an office is worth more than an agent. *M2:* $250–$450 per shipment, paid when that office's Local charges task is done. A shipment with local charges isn't finished until they're paid. The task card shows a "Local charges +$amount" tag.
+  - Any other office of the player's on the shipment bills its own local charges (origin or destination charges). This is one reason an office is worth more than an agent. *M2:* $250–$450 per shipment ($125–$225 since M6.2), paid when that office's Local charges task is done. A shipment with local charges isn't finished until they're paid. The task card shows a "Local charges +$amount" tag.
 - **Agent ends** are off-screen. The agent takes its profit share: 25% of the shipment's margin. An own office at the far end takes no share.
 - Customer Service tasks aren't part of the chain. They come up while the shipment is at sea, at the selling office, because the customer belongs to it (§9). *Planned (M4 Specialist departments & satisfaction, #10).*
 - Customs is a revenue unlock (§6). Without a Customs department at an end, that end's customs step is skipped and earns nothing. *Planned (M4 Specialist departments & satisfaction, #10).*
@@ -165,10 +165,10 @@ SELLING OFFICE      Accounting: invoice the customer ──► cash
 |---|---|---|
 | Pricing | The task goes on to Sales anyway, with the rough-rate factor (§7). Nothing is lost except win chance. | *Planned (M4 Specialist departments & satisfaction, #10)* |
 | Sales | The quote is lost, and the customer went to a competitor. | Built |
-| Operations | A penalty fee (missed carrier cut-off), and the customer's satisfaction drops. | $600 fee, charged once; the task stays until done. Satisfaction *planned (M4 Specialist departments & satisfaction, #10)*. |
+| Operations | A penalty fee (missed carrier cut-off), and the customer's satisfaction drops. | $600 fee, charged once ($300 since M6.2); the task stays until done. Satisfaction *planned (M4 Specialist departments & satisfaction, #10)*. |
 | Customs | A penalty fee, and satisfaction drops. | *Planned (M4 Specialist departments & satisfaction, #10)* |
 | Customer Service | Satisfaction drops. | *Planned (M4 Specialist departments & satisfaction, #10)* |
-| Accounting | The customer pays late, and you lose a small amount. | $150 late fee, charged once. A late Local charges task costs the same (M2). |
+| Accounting | The customer pays late, and you lose a small amount. | $150 late fee, charged once ($75 since M6.2). A late Local charges task costs the same (M2). |
 
 ## 6. Departments
 
@@ -211,7 +211,7 @@ win chance = salesperson win rate × pricing factor  + RMS bonus + satisfaction 
 - Market events can change any of these (§12).
 - Clamp the result to a sensible range, such as 5–95%. **(builder)**
 
-*M1:* there's no Pricing department yet, so every quote uses the rough rate: **win chance = win rate × 0.6**, clamped to 5–95%. *M3:* **win chance = win rate × 0.6 + points**, clamped the same way. GoFreight RMS adds 5 points and the Discount pricing policy another 5; Mothbinder adds none (§11). The good rate and the satisfaction bonus come with M4 Specialist departments & satisfaction (#10). *M6:* no event changes win chance; price events change the margin instead (§12).
+*M1:* there's no Pricing department yet, so every quote uses the rough rate: **win chance = win rate × 0.6**, clamped to 5–95%. *M3:* **win chance = win rate × 0.6 + points**, clamped the same way. GoFreight RMS adds 5 points (10 since M6.2, §14 Balance) and the Discount pricing policy another 5; Mothbinder adds none (§11). The good rate and the satisfaction bonus come with M4 Specialist departments & satisfaction (#10). *M6:* no event changes win chance; price events change the margin instead (§12).
 
 The top bar shows the company's overall quote win rate.
 
@@ -229,12 +229,12 @@ Stats grow with experience toward potential. **(owner: the idea of potential; th
 
 **Salaries rise every year.** **(owner)** Each employee gets an automatic yearly raise, bigger for those whose stats grew that year, so a star employee becomes expensive over time. **(owner)** Raise sizes are builder tuning. *Planned (M5 Staff depth & loans, #12).*
 
-**The owner** starts with speed 1.2, capacity 3 and a 45% win rate, and takes no salary. **(builder numbers)**
+**The owner** starts with speed 1.2, capacity 3 and a 45% win rate, and takes no salary. **(builder numbers)** *M6.2:* capacity 6, as every capacity doubled with the shipments (§14, Balance); a candidate's capacity is now 2–6 in Sales and 4–10 in Operations and Accounting, and nobody's capacity goes below 2.
 
 **Staff on screen** **(owner)**:
 - Each department shows its staff as small **chips** (avatar plus "open / capacity"), in **at most two lines**. When more staff don't fit, a **"+N"** chip opens the full list, everyone with their full stats. While people are still below, a bar over the list's foot says how many ("↓ 14 more"), since nothing else shows that it scrolls; a click on it brings up the next person. **(owner, from the M6 play-test)** The row never scrolls, so task lists start at about the same height in every column. **(owner asked; the two-line limit is builder)**
 - Clicking a chip, **including the owner's** ("You"), opens a small **stats card**: speed per day, capacity, win rate (for Sales staff and the owner), and salary per month or "No salary".
-- *M3:* chips and cards show the stats as the game uses them today. Under each changed stat the card lists where it comes from, e.g. "1.2 on their own", "−20% cut-over", "+10% Overtime". The card keeps the person's own **win rate** and adds a **win chance** line, the figure quotes actually use, with "45% win rate × 0.6 (rough rates)" and "+5 points GoFreight RMS" under it **(builder)**; the line shows the factor, so it's plain how the win rate leads to the win chance **(owner, from the M6 play-test)**.
+- *M3:* chips and cards show the stats as the game uses them today. Under each changed stat the card lists where it comes from, e.g. "1.2 on their own", "−20% cut-over", "+10% Overtime". The card keeps the person's own **win rate** and adds a **win chance** line, the figure quotes actually use, with "45% win rate × 0.6 (rough rates)" and "+10 points GoFreight RMS" under it **(builder)**; the line shows the factor, so it's plain how the win rate leads to the win chance **(owner, from the M6 play-test)**.
 
 ### Hiring works like a gacha roll **(owner)**
 - The player pays to **post a job ad** for a chosen department and office ($800 in M1).
@@ -287,8 +287,8 @@ Forwarders handle **both exports and imports**. At each end of a shipment, the w
 | Extra tasks | **Sends the player handling tasks:** its own customers' shipments to or from the player's countries, where the player acts as its agent. These **skip Pricing and Sales** and go straight to Ops (plus Customs and local-charge Accounting where opened) for a smaller fee. **(owner)** | — |
 | Volume | Both raise the volume of tasks on lanes touching that country or region, at all the player's offices. **(owner)** | |
 
-- **Volume as built** **(owner)**: each office's new customers per day are M1's rate (0.35) × √(lanes ÷ 2). In plain words, 4× the places abroad gives 2× the new customers; a full network gives each office about 3.3× M1's. Repeat requests from active customers work as in M1.
-- **Agent handling tasks as built** **(owner)**: each agent sends about one every 12 days (an 8% chance a day), for a fee of $300–$500.
+- **Volume as built** **(owner)**: each office's new customers per day are M1's rate (0.35) × √(lanes ÷ 2). In plain words, 4× the places abroad gives 2× the new customers; a full network gives each office about 3.3× M1's. *M6.2:* the rate is 0.7, twice M1's (§14, Balance). Repeat requests from active customers work as in M1.
+- **Agent handling tasks as built** **(owner)**: each agent sends about one every 12 days (an 8% chance a day), for a fee of $300–$500. *M6.2:* about one every 6 days (16%), for $160–$260 (§14, Balance).
   - It goes to one of the player's offices outside the agent's region that has someone in Ops (the owner counts while working there), picked evenly. With no such office, the agent sends nothing.
   - It can't be refused, and late fees apply as usual.
   - It skips Sales and goes straight to Ops: a booking for an export; for an import, the agent's 5 days of origin work and the voyage, then an arrival. The Ops task creates a Local charges task that bills the fee. There's no customer and no invoice.
@@ -313,7 +313,7 @@ Forwarders handle **both exports and imports**. At each end of a shipment, the w
 Every software product is a **monthly subscription**. **(owner)** Upgrades are paid in several ways (below). **(owner)**
 
 **Who does what** keeps each product special:
-- **Software mainly raises capacity:** it tracks follow-ups for staff, so they can keep more tasks open (§5). **(owner)**
+- **Software mainly raises capacity:** it tracks follow-ups for staff, so they can keep more tasks open (§5). **(owner)** *M6.2:* GoFreight FMS also cuts the work of Operations tasks (below).
 - **AI mainly raises speed or shortens minimum durations.** **(owner)**
 - **Upgrades stay off both:** no upgrade raises capacity or shortens a minimum duration. Upgrades that make staff faster are small. **(design call)** *M3:* a test checks every upgrade in the catalog against this rule.
 
@@ -339,34 +339,35 @@ Each day the rule engine adds up whatever is active. The items live in one catal
 - how often agents send handling tasks;
 - whether a task makes progress at all (*M6:* a cyberattack stops bookings, §12). **(builder)**
 
-How several effects on one lever combine is **(builder)**. It must stay predictable, and the screen shows the net result. *M3:* every lever combines the same way: **(base + adds) × multipliers**. A percentage is a multiplier, so two "+10% faster" effects give ×1.21; a flat change, such as +1 open task or +5 points of win chance, is an add. The order never matters. Each lever has a floor: capacity never below 1, minimum duration never below 1 day, deadlines never below 2 days and late fees never below $0. Working out the effects draws no random numbers, so runs stay reproducible.
+How several effects on one lever combine is **(builder)**. It must stay predictable, and the screen shows the net result. *M3:* every lever combines the same way: **(base + adds) × multipliers**. A percentage is a multiplier, so two "+10% faster" effects give ×1.21; a flat change, such as +1 open task or +5 points of win chance, is an add. The order never matters. Each lever has a floor: capacity never below 1 (2 since M6.2), minimum duration never below 1 day, deadlines never below 2 days and late fees never below $0. Working out the effects draws no random numbers, so runs stay reproducible.
 
 ### Software lineup **(owner)**
 
 All vendor names except GoFreight are fictional placeholders. They were checked against real companies on 2026-11-28 and renamed where a real freight business or software product came close (anti-goals).
 
-| Product | Price per office | Requires | Good at | Weak spot |
+| Product | Price per shipment | Requires | Good at | Weak spot |
 |---|---|---|---|---|
-| **Kludgeport 2003** (FMS) | low | — | Ops: +1 open task per person | **Clunky:** Ops 5% slower |
-| **Gravalith Suite** (FMS) | high | — | Ops and Accounting: +1 open task per person | **Slow-moving:** price rises 10% a year, and it never improves |
-| **Mothbinder** (RMS) | low | — | Sales quotes a little faster | **Stale rates:** no win-chance bonus |
-| **GoFreight FMS** | middle | launches in year 3 | Ops and Accounting: many more open tasks per person (invoices come from shipment data) | Arrives later, and switching costs (below) |
-| **GoFreight RMS** | middle | launches in year 4 | Sales faster (and Pricing, once M4 opens it) **and** win chance up | |
+| **Kludgeport 2003** (FMS) | $20 | — | Ops: +2 open tasks per person | **Clunky:** Ops 5% slower |
+| **Gravalith Suite** (FMS) | $45, rising | — | Ops and Accounting: +2 open tasks per person | **Slow-moving:** price rises 10% a year, and it never improves |
+| **Mothbinder** (RMS) | $20 | — | Sales quotes a little faster | **Stale rates:** no win-chance bonus |
+| **GoFreight FMS** | $65 | launches in year 3 | Ops tasks need much less work, and Ops and Accounting: many more open tasks per person (invoices come from shipment data) | Arrives later, and switching costs (below) |
+| **GoFreight RMS** | $65 | launches in year 4 | Sales faster (and Pricing, once M4 opens it) **and** win chance up | |
 | **GoFreight FMS + RMS combo** | — | both | **A:** each shipment earns 5–8% more, because the quoted rate carries into the shipment and the invoice. **B:** invoice tasks need less work, because the invoice comes from the quote. **(owner: A+B)** | Tuned together with GoFreight FMS so it doesn't stack too strongly |
-| **GoFreight AI** | middle | launches in year 6; needs GoFreight FMS or RMS | Big speed boost and shorter waits on the departments its parent products cover: Ops and Accounting with FMS, Sales with RMS | |
+| **GoFreight AI** | $85 | launches in year 6; needs GoFreight FMS or RMS | Faster work and half the minimum duration on the departments its parent products cover: Ops and Accounting with FMS, Sales with RMS | |
 | **Customer portal & tracking** | — | GoFreight FMS | Far fewer "where's my cargo?" inquiries, and satisfaction rises faster. *M4 (#10).* | |
 
-*M3 numbers, per office per month:*
-- Kludgeport 2003 $300: Ops +1 open task, Ops speed ×0.95.
-- Gravalith Suite $900, rising 10% each year: Ops and Accounting +1 open task.
-- Mothbinder $300: Sales speed ×1.10.
-- GoFreight FMS $600: Ops and Accounting +3 open tasks.
-- GoFreight RMS $500: Sales speed ×1.25 and +5 points of win chance.
-- GoFreight AI $600: speed ×1.30 and minimum durations ×0.75 on the departments its GoFreight parents cover.
-- The combo: each shipment earns 6% more (the low end of A's range, **builder**), and invoice tasks need 30% less work.
+*M6.2 numbers, per shipment* (§14, Balance), with M3's in brackets, when prices were per office per month:
+- Kludgeport 2003 $20 ($300): Ops +2 open tasks (+1), Ops speed ×0.95.
+- Gravalith Suite $45 ($900), rising 10% each year: Ops and Accounting +2 open tasks (+1). Its rise makes it cost less than GoFreight FMS until the end of year 4 and more from year 5 ($66 against $65), which is its weak spot.
+- Mothbinder $20 ($300): Sales speed ×1.10.
+- GoFreight FMS $65 ($600): Ops and Accounting +6 open tasks (+3), and Ops tasks need 65% less work (new in M6.2).
+- GoFreight RMS $65 ($500): Sales speed ×1.15 (×1.25) and +10 points of win chance (+5).
+- GoFreight AI $85 ($600): speed ×1.15 (×1.30) and minimum durations ×0.5 (×0.75) on the departments its GoFreight parents cover.
+- The combo: each shipment earns 5% more (6%; the low end of A's range, **builder**), and invoice tasks need 15% less work (30%).
+- The open-task numbers doubled with the shipments; the rest were tuned with the balance check.
 
 - **Only one FMS and one RMS at a time.** **(owner)**
-- **Software is priced per office per month**, and one subscription covers every office. Expanding raises software cost, which keeps the cash flow display relevant. **(design call)** *Planned (M6.2 Balance round 1, #42):* software is priced per shipment instead (§14, Balance). **(owner)**
+- **Software was priced per office per month** in M3, and one subscription covers every office. Expanding raised software cost, which kept the cash flow display relevant. **(design call)** *M6.2:* software is priced per shipment instead (§14, Balance). **(owner)** Each product is billed at each month end on that month's shipments: an FMS and GoFreight AI on every shipment the company's offices handled, its agents' too, and an RMS only on the shipments the company sold. A company that grows still pays more, now in step with its shipments.
 - **Vendors change over time** **(design call, the owner will judge it in play)**:
   - Gravalith's price rises 10% a year.
   - Kludgeport ages badly: from year 4 it has an occasional **outage day** with no Ops work in any office, a little more often each year. The log says so ("Kludgeport is down again, Ops lost a day"). *M3:* a 1% chance a day in year 4, 2% in year 5, and so on. The log line is the only sign; department headers show no outage tag. **(builder)**
@@ -384,6 +385,7 @@ A small forwarder can run on spreadsheets and email, but a growing one can't. Tw
   - **Overhead** is 0 up to 30 active shipments, +30% at 120, and at most +50%. **(builder)** These are higher than the example above: with 10 and 60, a careful player who never buys software went bankrupt, and §2 says such a player must still finish a run.
   - It becomes **noticeable** at +5%, about 45 active shipments. From there the tag shows on every department header of that office, the log line fires once per run, and paperwork can get lost.
   - **Lost paperwork:** a daily chance per office of 2%, plus 0.1 point for each active shipment above 45, at most 15%. A lost task goes back to the queue with its progress reset and its deadline kept. The money is never lost, so the design call above stays open for the owner.
+  - *M6.2:* the shipment counts doubled with the shipments: no overhead up to 60 active shipments, +30% at 240, noticeable at about 90, and lost paperwork 2% a day plus 0.05 point for each active shipment above 90, at most 15%.
 - **Any FMS removes both.** Keyboard shortcuts stay available to everyone. Locking them behind an FMS was considered and dropped: it punishes clicks rather than the business, and phone players would never feel it.
 
 ### GoFreight arrives later **(owner)**
@@ -414,13 +416,13 @@ Switching is a real decision with a short-term cost and a long-term gain, like a
 | **Migration fee** | switching | about $3,000 per office |
 | **Cut-over** | any new system | its departments work 20% slower: 3 weeks when switching, 2 weeks for a first FMS (no old data to move) |
 
-*M3, as built:* the contract is 360 days. The early-exit fee is half of (whole months left to the anniversary × the monthly price × offices). Paying twice means the old product is billed once more at the month end it leaves in. The migration fee is $3,000 per office. Cut-over makes the new product's departments 20% slower for 21 days after a switch, or 14 days for a first product in any category (RMS and AI too, not only a first FMS). **(builder)** The confirm step shows every fee before the player decides, from the same functions that charge it; with a dollar too little, it refuses and changes nothing.
+*M3, as built:* the contract is 360 days. The early-exit fee is half of (whole months left to the anniversary × the monthly price × offices). Paying twice means the old product is billed once more at the month end it leaves in. The migration fee is $3,000 per office. Cut-over makes the new product's departments 20% slower for 21 days after a switch, or 14 days for a first product in any category (RMS and AI too, not only a first FMS). **(builder)** The confirm step shows every fee before the player decides, from the same functions that charge it; with a dollar too little, it refuses and changes nothing. *M6.2:* the early-exit fee's monthly price is the product's price per shipment × the shipments of the last 30 days, the same figure the Software screen shows, and the migration fee stays $3,000 per office. A product is billed on the whole month's shipments whenever in the month it was bought, so in a switch month both products bill that month's shipments. **(builder)**
 
 - *Long-term benefits:* GoFreight's stronger effects, plus the FMS + RMS combo and GoFreight AI, which all require GoFreight products.
 - Cancelling an FMS without a replacement returns the company to spreadsheets (above). **(design call)**
 - **Leaving at the contract's end is free.** The player can switch renewal off; the product then ends at its next anniversary with no fee. Only leaving earlier costs the early-exit fee. **(design call)**
 - **Products that depend on another one end with it.** If the player drops the last GoFreight product that GoFreight AI needs, AI ends at the same time with no early-exit fee of its own, and the FMS + RMS combo simply stops while either is missing. The combo has no price of its own and turns on by itself when both are owned. **(design call)**
-- **A new office joins the company's software as it is.** Opening an office raises each subscription by one office's price from the day it opens, with no migration fee and no cut-over, since its staff start on that system. The Open office button shows the extra software cost next to the rent ("+$1,800 / mo rent · +$400 / mo software"). **(design call)** *M3:* bills count the offices open at each month end, so an office opened mid-month pays that whole month. **(builder)**
+- **A new office joins the company's software as it is.** Opening an office raises each subscription by one office's price from the day it opens, with no migration fee and no cut-over, since its staff start on that system. The Open office button shows the extra software cost next to the rent ("+$1,800 / mo rent · +$400 / mo software"). **(design call)** *M3:* bills count the offices open at each month end, so an office opened mid-month pays that whole month. **(builder)** *M6.2:* with prices per shipment, an office adds to the bill only through the shipments it handles, so the Open office button shows only the rent (§14, Balance).
 
 ### Upgrades **(owner)**
 
@@ -444,7 +446,7 @@ To avoid micromanagement, only a few upgrades are bought per office; the rest ar
 | Espresso machine | single | office | $1,500 + $100 / mo | staff +3% faster |
 | Printer that never jams | single | Accounting header | $1,200 | Accounting +8% faster |
 | Owner's standing desk | single | company | $800 | owner +10% faster |
-| Open-plan office | single | office | $5,000 | staff +8% faster, but 1 fewer open task each (never below 1) |
+| Open-plan office | single | office | $5,000 | staff +8% faster, but 2 fewer open tasks each, never below 2 (1 and 1 before M6.2) |
 | Overtime | policy | company | salaries +10% | staff +10% faster |
 | Company website | track I / II | office | $3,000 + $150 / mo, then $6,000 + $300 / mo | requests +10% / +20% |
 | Trade-show booth | timed, 3 months | office | $4,000 | requests +30% |
@@ -453,8 +455,8 @@ To avoid micromanagement, only a few upgrades are bought per office; the rest ar
 | Discount pricing | policy | company | profit per shipment −10% | win chance +5 points |
 | Accept rush requests | policy | company | quote deadline 1 day shorter, booking deadline 2 days shorter | requests +20% |
 | Move to a cheaper building | single | office | $4,000 | rent −25%, new customers −10% |
-| Cut-off wall calendar | single | Ops header | $600 | late-booking fee $600 → $400 |
-| Payment reminder letters | single | Accounting header | $400 | late-invoice fee $150 → $100 |
+| Cut-off wall calendar | single | Ops header | $600 | late-booking fee $300 → $200 ($600 → $400 before M6.2) |
+| Payment reminder letters | single | Accounting header | $400 | late-invoice fee $75 → $50 ($150 → $100 before M6.2) |
 | Recruiter partnership | single | hiring dialog | $300 / mo | 4 candidates per roll instead of 3 |
 | Job board account | single | hiring dialog | $1,500 | re-rolls $200 instead of $400 |
 | Agent gala dinner | timed, 12 months | company | $5,000 | agents send +25% handling tasks |
@@ -463,6 +465,8 @@ To avoid micromanagement, only a few upgrades are bought per office; the rest ar
 | Headsets | single | Sales header | $1,200 | Sales +8% faster |
 | Shared sales inbox | single | Sales header | $1,000 + $150 / mo | quotes get 1 more day before they're due |
 | Sales training | single | Sales header | $3,000 + $200 / mo | win chance +3 points |
+
+*M6.2:* the prices above are M3's. The round meant to reprice every upgrade to pay back in about a year (§14, Balance), but left them alone; §14 says why. Only the effects counted in open tasks or late fees changed, with the shipments.
 
 *M3 builder readings*, each easy to change **(builder)**:
 - Video calls make those tasks need 1/1.1 of the work, because speed belongs to a person, not a task.
@@ -497,7 +501,7 @@ A random event system makes every run tell a different story and keeps the map a
 **Anti-goals**
 - **It takes a political side** (§2). A tariff or a conflict never names a country or a side. A tariff is "a new round of tariffs" and acts on all trade; a conflict is "fighting near the southern Red Sea" and happens only there, never at a strait whose name would point at a country. Seas, canals and port cities are named, as the map already names them. **(design call)**
 - **It names a real company.** Carriers and ships in event text are made up (§2, and the agent guide). The stuck-ship headline keeps its Chinese pun as 運河大排長龍 / 运河大排长龙, without the carrier's name. **(owner)**
-- **A run ends on an event the player couldn't answer.** There are no loans yet (§14), so a slump is sized to be survivable without one. **(design call)** Simulated runs of full games check it (`npm run simulate-events`): a company that keeps hiring to its workload survives nearly as often with events as without them. Measured over 1,000 ten-year runs each, a company that hires as work comes in goes bankrupt in 8.2% of runs without events and 9.7% with them, 1.5 points more, give or take 0.6. Letting an idle person go when requests fall changes nothing measurable; letting people go all through a slump raises bankruptcies to 16.5%. Slumps may pile up on Normal: allowing only one at a time made no measurable difference for that company.
+- **A run ends on an event the player couldn't answer.** There are no loans yet (§14), so a slump is sized to be survivable without one. **(design call)** Simulated runs of full games check it (`npm run simulate-events`): a company that keeps hiring to its workload survives nearly as often with events as without them. Measured in M6 over 1,000 ten-year runs each, a company that hires as work comes in went bankrupt in 8.2% of runs without events and 9.7% with them, 1.5 points more, give or take 0.6. Letting an idle person go when requests fall changed nothing measurable; letting people go all through a slump raised bankruptcies to 16.5%. Slumps may pile up on Normal: allowing only one at a time made no measurable difference for that company. *M6.2:* measured again on the balanced game, the same company goes bankrupt in 5.7% of runs without events and 6.5% with them, 0.8 points more, give or take 0.3. Letting an idle person go still changes nothing measurable (6.5%), and letting people go all through a slump gives 10.0%. The events' numbers stay as they are.
 - **The news nags.** One card per event, never one per stage.
 
 ### Approaches
@@ -535,7 +539,7 @@ How a run decides which events happen, and when:
 |---|---|---|---|
 | Ship accident (a fire, or boxes lost overboard) | none | — | One of your ships arrives 5–10 days late and needs an incident task. |
 | Pirates | none | — | One of your ships is held for 7–14 days and needs an incident task. The waters are real ones (the Gulf of Aden, the Strait of Malacca, the Gulf of Guinea) or, now and then, the Caribbean, and the ship is one whose path crosses them. |
-| Carrier bankruptcy | 7 days | — | Each of your ships at sea has a one-in-four chance of being stranded (at least one is, and at most six): 10–20 days late, with an incident task each. |
+| Carrier bankruptcy | 7 days | — | Each of your ships at sea has a one-in-four chance of being stranded (at least one is, and at most twelve; six before M6.2): 10–20 days late, with an incident task each. |
 | Cyberattack on a carrier | none | 4–8 days | Your offices' booking tasks make no progress, and their deadlines move by the same number of days. |
 
 **Demand and prices** (company-wide)
@@ -571,7 +575,7 @@ How the pieces work:
 - **Surprises and warnings** **(builder)**: an event without a warning acts from the day it's announced, but a ship due in port, or due past the entrance, on that very day still gets through, since nobody could have known. After a warning there is no such grace: a strike stops ships from its first day.
 - **A late ship** pushes back whatever follows its arrival: the destination work, and the payment where the invoice follows arrival. Nothing else is charged for the delay; customer satisfaction arrives with M4.
 - **While a route is closed, new quotes on lanes that must detour are priced on the longer voyage**, since margin grows with days at sea (§7). Quotes already decided keep their price. **(design call)** As built, a quote is also priced on the wait where a ship leaving today would wait at a closed canal or strait; queues and closed ports don't change prices. **(builder)**
-- **An incident task** is an Operations task at the office that sold the shipment, named for the event. It is extra work only: the ship's delay is set by the event, and the task holds nothing else back. It has a deadline, and missing it costs the Operations late fee (§5). **(design call)** *M6:* workload 2–3, a minimum duration of 3 days and a deadline 8 days out. **(builder)**
+- **An incident task** is an Operations task at the office that sold the shipment, named for the event. It is extra work only: the ship's delay is set by the event, and the task holds nothing else back. It has a deadline, and missing it costs the Operations late fee (§5). **(design call)** *M6:* workload 2–3, a minimum duration of 3 days and a deadline 8 days out. **(builder)** *M6.2:* workload 1–1.5, halved like every other task's.
 - **A carrier bankruptcy** strands ships when it starts, not when it's announced, and only ships carrying a shipment the company sold. A ship already waiting somewhere waits that much longer. With none at sea, it is only news. Its card counts the ships it could strand, so the count can be smaller than the map's "Ships at sea": "3 of your ships at sea could be theirs", or "None of your ships at sea can be theirs." **(builder)**
 - **Demand and price events are effects** in the shared list (§11), so every number they change shows its cause wherever the screen already lists causes. Route, port and ship events act on the ships themselves.
   - "Requests" means all three sources of work: new customers' requests, repeat requests, and the handling work agents send (§10). The magazine cover moves only the first. **(design call)**
@@ -642,8 +646,9 @@ How the pieces work:
 - The **Money panel** rows are Payments received, Salaries, Office rent (N offices), Software (N offices), Upgrades (monthly costs), Net and Cash. While Overtime is on, the salaries row reads "Salaries (+10% overtime)". A cost of nothing reads "$0".
 - The **yearly report** and the end screen's final year add **Software** (subscriptions) and **Upgrades** (purchases, monthly costs, migration and early-exit fees) after Expansion. Their salaries row stays a plain "Salaries", because a report doesn't record whether Overtime was on during the year. **(builder)**
 - Every price shown before a decision is what the decision charges.
+- *M6.2:* the Software row reads "Software (per shipment)": each open product's price × the shipments it would bill from the last 30 days, as the Payments received row counts the last 30 days. It is an estimate of the next bill, which counts the month's own shipments (§11).
 
-**Cash flow is always visible** **(owner)**: the top bar shows the **net per month** (e.g. "+$1,100 / mo" or "−$500 / mo"). The player can open a breakdown of revenue, salaries, rent, software and loans, and see how a decision would change it before confirming (e.g. "Hiring Nora: −$3,200 / mo"). **(design call)** *M1:* the "Money this month" panel shows invoices paid in the last 30 days, salaries, rent, net cash flow and cash on hand; the hiring dialog shows each candidate's monthly cost. *M2:* the first line reads "Payments received (last 30 days)", because local charges and handling fees count too, and rent is the total for all offices. Each Open office button shows the new rent ("+$1,800 / mo rent") before the player confirms. *M3:* with software, it shows both ("+$1,800 / mo rent · +$1,700 / mo software").
+**Cash flow is always visible** **(owner)**: the top bar shows the **net per month** (e.g. "+$1,100 / mo" or "−$500 / mo"). The player can open a breakdown of revenue, salaries, rent, software and loans, and see how a decision would change it before confirming (e.g. "Hiring Nora: −$3,200 / mo"). **(design call)** *M1:* the "Money this month" panel shows invoices paid in the last 30 days, salaries, rent, net cash flow and cash on hand; the hiring dialog shows each candidate's monthly cost. *M2:* the first line reads "Payments received (last 30 days)", because local charges and handling fees count too, and rent is the total for all offices. Each Open office button shows the new rent ("+$1,800 / mo rent") before the player confirms. *M3:* with software, it shows both ("+$1,800 / mo rent · +$1,700 / mo software"). *M6.2:* rent only again, since an office no longer has a software price of its own (§11).
 
 ### Yearly report **(owner)**
 At the end of each year the clock pauses (with auto-pause on, §16) and a **"Year N report"** opens with that year's numbers: payments received (invoices paid in M1; local charges and handling fees too from M2), salaries, rent, late fees, **hiring (job ads and re-rolls)**, **expansion (agents and offices)** (M2), **software** and **upgrades** (M3), **profit**, cash at the start → end of the year, quotes won / lost and the win rate, shipments delivered, and staff at year end. Profit counts every cost, so **profit always equals the change in cash** over the year. **"Continue"** (or Enter / Space / Esc) resumes at the speed the player had. With auto-pause off, no report pops up. The final year's report is shown on the end screen instead (§15).
@@ -657,7 +662,7 @@ At the end of each year the clock pauses (with auto-pause on, §16) and a **"Yea
 
 ### Balance **(owner)**
 
-*Planned (M6.2 Balance round 1, [#42](https://github.com/carpusherw/ff-tycoon/issues/42)).* Designed with the owner on 2026-12-18, from measurements of simulated full games. The owner added the round before difficulty modes (§13), so the modes are built on numbers that hold.
+*M6.2:* built on 2026-12-19 ([#42](https://github.com/carpusherw/ff-tycoon/issues/42)); the owner hasn't play-tested it yet. Designed with the owner on 2026-12-18, from measurements of simulated full games. The owner added the round before difficulty modes (§13), so the modes are built on numbers that hold. What the build measured, what it missed and where it departs from the plan below are under "As built", at the end of this section.
 
 **Why.** The owner found the game too easy, and the top bar's shipments per operator always low: a real operator handles 20–50 shipments a month, and 100–200 with a modern system. **(owner)** Measured on Normal with events on, for a simulated player that hires when its queues outgrow its staff and buys software and upgrades:
 
@@ -694,7 +699,7 @@ The 20% is a limit on the price list, not a rule in the game: no bill is ever cu
 **Not in this round**
 - Yearly raises. They arrive with M5 Staff depth & loans (#12), which gets its own balance pass. **(owner)**
 - The Sales queue that passes 200 tasks late in a run (§19). M4's Pricing department changes it (#10).
-- What upgrades do, and how they are laid out (#22). Their prices are retuned, below.
+- What upgrades do, and how they are laid out (#22). Their prices are retuned, below. *As built:* they weren't (As built, below).
 - The events' numbers (§12), unless the check shows a slump no longer bites or sinks a careful company.
 - The end-of-run story, illustrated icons and phone polish. They stay in M7 Balance & polish (#14).
 
@@ -733,17 +738,73 @@ The 20% is a limit on the price list, not a rule in the game: no bill is ever cu
   - The early-exit fee is half of the months left times the product's last monthly bill. The migration fee stays per office. Gravalith's yearly rise applies to its price per shipment. **(design call)**
 - **A product's price follows what it saves.** A company with the whole GoFreight suite keeps a profit within a few points of the same company without it. What it gains is size: fewer people for the same shipments, and room to carry more. **(design call)**
 - **GoFreight's big effect is on Operations.** FMS and AI together lift what an operator carries to the target of 100 or more, three to four times what it is without software. That is the owner's real-world figure and the number the top bar shows (§2: each product proves its value in the player's numbers). What the suite does for Sales and Accounting is sized so that its whole bill fits the cap. Rival products do less and cost less, by the same rule. **(design call)**
-- **Upgrades: prices only.** Each is priced to pay back in about a year for a company of the size that can first afford it. **(design call)**
+- **Upgrades: prices only.** Each is priced to pay back in about a year for a company of the size that can first afford it. **(design call)** *As built:* not done; the prices stay as they were (As built, below).
 - **The balance check.** One command plays full games and prints every target above next to its measured value, with a pass or a miss: for the player above, for one that never buys software, and for one that expands as fast as cash allows. The targets live beside the balance numbers. It takes minutes, so it isn't part of `npm test`. **(builder: the command and the players)**
 - **Every later milestone keeps the numbers in shape.** **(owner)** A milestone that adds or changes a rule or a number says in its design which targets it moves, runs the check, and records the result in its pull request, as each design already includes its first-time guidance (§16). The agent guide gets the rule.
 - **Saved games carry on.** A game saved before this round keeps its open tasks and shipments at their old size until they finish; new requests use the new numbers. The game keeps only a count of deliveries a day, so billing an RMS needs a count of the sold ones beside it: the save format moves up one version, with its migration and fixtures, as the agent guide says. A save from before counts all its past deliveries as sold. **(design call)**
-- **First-time guidance.** Nothing new appears on the screen. Any note or tour step that quotes a price or a number changed here is updated (§16).
+- **First-time guidance.** Nothing new appears on the screen. Any note or tour step that quotes a price or a number changed here is updated (§16). *As built:* no note or tour step quotes a number the round changed, so none changed. One thing is new on the screen: the "+N more tasks" line under a long task list (As built, below).
 
 **Left to the builder**
 - Every number, tuned against the targets with the check.
 - How the doubling is done where two numbers could carry it, such as open tasks per person or minimum durations.
 - What the map and the task lists draw when there are twice as many ships and tasks.
 - The survival check for events (§12, `npm run simulate-events`) is measured again, and §12's figures updated.
+
+**As built** *(M6.2)*
+
+*The check, before and after.* `npm run balance` played 100 seeds in each of the five home cities for each of its three players: 1,500 full games, on Normal with events on. "Before" is the game before this round; "after" is the round's final numbers.
+
+| Measure | Target | Kind | Before | After | Verdict |
+|---|---|---|---|---|---|
+| Shipments per operator a month, a player that never buys software (its worst year) | 20–50, years 1–10 | must | 11.6 | 24.1 | pass |
+| The same, the player above in months with GoFreight FMS and AI (worst year) | 100 or more, years 7–10 | must | 25.8 | 105 | pass |
+| Cash in months of fixed costs, years 1–4 (worst year) | 3–9 | must | 8.3 | 8.1 | pass |
+| The same, years 5–8 (worst year) | 6–15 | aim | 96.5 | 48.8 | **miss** |
+| The same, year 10 | at most 24 | aim | 140 | 67.4 | **miss** |
+| Share of games bankrupt by the end of year 3 | as before, within 2 points: 0.08–0.12 | must | 0.100 | 0.062 | **miss** |
+| Share bankrupt after year 3 | under 0.05 | must | 0.006 | 0.010 | pass |
+| The same, for a player that never buys software | under 0.05 | must | 0.028 | 0.022 | pass |
+| Company value on the last day, the player above minus the one that never buys software | above $0 | must | +$59.3M | +$65.9M | pass |
+| The GoFreight suite's bill ÷ revenue | at most 0.20 | aim | 0.003 | 0.197 | pass |
+| An agent's shipment: the lowest handling fee minus GoFreight FMS's and AI's prices | above $0 | must | — (priced per office) | +$10 | pass |
+| Share bankrupt after year 3, a player that expands as fast as cash allows | about 0.25 | report | 0.006 | 0.004 | — |
+
+The player above, year by year (the typical game):
+
+| Year | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Shipments per operator a month, before | 11.6 | 15.5 | 16.4 | 18.2 | 19.7 | 23.2 | 25.7 | 26.6 | 27.1 | 27.3 |
+| The same, after | 24.1 | 33.8 | 39.1 | 60.4 | 67.9 | 84.7 | 104.1 | 114.7 | 118.4 | 119.8 |
+| Cash in months of fixed costs, before | 4.5 | 5.6 | 6.1 | 8.3 | 24.5 | 46.8 | 73.2 | 96.5 | 118.8 | 139.5 |
+| The same, after | 4.4 | 6.2 | 6.0 | 8.1 | 20.4 | 27.9 | 38.7 | 48.8 | 58.2 | 67.4 |
+| Software bill ÷ revenue, after | 0 | 0 | 0.08 | 0.12 | 0.12 | 0.20 | 0.20 | 0.20 | 0.20 | 0.20 |
+
+*What missed, and why.*
+- **Bankrupt in the first three years: 0.062, against 0.08–0.12 (a must).** The doubling alone made the first three years safer: at the old $60,000 the share fell from 0.100 to about 0.05. Most likely twice as many shipments of half the size make income steadier, and quotes finish sooner; that wasn't measured. No number the plan allowed to change reaches those games, so the build lowered the starting cash, which the plan had kept. Less cash brings the typical player back (0.082 at $40,000), but it adds a new way to lose: a cautious player that starts alone and hires only with cash to spare is bankrupt by month 6 in a quarter of games at $45,000 and three quarters at $40,000, where none were before. That is the anti-goal "the first three years change". **$50,000** has no such cliff and moves every player part of the way back. The check now holds later milestones to 0.06, the game as built, within 2 points. Share of games bankrupt by month 6 · by year 1 · by year 3, 100 games a cell:
+
+  | Player | Before the round, $60,000 | After, $60,000 | After, $50,000 (built) | After, $45,000 | After, $40,000 |
+  |---|---|---|---|---|---|
+  | Hires as work comes in (the player above) | 0 · 0.05 · 0.13 | 0 · 0.01 · 0.07 | 0 · 0.03 · 0.09 | 0 · 0.04 · 0.10 | 0 · 0.04 · 0.11 |
+  | Starts alone, hires only with cash to spare | 0 · 0.06 · 0.48 | 0 · 0.04 · 0.21 | 0.02 · 0.03 · 0.24 | 0.26 · 0.27 · 0.50 | 0.75 · 0.76 · 0.80 |
+  | Expands as fast as cash allows | 0.01 · 0.22 · 0.46 | 0.01 · 0.08 · 0.41 | 0.04 · 0.13 · 0.40 | 0.05 · 0.23 · 0.54 | 0.08 · 0.21 · 0.53 |
+
+- **Cash in years 5–8 and in year 10 (aims).** Both halved, from 96.5 to 48.8 and from 140 to 67.4 months, but neither can be met with the suite's bill at the 20% cap. In year 8 the typical company takes in $18.8M, pays $3.7M in salaries and $3.7M for software, and keeps $11.3M, 60% of revenue. Fifteen months of costs is less than one year's profit, and nothing takes the surplus back. The trials above met these lines only with software at 38–47% of revenue. They wait for yearly raises (M5) or a higher cap, as "When targets pull apart" planned.
+- **The player that expands as fast as cash allows** reads 0.004 after year 3, not about 1 in 4: it goes bankrupt early instead (160 of 500 games by year 3), so the line says nothing about late slumps yet.
+
+*Where the build departs from the plan above.*
+- **Starting cash is $50,000**, not $60,000 (above).
+- **Upgrade prices didn't change.** Priced by the payback rule for a company of the size the plan assumed (8 people an office, year-3 revenue), 13 of the 23 would cost more than 5 times what they do now: the website 24 times, the gift baskets 53 times ($132,500). That is out of a first-year company's reach, while the tutorial brings upgrades in on days 60–120 as small buys, and upgrade prices made no measurable difference to the cash lines. The owner chooses from two price lists in the round's pull request: the payback valued on revenue, and on profit.
+- **GoFreight RMS adds 10 points of win chance**, not 5. The operator line's hardest year is year 7: GoFreight AI arrives in year 6, and the Ops staff hired before it stay. Only more shipments lift that year, and on a typical win chance of about 27% (a 45% salesperson at rough rates), 10 points is about 37% more quotes won. 12 points grew late companies so much that the largest save of the ten-year stress test went over its budget (§16, Saving).
+- **GoFreight FMS cuts the work of every Ops task by 65%.** It is the lever that lifts shipments per operator; GoFreight AI still makes staff faster and halves the waits.
+- **Gravalith costs more than GoFreight FMS from year 5** ($66 against $65 a shipment), because its price rises 10% a year. §11 names that rise as its weak spot; holding it under GoFreight for ten years would mean a start price of about $27 or no rise.
+- **The handling fee is $160–$260**, $10 above half the old $300–$500, so an agent's shipment still earns $10 after GoFreight FMS's and AI's prices.
+
+*What was left to the builder.*
+- **The doubling is carried by open tasks per person.** Every capacity doubled, workloads halved, and minimum durations and deadlines stayed, so a booking still takes its 4 days.
+- **Every monthly software figure on screen is an estimate:** a price times the shipments of the last 30 days. The Money panel, the Software screen, the confirm steps and the early-exit fee all use it; the bill itself counts the month's own shipments.
+- **The screen at double volume.** A late company has twice the ships and tasks. Measured on a laptop with its processor slowed 4×, a company 8¾ years in with 751 ships at sea took 5.24 times as long per day as the same seed's game before the round. So the map draws at most 250 ships and a department column its 80 most urgent tasks, after which a day took 1.44 times as long. The day step was then made faster, because each finished quote used to search the whole customer list. Measured again the same way, a day now takes 1.30 times as long with the limits, and 4.77 times without the map's limit. The day step itself is now quicker than before the round; what is left is mostly the larger game, copied and read each day. What the rules count doesn't change: the "Ships at sea" tag, the column's task count and its late badge count everything (§16).
+- **Saves** are format 6 (§16, Saving).
+- **The survival check** for events was measured again; §12 has the figures.
 
 ## 15. Scoring and the end screen
 
@@ -788,7 +849,7 @@ The formula shape is a **(design call)**. The weights are builder tuning.
 - Numbers that change constantly (cash, cash flow, date, win rate, shipments per operator, task progress) keep a fixed width, so the layout doesn't jitter as they tick. **(owner asked; builder)**
 - **Resuming keeps your speed:** after any pause, resuming returns to the last speed the player chose (1× on a fresh load). While a pause reason holds the clock (a year-end report, the hiring dialog), the speed buttons are locked. **(owner)**
 
-**Task cards** show the task's name, its due label (§5), and progress as "1.5 / 3" with a bar. Each employee chip shows how many of their capacity slots are in use (e.g. "3/4"). **(design call)**
+**Task cards** show the task's name, its due label (§5), and progress as "1.5 / 3" with a bar. Each employee chip shows how many of their capacity slots are in use (e.g. "3/4"). **(design call)** *M6.2:* a department column draws its 80 most urgent tasks, then one line, "+N more tasks", so a late game's long queues don't slow the screen. The column's task count and its late badge still count every task. The line appears only once a column holds more than 80 tasks, late in a run, and has no first-time note: it explains itself. **(builder)**
 
 **Settings** sit **behind the gear** in the top bar, in a dialog **(owner)**: language, theme (follow the browser / light / dark), pause at each year end, and New game (asks to confirm first). *M3:* "Pause at each year end" is renamed **"Pause for big moments"** (重大時刻暫停 / 重大时刻暂停) **(owner)**, with the hint "Year-end reports, news cards, hiring and the software and upgrade screens pause the game." *M3.5:* the hint names the notes too: "Year-end reports, news cards, new-feature notes, hiring and the software and upgrade screens pause the game." **(owner, from the mockup review)** Settings gain a **Tutorial** checkbox with the hint "Shows the next new game around and brings in upgrades and software step by step. Turning it off shows everything now."; see First-time guidance below.
 
@@ -813,7 +874,7 @@ Tab is left alone so it keeps moving keyboard focus. There's no key for expandin
 
 **Phone** **(owner)**: the top bar, map and a bottom tab bar stay fixed and the active tab scrolls. The tabs are **Offices | Money | Log** (辦公室 / 办公室). Offices holds the office switcher and the department **sub-tabs, one per department** ("Sales · 4 tasks · 1 late"), opening on the owner's department, because stacking all three columns was unplayable. **(owner asked; sub-tabs builder)** In M1 the tabs were Departments | Hiring | Money | Log; the Hire buttons moved into the department headers in M2. Taps replace hovers. On the small phone map, only the offices, the agents (with their names) and ports with a ship at sea are labeled.
 
-**World map:** stylized continents, ports, office and agent pins, coverage by country or region, and **ships moving along real-ish sea routes**. During events, affected ships reroute or stop visibly. Clicking an office pin opens that office. **(owner: lively map; drawing approach is builder)** *M1:* an SVG map with 12 ports, the office and agent pins, and ships sailing at 750 km a day; hovering a ship shows its customer and route. *M6:* ships wait at closed canals and ports and sail the long way round; §12 says what the map shows during an event. The news ticker runs along the map card's top edge. In a laptop window under 1024 px wide, the map's view reaches a little higher so the ticker covers no port. **(builder)**
+**World map:** stylized continents, ports, office and agent pins, coverage by country or region, and **ships moving along real-ish sea routes**. During events, affected ships reroute or stop visibly. Clicking an office pin opens that office. **(owner: lively map; drawing approach is builder)** *M1:* an SVG map with 12 ports, the office and agent pins, and ships sailing at 750 km a day; hovering a ship shows its customer and route. *M6:* ships wait at closed canals and ports and sail the long way round; §12 says what the map shows during an event. The news ticker runs along the map card's top edge. In a laptop window under 1024 px wide, the map's view reaches a little higher so the ticker covers no port. **(builder)** *M6.2:* the map draws at most 250 ships. Past that, ships an event names come first, then ships an event holds, then a fixed pick of the rest that stays the same from day to day while the same ships are at sea. A ship that isn't drawn has no route line either. The "Ships at sea" tag still counts every ship. **(builder)**
 
 *M2:* the map has **23 ports** (§10) and is where the player expands. **(owner, from the mockup review)**
 - **Pins and ports are buttons.** Each has a hit area at least 32 px across, and opens with a click, a tap or Enter, never Space, because Space always pauses or resumes.
@@ -967,13 +1028,13 @@ New player-facing words, confirmed at the owner's mockup review **(owner)**: Tut
 - **One save slot**, autosaved to `localStorage`: at every month change, when the player pauses, and when the tab is hidden or closed. The setup screen offers Continue, or a city to start a new run. **(design call)** If storage isn't available, the game still runs and just doesn't save.
 - **Saves stay small.** Finished shipments and history older than **360 days** (the longest window anything reads) are pruned at each month end and on load, and money received and shipments delivered are kept as one total per day (M2). This changes no score or report number. A full 10-year save stays under a budget of **1,500,000 characters** **(owner, M2; it was 500,000 in M1)**, checked by a test, even with every region covered and four offices. Browsers keep about 5.2M characters per site, so this leaves room for the backup copy. This fixed an owner-found bug where a late-game save outgrew storage and the game quietly resumed years earlier.
 - **Saves never fail silently.** Whenever a save can't be written, a warning appears ("Couldn't save your progress — storage is full or blocked.") and clears after the next successful save; the end screen says so too. **(owner)**
-- **Old saves keep loading.** Each save carries a format version. On load it goes through a **migration chain** that upgrades it step by step to the current version, then it's checked. A set of real saves from each released version is kept as **frozen test fixtures** that must still load and play; a format change adds a new version, a migration step and new fixtures, and never edits old ones. **(owner)** *M2* is format version 2: an M1 save loads into it and plays on, and its agents get names. *M3* is format version 3: it stores each subscription and upgrade with its days, and the effects are worked out again on load. An M2 save loads with no software, the "While you were away" card and the 90-day overhead ramp (§11). The size budget stays at 1,500,000 characters; the test's big company buys GoFreight and every upgrade except the three that bring more customers (website, trade show, marketing) **(builder)**. *M3.5* is format version 4: it stores the run's guidance (First-time guidance, above). An M3 save loads with every part visible and no tour, and a save that claims a tour still to take after day 0 isn't accepted. *M6* is format version 5: it stores the run's market events and each disturbed ship's voyage (§12). An M3.5 save loads with the schedule a new game with its seed would have, starting at least 30 days on, and with the news ticker showing; its ships land on the days they were going to. The size budget stays at 1,500,000 characters, and in a stress run with events on a day still steps in under 20 ms. **(builder)**
+- **Old saves keep loading.** Each save carries a format version. On load it goes through a **migration chain** that upgrades it step by step to the current version, then it's checked. A set of real saves from each released version is kept as **frozen test fixtures** that must still load and play; a format change adds a new version, a migration step and new fixtures, and never edits old ones. **(owner)** *M2* is format version 2: an M1 save loads into it and plays on, and its agents get names. *M3* is format version 3: it stores each subscription and upgrade with its days, and the effects are worked out again on load. An M2 save loads with no software, the "While you were away" card and the 90-day overhead ramp (§11). The size budget stays at 1,500,000 characters; the test's big company buys GoFreight and every upgrade except the three that bring more customers (website, trade show, marketing) **(builder)**. *M3.5* is format version 4: it stores the run's guidance (First-time guidance, above). An M3 save loads with every part visible and no tour, and a save that claims a tour still to take after day 0 isn't accepted. *M6* is format version 5: it stores the run's market events and each disturbed ship's voyage (§12). An M3.5 save loads with the schedule a new game with its seed would have, starting at least 30 days on, and with the news ticker showing; its ships land on the days they were going to. The size budget stays at 1,500,000 characters, and in a stress run with events on a day still steps in under 20 ms. **(builder)** *M6.2* is format version 6: it keeps a count of the shipments sold each day beside the deliveries, since an RMS bills only those (§14, Balance). An M6 save loads with its staff's capacity doubled, and the candidates' of an open job ad, while its open tasks and shipments keep their old size; its past deliveries all count as sold. The save also stores its shipments, tasks and customers as rows under one header instead of one object each, which brings it to about 57% of the old size: at twice the shipments, a ten-year save had reached 1.65–1.70 million characters. The game in memory doesn't change. In the stress run the largest save is now about 1.32 million characters. **(builder)**
 - **Nothing is overwritten without a backup.** A save that can't be loaded is copied to a **backup** slot, and the setup screen says so in one plain line. If even the backup can't be written, starting a new game asks to confirm first. **(owner)**
 - **Confirm before replacing a run.** Starting a new game over a saved run (from the setup screen or settings) asks first ("Your current run (Year 3, Day 120) will be replaced") and keeps the old run in the backup slot. **(owner)** A "Restore backup" button is a future idea (§18).
 
 ## 17. Left to the builder
 
-- All balance numbers: starting fund, salaries and raises, prices, workloads, minimum durations, deadlines, speed and capacity ranges, factors, growth curves, event probabilities, starter agent counts and the score weights. M1's values are in `src/rules/balance.ts`; a first round of tuning is M6.2 Balance round 1 (#42; §14, Balance), and the last is M7 Balance & polish (#14).
+- All balance numbers: starting fund, salaries and raises, prices, workloads, minimum durations, deadlines, speed and capacity ranges, factors, growth curves, event probabilities, starter agent counts and the score weights. M1's values are in `src/rules/balance.ts`; a first round of tuning was M6.2 Balance round 1 (#42; §14, Balance), and the last is M7 Balance & polish (#14).
 - Visual style, the art for the map and ships, fonts and colors, in both light and dark themes (keeping it readable and professional for a business audience). Chosen by the owner in M1: see the visual style doc.
 - The numbers for every software product and upgrade, and how several effects on one lever combine (§11). M3's choices are in §11 and `balance.ts`.
 - Map drawing approach and map data. M1 uses SVG with hand-drawn coastlines.
@@ -1146,6 +1207,28 @@ Plan: [`2026-12-16-m6-market-events.md`](../plans/2026-12-16-m6-market-events.md
 
 **How it was built:** the rules came first, one after another: the save format and the schedule, then ships waiting and sailing round, then the life of an event, then its effects. Letting go and the 22 pictures were built alongside them. Then the ticker, card and list, the map, and the departments, then the end-to-end checks and the simulated runs. Each step had its own code review.
 
+### Milestone 6.2: Balance round 1 — built 2026-12-19
+
+Plan: [`2026-12-18-m6.2-balance-round-1.md`](../plans/2026-12-18-m6.2-balance-round-1.md). Scope issue: [#42](https://github.com/carpusherw/ff-tycoon/issues/42). A new command, `npm run balance`, plays full games and prints every target of §14 beside its measured value. The game then changed in three steps, each measured with it. Twice as many shipments, each half the work and half the money, with every capacity doubled. Software is priced per shipment instead of per office. GoFreight FMS also cuts the work of every Operations task, and the prices and effects were tuned to the targets. A shipment-per-operator figure that read 11–27 a month now reads 24–34 in the first two years and about 120 late in a run with GoFreight. The company starts with $50,000. A department column draws its 80 most urgent tasks and the map at most 250 ships. M6 saves load as save format 6, stored as rows. Built, not yet play-tested by the owner.
+
+**Decided by the owner** (recorded above as **(owner)** decisions, made in the design on 2026-12-18):
+- The targets of §14: 20–50 shipments per operator without software, 100 or more with GoFreight FMS and AI, cash that stops running away after year 3, and a suite bill of at most about 20% of revenue (§14).
+- Twice the shipments, each half the size, rather than less Operations work alone (§14).
+- Software priced per shipment: an FMS and GoFreight AI on every shipment the offices handle, an RMS on the shipments sold (§11, §14).
+- Every later milestone runs the balance check and records the result in its pull request (§14, below).
+
+**Builder choices, for the owner to check at the play-test:**
+- Starting cash $50,000 instead of $60,000, and the early-bankruptcy target held to the game as built (§14, As built).
+- GoFreight RMS adds 10 points of win chance instead of 5 (§7, §14).
+- Upgrade prices left as they were, with two payback price lists in the pull request to choose from (§11, §14).
+- Gravalith costs more than GoFreight FMS from year 5 (§11).
+- The 80-task column and its "+N more tasks" line, with no first-time note; the 250-ship map, where a ship not drawn has no route line (§16).
+- A save from before the round doubles its staff's open tasks and keeps its tasks at their old size (§16, Saving).
+
+**Open for the owner:** the cash lines in years 5–8 and year 10 still miss, and wait for yearly raises (M5) or a higher cap; the player that expands as fast as cash allows needs another look before its line means anything; and late in a run Sales can carry hundreds of open quotes (554 in one measured game), left to M4 (§14).
+
+**How it was built:** the balance check came first, then the compact save, then the doubling, the save format, the price per shipment and GoFreight FMS's cut to Operations work, each measured with the check. Tuning took eight rounds of 60 games a player, then a 600-game confirm and a 1,500-game record run. Last came the screen at double volume, measured on a slowed laptop before and after its limits. Each step had its own code review.
+
 ### Later milestones
 
 The roadmap and the milestone order live in [GitHub milestones](https://github.com/carpusherw/ff-tycoon/milestones), with one scope issue each. The order may change there without editing this doc; the *Planned (…)* markers above name the milestone and its issue.
@@ -1154,7 +1237,7 @@ The roadmap and the milestone order live in [GitHub milestones](https://github.c
 - **M4 Specialist departments & satisfaction:** [#10](https://github.com/carpusherw/ff-tycoon/issues/10), after M6; #11 and #24, which it needed, are built (§6, §7, §9, the customer portal from §11, and the three events that need it from §12).
 - **M5 Staff depth & loans:** [#12](https://github.com/carpusherw/ff-tycoon/issues/12), independent (§8, §14). Letting staff go moved from here to M6 and is built there.
 - **M6 Market events:** [#13](https://github.com/carpusherw/ff-tycoon/issues/13), built 2026-12-16 and play-tested by the owner on 2026-12-17 (§12, letting staff go from §8, and above).
-- **M6.2 Balance round 1:** [#42](https://github.com/carpusherw/ff-tycoon/issues/42), next (§14, Balance). The owner added it on 2026-12-18, before difficulty modes. **(owner)**
+- **M6.2 Balance round 1:** [#42](https://github.com/carpusherw/ff-tycoon/issues/42), built 2026-12-19 (§14, Balance, and above). The owner added it on 2026-12-18, before difficulty modes. **(owner)**
 - **M6.5 Difficulty modes:** [#35](https://github.com/carpusherw/ff-tycoon/issues/35), after #42 (§13). #13, which it needs, is built.
 - **M7 Balance & polish:** [#14](https://github.com/carpusherw/ff-tycoon/issues/14), blocked by all of the above.
 

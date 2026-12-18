@@ -76,11 +76,13 @@ export function prospectsToday(rng: { rngState: number }, rate: number): number 
  */
 export function generateRequests(s: GameState, fx: EffectTable, closures: readonly Closure[]): void {
   const regulars = s.customers.filter((c) => c.status === 'active');
-  const tradingOffices = new Map<string, { office: Office; lanes: string[] }>();
+  const tradingOffices = new Map<string, { office: Office; lanes: string[]; repeat: number }>();
   for (const office of s.offices) {
     const lanes = lanesFor(s, office.id);
     if (lanes.length === 0) continue;
-    tradingOffices.set(office.id, { office, lanes });
+    // A regular's repeat chance depends only on its office: read once, not once per regular.
+    const repeat = requestRate(fx, office.id, 'repeatRequests', B.demand.repeatPerCustomerPerDay);
+    tradingOffices.set(office.id, { office, lanes, repeat });
     const rate = requestRate(fx, office.id, 'newRequests', prospectRate(lanes.length));
     for (let n = prospectsToday(s, rate); n > 0; n--) {
       const prospect: Customer = {
@@ -96,7 +98,6 @@ export function generateRequests(s: GameState, fx: EffectTable, closures: readon
   for (const customer of regulars) {
     const trading = tradingOffices.get(customer.officeId);
     if (!trading) continue;
-    const repeat = requestRate(fx, customer.officeId, 'repeatRequests', B.demand.repeatPerCustomerPerDay);
-    if (chance(s, repeat)) createRequest(s, fx, customer, trading.office, trading.lanes, closures);
+    if (chance(s, trading.repeat)) createRequest(s, fx, customer, trading.office, trading.lanes, closures);
   }
 }

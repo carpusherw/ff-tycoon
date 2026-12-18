@@ -301,13 +301,13 @@ describe('upgrades', () => {
   it('the effect texts take their numbers from balance', () => {
     expect([1, 2, 3].map((l) => upgradeParams('officeEquipment', l))).toEqual([{ p: 3 }, { p: 6 }, { p: 10 }]);
     expect([1, 2].map((l) => upgradeParams('website', l))).toEqual([{ p: 10 }, { p: 20 }]);
-    expect(upgradeParams('openPlan', 1)).toEqual({ p: 8, n: 1, min: 1 });
+    expect(upgradeParams('openPlan', 1)).toEqual({ p: 8, n: 2, min: 2 });
     expect(upgradeParams('overtime', 1)).toEqual({ p: 10, salary: 10 });
     expect(upgradeParams('discountPricing', 1)).toEqual({ pts: 5, margin: 10 });
     expect(upgradeParams('rushRequests', 1)).toEqual({ p: 20, quote: 1, booking: 2 });
     expect(upgradeParams('cheaperBuilding', 1)).toEqual({ rent: 25, p: 10 });
-    expect(upgradeParams('wallCalendar', 1)).toEqual({ from: 600, to: 400 });
-    expect(upgradeParams('reminderLetters', 1)).toEqual({ from: 150, to: 100 });
+    expect(upgradeParams('wallCalendar', 1)).toEqual({ from: 300, to: 200 });
+    expect(upgradeParams('reminderLetters', 1)).toEqual({ from: 75, to: 50 });
     expect(upgradeParams('recruiter', 1)).toEqual({ n: 4, was: 3 });
     expect(upgradeParams('jobBoard', 1)).toEqual({ from: 400, to: 200 });
     expect(upgradeParams('agentGala', 1)).toEqual({ p: 25 });

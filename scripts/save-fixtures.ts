@@ -28,11 +28,12 @@ import { PORTS, route, type HomePortId, type PortId } from '../src/rules/world';
 /**
  * How a scripted player plays: `software` buys software and office upgrades as it grows (on unless off). `events`
  * starts the game with market events, as the app does (off unless on); `everyDay` looks at the state after each day.
- * `start` acts on the new game before its first day, and `staffing` hires and lets staff go at each month end in place
- * of the careful player's own rule (`carefulStaffing`): the survival check's players (`survival-players.ts`) use them.
+ * `start` acts on the new game before its first day, `staffing` hires and lets staff go at each month end in place
+ * of the careful player's own rule (`carefulStaffing`), and `expanding` signs agents and opens offices in place of its
+ * `expand`: the players of the survival and balance checks (`survival-players.ts`) use them.
  */
 export interface PlayerOptions { software?: boolean; events?: boolean; everyDay?: (s: GameState) => void;
-  start?: (s: GameState) => void; staffing?: (s: GameState) => void }
+  start?: (s: GameState) => void; staffing?: (s: GameState) => void; expanding?: (s: GameState) => void }
 
 /**
  * A department's open tasks at an office per unit of its capacity: above 1, its queue is longer than its staff can
@@ -68,7 +69,7 @@ export function hireInto(s: GameState, dept: DeptKey, close = true, officeId = s
 }
 
 /** The uncovered port the shortest sea route away from the home office, if any is left. */
-function nearestUncoveredPort(s: GameState): PortId | undefined {
+export function nearestUncoveredPort(s: GameState): PortId | undefined {
   const home = s.offices[0].portId as PortId;
   const covered = coveredRegions(s);
   const km = (p: PortId) => route(home, p).distanceKm;
@@ -77,13 +78,17 @@ function nearestUncoveredPort(s: GameState): PortId | undefined {
     .sort((a, b) => km(a) - km(b) || a.localeCompare(b))[0];
 }
 
-/** The far-end port of the home office's busiest lane: the one most of its shipments under way go to or come from. */
-function busiestLanePort(s: GameState): PortId | undefined {
+/**
+ * The far-end port of the home office's busiest lane: the one most of its shipments under way go to or come from.
+ * `allowed` leaves out the ports it rejects.
+ */
+export function busiestLanePort(s: GameState, allowed: (p: PortId) => boolean = () => true): PortId | undefined {
   const home = s.offices[0];
   const counts = new Map<PortId, number>();
   for (const sh of s.shipments) {
     if (sh.sellingOfficeId !== home.id) continue;
     const far = (sh.fromPortId === home.portId ? sh.toPortId : sh.fromPortId) as PortId;
+    if (!allowed(far)) continue;
     counts.set(far, (counts.get(far) ?? 0) + 1);
   }
   return [...counts].sort(([a, m], [b, n]) => n - m || a.localeCompare(b))[0]?.[0];
@@ -205,12 +210,13 @@ function carefulStaffing(s: GameState): void {
 
 /**
  * A careful player: at each month end, hires and lets staff go (`staffing`, or the careful player's own rule), then
- * expands, then (unless `software` is off) buys software and upgrades.
+ * expands (`expanding`, or its own `expand`), then (unless `software` is off) buys software and upgrades.
  */
-function manage(s: GameState, software: boolean, { staffing = carefulStaffing }: PlayerOptions): void {
+function manage(s: GameState, software: boolean, opts: PlayerOptions): void {
   if (s.day % B.daysPerMonth !== 0) return;
+  const { staffing = carefulStaffing, expanding = expand } = opts;
   staffing(s);
-  expand(s);
+  expanding(s);
   if (!software) return;
   buySoftware(s);
   buyUpgrades(s);
@@ -278,12 +284,12 @@ function m3Fixtures(): Record<string, GameState> {
   const launchCard = newGame(2, 'RTM');
   playTo(launchCard, cardDay);
 
-  // Seed 1 TPE has Kludgeport when GoFreight FMS launches. On the launch day the player reads the card and switches,
+  // Seed 2 TPE has Kludgeport when GoFreight FMS launches. On the launch day the player reads the card and switches,
   // mid-month, so the save is a week into the cut-over with Kludgeport ended and its last month not billed yet.
-  const switchDay = launchDays(1, 'normal').gofreightFms;
+  const switchDay = launchDays(2, 'normal').gofreightFms;
   const cutoverDay = switchDay + 7;
   if (cutoverDay >= nextMonthEnd(switchDay)) throw new Error(`the switch on day ${switchDay} is too near a month end`);
-  const cutover = newGame(1, 'TPE');
+  const cutover = newGame(2, 'TPE');
   playTo(cutover, switchDay);
   dismissCards(cutover);
   const switched = subscribe(cutover, 'gofreightFms');
@@ -292,7 +298,7 @@ function m3Fixtures(): Record<string, GameState> {
 
   // A player who never buys software, busy enough that paperwork was just lost.
   const overheadDay = 1000;
-  const overhead = newGame(2, 'RTM');
+  const overhead = newGame(16, 'RTM');
   playTo(overhead, overheadDay, { software: false });
 
   // The whole GoFreight set, ten days after the month end that bought AI. Then overtime on, a trade-show booth and
@@ -428,12 +434,12 @@ export function buildSaveFixtures(): Record<string, GameState> {
 /** The M6 scenarios, each a careful player's run with market events on, saved the first day its case holds. */
 function m6Fixtures(): Record<string, GameState> {
   // Seed 3 Taipei: an incident task is open in Operations.
-  const incidentDay = 207;
+  const incidentDay = 208;
   const incident = newGame(3, 'TPE', true);
   playTo(incident, incidentDay);
 
   // Seed 2 Rotterdam: a port is closed, ships wait offshore for it and a booked shipment waits in port.
-  const portDay = 377;
+  const portDay = 382;
   const port = newGame(2, 'RTM', true);
   playTo(port, portDay);
 

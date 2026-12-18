@@ -1,5 +1,5 @@
 import { B } from './balance';
-import { advanceShipments, onTaskCompleted } from './chain';
+import { advanceShipments, onTaskCompleted, shipmentsById } from './chain';
 import { handleMissedDeadlines } from './deadlines';
 import { generateRequests, prospectRate, prospectsToday } from './demand';
 import { foldEffects, requestRate, type EffectTable } from './effects';
@@ -121,7 +121,7 @@ describe('generateRequests', () => {
         s.shipments = [];
         s.tasks = [];
       }
-      const expected = 0.35 * Math.sqrt(lanes / 2);
+      const expected = B.demand.newProspectPerDay * Math.sqrt(lanes / 2);
       expect(prospectRate(lanes)).toBeCloseTo(expected, 10);
       expect(Math.abs(prospects / days - expected) / expected).toBeLessThan(0.1);
     }
@@ -129,13 +129,13 @@ describe('generateRequests', () => {
 
   it('a rate above one a day still averages out: 22 lanes', () => {
     const rate = prospectRate(22);
-    const expected = 0.35 * Math.sqrt(22 / 2);
+    const expected = B.demand.newProspectPerDay * Math.sqrt(22 / 2);
     expect(rate).toBeCloseTo(expected, 10);
     expect(rate).toBeGreaterThan(1);
     const rng = { rngState: 2022 };
     const days = 20000;
     const counts = Array.from({ length: days }, () => prospectsToday(rng, rate));
-    expect(new Set(counts)).toEqual(new Set([1, 2]));
+    expect(new Set(counts)).toEqual(new Set([Math.floor(rate), Math.floor(rate) + 1]));
     const mean = counts.reduce((a, b) => a + b, 0) / days;
     expect(Math.abs(mean - expected) / expected).toBeLessThan(0.1);
   });
@@ -192,7 +192,8 @@ describe('generateRequests', () => {
       { productId: 'gofreightRms', startDay: 0, endDay: null, replaces: null },
     );
     // Margin effects act on the day's table, but a request doesn't read them: the quote does (chain.test.ts).
-    expect(foldEffects(discounted, 1).mod('margin', { officeId: 'o1', dept: 'sales' }).mul).toBeCloseTo(0.9 * 1.06, 10);
+    expect(foldEffects(discounted, 1).mod('margin', { officeId: 'o1', dept: 'sales' }).mul)
+      .toBeCloseTo(B.upgrades.discountPricing.marginMul * B.software.combo.marginMul, 10);
     for (let day = 1; day <= 200; day++) {
       for (const s of [full, discounted]) {
         s.day = day;
@@ -244,7 +245,7 @@ describe('generateRequests', () => {
       for (const task of s.tasks.filter((t) => t.officeId === 'o1')) {
         task.assigneeId = owner.id;
         s.tasks = s.tasks.filter((t) => t !== task);
-        onTaskCompleted(s, fx(s), task, []);
+        onTaskCompleted(s, fx(s), task, [], shipmentsById(s));
       }
       handleMissedDeadlines(s, fx(s));
     }
@@ -322,7 +323,7 @@ describe('generateRequests', () => {
       const task = s.tasks.find((t) => t.shipmentId === sh.id && t.kind === kind)!;
       task.assigneeId = owner.id;
       s.tasks = s.tasks.filter((t) => t !== task);
-      onTaskCompleted(s, fx(s), task, closures);
+      onTaskCompleted(s, fx(s), task, closures, shipmentsById(s));
     };
     // Decided today, with the Red Sea open: rngState 1 draws 0.627, under the 95% win chance.
     s.rngState = 1;

@@ -16,7 +16,7 @@ export function createGame(opts: {
 }): GameState {
   const { seed, homePortId, mode, tutorial = false, events = false } = opts;
   const s: GameState = {
-    version: 5,
+    version: 6,
     seed,
     rngState: seed,
     mode,

@@ -38,9 +38,25 @@ const v4Saves = Object.entries(
   import.meta.glob<string>('./__fixtures__/saves/v4/*.json', { eager: true, query: '?raw', import: 'default' }),
 ).map(([path, raw]) => [path.replace('./__fixtures__/saves/v4/', ''), JSON.parse(raw) as SaveRecord] as const);
 
+/** The frozen version-5 saves, by file name. */
+const v5Saves = Object.entries(
+  import.meta.glob<string>('./__fixtures__/saves/v5/*.json', { eager: true, query: '?raw', import: 'default' }),
+).map(([path, raw]) => [path.replace('./__fixtures__/saves/v5/', ''), JSON.parse(raw) as SaveRecord] as const);
+
 /** A version-4 list of shipments or tasks as version 5 has it. */
 const v5Shipments = (list: SaveRecord[]) => list.map((sh) => ({ ...sh, voyage: null, readyDay: null }));
 const v5Tasks = (list: SaveRecord[]) => list.map((t) => ({ ...t, what: null }));
+
+/** A version-5 list of employees or candidates as version 6 has it: each capacity doubled. */
+const v6Capacity = (list: SaveRecord[]) =>
+  list.map((r) => (typeof r?.capacity === 'number' ? { ...r, capacity: r.capacity * 2 } : r));
+/** A version-5 hiring session as version 6 has it. */
+const v6Hiring = (h: SaveRecord | null) => (h === null ? null : { ...h, candidates: v6Capacity(h.candidates) });
+/** Version-5 stats as version 6 has them: every delivery counted as sold. */
+const v6Stats = (stats: SaveRecord) => ({
+  ...stats,
+  delivered: stats.delivered.map((d: SaveRecord) => ({ ...d, sold: d.count })),
+});
 
 /** What `migrateSave` makes of `raw`, which must succeed. */
 function migrated(raw: unknown): SaveRecord {
@@ -50,10 +66,10 @@ function migrated(raw: unknown): SaveRecord {
 }
 
 describe('migrateSave', () => {
-  it('the current version is 5, a new game has it, and versions 1 to 4 have an upgrade step', () => {
-    expect(CURRENT_SAVE_VERSION).toBe(5);
+  it('the current version is 6, a new game has it, and versions 1 to 5 have an upgrade step', () => {
+    expect(CURRENT_SAVE_VERSION).toBe(6);
     expect(newGame().version).toBe(CURRENT_SAVE_VERSION);
-    expect(Object.keys(migrations)).toEqual(['1', '2', '3', '4']);
+    expect(Object.keys(migrations)).toEqual(['1', '2', '3', '4', '5']);
   });
 
   it('passes a current save through unchanged', () => {
@@ -78,10 +94,10 @@ describe('migrateSave', () => {
     expect(result).toEqual({ ok: false, reason: expect.stringMatching(/newer version/) });
   });
 
-  it('a save claiming version 6 is refused as newer', () => {
-    expect(migrateSave({ ...asJson(newGame()), version: 6 })).toEqual({
+  it('a save claiming version 7 is refused as newer', () => {
+    expect(migrateSave({ ...asJson(newGame()), version: 7 })).toEqual({
       ok: false,
-      reason: expect.stringMatching(/newer version \(save version 6\)/),
+      reason: expect.stringMatching(/newer version \(save version 7\)/),
     });
   });
 
@@ -150,8 +166,11 @@ describe('migrateSave', () => {
       ['a candidate with a NaN speed', { officeId: 'o1', dept: 'ops', candidates: [{ candidateId: 'c1', name: 'Mei', salary: 3000, speed: NaN, capacity: 2, winRate: 0 }] }],
     ])('leaves a pre-slots session with %s for validation to reject', (_name, hiring) => {
       const old = { ...v1NewGame(), hiring };
-      // The version 2 → 3 step gives any session its roll size; validation still rejects the rest of it.
-      expect(migrateSave(old)).toEqual({ ok: true, state: { ...migrated(v1NewGame()), hiring: { ...hiring, rollSize: 3 } } });
+      // The version 2 → 3 step gives any session its roll size and 5 → 6 doubles its candidates' capacity;
+      // validation still rejects the rest of it.
+      expect(migrateSave(old)).toEqual({
+        ok: true, state: { ...migrated(v1NewGame()), hiring: v6Hiring({ ...hiring, rollSize: 3 }) },
+      });
       expect(isValidSave(migrated(old))).toBe(false);
     });
 
@@ -181,7 +200,7 @@ describe('migrateSave', () => {
 
   describe('version 1 to 2', () => {
     it.each(v1Saves)('v1 → v2 names every agent and keeps the rest (%s)', (_name, v1) => {
-      // The step alone: loading goes on to version 5 (checked in 'v1 to v3 saves still reach v5').
+      // The step alone: loading goes on to version 6 (checked in 'v1 to v3 saves still reach v6').
       const v2 = migrations[1](structuredClone(v1)) as SaveRecord;
 
       expect(v2.agents).toEqual(
@@ -241,9 +260,10 @@ describe('migrateSave', () => {
     it('v1 → v2 counts several deliveries on one day in one entry', () => {
       const v1 = v1NewGame();
       v1.stats.deliveredDays = [4, 4, 4, 9];
+      // Version 6 counts them all as sold.
       expect(migrated(v1).stats.delivered).toEqual([
-        { day: 4, count: 3 },
-        { day: 9, count: 1 },
+        { day: 4, count: 3, sold: 3 },
+        { day: 9, count: 1, sold: 1 },
       ]);
     });
 
@@ -272,9 +292,10 @@ describe('migrateSave', () => {
   });
   describe('version 2 to 3', () => {
     it.each(v2Saves)('v2 → v3 starts with no software and keeps the rest (%s)', (_name, v2) => {
-      // Loading goes on to version 5; the later steps add `guidance`, `events` and the ships' voyages.
+      // Loading goes on to version 6; the later steps add `guidance`, `events` and the ships' voyages, double
+      // capacity and count every delivery as sold.
       const v3 = migrated(v2);
-      expect(v3.version).toBe(5);
+      expect(v3.version).toBe(6);
       expect(isValidSave(v3)).toBe(true);
 
       expect(v3.subscriptions).toEqual([]);
@@ -288,10 +309,12 @@ describe('migrateSave', () => {
       expect(v3.overheadRampFrom).toBe(v2.day);
       expect(v3.yearTotals).toEqual({ ...v2.yearTotals, software: 0, upgrades: 0 });
       expect(v3.yearReports).toEqual(v2.yearReports.map((r: SaveRecord) => ({ ...r, software: 0, upgrades: 0 })));
-      expect(v3.hiring).toEqual(v2.hiring === null ? null : { ...v2.hiring, rollSize: 3 });
+      expect(v3.hiring).toEqual(v2.hiring === null ? null : v6Hiring({ ...v2.hiring, rollSize: 3 }));
       expect(v3.shipments).toEqual(v5Shipments(v2.shipments));
       expect(v3.tasks).toEqual(v5Tasks(v2.tasks));
-      for (const key of ['cash', 'day', 'rngState', 'nextId', 'seed', 'mode', 'offices', 'agents', 'employees', 'customers', 'log', 'stats', 'yearStart', 'ended']) {
+      expect(v3.employees).toEqual(v6Capacity(v2.employees));
+      expect(v3.stats).toEqual(v6Stats(v2.stats));
+      for (const key of ['cash', 'day', 'rngState', 'nextId', 'seed', 'mode', 'offices', 'agents', 'customers', 'log', 'yearStart', 'ended']) {
         expect(v3[key], key).toEqual(v2[key]);
       }
     });
@@ -344,7 +367,7 @@ describe('migrateSave', () => {
       const [, v2] = v2Saves.find(([name]) => name === 'day-0150-hiring-open.json')!;
       expect(v2.hiring).not.toBeNull();
       const v3 = migrated(v2);
-      expect(v3.hiring).toEqual({ ...v2.hiring, rollSize: 3 });
+      expect(v3.hiring).toEqual(v6Hiring({ ...v2.hiring, rollSize: 3 }));
       expect(isValidSave(v3)).toBe(true);
       // The places of the roll are counted against its roll size.
       expect(isValidSave({ ...v3, hiring: { ...v3.hiring, rollSize: 4 } })).toBe(false);
@@ -357,7 +380,7 @@ describe('migrateSave', () => {
       expect(v3Saves.length).toBeGreaterThan(0);
       for (const [, raw] of v3Saves) {
         const s = migrated(raw);
-        expect(s.version).toBe(5);
+        expect(s.version).toBe(6);
         expect(s.guidance).toBeNull();
         expect(isValidSave(s)).toBe(true);
         expect(s.rngState).toBe((raw as SaveRecord).rngState);
@@ -373,8 +396,9 @@ describe('migrateSave', () => {
 
   describe('version 4 to 5', () => {
     it.each(v4Saves)('v4 → v5 draws events at least 30 days ahead, leaves the random stream alone and shows the news at once (%s)', (_name, v4) => {
+      // Loading goes on to version 6, which doubles capacity and counts every delivery as sold.
       const v5 = migrated(v4);
-      expect(v5.version).toBe(5);
+      expect(v5.version).toBe(6);
       expect(isValidSave(v5)).toBe(true);
       expect(v5.rngState).toBe(v4.rngState);
 
@@ -395,8 +419,13 @@ describe('migrateSave', () => {
 
       expect(v5.shipments).toEqual(v5Shipments(v4.shipments));
       expect(v5.tasks).toEqual(v5Tasks(v4.tasks));
-      const { events: _e, guidance: _g, shipments: _s, tasks: _t, version: _v, ...rest } = v5;
-      const { guidance: _g4, shipments: _s4, tasks: _t4, version: _v4, ...rest4 } = v4;
+      expect(v5.employees).toEqual(v6Capacity(v4.employees));
+      expect(v5.hiring).toEqual(v6Hiring(v4.hiring));
+      expect(v5.stats).toEqual(v6Stats(v4.stats));
+      const { events: _e, guidance: _g, shipments: _s, tasks: _t, employees: _em, hiring: _h, stats: _st, version: _v,
+        ...rest } = v5;
+      const { guidance: _g4, shipments: _s4, tasks: _t4, employees: _em4, hiring: _h4, stats: _st4, version: _v4,
+        ...rest4 } = v4;
       expect(rest).toEqual(rest4);
     });
 
@@ -415,20 +444,132 @@ describe('migrateSave', () => {
       ...v1Saves.map(([name, raw]) => [`v1/${name}`, raw] as const),
       ...v2Saves.map(([name, raw]) => [`v2/${name}`, raw] as const),
       ...v3Saves.map(([name, raw]) => [`v3/${name}`, raw] as const),
-    ])('v1 to v3 saves still reach v5 (%s)', (_name, old) => {
-      const steps = [1, 2, 3, 4].map((n) => vi.spyOn(migrations, n));
+    ])('v1 to v3 saves still reach v6 (%s)', (_name, old) => {
+      const steps = [1, 2, 3, 4, 5].map((n) => vi.spyOn(migrations, n));
       try {
-        const v5 = migrated(old);
+        const v6 = migrated(old);
         steps.forEach((step, i) => expect(step).toHaveBeenCalledTimes(i + 1 >= old.version ? 1 : 0));
         expect(steps[3].mock.calls[0][0].version).toBe(4);
-        expect(v5.version).toBe(5);
-        expect(v5.guidance).toBeNull();
-        expect(v5.events.schedule[0].day).toBeGreaterThanOrEqual(Math.max(old.day + 30, B.events.firstDay));
-        expect(isValidSave(v5)).toBe(true);
-        expect(v5.rngState).toBe(old.rngState);
+        expect(steps[4].mock.calls[0][0].version).toBe(5);
+        expect(v6.version).toBe(6);
+        expect(v6.guidance).toBeNull();
+        expect(v6.events.schedule[0].day).toBeGreaterThanOrEqual(Math.max(old.day + 30, B.events.firstDay));
+        expect(isValidSave(v6)).toBe(true);
+        expect(v6.rngState).toBe(old.rngState);
       } finally {
         steps.forEach((step) => step.mockRestore());
       }
+    });
+  });
+
+  describe('version 5 to 6', () => {
+    const [, hiringOpen] = v5Saves.find(([name]) => name === 'day-0150-hiring-open.json')!;
+
+    it('the version-5 save with a job ad open and tasks in hand has what this step changes', () => {
+      expect(hiringOpen.version).toBe(5);
+      expect(hiringOpen.employees.some((e: SaveRecord) => e.isOwner)).toBe(true);
+      expect(hiringOpen.employees.length).toBeGreaterThan(1);
+      expect(hiringOpen.hiring.candidates.length).toBeGreaterThan(0);
+      expect(hiringOpen.tasks.length).toBeGreaterThan(0);
+      expect(hiringOpen.stats.delivered.length).toBeGreaterThan(0);
+    });
+
+    it("doubles everyone's capacity once, the owner's and the open job ad's candidates' too, and counts every old delivery as sold", () => {
+      const v6 = migrated(hiringOpen);
+      expect(v6.version).toBe(6);
+      expect(isValidSave(v6)).toBe(true);
+
+      expect(v6.employees).toEqual(
+        hiringOpen.employees.map((e: SaveRecord) => ({ ...e, capacity: e.capacity * 2 })),
+      );
+      const owner = v6.employees.find((e: SaveRecord) => e.isOwner);
+      expect(owner.capacity).toBe(hiringOpen.employees.find((e: SaveRecord) => e.isOwner).capacity * 2);
+      expect(v6.hiring).toEqual({
+        ...hiringOpen.hiring,
+        candidates: hiringOpen.hiring.candidates.map((c: SaveRecord) => ({ ...c, capacity: c.capacity * 2 })),
+      });
+      expect(v6.stats).toEqual({
+        ...hiringOpen.stats,
+        delivered: hiringOpen.stats.delivered.map((d: SaveRecord) => ({ ...d, sold: d.count })),
+      });
+
+      // Tasks and shipments keep their old size; nothing else changes.
+      expect(v6.tasks).toEqual(hiringOpen.tasks);
+      expect(v6.shipments).toEqual(hiringOpen.shipments);
+      const { employees: _e, hiring: _h, stats: _s, version: _v, ...rest } = v6;
+      const { employees: _e5, hiring: _h5, stats: _s5, version: _v5, ...rest5 } = hiringOpen;
+      expect(rest).toEqual(rest5);
+    });
+
+    it('a version-6 save is never doubled again: migrating the result changes nothing', () => {
+      const v6 = migrated(hiringOpen);
+      expect(migrated(v6)).toEqual(v6);
+    });
+
+    it('leaves the save it is given alone', () => {
+      const before = structuredClone(hiringOpen);
+      migrations[5](hiringOpen);
+      expect(hiringOpen).toEqual(before);
+    });
+
+    it.each(v5Saves)('v5 → v6 loads and stays valid (%s)', (_name, v5) => {
+      const v6 = migrated(v5);
+      expect(v6.version).toBe(6);
+      expect(isValidSave(v6)).toBe(true);
+      expect(v6.rngState).toBe(v5.rngState);
+    });
+
+    it.each([
+      ...v1Saves.map(([name, raw]) => [`v1/${name}`, raw] as const),
+      ...v4Saves.map(([name, raw]) => [`v4/${name}`, raw] as const),
+    ])('an older save doubles capacity exactly once, at step 5 (%s)', (_name, old) => {
+      const step = vi.spyOn(migrations, 5);
+      try {
+        const v6 = migrated(old);
+        expect(step).toHaveBeenCalledTimes(1);
+        expect(v6.employees.map((e: SaveRecord) => e.capacity)).toEqual(
+          old.employees.map((e: SaveRecord) => e.capacity * 2),
+        );
+        expect(isValidSave(v6)).toBe(true);
+      } finally {
+        step.mockRestore();
+      }
+    });
+
+    it('validation refuses a version-6 save whose delivery entry has no sold count, or one that does not fit it', () => {
+      const v6 = migrated(hiringOpen);
+      const withEntry = (entry: SaveRecord) => ({ ...v6, stats: { ...v6.stats, delivered: [entry] } });
+      expect(isValidSave(withEntry({ day: 140, count: 3, sold: 0 }))).toBe(true);
+      expect(isValidSave(withEntry({ day: 140, count: 3, sold: 3 }))).toBe(true);
+      expect(isValidSave(withEntry({ day: 140, count: 3 }))).toBe(false);
+      expect(isValidSave(withEntry({ day: 140, count: 3, sold: 4 }))).toBe(false);
+      expect(isValidSave(withEntry({ day: 140, count: 3, sold: -1 }))).toBe(false);
+      expect(isValidSave(withEntry({ day: 140, count: 3, sold: 1.5 }))).toBe(false);
+      expect(isValidSave(withEntry({ day: 140, count: 3, sold: '1' }))).toBe(false);
+    });
+
+    it('validation refuses a version-6 save whose delivery count is not a whole number from 0 up', () => {
+      const v6 = migrated(hiringOpen);
+      const withEntry = (entry: SaveRecord) => ({ ...v6, stats: { ...v6.stats, delivered: [entry] } });
+      expect(isValidSave(withEntry({ day: 140, count: 3, sold: 2 }))).toBe(true);
+      expect(isValidSave(withEntry({ day: 140, count: 0, sold: 0 }))).toBe(true);
+      expect(isValidSave(withEntry({ day: 140, count: Number.MAX_VALUE, sold: 0 }))).toBe(false);
+      expect(isValidSave(withEntry({ day: 140, count: 2 ** 53, sold: 0 }))).toBe(false);
+      expect(isValidSave(withEntry({ day: 140, count: -1, sold: 0 }))).toBe(false);
+      expect(isValidSave(withEntry({ day: 140, count: 2.5, sold: 2 }))).toBe(false);
+    });
+
+    it.each([
+      ['huge', Number.MAX_VALUE],
+      ['past the safe integers', 2 ** 53],
+      ['negative', -1],
+      ['fractional', 2.5],
+    ])('a version-5 save with a %s delivery count is refused once it reaches version 6', (_name, count) => {
+      const v5 = structuredClone(hiringOpen);
+      v5.stats.delivered[0].count = count;
+      const v6 = migrated(v5);
+      expect(v6.stats.delivered[0]).toMatchObject({ count, sold: count });
+      expect(isValidSave(v6)).toBe(false);
     });
   });
 

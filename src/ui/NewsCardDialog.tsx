@@ -5,7 +5,7 @@ import { B } from '../rules/balance';
 import { CATEGORY_OF, PRODUCTS, type GoFreightId } from '../rules/catalog';
 import type { GameState, NewsCard } from '../rules/types';
 import { renderMsg } from './format';
-import { pricePerOffice, productGoodKey, productParams } from './SoftwareDialog';
+import { priceNow, productGoodKey, productParams } from './SoftwareDialog';
 import { useBackdropDismiss } from './useBackdropDismiss';
 import { useModalKeys } from './useModalKeys';
 
@@ -66,7 +66,7 @@ export function NewsCardDialog({ state, card, autoPause, onSee, onLater, onClose
 
   /** What a product does and costs, in one line. */
   const facts = (id: GoFreightId) =>
-    `${t(productGoodKey(id), productParams(id))} · ${t('software.perOffice', { price: money(pricePerOffice(state, id)) })}`;
+    `${t(productGoodKey(id), productParams(id))} · ${t('software.perShipment', { price: money(priceNow(state, id)) })}`;
 
   return (
     <div className="dialog-backdrop" {...backdrop}>

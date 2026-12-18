@@ -23,6 +23,7 @@ A browser-based freight forwarding management game, built as a side project that
 - Every tuning number lives in `src/rules/balance.ts`; per-country numbers (hiring pool, rent factor) live with the country data in `src/rules/world.ts`.
 - Front end only: progress is saved in `localStorage`, and every storage access is wrapped in `try/catch`.
 - Any change to GameState's shape bumps `CURRENT_SAVE_VERSION` (`src/app/migrations.ts`), adds a migration step and a new fixture folder (`npm run save-fixtures`); never edit the fixtures of a released version. A version that hasn't merged yet may delete and regenerate its own folder. After writing fixtures, run `npx vitest --clearCache`, or the tests may not see the new folder.
+- A milestone that adds or changes a rule or a tuning number says in its design which balance targets it moves (`src/rules/balanceTargets.ts`), runs `npm run balance`, and puts the table in its pull request (design §14, Balance).
 
 ## Words
 
@@ -43,6 +44,7 @@ npm test           # unit tests (Vitest)
 npm run typecheck  # tsc --noEmit
 npm run build      # production build to dist/
 npm run e2e        # Playwright end-to-end checks
+npm run balance    # balance check: full games against the targets (minutes)
 ```
 
 Run `npm test` and `npm run typecheck` before every commit. Never skip hooks with `--no-verify`.

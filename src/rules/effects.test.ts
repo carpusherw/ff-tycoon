@@ -116,7 +116,7 @@ describe('the effects fold', () => {
     expect(workloadOf(fx, task({ workload: 2.5 }), sh)).toBe(6);
   });
 
-  it('Kludgeport 2003: Ops +1 capacity and 5% slower', () => {
+  it('Kludgeport 2003: Ops gets its capacity add and is 5% slower', () => {
     const s = newGame();
     expect(PRODUCTS.legacyFms.name).toBe('Kludgeport 2003');
     subscribe(s, 'legacyFms', 0);
@@ -124,9 +124,9 @@ describe('the effects fold', () => {
     const accounting = hire(s, 'accounting');
     // Day 30 is after the cut-over.
     const fx = foldEffects(s, 30);
-    expect(capacityOf(fx, ops)).toBe(4);
+    expect(capacityOf(fx, ops)).toBe(ops.capacity + B.software.products.legacyFms.capacityAdd);
     expect(speedOf(fx, ops)).toBeCloseTo(0.95, 10);
-    expect(capacityOf(fx, accounting)).toBe(3);
+    expect(capacityOf(fx, accounting)).toBe(accounting.capacity);
     expect(speedOf(fx, accounting)).toBe(1);
     // The breakdown the screen shows lists the product behind the change.
     expect(effectsOn(fx, 'speed', { officeId: 'o1', dept: 'ops' })).toEqual([
@@ -136,19 +136,62 @@ describe('the effects fold', () => {
     expect(effectsOn(fx, 'speed', { officeId: 'o1', dept: 'accounting' })).toEqual([]);
   });
 
-  it('GoFreight FMS: Ops and Accounting +3', () => {
+  it('GoFreight FMS: Ops and Accounting get its capacity add', () => {
     const s = newGame();
     subscribe(s, 'gofreightFms', 0);
     const fx = foldEffects(s, 30);
-    expect(capacityOf(fx, hire(s, 'ops'))).toBe(6);
-    expect(capacityOf(fx, hire(s, 'accounting'))).toBe(6);
-    expect(capacityOf(fx, hire(s, 'sales'))).toBe(3);
+    const add = B.software.products.gofreightFms.capacityAdd;
+    const [ops, accounting, sales] = [hire(s, 'ops'), hire(s, 'accounting'), hire(s, 'sales')];
+    expect(capacityOf(fx, ops)).toBe(ops.capacity + add);
+    expect(capacityOf(fx, accounting)).toBe(accounting.capacity + add);
+    expect(capacityOf(fx, sales)).toBe(sales.capacity);
+  });
+
+  it('GoFreight FMS: Ops tasks need less work; quotes and Accounting tasks are unchanged', () => {
+    const s = newGame();
+    subscribe(s, 'gofreightFms', 0);
+    const fx = foldEffects(s, 30);
+    const mul = B.software.products.gofreightFms.opsWorkloadMul;
+    const sh = shipment({ kind: 'office', officeId: 'o1' }, { kind: 'agent', agentId: 'a1' });
+    for (const kind of ['booking', 'arrival', 'incident'] as const) {
+      expect(workloadOf(fx, task({ kind, dept: 'ops', workload: 2 }), sh)).toBeCloseTo(2 * mul, 10);
+    }
+    expect(workloadOf(fx, task({ kind: 'quote', dept: 'sales', workload: 2 }), sh)).toBe(2);
+    expect(workloadOf(fx, task({ kind: 'invoice', dept: 'accounting', workload: 2 }), sh)).toBe(2);
+    expect(workloadOf(fx, task({ kind: 'charges', dept: 'accounting', workload: 2 }), sh)).toBe(2);
+    expect(effectsOn(fx, 'workload', { officeId: 'o1', dept: 'ops', kind: 'booking' })).toEqual([
+      { lever: 'workload', op: 'mul', amount: mul, depts: ['ops'],
+        source: { kind: 'software', productId: 'gofreightFms' }, officeId: null, untilDay: null },
+    ]);
+  });
+
+  it('Kludgeport 2003 changes no workload', () => {
+    const s = newGame();
+    subscribe(s, 'legacyFms', 0);
+    const fx = foldEffects(s, 30);
+    const sh = shipment({ kind: 'office', officeId: 'o1' }, { kind: 'agent', agentId: 'a1' });
+    for (const [kind, dept] of [['quote', 'sales'], ['booking', 'ops'], ['arrival', 'ops'], ['incident', 'ops'],
+      ['invoice', 'accounting'], ['charges', 'accounting']] as const) {
+      expect(workloadOf(fx, task({ kind, dept, workload: 2 }), sh)).toBe(2);
+    }
+  });
+
+  it("GoFreight FMS cuts Ops work from its first day, while its cut-over still slows Ops", () => {
+    const s = newGame();
+    subscribe(s, 'legacyFms', 10, { endDay: 100 });
+    subscribe(s, 'gofreightFms', 100, { replaces: 'legacyFms' });
+    const mul = B.software.products.gofreightFms.opsWorkloadMul;
+    const sh = shipment({ kind: 'office', officeId: 'o1' }, { kind: 'agent', agentId: 'a1' });
+    const booking = task({ kind: 'booking', dept: 'ops', workload: 2 });
+    // Day 100 is Kludgeport's last; GoFreight FMS acts from day 101, in its cut-over.
+    expect(workloadOf(foldEffects(s, 100), booking, sh)).toBe(2);
+    expect(speedMul(s, 101, 'ops')).toBeCloseTo(B.software.cutover.speedMul, 10);
+    expect(workloadOf(foldEffects(s, 101), booking, sh)).toBeCloseTo(2 * mul, 10);
   });
 
   it('GoFreight AI acts on what its parents cover', () => {
     const ai = B.software.products.gofreightAi;
     const rms = B.software.products.gofreightRms.speedMul;
-    expect([ai.speedMul, ai.minDurationMul, rms]).toEqual([1.3, 0.75, 1.25]);
     const cases: { parents: ProductId[]; covered: DeptKey[] }[] = [
       { parents: ['gofreightFms'], covered: ['ops', 'accounting'] },
       { parents: ['gofreightRms'], covered: ['sales'] },
@@ -162,7 +205,7 @@ describe('the effects fold', () => {
       for (const dept of DEPTS) {
         const parentSpeed = dept === 'sales' && parents.includes('gofreightRms') ? rms : 1;
         const aiSpeed = covered.includes(dept) ? ai.speedMul : 1;
-        expect(fx.mod('speed', { officeId: 'o1', dept }).mul).toBeCloseTo(parentSpeed * aiSpeed, 10);
+        expect(fx.mod('speed', { officeId: 'o1', dept }).mul).toBe(parentSpeed * aiSpeed);
         const t = task({ dept, kind: dept === 'sales' ? 'quote' : dept === 'ops' ? 'booking' : 'invoice',
           minDuration: 4 });
         expect(minDurationOf(fx, t)).toBe(covered.includes(dept) ? 4 * ai.minDurationMul : 4);
@@ -182,10 +225,11 @@ describe('the effects fold', () => {
     subscribe(s, 'gofreightRms', 0, { endDay: 60 });
     const both = foldEffects(s, 30);
     expect(sources(both.effects)).toContain('combo');
-    expect(workloadOf(both, invoice, sh)).toBeCloseTo(0.7, 10);
-    expect(workloadOf(both, booking, sh)).toBe(2);
-    expect(marginOf(both, 'o1', 1000)).toBeCloseTo(1060, 10);
-    expect(B.software.combo).toEqual({ marginMul: 1.06, invoiceWorkloadMul: 0.7 });
+    expect(workloadOf(both, invoice, sh)).toBeCloseTo(B.software.combo.invoiceWorkloadMul, 10);
+    // A booking keeps GoFreight FMS's own Ops cut only.
+    expect(workloadOf(both, booking, sh)).toBe(2 * B.software.products.gofreightFms.opsWorkloadMul);
+    expect(marginOf(both, 'o1', 1000)).toBeCloseTo(1000 * B.software.combo.marginMul, 10);
+    expect(B.software.combo).toEqual({ marginMul: 1.05, invoiceWorkloadMul: 0.85 });
 
     // RMS ends on day 60, and the combo with it.
     expect(sources(foldEffects(s, 60).effects)).toContain('combo');
@@ -221,10 +265,11 @@ describe('the effects fold', () => {
     const s = newGame();
     subscribe(s, 'gofreightFms', 10, { endDay: 50 });
     const ops = hire(s, 'ops');
-    expect(capacityOf(foldEffects(s, 10), ops)).toBe(3);
-    expect(capacityOf(foldEffects(s, 11), ops)).toBe(6);
-    expect(capacityOf(foldEffects(s, 50), ops)).toBe(6);
-    expect(capacityOf(foldEffects(s, 51), ops)).toBe(3);
+    const add = B.software.products.gofreightFms.capacityAdd;
+    expect(capacityOf(foldEffects(s, 10), ops)).toBe(ops.capacity);
+    expect(capacityOf(foldEffects(s, 11), ops)).toBe(ops.capacity + add);
+    expect(capacityOf(foldEffects(s, 50), ops)).toBe(ops.capacity + add);
+    expect(capacityOf(foldEffects(s, 51), ops)).toBe(ops.capacity);
     expect(foldEffects(s, 30).effects.find((e) => e.source.kind === 'software')).toMatchObject({
       source: { kind: 'software', productId: 'gofreightFms' }, officeId: null, untilDay: 50 });
   });

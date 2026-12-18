@@ -17,7 +17,7 @@ import { createGame } from '../src/rules/newGame';
 import { overheadTag } from '../src/rules/overhead';
 import { pruneState } from '../src/rules/prune';
 import { dismissCard, launchDays, subscribe } from '../src/rules/software';
-import { cancelHiring, hireCandidate, startHiring } from '../src/rules/staff';
+import { cancelHiring, hireCandidate, moveOwner, startHiring } from '../src/rules/staff';
 import { stepDay } from '../src/rules/step';
 import { DEPTS, type Candidate, type DeptKey, type GameState, type Result } from '../src/rules/types';
 import { buyUpgrade, setPolicy } from '../src/rules/upgrades';
@@ -231,12 +231,13 @@ export function guidedGame(day: number): GameState {
 }
 
 /**
- * The careful player's Shanghai company on GoFreight FMS's launch day (day 735 for seed 1), with that launch card up
+ * The careful player's Shanghai company, seed 12, on GoFreight FMS's launch day (day 757), with that launch card up
  * and the clock held for it. It took a Kludgeport 2003 contract the day it opened its second office, so switching
- * to GoFreight FMS now costs a migration fee for two offices and an early-exit fee. No cash added.
+ * to GoFreight FMS now costs a migration fee for two offices and an early-exit fee. Seed 12, the first seed whose
+ * second office opens before the launch with cash for the contract. No cash added.
  */
 export function softwareGame(): GameState {
-  const s = careful();
+  const s = createGame({ seed: 12, homePortId: 'SHA', mode: 'normal' });
   playUntil(s, (g) => g.offices.length > 1);
   const r = subscribe(s, 'legacyFms');
   if (!r.ok) throw new Error(`can't subscribe to Kludgeport 2003 on day ${s.day}: ${r.reason}`);
@@ -394,6 +395,8 @@ export function lateOperations(): GameState {
     if (s.day >= B.daysPerYear) throw new Error('no Operations task went late in a year');
     stepDay(s);
   }
+  // The second office is given, so its cost is added to the cash.
+  s.cash += B.offices.openCost;
   const r = openOffice(s, 'SIN');
   if (!r.ok) throw new Error(`can't open an office at Singapore: ${r.reason}`);
   pruneState(s);
@@ -402,9 +405,10 @@ export function lateOperations(): GameState {
 
 /**
  * `state` with `n` more won shipments at sea, sold by its first office, so that office shows spreadsheet overhead
- * (75 more give at least +15%). Each copies an existing shipment under a new id; for layout checks only.
+ * (by default halfway from the free count to the full one: at least +15%). Each copies an existing shipment under a
+ * new id; for layout checks only.
  */
-export function withOverhead(s: GameState, n = 75): GameState {
+export function withOverhead(s: GameState, n = B.overhead.free + (B.overhead.full - B.overhead.free) / 2): GameState {
   const model = s.shipments[0];
   if (!model) throw new Error('no shipment to copy');
   for (let i = 0; i < n; i++) {
@@ -430,16 +434,19 @@ export async function seedSave(page: Page, state: GameState): Promise<void> {
 
 /**
  * A Taipei company on the day its first Sales task comes in, with `n` waiting Sales tasks at home (copies of that one)
- * and no others, for layout checks only: `crowdedSales(0)` and `crowdedSales(30)` differ only in that list.
+ * and no others, for layout checks only: `crowdedSales(0)` and `crowdedSales(30)` differ only in that list. The owner
+ * waits in Operations until then, so a quote isn't finished the day it comes in, and is back in Sales after.
  */
 export function crowdedSales(n: number): GameState {
   const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
   const home = s.offices[0].id;
   const first = () => s.tasks.find((t) => t.officeId === home && t.dept === 'sales');
+  moveOwner(s, 'ops');
   while (!first()) {
     if (s.day >= B.daysPerYear) throw new Error('no Sales task came in in a year');
     stepDay(s);
   }
+  moveOwner(s, 'sales');
   const model = { ...first()!, assigneeId: null, progress: 0 };
   s.tasks = Array.from({ length: n }, () => ({ ...model, id: newId(s, 't') }));
   pruneState(s);

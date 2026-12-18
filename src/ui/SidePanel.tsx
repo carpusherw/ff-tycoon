@@ -51,7 +51,7 @@ export function MoneySection({ state, fx }: { state: GameState; fx?: EffectTable
           <dd className="num">{cost(costs.rent)}</dd>
         </div>
         <div className="money-row">
-          <dt>{tn('money.software', offices)}</dt>
+          <dt>{t('money.software')}</dt>
           <dd className="num">{cost(costs.software)}</dd>
         </div>
         <div className="money-row">

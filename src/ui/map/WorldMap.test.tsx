@@ -16,7 +16,7 @@ import { useHotkeys } from '../useHotkeys';
 import { DOT_RADIUS, HEAD_RISE, hitTargets, laptopViewTop } from './hits';
 import { DEFAULT_OBSTACLES, NEWS_OBSTACLE, STRIP_PIN_SCALE, type Box } from './labels';
 import { pointAlong, project, projectPath } from './projection';
-import { WorldMap, type WorldMapProps } from './WorldMap';
+import { MAP_SHIPS, WorldMap, type WorldMapProps } from './WorldMap';
 
 function shipment(id: string, status: ShipmentStatus, fromPortId: string, toPortId: string): Shipment {
   const atSea = status === 'atSea';
@@ -1429,6 +1429,110 @@ describe('WorldMap market events', () => {
       const ghost = addEvent(s, { event: 'ghost', ship: 'Marigold Star', shipmentIds: [sh.id], startDay: s.day, endDay: s.day + 3 });
       holdShip(s, now(s, sh.id), 3, { event: 'ghost', eventId: ghost.id });
       expect(drawn(s, sh.id, 0, 'zh-Hans').title).toBe(late('zh-Hans', now(s, sh.id), t('zh-Hans', 'ev.ghost.name')));
+    });
+  });
+});
+
+describe('WorldMap at double volume', () => {
+  /** A game on day 15 with `n` ships at sea (x0000, x0001, …) over a few lanes, and market events on. */
+  function crowded(n: number): GameState {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', events: true });
+    s.day = 15;
+    const lanes = [['TPE', 'LAX'], ['RTM', 'NYC'], ['SHA', 'RTM'], ['SIN', 'PUS']] as const;
+    for (let i = 0; i < n; i++) {
+      const [from, to] = lanes[i % lanes.length];
+      s.shipments.push(shipment(`x${String(i).padStart(4, '0')}`, 'atSea', from, to));
+    }
+    return s;
+  }
+  const drawnIds = () => screen.getAllByTestId('ship').map((el) => el.getAttribute('data-ship')!);
+  /** A live accident from today to day 18 that names `shipmentIds`. */
+  function nameInEvent(s: GameState, id: string, shipmentIds: string[]): void {
+    s.events!.live.push({
+      id, event: 'accident', announcedDay: s.day - 1, startDay: s.day, endDay: 18, turnDay: null, twist: null, gate: null,
+      waters: null, portIds: [], shipmentIds, ship: null, carrier: null, form: 1, late: 3,
+      card: { head: { key: 'ev.accident.name' }, body: { key: 'ev.accident.name' }, you: { key: 'ev.accident.name' } },
+    });
+  }
+  /** `crowded(400)` with its first 300 ships held by one event. */
+  function massHold(): GameState {
+    const s = crowded(400);
+    for (const sh of s.shipments.slice(0, 300)) holdShip(s, sh, 3, { event: 'accident', eventId: 'evStrait' });
+    return s;
+  }
+
+  it(`draws every ship up to ${MAP_SHIPS}, and ${MAP_SHIPS} with their routes past that; the tag counts them all`, () => {
+    const { unmount } = mount(crowded(MAP_SHIPS));
+    expect(screen.getAllByTestId('ship')).toHaveLength(MAP_SHIPS);
+    unmount();
+
+    const { container } = mount(crowded(400));
+    expect(MAP_SHIPS).toBe(250);
+    expect(drawnIds()).toHaveLength(MAP_SHIPS);
+    expect(container.querySelectorAll('[data-route]')).toHaveLength(MAP_SHIPS);
+    expect(screen.getByText('Ships at sea: 400')).toBeInTheDocument();
+  });
+
+  it('a ship an event holds or names is always drawn', () => {
+    const s = crowded(400);
+    const { unmount } = mount(s);
+    const picked = new Set(drawnIds());
+    unmount();
+    const [held, named, both] = s.shipments.filter((sh) => !picked.has(sh.id));
+    holdShip(s, held, 3, { event: 'accident', eventId: 'evHold' });
+    holdShip(s, both, 3, { event: 'accident', eventId: 'evNamed' });
+    nameInEvent(s, 'evNamed', [named.id, both.id]);
+
+    mount(s);
+    const ids = drawnIds();
+    expect(ids).toHaveLength(MAP_SHIPS);
+    expect(ids).toEqual(expect.arrayContaining([held.id, named.id, both.id]));
+  });
+
+  it('the pick is the same from day to day while the ships are', () => {
+    const s = crowded(400);
+    const { unmount } = mount(s);
+    const today = drawnIds().sort();
+    unmount();
+    s.day = 16;
+    mount(s);
+    expect(drawnIds().sort()).toEqual(today);
+  });
+
+  describe('a mass hold: 300 of 400 ships held', () => {
+    it(`draws exactly ${MAP_SHIPS} ships and routes, every one held; the tag counts 400`, () => {
+      const s = massHold();
+      const { container } = mount(s);
+      const ids = drawnIds();
+      expect(ids).toHaveLength(MAP_SHIPS);
+      expect(container.querySelectorAll('[data-route]')).toHaveLength(MAP_SHIPS);
+      const byId = new Map(s.shipments.map((sh) => [sh.id, sh]));
+      expect(ids.filter((id) => !byId.get(id)!.voyage?.hold)).toEqual([]);
+      expect(screen.getByText('Ships at sea: 400')).toBeInTheDocument();
+    });
+
+    it('a ship a live event names, and not held, is still drawn', () => {
+      const s = massHold();
+      const named = s.shipments[350];
+      expect(named.voyage?.hold ?? null).toBeNull();
+      nameInEvent(s, 'evNamed', [named.id]);
+      mount(s);
+      const ids = drawnIds();
+      expect(ids).toHaveLength(MAP_SHIPS);
+      expect(ids).toContain(named.id);
+    });
+
+    it('the pick is the same on the next render while the ships are', () => {
+      const s = massHold();
+      const first = mount(s);
+      const ids = drawnIds().sort();
+      first.unmount();
+      const second = mount(s);
+      expect(drawnIds().sort()).toEqual(ids);
+      second.unmount();
+      s.day = 16;
+      mount(s);
+      expect(drawnIds().sort()).toEqual(ids);
     });
   });
 });

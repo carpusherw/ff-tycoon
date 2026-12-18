@@ -1,9 +1,11 @@
 import { B } from './balance';
+import { recordDelivery } from './chain';
 import { foldEffects, nextDayEffects, rentOf, type EffectTable } from './effects';
 import { newId } from './ids';
 import { addRevenue, cashFlowPerMonth, fixedMonthlyCosts, monthEnd, revenueSince } from './money';
 import { createGame } from './newGame';
 import { pruneState } from './prune';
+import { softwareMonthlyCost, subscribe } from './software';
 import type { GameState } from './types';
 import { setPolicy } from './upgrades';
 import { recordYearReport } from './yearReport';
@@ -195,6 +197,21 @@ describe('money', () => {
     expect(r.salaries).toBe(12 * 3000 + (35 + 14 + 1 + 51) * 10);
     expect(r.profit).toBe(r.revenue - r.salaries - r.rent - r.software - r.fees - r.hiring - r.expansion - r.upgrades);
     expect(r.profit).toBe(r.cashEnd - r.cashStart);
+  });
+
+  it("the software row is the open products' price × the last 30 days' shipments, as softwareMonthlyCost says", () => {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'easy' });
+    expect(subscribe(s, 'gofreightFms')).toEqual({ ok: true });
+    expect(subscribe(s, 'gofreightRms')).toEqual({ ok: true });
+    s.day = 40;
+    for (let i = 0; i < 3; i++) recordDelivery(s, 'sale');
+    recordDelivery(s, 'handling');
+    s.day = 50;
+    const { gofreightFms, gofreightRms } = B.software.products;
+    const costs = fixedMonthlyCosts(s, nextDayEffects(s));
+    expect(costs.software).toBe(softwareMonthlyCost(s));
+    expect(costs.software).toBe(gofreightFms.price * 4 + gofreightRms.price * 3);
+    expect(costs.total).toBe(costs.salaries + costs.rent + costs.software + costs.upgrades);
   });
 
   it("a cheaper building cuts that office's rent by 25%", () => {
