@@ -25,10 +25,10 @@ export interface Target {
 }
 
 /**
- * Today's game as the check measured it before this round (100 seeds): the first three years are to stay where they
- * are.
+ * Today's game as the check measured it after balance round 1 (100 seeds; before the round it was 0.10): the first
+ * three years are to stay where they are.
  */
-export const BALANCE_TODAY = { earlyBankrupt: 0.1 };
+export const BALANCE_TODAY = { earlyBankrupt: 0.06 };
 
 /** How far the share of early bankruptcies may move from today's. */
 const EARLY_ROOM = 0.02;

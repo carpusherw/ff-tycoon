@@ -277,9 +277,10 @@ describe('task chain', () => {
 
     s.day = 2;
     quote(s, combo, owner, 2);
-    expect(combo.margin).toBe(2120);
+    const withCombo = Math.round(2000 * B.software.combo.marginMul);
+    expect(combo.margin).toBe(withCombo);
     expect(combo.agentShare).toBe(0);
-    expect(invoicePaid(s, combo, owner)).toBe(2120);
+    expect(invoicePaid(s, combo, owner)).toBe(withCombo);
 
     // GoFreight RMS ends on day 2, so from day 3 the combo is gone and the next quote keeps the base margin.
     s.subscriptions[1].endDay = 2;

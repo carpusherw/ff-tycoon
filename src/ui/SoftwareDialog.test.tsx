@@ -275,7 +275,11 @@ describe('SoftwareDialog', () => {
     boughtOn(s, 1750, 'gofreightRms');
     boughtOn(s, 1750, 'gofreightAi');
     mount(createGameStore(s));
-    expect(list()).toHaveTextContent('GoFreight FMS + RMS together: each shipment earns 6% more, and invoices need 30% less work.');
+    const { marginMul, invoiceWorkloadMul } = B.software.combo;
+    expect(list()).toHaveTextContent(
+      `GoFreight FMS + RMS together: each shipment earns ${Math.round((marginMul - 1) * 100)}% more, and invoices ` +
+        `need ${Math.round((1 - invoiceWorkloadMul) * 100)}% less work.`,
+    );
     fireEvent.click(within(item('GoFreight FMS')).getByRole('button', { name: 'Cancel' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Cancel GoFreight FMS?' });

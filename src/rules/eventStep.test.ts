@@ -858,7 +858,7 @@ describe('long runs with events on', () => {
   it('stay valid saves every few days, through consumed entries, waiting pirates and dropped ship events', { timeout: 120_000 }, () => {
     const seen = { announced: 0, waited: 0, dropped: 0, incidents: 0, holds: 0 };
     // Three full runs, with pirates waiting in two; two that go bankrupt early, each after a ship event found no ship.
-    const runs = [[2, 'RTM'], [2, 'TPE'], [3, 'SHA'], [2, 'LAX'], [8, 'SIN']] as const;
+    const runs = [[2, 'RTM'], [3, 'TPE'], [2, 'LAX'], [7, 'SIN'], [19, 'RTM']] as const;
     const ends: string[] = [];
     for (const [seed, port] of runs) {
       let schedule = '';
@@ -884,7 +884,7 @@ describe('long runs with events on', () => {
       });
       ends.push(`${end.ended!.reason} ${end.ended!.day}`);
     }
-    expect(ends).toEqual(['completed 3600', 'completed 3600', 'completed 3600', 'bankrupt 840', 'bankrupt 720']);
+    expect(ends).toEqual(['completed 3600', 'completed 3600', 'completed 3600', 'bankrupt 540', 'bankrupt 660']);
     expect(seen.announced).toBeGreaterThan(100);
     expect(seen.waited).toBeGreaterThan(0);
     expect(seen.dropped).toBeGreaterThan(0);

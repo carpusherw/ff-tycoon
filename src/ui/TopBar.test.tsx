@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import type { Speed } from '../app/clock';
 import type { Lang } from '../i18n';
 import { I18nProvider } from '../i18n/I18nProvider';
+import { B } from '../rules/balance';
 import { createGame } from '../rules/newGame';
 import type { GameState } from '../rules/types';
 import { TopBar } from './TopBar';
@@ -42,7 +43,8 @@ describe('TopBar', () => {
     s.stats.quotesWon = 3;
     s.stats.quotesLost = 1;
     mount(s);
-    for (const text of ['$60,000', '75%', '0.0', '1']) {
+    const startCash = `$${B.startCash.toLocaleString('en-US')}`;
+    for (const text of [startCash, '75%', '0.0', '1']) {
       expect(screen.getByText(text, { selector: '.pill b' })).toHaveClass('num');
     }
     expect(dateText()).toBe('Year 1 of 10 · Day 40');
@@ -57,7 +59,7 @@ describe('TopBar', () => {
     s.stats.quotesLost = 1;
     mount(s);
     const pillValue = (text: string) => screen.getByText(text, { selector: '.pill b' });
-    expect(pillValue('$60,000')).toHaveClass('num-cash');
+    expect(pillValue(`$${B.startCash.toLocaleString('en-US')}`)).toHaveClass('num-cash');
     expect(screen.getByText(/^[+−]\$[\d,]+ \/ mo$/)).toHaveClass('num-flow');
     expect(pillValue('75%')).toHaveClass('num-rate');
     // Shipments per operator always has one decimal, so 0.5 → 1.0 keeps four characters.

@@ -33,6 +33,8 @@ export interface BalanceRun extends BalanceJob {
   months: MonthSample[];
   /** The software bill ÷ revenue of each year in which all three GoFreight products acted every day. */
   suiteBill: number[];
+  /** Each year's report with the offices open at its end, for reading a run: no target is measured on it. */
+  years: (YearReport & { offices: number })[];
 }
 
 const GOFREIGHT: readonly GoFreightId[] = ['gofreightFms', 'gofreightRms', 'gofreightAi'];
@@ -87,6 +89,7 @@ export function suiteYears() {
 /** Plays one whole run and samples it at every month end; `watch`, if given, sees the state after each day. */
 export function simulateBalance(job: BalanceJob, watch?: (s: GameState) => void): BalanceRun {
   const months: MonthSample[] = [];
+  const offices = new Map<number, number>();
   const suite = suiteYears();
   const s = carefulRun(job.seed, job.port, B.runDays, {
     ...PLAYERS[job.player].opts,
@@ -94,6 +97,7 @@ export function simulateBalance(job: BalanceJob, watch?: (s: GameState) => void)
     everyDay(g) {
       watch?.(g);
       suite.see(g);
+      offices.set(yearOf(g.day), g.offices.length);
       if (g.day % B.daysPerMonth === 0) months.push(sampleMonth(g));
     },
   });
@@ -104,6 +108,7 @@ export function simulateBalance(job: BalanceJob, watch?: (s: GameState) => void)
     value: companyValue(s).total,
     months,
     suiteBill: suite.shares(s.yearReports),
+    years: s.yearReports.map((r) => ({ ...r, offices: offices.get(r.year) ?? s.offices.length })),
   };
 }
 

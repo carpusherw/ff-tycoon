@@ -1043,23 +1043,26 @@ describe('DepartmentBoard: effects on the board', () => {
       .toHaveTextContent(`0/${3 + fmsAdd}`);
 
     const owner = open('Sales', /^You,/);
-    // 1.2 × 1.25 × 0.8 × 1.03 × 1.10 × 1.03 = 1.40
-    expect(value(owner, 'Speed')).toHaveTextContent('1.4 / day');
+    const rms = B.software.products.gofreightRms;
+    // 1.2 × GoFreight RMS × the cut-over × 1.03 × 1.10 × 1.03.
+    const ownerSpeed = 1.2 * rms.speedMul * B.software.cutover.speedMul * 1.03 * 1.1 * 1.03;
+    expect(value(owner, 'Speed')).toHaveTextContent(`${ownerSpeed.toFixed(1)} / day`);
     expect(sources(owner, 'Speed')).toEqual([
       '1.2 on their own',
-      '+25% GoFreight RMS',
+      `+${Math.round((rms.speedMul - 1) * 100)}% GoFreight RMS`,
       '−20% cut-over',
       '+3% Espresso machine',
       '+10% Overtime',
       '+3% Office equipment I',
     ]);
     // The owner's own win rate stays as hired; the win chance is what a quote of theirs wins at, by the game's rule:
-    // 45% × 0.6 at rough rates = 27%, + 5 points from GoFreight RMS = 32%.
+    // 45% × 0.6 at rough rates = 27%, plus GoFreight RMS's points.
+    const points = Math.round(rms.winBonus * 100);
     expect(value(owner, 'Win rate')).toHaveTextContent('45%');
     expect(value(owner, 'Win rate').nextElementSibling).toHaveTextContent('Win chance');
-    expect(value(owner, 'Win chance')).toHaveTextContent('32%');
-    expect(sources(owner, 'Win chance')).toEqual(['45% win rate × 0.6 (rough rates)', '+5 points GoFreight RMS']);
-    expect(winChance(s.employees[0], nextDayEffects(s), 'o1')).toBeCloseTo(0.32, 12);
+    expect(value(owner, 'Win chance')).toHaveTextContent(`${27 + points}%`);
+    expect(sources(owner, 'Win chance')).toEqual(['45% win rate × 0.6 (rough rates)', `+${points} points GoFreight RMS`]);
+    expect(winChance(s.employees[0], nextDayEffects(s), 'o1')).toBeCloseTo(0.27 + rms.winBonus, 12);
     // Nothing changes the owner's capacity, so it has no list.
     expect(value(owner, 'Capacity').nextElementSibling).toHaveTextContent('Win rate');
   });

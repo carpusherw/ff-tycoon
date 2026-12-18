@@ -192,7 +192,8 @@ describe('generateRequests', () => {
       { productId: 'gofreightRms', startDay: 0, endDay: null, replaces: null },
     );
     // Margin effects act on the day's table, but a request doesn't read them: the quote does (chain.test.ts).
-    expect(foldEffects(discounted, 1).mod('margin', { officeId: 'o1', dept: 'sales' }).mul).toBeCloseTo(0.9 * 1.06, 10);
+    expect(foldEffects(discounted, 1).mod('margin', { officeId: 'o1', dept: 'sales' }).mul)
+      .toBeCloseTo(B.upgrades.discountPricing.marginMul * B.software.combo.marginMul, 10);
     for (let day = 1; day <= 200; day++) {
       for (const s of [full, discounted]) {
         s.day = day;

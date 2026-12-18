@@ -57,7 +57,7 @@ describe('Money panel', () => {
       ['Software (per shipment)', `−$${softwareBill.toLocaleString('en-US')}`],
       ['Upgrades (monthly costs)', '−$100'],
       ['Net cash flow', `+$${(50_000 - 2_640 - 3_000 - softwareBill - 100).toLocaleString('en-US')} / mo`],
-      ['Cash on hand', '$60,000'],
+      ['Cash on hand', `$${B.startCash.toLocaleString('en-US')}`],
     ]);
     // The lines add up to the net.
     const [received, salaries, rent, software, upgrades, net] = rows(card).map(([, v]) => amount(v));

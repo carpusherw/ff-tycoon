@@ -143,15 +143,16 @@ describe('work engine', () => {
     const { s, owner } = setup(3);
     owner.dept = 'accounting';
     owner.speed = 0;
-    const invoice = addTask(s, 't1', { kind: 'invoice', dept: 'accounting', workload: 1, progress: 0.8,
+    const invoice = addTask(s, 't1', { kind: 'invoice', dept: 'accounting', workload: 1, progress: 0.9,
       minDuration: 1, assigneeId: owner.id });
     expect(runDays(s, 1)).toEqual([]);
 
-    // GoFreight FMS and RMS together cut an invoice's workload to 0.7, under the 0.8 already done.
+    // GoFreight FMS and RMS together cut an invoice's workload under the 0.9 already done.
+    expect(B.software.combo.invoiceWorkloadMul).toBeLessThan(0.9);
     s.subscriptions.push({ productId: 'gofreightFms', startDay: 0, endDay: null, replaces: null });
     s.subscriptions.push({ productId: 'gofreightRms', startDay: 0, endDay: null, replaces: null });
     expect(runDays(s, 1, foldEffects(s, 30))).toEqual([invoice]);
-    expect(invoice.progress).toBe(0.8);
+    expect(invoice.progress).toBe(0.9);
     expect(invoice.workload).toBe(1);
     expect(s.tasks).toEqual([]);
   });
@@ -203,18 +204,22 @@ describe('work engine', () => {
 
   it('AI shortens the minimum duration of tasks already open', () => {
     const { s, owner } = setup(3);
-    const booking = addTask(s, 't1', { assigneeId: owner.id });
+    owner.dept = 'accounting';
+    // An invoice, whose work GoFreight FMS alone doesn't cut: 2 of work over at least 4 days.
+    const invoice = addTask(s, 't1', { kind: 'invoice', dept: 'accounting', assigneeId: owner.id });
     runDays(s, 1);
-    expect(booking.progress).toBe(0.5);
+    expect(invoice.progress).toBe(0.5);
 
     s.subscriptions.push({ productId: 'gofreightFms', startDay: 0, endDay: null, replaces: null });
     s.subscriptions.push({ productId: 'gofreightAi', startDay: 0, endDay: null, replaces: null });
-    // Day 30 is past both cut-overs. GoFreight FMS cuts the booking's workload and the minimum duration drops from 4
-    // days to 3, so a day absorbs a third of the cut workload.
+    // Day 30 is past both cut-overs. The minimum duration drops from 4 days to 4 × minDurationMul, so a day absorbs
+    // that much more of the work.
     runDays(s, 1, foldEffects(s, 30));
-    expect(B.software.products.gofreightAi.minDurationMul).toBe(0.75);
-    expect(booking.progress).toBeCloseTo(0.5 + (2 * B.software.products.gofreightFms.opsWorkloadMul) / 3, 10);
-    expect(booking.minDuration).toBe(4);
+    const days = 4 * B.software.products.gofreightAi.minDurationMul;
+    // The day's share, 2 / days, stays under the 1.5 of work left, so the invoice is still open.
+    expect(days).toBeGreaterThan(2 / 1.5);
+    expect(invoice.progress).toBeCloseTo(0.5 + 2 / days, 10);
+    expect(invoice.minDuration).toBe(4);
   });
 
   it("during a cyberattack bookings don't move, keep their slots, and their people work on other tasks", () => {

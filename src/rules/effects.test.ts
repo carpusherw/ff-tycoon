@@ -192,7 +192,8 @@ describe('the effects fold', () => {
   it('GoFreight AI acts on what its parents cover', () => {
     const ai = B.software.products.gofreightAi;
     const rms = B.software.products.gofreightRms.speedMul;
-    expect([ai.speedMul, ai.minDurationMul, rms]).toEqual([1.3, 0.75, 1.25]);
+    // Each is an effect, so a department it misses reads differently from one it covers.
+    expect([ai.speedMul > 1, ai.minDurationMul < 1, rms > 1]).toEqual([true, true, true]);
     const cases: { parents: ProductId[]; covered: DeptKey[] }[] = [
       { parents: ['gofreightFms'], covered: ['ops', 'accounting'] },
       { parents: ['gofreightRms'], covered: ['sales'] },
@@ -226,11 +227,11 @@ describe('the effects fold', () => {
     subscribe(s, 'gofreightRms', 0, { endDay: 60 });
     const both = foldEffects(s, 30);
     expect(sources(both.effects)).toContain('combo');
-    expect(workloadOf(both, invoice, sh)).toBeCloseTo(0.7, 10);
+    expect(workloadOf(both, invoice, sh)).toBeCloseTo(B.software.combo.invoiceWorkloadMul, 10);
     // A booking keeps GoFreight FMS's own Ops cut only.
     expect(workloadOf(both, booking, sh)).toBe(2 * B.software.products.gofreightFms.opsWorkloadMul);
-    expect(marginOf(both, 'o1', 1000)).toBeCloseTo(1060, 10);
-    expect(B.software.combo).toEqual({ marginMul: 1.06, invoiceWorkloadMul: 0.7 });
+    expect(marginOf(both, 'o1', 1000)).toBeCloseTo(1000 * B.software.combo.marginMul, 10);
+    expect(B.software.combo).toEqual({ marginMul: 1.05, invoiceWorkloadMul: 0.85 });
 
     // RMS ends on day 60, and the combo with it.
     expect(sources(foldEffects(s, 60).effects)).toContain('combo');

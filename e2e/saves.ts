@@ -231,13 +231,13 @@ export function guidedGame(day: number): GameState {
 }
 
 /**
- * The careful player's Shanghai company, seed 6, on GoFreight FMS's launch day (day 702), with that launch card up
+ * The careful player's Shanghai company, seed 12, on GoFreight FMS's launch day (day 757), with that launch card up
  * and the clock held for it. It took a Kludgeport 2003 contract the day it opened its second office, so switching
- * to GoFreight FMS now costs a migration fee for two offices and an early-exit fee. Seed 6, since with seed 1 the
- * second office opens after the launch. No cash added.
+ * to GoFreight FMS now costs a migration fee for two offices and an early-exit fee. Seed 12, the first seed whose
+ * second office opens before the launch with cash for the contract. No cash added.
  */
 export function softwareGame(): GameState {
-  const s = createGame({ seed: 6, homePortId: 'SHA', mode: 'normal' });
+  const s = createGame({ seed: 12, homePortId: 'SHA', mode: 'normal' });
   playUntil(s, (g) => g.offices.length > 1);
   const r = subscribe(s, 'legacyFms');
   if (!r.ok) throw new Error(`can't subscribe to Kludgeport 2003 on day ${s.day}: ${r.reason}`);
@@ -395,6 +395,8 @@ export function lateOperations(): GameState {
     if (s.day >= B.daysPerYear) throw new Error('no Operations task went late in a year');
     stepDay(s);
   }
+  // The second office is given, so its cost is added to the cash.
+  s.cash += B.offices.openCost;
   const r = openOffice(s, 'SIN');
   if (!r.ok) throw new Error(`can't open an office at Singapore: ${r.reason}`);
   pruneState(s);

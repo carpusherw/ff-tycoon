@@ -5,7 +5,7 @@ export const B = {
   runDays: 3600,
   dayMs: 1000,
 
-  startCash: 60000,
+  startCash: 50000,
   homeRent: 2000,
   starterAgents: { easy: 3, normal: 2, hardcore: 1 },
 
@@ -27,7 +27,7 @@ export const B = {
   /** Signing costs the same as an agent contract's company value, so it doesn't change the score. */
   agents: { signCost: 5000, profitShare: 0.25, handlingDays: 5 },
   /** An agent's daily chance of sending a handling task, its local charges and the share that are exports. */
-  handling: { requestPerAgentPerDay: 0.16, fee: [150, 250], exportShare: 0.5 },
+  handling: { requestPerAgentPerDay: 0.16, fee: [160, 260], exportShare: 0.5 },
   /** A new office's rent is baseRent × its country's rentMult; the home office pays homeRent. */
   offices: { openCost: 50000, baseRent: 2000 },
 
@@ -71,14 +71,14 @@ export const B = {
       monolithFms: { price: 45, capacityAdd: 2, yearlyPriceMul: 1.1 },
       rateBinderRms: { price: 20, speedMul: 1.1 },
       /** `opsWorkloadMul` multiplies the workload of every Operations task while it acts. */
-      gofreightFms: { price: 60, capacityAdd: 6, opsWorkloadMul: 0.55 },
-      gofreightRms: { price: 60, speedMul: 1.25, winBonus: 0.05 },
-      gofreightAi: { price: 80, speedMul: 1.3, minDurationMul: 0.75 },
+      gofreightFms: { price: 65, capacityAdd: 6, opsWorkloadMul: 0.35 },
+      gofreightRms: { price: 65, speedMul: 1.15, winBonus: 0.1 },
+      gofreightAi: { price: 85, speedMul: 1.15, minDurationMul: 0.5 },
     },
     /** The first days of years 3, 4 and 6, each moved by randInt(−jitterDays, jitterDays), never before day 1. */
     launch: { gofreightFms: 721, gofreightRms: 1081, gofreightAi: 1801, jitterDays: 60 },
     /** While GoFreight FMS and RMS both act. */
-    combo: { marginMul: 1.06, invoiceWorkloadMul: 0.7 },
+    combo: { marginMul: 1.05, invoiceWorkloadMul: 0.85 },
     contractDays: 360,
     /** Of ceil(daysToAnniversary / 30) × the price per shipment × the last 30 days' shipments. */
     earlyExitShare: 0.5,

@@ -61,7 +61,7 @@ function complete(s: GameState, task: Task): void {
 
 describe('agent handling tasks', () => {
   it("uses the plan's numbers", () => {
-    expect(B.handling).toEqual({ requestPerAgentPerDay: 0.16, fee: [150, 250], exportShare: 0.5 });
+    expect(B.handling).toEqual({ requestPerAgentPerDay: 0.16, fee: [160, 260], exportShare: 0.5 });
     expect(B.agents.handlingDays).toBe(5);
   });
 

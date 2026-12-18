@@ -16,7 +16,7 @@ const month = (day: number, perOperator: number, over: Partial<MonthSample> = {}
 
 /** A hand-made run of `player` that finished, unless told otherwise. */
 const run = (player: BalanceRun['player'], over: Partial<BalanceRun> = {}): BalanceRun =>
-  ({ player, port: 'TPE', seed: 1, endDay: B.runDays, bankrupt: false, value: 0, months: [], suiteBill: [], ...over });
+  ({ player, port: 'TPE', seed: 1, endDay: B.runDays, bankrupt: false, value: 0, months: [], suiteBill: [], years: [], ...over });
 
 /** One of the targets, with any of its fields changed. */
 const target = (id: string, over: Partial<Target> = {}): Target => ({ ...TARGETS.find((t) => t.id === id)!, ...over });

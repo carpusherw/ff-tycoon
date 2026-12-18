@@ -1520,8 +1520,10 @@ describe('GameScreen: software and launch cards', () => {
       `GoFreight FMS: Ops tasks need ${Math.round((1 - fms.opsWorkloadMul) * 100)}% less work. Ops and Accounting: ` +
         `+${fms.capacityAdd} open tasks per person`,
     );
+    const rms = B.software.products.gofreightRms;
     expect(card).toHaveTextContent(
-      `GoFreight RMS: Sales 25% faster and win chance +5 points · $${B.software.products.gofreightRms.price} / shipment`,
+      `GoFreight RMS: Sales ${Math.round((rms.speedMul - 1) * 100)}% faster and win chance ` +
+        `+${Math.round(rms.winBonus * 100)} points · $${rms.price} / shipment`,
     );
     expect(card).toHaveTextContent('Spreadsheet overhead comes in gently over the next 90 days.');
     expect(card).not.toHaveTextContent('The clock is paused');
