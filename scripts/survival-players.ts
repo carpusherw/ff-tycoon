@@ -1,14 +1,19 @@
 /**
- * The players of the survival check (`npm run simulate-events`, §12's anti-goal). Each is the fixtures' careful player
- * (`save-fixtures.ts`), who buys, expands and keeps reserves the same way, with its own staffing at a month end. They
- * all start with an Ops and an Accounting hire, as the careful player alone goes bankrupt in about half its runs
- * without any events: the owner sells, but nothing ships or gets invoiced. Changing them never redraws a fixture.
+ * The players of the survival check (`npm run simulate-events`, §12's anti-goal) and the balance check
+ * (`npm run balance`, §14). Each is the fixtures' careful player (`save-fixtures.ts`), who buys, expands and keeps
+ * reserves the same way, with its own staffing at a month end. They all start with an Ops and an Accounting hire, as
+ * the careful player alone goes bankrupt in about half its runs without any events: the owner sells, but nothing ships
+ * or gets invoiced. Changing them never redraws a fixture.
  */
+import { B } from '../src/rules/balance';
 import { letGo } from '../src/rules/letGo';
 import { nextDayEffects } from '../src/rules/effects';
+import { openOffice, signAgent } from '../src/rules/network';
 import type { DeptKey, GameState } from '../src/rules/types';
+import { PORTS } from '../src/rules/world';
 import {
-  backlog, busiestDept, hireInto, inDownturn, monthlyCosts, shedStaff, slumpOn, type PlayerOptions,
+  backlog, busiestDept, busiestLanePort, hireInto, inDownturn, monthlyCosts, nearestUncoveredPort, shedStaff, slumpOn,
+  type PlayerOptions,
 } from './save-fixtures';
 
 /** The owner sells; nothing ships or gets invoiced without Ops and Accounting. */
@@ -63,12 +68,41 @@ function shedSensibly(s: GameState): boolean {
   return true;
 }
 
+/** Hires into each office's busiest department whose queue outgrew it, keeping only 1 month of costs. */
+function hireFast(s: GameState): void {
+  for (const office of s.offices) {
+    const dept = busiestDept(s, office.id);
+    if (backlog(s, office.id, dept) > 1 && s.cash > monthlyCosts(s)) hireInto(s, dept, true, office.id);
+  }
+}
+
+/** The most offices the fast player runs, the home office included. */
+const FAST_OFFICES = 4;
+
+/**
+ * Expands as fast as cash allows at a month end: signs an agent at the nearest uncovered port, keeping 1 month of
+ * costs, then opens an office at the port of the home office's busiest lane whose region has none, keeping 2, and
+ * hires Ops and Sales there.
+ */
+function expandFast(s: GameState): void {
+  const near = nearestUncoveredPort(s);
+  if (near && s.cash > monthlyCosts(s) + B.agents.signCost) signAgent(s, near);
+  if (s.offices.length >= FAST_OFFICES || s.cash <= monthlyCosts(s) * 2 + B.offices.openCost) return;
+  const port = busiestLanePort(s, (p) => !s.offices.some((o) => o.regionId === PORTS[p].regionId));
+  if (!port || !openOffice(s, port).ok) return;
+  const officeId = s.offices[s.offices.length - 1].id;
+  hireInto(s, 'ops', true, officeId);
+  hireInto(s, 'sales', true, officeId);
+}
+
 /**
  * `steady` hires to its workload and never lets anyone go: the main measure. `sensible` also lets someone idle go in
  * a fall in requests (`shedSensibly`). `blunt` lets staff go by the brief's rule (`shedStaff`), every month end of a
  * downturn. After a month end that let someone go, a player hires again from the next one, once there is work.
  * `careful` is the fixtures' own player, without the starter hires (opt in with `--players careful`). `offAs` names
  * the player whose events-off runs stand for this one's: with no events there is no downturn, so it plays them alike.
+ * The balance check adds `spreadsheets`, `steady` without software or upgrades, and `fast`, which hires on 1 month of
+ * costs and expands as fast as cash allows (`expandFast`).
  */
 export const PLAYERS = {
   steady: { opts: { start: starterHires, staffing: hireToWorkload } },
@@ -81,6 +115,8 @@ export const PLAYERS = {
     offAs: 'steady',
   },
   careful: { opts: {} },
+  spreadsheets: { opts: { start: starterHires, staffing: hireToWorkload, software: false } },
+  fast: { opts: { start: starterHires, staffing: hireFast, expanding: expandFast } },
 } as const satisfies Record<string, { opts: PlayerOptions; offAs?: string }>;
 export type PlayerId = keyof typeof PLAYERS;
 
