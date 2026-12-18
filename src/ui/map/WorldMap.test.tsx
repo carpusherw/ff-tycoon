@@ -1446,6 +1446,20 @@ describe('WorldMap at double volume', () => {
     return s;
   }
   const drawnIds = () => screen.getAllByTestId('ship').map((el) => el.getAttribute('data-ship')!);
+  /** A live accident from today to day 18 that names `shipmentIds`. */
+  function nameInEvent(s: GameState, id: string, shipmentIds: string[]): void {
+    s.events!.live.push({
+      id, event: 'accident', announcedDay: s.day - 1, startDay: s.day, endDay: 18, turnDay: null, twist: null, gate: null,
+      waters: null, portIds: [], shipmentIds, ship: null, carrier: null, form: 1, late: 3,
+      card: { head: { key: 'ev.accident.name' }, body: { key: 'ev.accident.name' }, you: { key: 'ev.accident.name' } },
+    });
+  }
+  /** `crowded(400)` with its first 300 ships held by one event. */
+  function massHold(): GameState {
+    const s = crowded(400);
+    for (const sh of s.shipments.slice(0, 300)) holdShip(s, sh, 3, { event: 'accident', eventId: 'evStrait' });
+    return s;
+  }
 
   it(`draws every ship up to ${MAP_SHIPS}, and ${MAP_SHIPS} with their routes past that; the tag counts them all`, () => {
     const { unmount } = mount(crowded(MAP_SHIPS));
@@ -1467,11 +1481,7 @@ describe('WorldMap at double volume', () => {
     const [held, named, both] = s.shipments.filter((sh) => !picked.has(sh.id));
     holdShip(s, held, 3, { event: 'accident', eventId: 'evHold' });
     holdShip(s, both, 3, { event: 'accident', eventId: 'evNamed' });
-    s.events!.live.push({
-      id: 'evNamed', event: 'accident', announcedDay: 14, startDay: 15, endDay: 18, turnDay: null, twist: null, gate: null,
-      waters: null, portIds: [], shipmentIds: [named.id, both.id], ship: null, carrier: null, form: 1, late: 3,
-      card: { head: { key: 'ev.accident.name' }, body: { key: 'ev.accident.name' }, you: { key: 'ev.accident.name' } },
-    });
+    nameInEvent(s, 'evNamed', [named.id, both.id]);
 
     mount(s);
     const ids = drawnIds();
@@ -1487,5 +1497,42 @@ describe('WorldMap at double volume', () => {
     s.day = 16;
     mount(s);
     expect(drawnIds().sort()).toEqual(today);
+  });
+
+  describe('a mass hold: 300 of 400 ships held', () => {
+    it(`draws exactly ${MAP_SHIPS} ships and routes, every one held; the tag counts 400`, () => {
+      const s = massHold();
+      const { container } = mount(s);
+      const ids = drawnIds();
+      expect(ids).toHaveLength(MAP_SHIPS);
+      expect(container.querySelectorAll('[data-route]')).toHaveLength(MAP_SHIPS);
+      const byId = new Map(s.shipments.map((sh) => [sh.id, sh]));
+      expect(ids.filter((id) => !byId.get(id)!.voyage?.hold)).toEqual([]);
+      expect(screen.getByText('Ships at sea: 400')).toBeInTheDocument();
+    });
+
+    it('a ship a live event names, and not held, is still drawn', () => {
+      const s = massHold();
+      const named = s.shipments[350];
+      expect(named.voyage?.hold ?? null).toBeNull();
+      nameInEvent(s, 'evNamed', [named.id]);
+      mount(s);
+      const ids = drawnIds();
+      expect(ids).toHaveLength(MAP_SHIPS);
+      expect(ids).toContain(named.id);
+    });
+
+    it('the pick is the same on the next render while the ships are', () => {
+      const s = massHold();
+      const first = mount(s);
+      const ids = drawnIds().sort();
+      first.unmount();
+      const second = mount(s);
+      expect(drawnIds().sort()).toEqual(ids);
+      second.unmount();
+      s.day = 16;
+      mount(s);
+      expect(drawnIds().sort()).toEqual(ids);
+    });
   });
 });

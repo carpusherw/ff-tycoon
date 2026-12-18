@@ -170,20 +170,20 @@ function pickRank(id: string): number {
 }
 
 /**
- * The ships at sea the map draws, in their own order: all of them up to `MAP_SHIPS`. Past that, every ship an event
- * holds or a live event names, then an even pick of the rest by id: those with the lowest `pickRank`. A ship stays
- * drawn from day to day until it lands or is pushed out by one that ranks before it.
+ * The ships at sea the map draws, in their own order: never more than `MAP_SHIPS`. With more at sea, they are picked
+ * in this order and cut at `MAP_SHIPS`: ships a live event names, then ships with a hold, then the rest; within each
+ * group by `pickRank`, an even pick by id. A ship stays drawn from day to day until it lands or one picked before it
+ * pushes it out, so a handful of held ships are always drawn, and a mass hold fills the map with held ships.
  */
 function shipsToDraw(atSea: readonly Shipment[], s: GameState): readonly Shipment[] {
   if (atSea.length <= MAP_SHIPS) return atSea;
   const named = new Set((s.events?.live ?? []).flatMap((ev) => ev.shipmentIds));
-  const always = (sh: Shipment) => !!sh.voyage?.hold || named.has(sh.id);
-  const kept = new Set(atSea.filter(always).map((sh) => sh.id));
-  const rest = atSea
-    .filter((sh) => !kept.has(sh.id))
-    .map((sh) => ({ id: sh.id, rank: pickRank(sh.id) }))
-    .sort((a, b) => a.rank - b.rank || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  for (const { id } of rest.slice(0, Math.max(0, MAP_SHIPS - kept.size))) kept.add(id);
+  const group = (sh: Shipment) => (named.has(sh.id) ? 0 : sh.voyage?.hold ? 1 : 2);
+  const picked = atSea
+    .map((sh) => ({ id: sh.id, group: group(sh), rank: pickRank(sh.id) }))
+    .sort((a, b) => a.group - b.group || a.rank - b.rank || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .slice(0, MAP_SHIPS);
+  const kept = new Set(picked.map((p) => p.id));
   return atSea.filter((sh) => kept.has(sh.id));
 }
 
