@@ -4,10 +4,12 @@ import { drawSchedule } from '../rules/marketEvents';
 import { AGENT_NAMES } from '../rules/names';
 import { createGame } from '../rules/newGame';
 import { pruneState } from '../rules/prune';
+import { softwareMonthlyCost } from '../rules/software';
 import { hireCandidate, startHiring } from '../rules/staff';
 import { stepDay } from '../rules/step';
 import type { GameState } from '../rules/types';
 import lateGameV5 from './__fixtures__/saves/v5/day-2000-late-game.json?raw';
+import lateGameV6 from './__fixtures__/saves/v6/day-2000-late-game.json?raw';
 import { CURRENT_SAVE_VERSION } from './migrations';
 import {
   BACKUP_KEY,
@@ -286,6 +288,46 @@ describe('persistence', () => {
     corrupt(s);
     storage.setItem(SAVE_KEY, JSON.stringify(s));
     expect(loadGame(storage)).toBeNull();
+  });
+
+  describe('a delivery count that would break the software bill', () => {
+    /** `raw`, a stored late game subscribed to the GoFreight suite, with its latest day's delivery count replaced. */
+    function withLatestCount(raw: string, count: number): Record<string, any> {
+      const s = JSON.parse(raw) as Record<string, any>;
+      s.stats.delivered.at(-1).count = count;
+      return s;
+    }
+
+    it('a loaded game with a huge count would bill more than any cash', () => {
+      const s = withLatestCount(lateGameV6, Number.MAX_VALUE) as GameState;
+      expect(s.subscriptions.some((sub) => sub.productId === 'gofreightFms' && sub.endDay === null)).toBe(true);
+      expect(softwareMonthlyCost(s)).toBe(Infinity);
+    });
+
+    it.each([
+      ['huge', Number.MAX_VALUE],
+      ['past the safe integers', 2 ** 53],
+      ['negative', -1],
+      ['fractional', 2.5],
+    ])('a packed version-6 save with a %s count is unreadable and backed up, never loaded', (_name, count) => {
+      const storage = fakeStorage();
+      const text = serializeSave(withLatestCount(lateGameV6, count) as GameState);
+      storage.setItem(SAVE_KEY, text);
+      expect(readSave(storage)).toEqual({ kind: 'unreadable', backedUp: true });
+      expect(storage.getItem(BACKUP_KEY)).toBe(text);
+      expect(loadGame(storage)).toBeNull();
+    });
+
+    it.each([
+      ['huge', Number.MAX_VALUE],
+      ['past the safe integers', 2 ** 53],
+    ])('a version-5 save with a %s count is unreadable after its step to version 6, never loaded', (_name, count) => {
+      const storage = fakeStorage();
+      const text = JSON.stringify(withLatestCount(lateGameV5, count));
+      storage.setItem(SAVE_KEY, text);
+      expect(readSave(storage)).toEqual({ kind: 'unreadable', backedUp: true });
+      expect(storage.getItem(BACKUP_KEY)).toBe(text);
+    });
   });
 
   describe('a save from before hired slots existed (pre fix round 1)', () => {

@@ -75,11 +75,16 @@ const watersId = oneOf<WatersId>({ aden: true, malacca: true, guinea: true, cari
 
 const dayRevenue = shape<DayRevenue>({ day: num, invoices: num, charges: num });
 const dayDeliveryFields = shape<DayDeliveries>({ day: num, count: num, sold: num });
-/** Of the day's deliveries, a whole number from none to all were sold by the company itself. */
+/** A whole number from 0 up that sums and multiplies exactly. */
+const count: Guard = (v) => Number.isSafeInteger(v) && (v as number) >= 0;
+/**
+ * The day's deliveries are a count, and of them a count from none to all were sold by the company itself. Software is
+ * billed on them, so a count no game could reach would make the bill, and the cash, infinite.
+ */
 const dayDeliveries: Guard = (v) => {
   if (!dayDeliveryFields(v)) return false;
-  const { count, sold } = v as DayDeliveries;
-  return Number.isInteger(sold) && sold >= 0 && sold <= count;
+  const d = v as DayDeliveries;
+  return count(d.count) && count(d.sold) && d.sold <= d.count;
 };
 
 const office = shape<Office>({ id: str, portId: str, regionId: str, rent: num });

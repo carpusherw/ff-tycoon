@@ -547,6 +547,30 @@ describe('migrateSave', () => {
       expect(isValidSave(withEntry({ day: 140, count: 3, sold: 1.5 }))).toBe(false);
       expect(isValidSave(withEntry({ day: 140, count: 3, sold: '1' }))).toBe(false);
     });
+
+    it('validation refuses a version-6 save whose delivery count is not a whole number from 0 up', () => {
+      const v6 = migrated(hiringOpen);
+      const withEntry = (entry: SaveRecord) => ({ ...v6, stats: { ...v6.stats, delivered: [entry] } });
+      expect(isValidSave(withEntry({ day: 140, count: 3, sold: 2 }))).toBe(true);
+      expect(isValidSave(withEntry({ day: 140, count: 0, sold: 0 }))).toBe(true);
+      expect(isValidSave(withEntry({ day: 140, count: Number.MAX_VALUE, sold: 0 }))).toBe(false);
+      expect(isValidSave(withEntry({ day: 140, count: 2 ** 53, sold: 0 }))).toBe(false);
+      expect(isValidSave(withEntry({ day: 140, count: -1, sold: 0 }))).toBe(false);
+      expect(isValidSave(withEntry({ day: 140, count: 2.5, sold: 2 }))).toBe(false);
+    });
+
+    it.each([
+      ['huge', Number.MAX_VALUE],
+      ['past the safe integers', 2 ** 53],
+      ['negative', -1],
+      ['fractional', 2.5],
+    ])('a version-5 save with a %s delivery count is refused once it reaches version 6', (_name, count) => {
+      const v5 = structuredClone(hiringOpen);
+      v5.stats.delivered[0].count = count;
+      const v6 = migrated(v5);
+      expect(v6.stats.delivered[0]).toMatchObject({ count, sold: count });
+      expect(isValidSave(v6)).toBe(false);
+    });
   });
 
   describe('version 3 links', () => {

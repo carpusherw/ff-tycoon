@@ -347,13 +347,13 @@ All vendor names except GoFreight are fictional placeholders. They were checked 
 
 | Product | Price per shipment | Requires | Good at | Weak spot |
 |---|---|---|---|---|
-| **Kludgeport 2003** (FMS) | low | — | Ops: +1 open task per person | **Clunky:** Ops 5% slower |
-| **Gravalith Suite** (FMS) | high | — | Ops and Accounting: +1 open task per person | **Slow-moving:** price rises 10% a year, and it never improves |
-| **Mothbinder** (RMS) | low | — | Sales quotes a little faster | **Stale rates:** no win-chance bonus |
-| **GoFreight FMS** | middle | launches in year 3 | Ops tasks need much less work, and Ops and Accounting: many more open tasks per person (invoices come from shipment data) | Arrives later, and switching costs (below) |
-| **GoFreight RMS** | middle | launches in year 4 | Sales faster (and Pricing, once M4 opens it) **and** win chance up | |
+| **Kludgeport 2003** (FMS) | $20 | — | Ops: +2 open tasks per person | **Clunky:** Ops 5% slower |
+| **Gravalith Suite** (FMS) | $45, rising | — | Ops and Accounting: +2 open tasks per person | **Slow-moving:** price rises 10% a year, and it never improves |
+| **Mothbinder** (RMS) | $20 | — | Sales quotes a little faster | **Stale rates:** no win-chance bonus |
+| **GoFreight FMS** | $65 | launches in year 3 | Ops tasks need much less work, and Ops and Accounting: many more open tasks per person (invoices come from shipment data) | Arrives later, and switching costs (below) |
+| **GoFreight RMS** | $65 | launches in year 4 | Sales faster (and Pricing, once M4 opens it) **and** win chance up | |
 | **GoFreight FMS + RMS combo** | — | both | **A:** each shipment earns 5–8% more, because the quoted rate carries into the shipment and the invoice. **B:** invoice tasks need less work, because the invoice comes from the quote. **(owner: A+B)** | Tuned together with GoFreight FMS so it doesn't stack too strongly |
-| **GoFreight AI** | middle | launches in year 6; needs GoFreight FMS or RMS | Big speed boost and shorter waits on the departments its parent products cover: Ops and Accounting with FMS, Sales with RMS | |
+| **GoFreight AI** | $85 | launches in year 6; needs GoFreight FMS or RMS | Faster work and half the minimum duration on the departments its parent products cover: Ops and Accounting with FMS, Sales with RMS | |
 | **Customer portal & tracking** | — | GoFreight FMS | Far fewer "where's my cargo?" inquiries, and satisfaction rises faster. *M4 (#10).* | |
 
 *M6.2 numbers, per shipment* (§14, Balance), with M3's in brackets, when prices were per office per month:
