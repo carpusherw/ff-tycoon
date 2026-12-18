@@ -48,7 +48,7 @@ export function productParams(id: ProductId): Record<string, number> {
     case 'monolithFms':
       return { n: P.monolithFms.capacityAdd, p: pct(P.monolithFms.yearlyPriceMul) };
     case 'gofreightFms':
-      return { n: P.gofreightFms.capacityAdd, w: pct(P.gofreightFms.opsWorkloadMul) };
+      return { n: P.gofreightFms.capacityAdd, w: Math.round((1 - P.gofreightFms.opsWorkloadMul) * 100) };
     case 'rateBinderRms':
       return { p: pct(P.rateBinderRms.speedMul) };
     case 'gofreightRms':
