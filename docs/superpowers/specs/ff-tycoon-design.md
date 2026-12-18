@@ -727,7 +727,7 @@ The 20% is a limit on the price list, not a rule in the game: no bill is ever cu
   - **An RMS** bills the shipments the company sold. An agent's shipment was never quoted, so it pays no RMS price.
   - **An agent's handling fee** is tuned so its shipment still earns money after the FMS and AI prices.
 
-  The trials billed every product on every delivery. Every vendor uses the same model. It replaces "per office per month" (§11):
+  The trials billed all six products on every delivery, an RMS too, so they overstate an RMS's bill. Every vendor prices this way, each kind of product on the shipments named above. It replaces "per office per month" (§11):
   - Opening an office no longer adds to the software bill, so the Open office button shows only the rent.
   - The Money panel's Software row, and every monthly figure the Software screen shows, come from the last 30 days' deliveries, as the Payments received row already does. The Software screen shows both: the price per shipment, and what that comes to a month now. **(design call)**
   - The early-exit fee is half of the months left times the product's last monthly bill. The migration fee stays per office. Gravalith's yearly rise applies to its price per shipment. **(design call)**
@@ -736,7 +736,7 @@ The 20% is a limit on the price list, not a rule in the game: no bill is ever cu
 - **Upgrades: prices only.** Each is priced to pay back in about a year for a company of the size that can first afford it. **(design call)**
 - **The balance check.** One command plays full games and prints every target above next to its measured value, with a pass or a miss: for the player above, for one that never buys software, and for one that expands as fast as cash allows. The targets live beside the balance numbers. It takes minutes, so it isn't part of `npm test`. **(builder: the command and the players)**
 - **Every later milestone keeps the numbers in shape.** **(owner)** A milestone that adds or changes a rule or a number says in its design which targets it moves, runs the check, and records the result in its pull request, as each design already includes its first-time guidance (§16). The agent guide gets the rule.
-- **Saved games carry on.** A game saved before this round keeps its open tasks and shipments at their old size until they finish; new requests use the new numbers. If billing needs a saved count of sold shipments delivered, the save format moves up one version with its migration and fixtures, as the agent guide says. **(design call; the builder confirms)**
+- **Saved games carry on.** A game saved before this round keeps its open tasks and shipments at their old size until they finish; new requests use the new numbers. The game keeps only a count of deliveries a day, so billing an RMS needs a count of the sold ones beside it: the save format moves up one version, with its migration and fixtures, as the agent guide says. A save from before counts all its past deliveries as sold. **(design call)**
 - **First-time guidance.** Nothing new appears on the screen. Any note or tour step that quotes a price or a number changed here is updated (§16).
 
 **Left to the builder**
