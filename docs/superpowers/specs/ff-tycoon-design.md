@@ -673,18 +673,21 @@ At the end of each year the clock pauses (with auto-pause on, §16) and a **"Yea
 | The same for the player above, in years 7–10, when it has GoFreight FMS and AI | 27 in year 10 | 100 or more **(owner)** |
 | Cash in months of fixed costs, years 1–4 | 4–8 | as today |
 | The same, years 5–8 | 22–92 | 6–15 |
-| The same, year 10 | about 135 | at most 24 |
+| The same, year 10 | about 135 | at most 24 **(owner)** |
 | Games that go bankrupt in years 1–3 | about 1 in 10 (§12) | as today, within 2 points |
 | Games that go bankrupt after year 3 | almost none | under 1 in 20 |
 | The same for a player who expands as fast as cash allows | not measured | about 1 in 4, caught by a slump (§12). Provisional: the check has no such player yet |
 | A company that never buys software | finishes | still finishes: under 1 in 20 bankrupt after year 3 |
 | A company with the GoFreight suite | — | ends with a higher company value (§15) than the player that never buys software |
-| The GoFreight suite's bill, as a share of the year's revenue | under 1% | at most about 20% **(design call, for the owner to confirm)** |
+| The GoFreight suite's bill, as a share of the year's revenue | under 1% | at most about 20% **(owner)** |
+| An agent's shipment, for a company with the GoFreight suite | earns its handling fee | still earns money after the software's prices |
 
 The cash targets were agreed with the owner as "6–12 months in years 5–10". The trials below reach that in years 5–8; by year 10 the best they do without sinking games in the middle years is 19–27 months, so year 10 gets its own line. Yearly raises (§14, with M5) will close the rest.
 
+The 20% is a limit on the price list, not a rule in the game: no bill is ever cut off, and the player never sees a cap. It keeps GoFreight from looking expensive. **(owner)**
+
 **When targets pull apart** **(design call)**
-- *Must pass before the round ships:* the first three years as today; both shipments-per-operator lines; the company that never buys software still finishes; under 1 in 20 bankrupt after year 3.
+- *Must pass before the round ships:* the first three years as today; both shipments-per-operator lines; the company that never buys software still finishes; under 1 in 20 bankrupt after year 3; an agent's shipment still earns money.
 - *Tuned towards, and a miss is recorded with its number:* cash in years 5–8, then the bill's cap, then cash in year 10. The cap holds before the year-10 line does: what is left of the late surplus waits for raises. The trials met the cash lines at prices of 38–47% of revenue with today's effects; at the cap the effects are about half of today's, which hasn't been tried.
 - *Reported only:* the player who expands as fast as cash allows.
 
@@ -719,7 +722,12 @@ The cash targets were agreed with the owner as "6–12 months in years 5–10". 
 
 **Decisions**
 - **Twice the shipments, half the size.** **(owner)** Everything that makes shipments doubles: new prospects, and the handling tasks agents send. Everything counted per shipment or per task halves: workloads, margins, local charges, handling fees and late fees. Each person holds twice as many open tasks, and what is counted in shipments doubles, such as the spreadsheet overhead's thresholds (§11). A company's staff, cash and score stay close to where they were (tried: the same staff and a little more cash); the check confirms it before anything else changes.
-- **Software is priced per shipment.** **(owner)** Each product has a price per shipment, and a month end bills it on every shipment the company sold that was delivered that month. An agent's handling task isn't billed: it is the agent's shipment, and its fee is smaller than the suite's price would be. **(design call)** The trials billed handling tasks too, so the real prices come out a little higher for the same bill. Every vendor uses the same model. It replaces "per office per month" (§11):
+- **Software is priced per shipment.** **(owner)** Each product has a price per shipment, billed at each month end on the shipments delivered that month:
+  - **An FMS and GoFreight AI** bill every shipment the company's offices handled, its own and its agents': the count behind the top bar's shipments per operator. A real office opens a file for an agent's shipment too.
+  - **An RMS** bills the shipments the company sold. An agent's shipment was never quoted, so it pays no RMS price.
+  - **An agent's handling fee** is tuned so its shipment still earns money after the FMS and AI prices.
+
+  The trials billed every product on every delivery. Every vendor uses the same model. It replaces "per office per month" (§11):
   - Opening an office no longer adds to the software bill, so the Open office button shows only the rent.
   - The Money panel's Software row, and every monthly figure the Software screen shows, come from the last 30 days' deliveries, as the Payments received row already does. The Software screen shows both: the price per shipment, and what that comes to a month now. **(design call)**
   - The early-exit fee is half of the months left times the product's last monthly bill. The migration fee stays per office. Gravalith's yearly rise applies to its price per shipment. **(design call)**
