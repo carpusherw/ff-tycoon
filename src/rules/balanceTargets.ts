@@ -7,7 +7,7 @@
 /**
  * One target. `player` is the simulated player it is measured on (null for a figure read from the balance numbers
  * alone); `years` the years it holds in, each on its own (null for one figure over whole games). The value passes
- * within `min` … `max`, either of which may be open; with `strict` a value on a bound misses ("under", "above").
+ * within `min` … `max`; a null bound leaves that side unlimited.
  * A `must` that misses fails the check, an `aim` is tuned towards and a miss is recorded, a `report` is printed only.
  */
 export interface Target {
@@ -17,6 +17,10 @@ export interface Target {
   min: number | null;
   max: number | null;
   kind: 'must' | 'aim' | 'report';
+  /**
+   * The bounds themselves miss: the value must be under `max` and above `min`, not at most and at least. Without it a
+   * value equal to a bound passes.
+   */
   strict?: boolean;
 }
 

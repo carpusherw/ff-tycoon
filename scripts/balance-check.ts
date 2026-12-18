@@ -8,7 +8,7 @@ import { TARGETS, type Target } from '../src/rules/balanceTargets';
 import type { GoFreightId, ProductId } from '../src/rules/catalog';
 import { deliveredSince } from '../src/rules/chain';
 import { companyValue } from '../src/rules/score';
-import type { GameState } from '../src/rules/types';
+import type { GameState, YearReport } from '../src/rules/types';
 import type { HomePortId } from '../src/rules/world';
 import { carefulRun, monthlyCosts } from './save-fixtures';
 import { PLAYERS, type PlayerId } from './survival-players';
@@ -42,32 +42,58 @@ const EARLY_END = 3 * B.daysPerYear;
 /** The year (from 1) day `day` is in. */
 const yearOf = (day: number) => Math.ceil(day / B.daysPerYear);
 
-/** The products whose subscription acts on the day just played. */
+/** The products whose subscription acts on the day just played: bought before it, and not ended before it. */
 function acting(s: GameState): Set<ProductId> {
   return new Set(s.subscriptions
     .filter((sub) => sub.startDay < s.day && (sub.endDay === null || s.day <= sub.endDay))
     .map((sub) => sub.productId));
 }
 
-/** Plays one whole run and samples it at every month end. */
-export function simulateBalance(job: BalanceJob): BalanceRun {
-  const months: MonthSample[] = [];
+/** The month-end sample of the day just played. */
+export function sampleMonth(s: GameState): MonthSample {
+  const on = acting(s);
+  const operators = s.employees.filter((e) => e.dept === 'ops').length;
+  return {
+    day: s.day,
+    perOperator: deliveredSince(s, s.day - B.daysPerMonth) / Math.max(1, operators),
+    cashMonths: s.cash / monthlyCosts(s),
+    goFreight: on.has('gofreightFms') && on.has('gofreightAi'),
+  };
+}
+
+/**
+ * Follows a run day by day for `suiteBill`: `see` each day just played, then `shares` gives the software bill ÷
+ * revenue of each reported year in which all three GoFreight products acted on every day (and there was revenue).
+ * Followed day by day because subscriptions that ended long ago are pruned from the state.
+ */
+export function suiteYears() {
+  const seen = new Set<number>();
   // The years with a day on which some GoFreight product wasn't acting.
   const gaps = new Set<number>();
+  return {
+    see(s: GameState): void {
+      seen.add(yearOf(s.day));
+      const on = acting(s);
+      if (!GOFREIGHT.every((id) => on.has(id))) gaps.add(yearOf(s.day));
+    },
+    shares(reports: readonly YearReport[]): number[] {
+      return reports.filter((r) => seen.has(r.year) && !gaps.has(r.year) && r.revenue > 0)
+        .map((r) => r.software / r.revenue);
+    },
+  };
+}
+
+/** Plays one whole run and samples it at every month end; `watch`, if given, sees the state after each day. */
+export function simulateBalance(job: BalanceJob, watch?: (s: GameState) => void): BalanceRun {
+  const months: MonthSample[] = [];
+  const suite = suiteYears();
   const s = carefulRun(job.seed, job.port, B.runDays, {
     ...PLAYERS[job.player].opts,
     events: true,
     everyDay(g) {
-      const on = acting(g);
-      if (!GOFREIGHT.every((id) => on.has(id))) gaps.add(yearOf(g.day));
-      if (g.day % B.daysPerMonth !== 0) return;
-      const operators = g.employees.filter((e) => e.dept === 'ops').length;
-      months.push({
-        day: g.day,
-        perOperator: deliveredSince(g, g.day - B.daysPerMonth) / Math.max(1, operators),
-        cashMonths: g.cash / monthlyCosts(g),
-        goFreight: on.has('gofreightFms') && on.has('gofreightAi'),
-      });
+      watch?.(g);
+      suite.see(g);
+      if (g.day % B.daysPerMonth === 0) months.push(sampleMonth(g));
     },
   });
   return {
@@ -76,7 +102,7 @@ export function simulateBalance(job: BalanceJob): BalanceRun {
     endDay: s.day,
     value: companyValue(s).total,
     months,
-    suiteBill: s.yearReports.filter((r) => !gaps.has(r.year) && r.revenue > 0).map((r) => r.software / r.revenue),
+    suiteBill: suite.shares(s.yearReports),
   };
 }
 
