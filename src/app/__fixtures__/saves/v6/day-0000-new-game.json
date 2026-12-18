@@ -4,7 +4,7 @@
   "rngState": -631835669,
   "mode": "normal",
   "day": 0,
-  "cash": 60000,
+  "cash": 50000,
   "nextId": 5,
   "offices": [
     {
@@ -59,7 +59,7 @@
   },
   "yearReports": [],
   "yearStart": {
-    "cash": 60000,
+    "cash": 50000,
     "quotesWon": 0,
     "quotesLost": 0
   },
