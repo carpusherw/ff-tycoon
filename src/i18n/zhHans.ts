@@ -69,6 +69,8 @@ export const zhHans: Record<MsgKey, string> = {
   'dept.late.other': '{n} 项逾期',
   'dept.tabTasks.one': '{n} 项任务',
   'dept.tabTasks.other': '{n} 项任务',
+  'dept.moreTasks.one': '还有 {n} 项任务',
+  'dept.moreTasks.other': '还有 {n} 项任务',
   'dept.tabStaff.one': '{n} 位员工',
   'dept.tabStaff.other': '{n} 位员工',
   'dept.tabsLabel': '部门',

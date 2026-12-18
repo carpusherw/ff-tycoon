@@ -1536,7 +1536,11 @@ test.describe('a cyberattack holds every booking without making the page taller 
           if (viewport.width < 500) await page.locator('.dept-tabs [role=tab]').nth(DEPTS.indexOf('ops')).click();
           const held = page.locator('li.task.is-held');
           await expect(held.first()).toBeAttached();
-          if (more > 0) expect(await held.count()).toBeGreaterThan(more);
+          // The long list is full: its 80 most urgent tasks are drawn, every one a held booking, and a line counts the rest.
+          if (more > 0) {
+            expect(await held.count()).toBe(80);
+            await expect(page.locator('.dept').filter({ has: held }).locator('.tasks-more')).toHaveText(/^\+\d+ more tasks$/);
+          }
           await settle(page);
           const { page: tall, screen } = await page.evaluate(() => ({
             page: document.documentElement.scrollHeight,

@@ -156,6 +156,37 @@ function forgetTurns(atSea: readonly Shipment[]): void {
   for (const key of turnCache.keys()) if (!kept.has(key)) turnCache.delete(key);
 }
 
+/**
+ * The most ships the map draws: every ship of a late game at double volume was measured too slow to paint on a
+ * laptop. The ships tag still counts them all.
+ */
+export const MAP_SHIPS = 250;
+
+/** A ship's fixed place in the even pick, from its id alone (FNV-1a), so the pick doesn't reshuffle as ships come and go. */
+function pickRank(id: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
+/**
+ * The ships at sea the map draws, in their own order: all of them up to `MAP_SHIPS`. Past that, every ship an event
+ * holds or a live event names, then an even pick of the rest by id: those with the lowest `pickRank`. A ship stays
+ * drawn from day to day until it lands or is pushed out by one that ranks before it.
+ */
+function shipsToDraw(atSea: readonly Shipment[], s: GameState): readonly Shipment[] {
+  if (atSea.length <= MAP_SHIPS) return atSea;
+  const named = new Set((s.events?.live ?? []).flatMap((ev) => ev.shipmentIds));
+  const always = (sh: Shipment) => !!sh.voyage?.hold || named.has(sh.id);
+  const kept = new Set(atSea.filter(always).map((sh) => sh.id));
+  const rest = atSea
+    .filter((sh) => !kept.has(sh.id))
+    .map((sh) => ({ id: sh.id, rank: pickRank(sh.id) }))
+    .sort((a, b) => a.rank - b.rank || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const { id } of rest.slice(0, Math.max(0, MAP_SHIPS - kept.size))) kept.add(id);
+  return atSea.filter((sh) => kept.has(sh.id));
+}
+
 /** km along the course over which a ship's heading is read. */
 const HEADING_KM = 1;
 
@@ -322,15 +353,18 @@ export function WorldMap({
   const legendRef = useRef<HTMLDivElement>(null);
   const day = state.day;
 
-  const voyages = useMemo<ShipView[]>(() => {
-    const atSea = state.shipments.filter(
+  const atSea = useMemo(
+    () => state.shipments.filter(
       (sh) => sh.status === 'atSea' && sh.departDay !== null && sh.arriveDay !== null && isPort(sh.fromPortId) && isPort(sh.toPortId),
-    );
+    ),
+    [state],
+  );
+  const voyages = useMemo<ShipView[]>(() => {
     const today = queueKm(atSea, state.day, k);
     const tomorrow = queueKm(atSea, state.day + 1, k);
     const titleOf = shipTitles(i18n, state);
     forgetTurns(atSea);
-    return atSea.map((sh) => {
+    return shipsToDraw(atSea, state).map((sh) => {
       const km: [number, number] = [today.get(sh.id) ?? kmLeft(sh, state.day), tomorrow.get(sh.id) ?? kmLeft(sh, state.day + 1)];
       return {
         id: sh.id,
@@ -341,7 +375,7 @@ export function WorldMap({
         title: titleOf(sh, customerName(state, sh)),
       };
     });
-  }, [state, k, i18n]);
+  }, [atSea, state, k, i18n]);
 
   // Between days the ships glide on every animation frame; React only redraws them when the day changes. A ship that
   // waits all day stays where React drew it.
@@ -401,7 +435,7 @@ export function WorldMap({
   const pins = [...agentPins, ...officePins];
   const pinned = new Set(pins.map((p) => p.port));
   const plainPorts = (Object.keys(PORTS) as PortId[]).filter((p) => !pinned.has(p));
-  const activePorts = new Set<PortId>(voyages.flatMap((v) => [v.sh.fromPortId as PortId, v.sh.toPortId as PortId]));
+  const activePorts = new Set<PortId>(atSea.flatMap((sh) => [sh.fromPortId as PortId, sh.toPortId as PortId]));
   // The phone map only names the ports in play, at the pins' size, so it stays readable.
   const portFont = compact ? 10 * k : 8;
 
@@ -1052,7 +1086,7 @@ export function WorldMap({
         <span className="map-tag-icon">
           <BoatIcon size={compact ? 14 : 16} />
         </span>
-        {tn('map.shipsAtSea', voyages.length)}
+        {tn('map.shipsAtSea', atSea.length)}
       </div>
       <div ref={legendRef} className="map-legend">
         <span>

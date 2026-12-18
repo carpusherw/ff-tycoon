@@ -10,7 +10,7 @@ import { dismissCard } from '../rules/software';
 import { stepDay } from '../rules/step';
 import { DEPTS, type DeptKey, type Employee, type GameState, type Task, type TaskKind } from '../rules/types';
 import { PORTS } from '../rules/world';
-import { DepartmentBoard, type DepartmentBoardProps } from './DepartmentBoard';
+import { DepartmentBoard, TASK_ROWS, type DepartmentBoardProps } from './DepartmentBoard';
 import { popoverPlace } from './Upgrades';
 import { visibleBox } from './visibleBox';
 import css from './styles.css?raw';
@@ -212,12 +212,79 @@ describe('DepartmentBoard', () => {
     expect(within(sales).queryByText(/more waiting/)).not.toBeInTheDocument();
   });
 
-  it('renders hundreds of tasks with their customer and ports', () => {
+  it('renders a long column with its customer and ports', () => {
     const s = game();
     for (let i = 0; i < 400; i++) addTask(s, 'booking', { deadline: 30 + (i % 50) });
     mount(s);
     const ops = column('Operations');
-    expect(within(ops).getAllByText('Booking · Glimfrondle Crafts — Taipei → Los Angeles')).toHaveLength(400);
+    expect(within(ops).getAllByText('Booking · Glimfrondle Crafts — Taipei → Los Angeles')).toHaveLength(TASK_ROWS);
+  });
+
+  describe('a long column draws its most urgent tasks and says how many more', () => {
+    const rows = (region: HTMLElement) => within(region).getAllByRole('listitem').filter((li) => li.matches('.task'));
+
+    it('200 tasks: 80 rows, one "+120 more tasks" line, and the header still counts 200', () => {
+      const s = game();
+      for (let i = 0; i < 200; i++) addTask(s, 'quote', { deadline: 30 + (i % 40) });
+      mount(s);
+
+      const sales = column('Sales');
+      expect(TASK_ROWS).toBe(80);
+      expect(rows(sales)).toHaveLength(80);
+      expect(within(sales).getAllByText('+120 more tasks')).toHaveLength(1);
+      expect(sales.querySelector('.dept-queue')).toHaveTextContent('200tasks');
+    });
+
+    it('the late badge counts every late task, drawn or not', () => {
+      const s = game();
+      s.day = 50;
+      for (let i = 0; i < 150; i++) addTask(s, 'booking', { deadline: 10 + (i % 30) });
+      for (let i = 0; i < 50; i++) addTask(s, 'booking', { deadline: 60 });
+      mount(s);
+
+      const ops = column('Operations');
+      expect(rows(ops)).toHaveLength(80);
+      expect(within(ops).getByText('150 late')).toHaveClass('dept-late');
+    });
+
+    it('exactly 80 tasks: every row, and no "more" line', () => {
+      const s = game();
+      for (let i = 0; i < 80; i++) addTask(s, 'quote', { deadline: 30 + (i % 40) });
+      mount(s);
+
+      const sales = column('Sales');
+      expect(rows(sales)).toHaveLength(80);
+      expect(within(sales).queryByText(/more task/)).not.toBeInTheDocument();
+    });
+
+    it('81 tasks: the line reads "+1 more task"', () => {
+      const s = game();
+      for (let i = 0; i < 81; i++) addTask(s, 'quote', { deadline: 30 });
+      mount(s);
+      expect(within(column('Sales')).getByText('+1 more task')).toBeInTheDocument();
+    });
+
+    it('the rows drawn are the first 80 in urgency order: with 100 late among 200, every row is a late one', () => {
+      const s = game();
+      s.day = 50;
+      // Interleaved, so the store's order is not the urgency order.
+      for (let i = 0; i < 100; i++) {
+        addTask(s, 'quote', { deadline: 70 + (i % 20) });
+        addTask(s, 'quote', { deadline: 20 + (i % 20) });
+      }
+      mount(s);
+
+      const sales = column('Sales');
+      const dues = rows(sales).map((li) => li.querySelector('.due')!.textContent);
+      expect(dues).toHaveLength(80);
+      expect(dues.every((d) => d === 'overdue')).toBe(true);
+    });
+
+    it('the line uses the color tokens', () => {
+      const rule = /\.tasks-more\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+      expect(rule).not.toBe('');
+      expect(rule).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
+    });
   });
 
   it("Work here leads the staff row; where the owner works, that first spot is the owner's own chip", () => {
@@ -1101,15 +1168,15 @@ describe('DepartmentBoard: effects on the board', () => {
     for (const name of ['Sales', 'Operations', 'Accounting']) {
       expect(within(column(name)).getByText('Spreadsheet overhead +15%')).toHaveClass('fx-tag', 'is-overhead');
     }
-    // Progress is measured against the effective workload, 2 × 1.15.
-    expect(within(column('Operations')).getAllByText('0.0 / 2.3')).toHaveLength(halfway);
+    // Progress is measured against the effective workload, 2 × 1.15, on every row drawn.
+    expect(within(column('Operations')).getAllByText('0.0 / 2.3')).toHaveLength(Math.min(halfway, TASK_ROWS));
     view.unmount();
 
     // Kludgeport 2003 bought today ends it from the next played day, with its cut-over on Ops only.
     s.subscriptions.push({ productId: 'legacyFms', startDay: s.day, endDay: null, replaces: null });
     mount(s);
     expect(screen.queryByText(/Spreadsheet overhead/)).not.toBeInTheDocument();
-    expect(within(column('Operations')).getAllByText('0.0 / 2.0')).toHaveLength(halfway);
+    expect(within(column('Operations')).getAllByText('0.0 / 2.0')).toHaveLength(Math.min(halfway, TASK_ROWS));
     expect(within(column('Operations')).getByText('Cut-over −20% · 14 d left')).toHaveClass('fx-tag', 'is-cutover');
     expect(within(column('Sales')).queryByText(/Cut-over/)).not.toBeInTheDocument();
   });

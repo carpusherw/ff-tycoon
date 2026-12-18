@@ -68,6 +68,8 @@ export const en = {
   'dept.late.other': '{n} late',
   'dept.tabTasks.one': '{n} task',
   'dept.tabTasks.other': '{n} tasks',
+  'dept.moreTasks.one': '+{n} more task',
+  'dept.moreTasks.other': '+{n} more tasks',
   'dept.tabStaff.one': '{n} staff',
   'dept.tabStaff.other': '{n} staff',
   'dept.tabsLabel': 'Departments',

@@ -1610,6 +1610,16 @@ html:has(.game.is-fixed-height) {
   padding: 0;
   list-style: none;
 }
+/* Under a column's drawn tasks: how many more there are. */
+.tasks-more {
+  margin: var(--space-3) 0 0;
+  padding: 6px 10px;
+  border: var(--border) dashed var(--line);
+  border-radius: var(--radius-inner);
+  color: var(--muted);
+  font: 700 12.5px/1.35 var(--font-body);
+  text-align: center;
+}
 .task {
   min-width: 0;
   padding: 8px 10px 9px;
