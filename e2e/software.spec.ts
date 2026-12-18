@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { SAVE_KEY } from '../src/app/persistence';
 import { B } from '../src/rules/balance';
+import { deliveredSince } from '../src/rules/chain';
 import type { GameState } from '../src/rules/types';
 import { amount, cash, moneyRow } from './money';
 import { overheadGame, seedSave, softwareGame } from './saves';
@@ -20,17 +21,21 @@ test('a launch card, a switch to GoFreight FMS, an office upgrade and Overtime, 
   const game = softwareGame();
   const offices = game.offices.length;
   expect(offices).toBe(2);
-  // The Numbers: GoFreight FMS is $600 and Kludgeport 2003 $300 per office per month; a switch costs $3,000 per office
-  // to migrate, plus half the Kludgeport fees (whole months, every office) until its anniversary, 360 days after it
-  // began.
+  // The Numbers: each FMS has a price per shipment, and every monthly figure is that price × the shipments delivered in
+  // the last 30 days. A switch costs the migration fee per office, plus half of Kludgeport's bills (whole months, at
+  // the last 30 days' shipments) until its anniversary, 360 days after it began.
+  const { legacyFms, gofreightFms } = B.software.products;
+  const shipments = deliveredSince(game, game.day - B.daysPerMonth);
+  expect(shipments).toBeGreaterThan(1);
   const kludgeport = game.subscriptions.find((sub) => sub.productId === 'legacyFms')!;
   const anniversary = kludgeport.startDay + 360;
-  const migration = 3000 * offices;
-  const exit = 0.5 * Math.ceil((anniversary - game.day) / 30) * 300 * offices;
+  const migration = B.software.migrationFeePerOffice * offices;
+  const exit = Math.round(
+    B.software.earlyExitShare * Math.ceil((anniversary - game.day) / 30) * legacyFms.price * shipments,
+  );
   const upfront = migration + exit;
   // Someone in Operations at the office on screen (the owner's), who holds more tasks with Kludgeport 2003 and more
   // again with GoFreight FMS.
-  const { legacyFms, gofreightFms } = B.software.products;
   const here = game.employees.find((e) => e.isOwner)!.officeId;
   const clerk = game.employees.find((e) => e.officeId === here && e.dept === 'ops' && !e.isOwner)!;
   const chipLoad = (capacity: number) => new RegExp(`^\\d+/${capacity}$`);
@@ -63,7 +68,12 @@ test('a launch card, a switch to GoFreight FMS, an office upgrade and Overtime, 
   await expect(software.locator('[data-product="legacyFms"] .sw-badge')).toHaveText('Subscribed');
   const fms = software.locator('[data-product="gofreightFms"]');
   await expect(fms.locator('.sw-badge')).toHaveText('Available');
-  await expect(fms.locator('.sw-price')).toHaveText('$600 / office / mo');
+  await expect(fms.locator('.sw-price')).toHaveText(
+    `${usd(gofreightFms.price)} / shipment · about ${usd(gofreightFms.price * shipments)} / mo now`,
+  );
+  await expect(software.locator('.sw-total')).toHaveText(
+    `Software: about ${usd(legacyFms.price * shipments)} / mo at the last 30 days' shipments`,
+  );
   const day = await dayShown(page);
   const before = await cash(page);
 
@@ -73,19 +83,22 @@ test('a launch card, a switch to GoFreight FMS, an office upgrade and Overtime, 
   await expect(confirm).toBeVisible();
   const rows = await confirmRows(confirm);
   expect(rows.slice(0, 4)).toEqual([
-    [`Migration fee (${offices} offices × $3,000)`, `−${usd(migration)}`],
-    [`Early-exit fee for Kludgeport 2003 (half of the fees until day ${anniversary})`, `−${usd(exit)}`],
+    [`Migration fee (${offices} offices × ${usd(B.software.migrationFeePerOffice)})`, `−${usd(migration)}`],
+    [
+      `Early-exit fee for Kludgeport 2003 (half of its bills until day ${anniversary}, at the last 30 days' shipments)`,
+      `−${usd(exit)}`,
+    ],
     ['You pay now', `−${usd(upfront)}`],
-    [`Every month (${offices} offices × $600)`, `−${usd(600 * offices)} / mo`],
+    [`Every month (about ${shipments} shipments × ${usd(gofreightFms.price)})`, `−${usd(gofreightFms.price * shipments)} / mo`],
   ]);
   // Net cash flow, now → after: GoFreight FMS's bill replaces Kludgeport's.
   const [label, flow] = rows[4];
   expect(label).toBe('Net cash flow');
   const [now, after] = flow.split('→').map(amount);
-  expect(after - now).toBe(-(600 - 300) * offices);
+  expect(after - now).toBe(-(gofreightFms.price - legacyFms.price) * shipments);
   const notes = confirm.locator('.confirm-list li');
   await expect(notes).toContainText([
-    `This month you also pay ${usd(300 * offices)} for Kludgeport 2003.`,
+    `This month end also bills Kludgeport 2003: about ${usd(legacyFms.price * shipments)}.`,
     'Cut-over: Operations and Accounting in every office work 20% slower for 21 days.',
   ]);
   await confirm.getByRole('button', { name: `Switch · ${usd(upfront)}` }).click();

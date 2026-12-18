@@ -33,6 +33,11 @@ describe('balance', () => {
     expect(overheadAdd(s, 'o1', 6)).toBeGreaterThanOrEqual(B.overhead.noticeable);
   });
 
+  it("an agent's shipment still earns money after GoFreight FMS's and AI's prices (agentShipment)", () => {
+    const { gofreightFms, gofreightAi } = B.software.products;
+    expect(Math.min(...B.handling.fee)).toBeGreaterThan(gofreightFms.price + gofreightAi.price);
+  });
+
   it("an Ops candidate's capacity is always from 4 to 10, and the owner's is 6", () => {
     const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
     const capacities = new Set(Array.from({ length: 500 }, () => rollCandidate(s, 'o1', 'ops').capacity));

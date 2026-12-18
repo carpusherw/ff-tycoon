@@ -233,12 +233,13 @@ describe('stepDay', () => {
     for (let i = 0; i < json.length; i++) hash = Math.imul(hash ^ json.charCodeAt(i), 0x01000193);
     // Literals from the same run on the rules before market events acted (commit 304f53e), retaken when balance
     // round 1 doubled the shipments and halved their size. The hash was retaken again for save version 6, whose
-    // delivery entries count the shipments sold: the run itself is the same.
+    // delivery entries count the shipments sold: the run itself is the same. Retaken once more when software was
+    // priced per shipment, which changes the bills and so when the player can afford to buy.
     expect(s.ended).toEqual({ reason: 'completed', day: B.runDays });
-    expect(s.cash).toBe(80794598);
-    expect(s.stats.quotesWon).toBe(90654);
-    expect(s.rngState).toBe(1047557655);
-    expect((hash >>> 0).toString(16)).toBe('4dc54951');
+    expect(s.cash).toBe(64024901);
+    expect(s.stats.quotesWon).toBe(90819);
+    expect(s.rngState).toBe(-1323509049);
+    expect((hash >>> 0).toString(16)).toBe('8056c142');
   });
 
   it('step is fast', () => {

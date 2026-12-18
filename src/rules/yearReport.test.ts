@@ -1,5 +1,5 @@
 import { B } from './balance';
-import { createTask, onTaskCompleted, shipmentsById } from './chain';
+import { createTask, onTaskCompleted, recordDelivery, shipmentsById } from './chain';
 import { handleMissedDeadlines } from './deadlines';
 import { foldEffects, nextDayEffects, type EffectTable } from './effects';
 import { newId } from './ids';
@@ -231,29 +231,36 @@ describe('year reports', () => {
       s.day = day;
       act();
     };
+    // Each month delivers 3 sales and 1 agent's shipment, 5 days before its month end.
     const monthEndOf = (m: number) => {
+      s.day = m * B.daysPerMonth - 5;
+      for (const kind of ['sale', 'sale', 'sale', 'handling'] as const) recordDelivery(s, kind);
       s.day = m * B.daysPerMonth;
       monthEnd(s, fx(s));
     };
+    const { legacyFms, monolithFms, rateBinderRms } = B.software.products;
+    const exitOf = (months: number, monthly: number) => Math.round(B.software.earlyExitShare * months * monthly);
     at(10, () => expect(subscribe(s, 'legacyFms')).toEqual({ ok: true }));
     at(10, () => expect(subscribe(s, 'rateBinderRms')).toEqual({ ok: true }));
     for (let m = 1; m <= 3; m++) monthEndOf(m);
+    // 270 days left in Kludgeport's year: 9 months at half of its price × 4 shipments, plus the migration fee.
+    const kludgeportExit = exitOf(9, legacyFms.price * 4);
     at(100, () => {
-      // 270 days left in Kludgeport's year: 9 months at half of 300, plus the 3000 migration fee.
-      expect(subscribeCost(s, 'monolithFms')).toMatchObject({ migrationFee: 3000, exitFee: 1350, upfront: 4350 });
+      expect(subscribeCost(s, 'monolithFms')).toMatchObject({ migrationFee: B.software.migrationFeePerOffice,
+        exitFee: kludgeportExit, upfront: B.software.migrationFeePerOffice + kludgeportExit });
       expect(subscribe(s, 'monolithFms')).toEqual({ ok: true });
     });
     for (let m = 4; m <= 6; m++) monthEndOf(m);
-    // 170 days left in Mothbinder's year: 6 months at half of 300.
+    // 170 days left in Mothbinder's year: 6 months at half of its price × the 3 shipments sold.
     at(200, () => expect(cancelSubscription(s, 'rateBinderRms')).toEqual({ ok: true }));
     for (let m = 7; m <= 12; m++) monthEndOf(m);
 
     recordYearReport(s);
 
     const [r] = s.yearReports;
-    // Kludgeport months 1-4, Gravalith 4-12, Mothbinder 1-7.
-    expect(r.software).toBe(4 * 300 + 9 * 900 + 7 * 300);
-    expect(r.upgrades).toBe(4350 + 900);
+    // Kludgeport months 1-4, Gravalith 4-12 (4 shipments each), Mothbinder 1-7 (3 sold each).
+    expect(r.software).toBe(4 * 4 * legacyFms.price + 9 * 4 * monolithFms.price + 7 * 3 * rateBinderRms.price);
+    expect(r.upgrades).toBe(B.software.migrationFeePerOffice + kludgeportExit + exitOf(6, rateBinderRms.price * 3));
     expect(r.profit).toBe(r.revenue - r.salaries - r.rent - r.software - r.fees - r.hiring - r.expansion - r.upgrades);
     expect(r.profit).toBe(r.cashEnd - r.cashStart);
     expect(s.ended).toBeNull();

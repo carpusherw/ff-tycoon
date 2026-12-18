@@ -1458,7 +1458,7 @@ describe('GameScreen: software and launch cards', () => {
     expect(store.getState().day).toBe(735);
     const card = screen.getByRole('dialog', { name: 'New software: GoFreight FMS' });
     expect(card).toHaveTextContent('Startup GoFreight launches a cloud FMS.');
-    expect(card).toHaveTextContent('$600 / office / mo');
+    expect(card).toHaveTextContent(`$${B.software.products.gofreightFms.price} / shipment`);
     expect(card).not.toHaveTextContent('The clock is paused');
     expect(card.contains(document.activeElement)).toBe(true);
     expect(pressed('Pause')).toBe('true');
@@ -1518,7 +1518,9 @@ describe('GameScreen: software and launch cards', () => {
     expect(card).toHaveTextContent(
       `GoFreight FMS: Ops and Accounting: +${B.software.products.gofreightFms.capacityAdd} open tasks per person`,
     );
-    expect(card).toHaveTextContent('GoFreight RMS: Sales 25% faster and win chance +5 points · $500 / office / mo');
+    expect(card).toHaveTextContent(
+      `GoFreight RMS: Sales 25% faster and win chance +5 points · $${B.software.products.gofreightRms.price} / shipment`,
+    );
     expect(card).toHaveTextContent('Spreadsheet overhead comes in gently over the next 90 days.');
     expect(card).not.toHaveTextContent('The clock is paused');
   });

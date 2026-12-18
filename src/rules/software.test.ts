@@ -1,9 +1,10 @@
 import { B } from './balance';
 import { PRODUCTS, type ProductId } from './catalog';
+import { deliveredSince, recordDelivery } from './chain';
 import { foldEffects } from './effects';
 import { endTour, revealPart } from './guidance';
 import { newId } from './ids';
-import { monthEnd } from './money';
+import { fixedMonthlyCosts, monthEnd } from './money';
 import { openOffice } from './network';
 import { createGame } from './newGame';
 import { nextFloat } from './rng';
@@ -18,14 +19,14 @@ import {
   exitFee,
   isLaunched,
   launchDays,
-  monthlyPrice,
   openSubscription,
+  pricePerShipment,
   rollOutage,
   setRenewal,
   softwareMonthlyCost,
-  softwarePerOffice,
   subscribe,
   subscribeCost,
+  usualShipments,
 } from './software';
 import { stepDay } from './step';
 import type { Employee, GameState, Mode, NewsCard, Task } from './types';
@@ -45,6 +46,20 @@ function launchedBy(day: number): GameState {
 /** A second office in Singapore, added by hand so the main random stream isn't touched. */
 function secondOffice(s: GameState): void {
   s.offices.push({ id: 'o2', portId: 'SIN', regionId: 'SG', rent: 2000 });
+}
+
+const P = B.software.products;
+const MIGRATION = B.software.migrationFeePerOffice;
+/** Half of `months` months of `monthly`, rounded: the early-exit fee. */
+const exitOf = (months: number, monthly: number) => Math.round(B.software.earlyExitShare * months * monthly);
+
+/** Records `sold` of the company's own shipments and `handled` agents' shipments as delivered on day `day`. */
+function deliver(s: GameState, day: number, sold: number, handled = 0): void {
+  const today = s.day;
+  s.day = day;
+  for (let i = 0; i < sold; i++) recordDelivery(s, 'sale');
+  for (let i = 0; i < handled; i++) recordDelivery(s, 'handling');
+  s.day = today;
 }
 
 /** Subscribes on `day` and expects it to work. */
@@ -118,13 +133,14 @@ describe('subscriptions', () => {
     expect(canSubscribe(newGame(), 'legacyFms')).toEqual({ ok: true });
   });
 
-  it('a first FMS costs nothing up front, has a 14-day cut-over and is billed per office at the month end', () => {
+  it('a first FMS costs nothing up front, has a 14-day cut-over and is billed per shipment at the month end', () => {
     const s = newGame();
     secondOffice(s);
+    deliver(s, 3, 4, 2);
     s.day = 5;
     const cost = subscribeCost(s, 'legacyFms');
     expect(cost).toEqual({ replaces: null, migrationFee: 0, exitFee: 0, upfront: 0, oldBilledThisMonth: 0,
-      newMonthly: 600, monthlyChange: 600, cutoverDays: 14, endsAi: false });
+      newMonthly: P.legacyFms.price * 6, monthlyChange: P.legacyFms.price * 6, cutoverDays: 14, endsAi: false });
     const cash = s.cash;
     expect(subscribe(s, 'legacyFms')).toEqual({ ok: true });
     expect(s.cash).toBe(cash);
@@ -140,23 +156,27 @@ describe('subscriptions', () => {
     expect(s.log.find((l) => l.msg.key === 'log.cutoverDone')).toEqual({ day: 20, tone: 'good',
       msg: { key: 'log.cutoverDone', params: { product: 'Kludgeport 2003' } } });
 
-    expect(softwareMonthlyCost(s)).toBe(600);
+    expect(softwareMonthlyCost(s)).toBe(P.legacyFms.price * deliveredSince(s, s.day - B.daysPerMonth));
     while (s.day < 30) stepDay(s);
-    expect(s.yearTotals.software).toBe(B.software.products.legacyFms.price * 2);
-    expect(s.yearTotals.software).toBe(600);
+    // Every shipment of the month, whichever office delivered it: the two offices pay once.
+    expect(deliveredSince(s, 0)).toBeGreaterThanOrEqual(6);
+    expect(s.yearTotals.software).toBe(P.legacyFms.price * deliveredSince(s, 0));
   });
 
   it('switching mid-contract charges exactly the preview', () => {
     const s = launchedBy(760);
     buy(s, 'legacyFms', 30);
     secondOffice(s);
+    deliver(s, 755, 10, 4);
     s.day = 760;
     s.cash = 50000;
-    // The contract year runs to day 1110: 350 days, 12 months at half of 300 × 2 offices.
-    expect(exitFee(s, openSubscription(s, 'fms')!)).toBe(3600);
+    // The contract year runs to day 1110: 350 days, 12 months at half of the price × the last 30 days' 14 shipments.
+    const exit = exitOf(12, P.legacyFms.price * 14);
+    expect(exitFee(s, openSubscription(s, 'fms')!)).toBe(exit);
     const cost = subscribeCost(s, 'gofreightFms');
-    expect(cost).toEqual({ replaces: 'legacyFms', migrationFee: 6000, exitFee: 3600, upfront: 9600,
-      oldBilledThisMonth: 600, newMonthly: 1200, monthlyChange: 600, cutoverDays: 21, endsAi: false });
+    expect(cost).toEqual({ replaces: 'legacyFms', migrationFee: MIGRATION * 2, exitFee: exit,
+      upfront: MIGRATION * 2 + exit, oldBilledThisMonth: P.legacyFms.price * 14, newMonthly: P.gofreightFms.price * 14,
+      monthlyChange: (P.gofreightFms.price - P.legacyFms.price) * 14, cutoverDays: 21, endsAi: false });
     expect(B.software.migrationFeePerOffice).toBe(3000);
 
     expect(subscribe(s, 'gofreightFms')).toEqual({ ok: true });
@@ -171,14 +191,15 @@ describe('subscriptions', () => {
     expect(sourcesOn(s, 781)).toContainEqual({ kind: 'cutover', productId: 'gofreightFms' });
     expect(sourcesOn(s, 782)).not.toContainEqual({ kind: 'cutover', productId: 'gofreightFms' });
 
-    // Paying twice: the month end bills both once, the next only GoFreight FMS.
+    // Paying twice: the month end bills both on the month's shipments, the next only GoFreight FMS.
     s.day = 780;
     expect(billSoftware(s)).toBe(cost.oldBilledThisMonth + cost.newMonthly);
     const software = s.yearTotals.software;
     payMonth(s, 780);
-    expect(s.yearTotals.software - software).toBe(1800);
+    expect(s.yearTotals.software - software).toBe((P.legacyFms.price + P.gofreightFms.price) * 14);
+    deliver(s, 800, 5, 5);
     s.day = 810;
-    expect(billSoftware(s)).toBe(1200);
+    expect(billSoftware(s)).toBe(P.gofreightFms.price * 10);
   });
 
   it('cancelling then subscribing within the month costs the same as switching directly', () => {
@@ -187,6 +208,7 @@ describe('subscriptions', () => {
       s.cash = 100000;
       buy(s, 'legacyFms', 0);
       secondOffice(s);
+      deliver(s, 35, 6, 2);
       s.day = 40;
       return s;
     };
@@ -200,11 +222,12 @@ describe('subscriptions', () => {
     const afterCancel = subscribeCost(twoStep, 'monolithFms');
     expect(subscribe(twoStep, 'monolithFms')).toEqual({ ok: true });
 
-    // 320 days left in the year: 11 months at half of 300 × 2 offices; migration 3000 × 2.
-    expect(directCost).toMatchObject({ replaces: 'legacyFms', migrationFee: 6000, exitFee: 3300, upfront: 9300,
-      oldBilledThisMonth: 600, cutoverDays: 21 });
-    expect(afterCancel).toMatchObject({ replaces: 'legacyFms', migrationFee: 6000, exitFee: 0, upfront: 6000,
-      oldBilledThisMonth: 600, cutoverDays: 21 });
+    // 320 days left in the year: 11 months at half of the price × 8 shipments; the migration fee for 2 offices.
+    const fee = exitOf(11, P.legacyFms.price * 8);
+    expect(directCost).toMatchObject({ replaces: 'legacyFms', migrationFee: MIGRATION * 2, exitFee: fee,
+      upfront: MIGRATION * 2 + fee, oldBilledThisMonth: P.legacyFms.price * 8, cutoverDays: 21 });
+    expect(afterCancel).toMatchObject({ replaces: 'legacyFms', migrationFee: MIGRATION * 2, exitFee: 0,
+      upfront: MIGRATION * 2, oldBilledThisMonth: P.legacyFms.price * 8, cutoverDays: 21 });
     expect(exit + afterCancel.upfront).toBe(directCost.upfront);
     expect(twoStep.cash).toBe(direct.cash);
     expect(twoStep.yearTotals.upgrades).toBe(direct.yearTotals.upgrades);
@@ -218,14 +241,14 @@ describe('subscriptions', () => {
       expect(billSoftware(twoStep)).toBe(billSoftware(direct));
     }
     direct.day = 60;
-    expect(billSoftware(direct)).toBe(600 + 1800);
+    expect(billSoftware(direct)).toBe((P.legacyFms.price + P.monolithFms.price) * 8);
 
     // Later in the same month it is still a switch; once a month end has billed the old product's last month, not.
     const later = setup();
     cancelSubscription(later, 'legacyFms');
     later.day = 59;
     expect(subscribeCost(later, 'monolithFms'))
-      .toMatchObject({ replaces: 'legacyFms', upfront: 6000, cutoverDays: 21 });
+      .toMatchObject({ replaces: 'legacyFms', upfront: MIGRATION * 2, cutoverDays: 21 });
     later.day = 61;
     expect(subscribeCost(later, 'monolithFms')).toMatchObject({ replaces: null, upfront: 0, cutoverDays: 14 });
 
@@ -233,8 +256,8 @@ describe('subscriptions', () => {
     const monthEndDay = setup();
     monthEndDay.day = 60;
     cancelSubscription(monthEndDay, 'legacyFms');
-    expect(subscribeCost(monthEndDay, 'monolithFms')).toMatchObject({ replaces: 'legacyFms', migrationFee: 6000,
-      exitFee: 0, oldBilledThisMonth: 0, cutoverDays: 21 });
+    expect(subscribeCost(monthEndDay, 'monolithFms')).toMatchObject({ replaces: 'legacyFms',
+      migrationFee: MIGRATION * 2, exitFee: 0, oldBilledThisMonth: 0, cutoverDays: 21 });
     // Buying the same product again is not a switch.
     expect(subscribeCost(monthEndDay, 'legacyFms')).toMatchObject({ replaces: null, upfront: 0 });
   });
@@ -244,6 +267,7 @@ describe('subscriptions', () => {
       const s = newGame();
       s.cash = 100000;
       secondOffice(s);
+      deliver(s, 35, 6, 2);
       buy(s, 'legacyFms', 40);
       return s;
     };
@@ -256,11 +280,12 @@ describe('subscriptions', () => {
     const afterCancel = subscribeCost(twoStep, 'monolithFms');
     expect(subscribe(twoStep, 'monolithFms')).toEqual({ ok: true });
 
-    // Kludgeport never acted, so it isn't billed; a whole contract year is left: 12 months at half of 300 × 2.
-    expect(directCost).toMatchObject({ replaces: 'legacyFms', migrationFee: 6000, exitFee: 3600, upfront: 9600,
-      oldBilledThisMonth: 0, cutoverDays: 21 });
-    expect(afterCancel).toMatchObject({ replaces: 'legacyFms', migrationFee: 6000, exitFee: 0, upfront: 6000,
-      oldBilledThisMonth: 0, cutoverDays: 21 });
+    // Kludgeport never acted, so it isn't billed; a whole contract year is left: 12 months at half of the price × 8.
+    const exit = exitOf(12, P.legacyFms.price * 8);
+    expect(directCost).toMatchObject({ replaces: 'legacyFms', migrationFee: MIGRATION * 2, exitFee: exit,
+      upfront: MIGRATION * 2 + exit, oldBilledThisMonth: 0, cutoverDays: 21 });
+    expect(afterCancel).toMatchObject({ replaces: 'legacyFms', migrationFee: MIGRATION * 2, exitFee: 0,
+      upfront: MIGRATION * 2, oldBilledThisMonth: 0, cutoverDays: 21 });
     expect(twoStep.cash).toBe(direct.cash);
     expect(twoStep.yearTotals.upgrades).toBe(direct.yearTotals.upgrades);
     expect(twoStep.subscriptions.at(-1)).toEqual(direct.subscriptions.at(-1));
@@ -271,7 +296,7 @@ describe('subscriptions', () => {
       expect(billSoftware(twoStep)).toBe(billSoftware(direct));
     }
     direct.day = 60;
-    expect(billSoftware(direct)).toBe(1800);
+    expect(billSoftware(direct)).toBe(P.monolithFms.price * 8);
   });
 
   it('re-buying the product you just cancelled after switching back is not a switch', () => {
@@ -299,9 +324,10 @@ describe('subscriptions', () => {
     const s = launchedBy(760);
     buy(s, 'legacyFms', 30);
     secondOffice(s);
+    deliver(s, 755, 10);
     s.day = 760;
     const { upfront } = subscribeCost(s, 'gofreightFms');
-    expect(upfront).toBe(9600);
+    expect(upfront).toBe(MIGRATION * 2 + exitOf(12, P.legacyFms.price * 10));
     s.cash = upfront - 1;
     const before = structuredClone(s);
     expect(canSubscribe(s, 'gofreightFms')).toEqual({ ok: false, reason: 'error.cannotAfford' });
@@ -329,7 +355,9 @@ describe('subscriptions', () => {
     expect(s.cash).toBe(cash);
     expect(setRenewal(s, 'legacyFms', true)).toEqual({ ok: false, reason: 'error.notSubscribed' });
     // Its last month is billed, and nothing after.
-    expect(billSoftware(s)).toBe(300);
+    deliver(s, 380, 5);
+    expect(billSoftware(s)).toBe(P.legacyFms.price * 5);
+    deliver(s, 400, 5);
     s.day = 420;
     expect(billSoftware(s)).toBe(0);
     expect(sourcesOn(s, 390)).toContainEqual({ kind: 'software', productId: 'legacyFms' });
@@ -351,32 +379,42 @@ describe('subscriptions', () => {
   it('leaving on the anniversary itself costs no exit fee', () => {
     const s = newGame();
     buy(s, 'legacyFms', 30);
+    deliver(s, 380, 10);
     s.day = 389;
-    expect(exitFee(s, s.subscriptions[0])).toBe(150);
+    expect(exitFee(s, s.subscriptions[0])).toBe(exitOf(1, P.legacyFms.price * 10));
     s.day = 390;
     expect(exitFee(s, s.subscriptions[0])).toBe(0);
     expect(cancelCost(s, 'legacyFms').exitFee).toBe(0);
     s.day = 391;
-    // 359 days to day 750: 12 months at half of 300.
-    expect(exitFee(s, s.subscriptions[0])).toBe(1800);
+    // 359 days to day 750: 12 months at half of the price × 10 shipments.
+    expect(exitFee(s, s.subscriptions[0])).toBe(exitOf(12, P.legacyFms.price * 10));
   });
 
-  it("Gravalith's price rises 10% each year", () => {
-    expect(monthlyPrice('monolithFms', 1)).toBe(900);
-    expect(monthlyPrice('monolithFms', 360)).toBe(900);
-    expect(monthlyPrice('monolithFms', 361)).toBe(990);
-    expect(monthlyPrice('monolithFms', 721)).toBe(1089);
-    expect(monthlyPrice('legacyFms', 3000)).toBe(300);
-    expect(monthlyPrice('gofreightFms', 3000)).toBe(600);
+  it("Gravalith's price per shipment rises 10% each year", () => {
+    const { price, yearlyPriceMul } = P.monolithFms;
+    const year2 = Math.round(price * yearlyPriceMul);
+    expect(pricePerShipment('monolithFms', 1)).toBe(price);
+    expect(pricePerShipment('monolithFms', 360)).toBe(price);
+    expect(pricePerShipment('monolithFms', 361)).toBe(year2);
+    expect(pricePerShipment('monolithFms', 720)).toBe(year2);
+    // Year 3: the price is rounded once, then multiplied by the shipments.
+    expect(pricePerShipment('monolithFms', 721)).toBe(Math.round(price * yearlyPriceMul ** 2));
+    expect(pricePerShipment('legacyFms', 3000)).toBe(P.legacyFms.price);
+    expect(pricePerShipment('gofreightFms', 3000)).toBe(P.gofreightFms.price);
 
     const s = newGame();
     buy(s, 'monolithFms', 0);
+    deliver(s, 350, 10);
     s.day = 360;
-    expect(billSoftware(s)).toBe(900);
+    expect(billSoftware(s)).toBe(price * 10);
     // On screen after day 360's month end, the month ahead is year 2's.
-    expect(softwareMonthlyCost(s)).toBe(990);
+    expect(softwareMonthlyCost(s)).toBe(year2 * 10);
+    deliver(s, 385, 7);
     s.day = 390;
-    expect(billSoftware(s)).toBe(990);
+    expect(billSoftware(s)).toBe(year2 * 7);
+    s.day = 750;
+    deliver(s, 740, 3);
+    expect(billSoftware(s)).toBe(Math.round(price * yearlyPriceMul ** 2) * 3);
   });
 
   it('only one FMS and one RMS at a time', () => {
@@ -405,6 +443,7 @@ describe('dependent products', () => {
     buy(s, 'gofreightRms', 0);
     expect(canSubscribe(s, 'gofreightAi')).toEqual({ ok: true });
     buy(s, 'gofreightAi', 0);
+    deliver(s, 90, 6, 4);
 
     s.day = 100;
     expect(cancelCost(s, 'gofreightRms').endsAi).toBe(false);
@@ -412,8 +451,8 @@ describe('dependent products', () => {
     expect(openSubscription(s, 'ai')?.productId).toBe('gofreightAi');
 
     const preview = cancelCost(s, 'gofreightFms');
-    // 260 days to day 360: 9 months at half of 600.
-    expect(preview).toEqual({ exitFee: 2700, endsAi: true, backToSpreadsheets: true });
+    // 260 days to day 360: 9 months at half of the price × the last 30 days' 10 shipments.
+    expect(preview).toEqual({ exitFee: exitOf(9, P.gofreightFms.price * 10), endsAi: true, backToSpreadsheets: true });
     const cash = s.cash;
     const upgrades = s.yearTotals.upgrades;
     expect(cancelSubscription(s, 'gofreightFms')).toEqual({ ok: true });
@@ -429,14 +468,15 @@ describe('dependent products', () => {
     t.cash = 100000;
     buy(t, 'gofreightFms', 0);
     buy(t, 'gofreightAi', 0);
+    deliver(t, 90, 6, 4);
     t.day = 100;
     const cost = subscribeCost(t, 'legacyFms');
     expect(cost.endsAi).toBe(true);
-    expect(cost.monthlyChange).toBe(300 - 600 - 600);
+    expect(cost.monthlyChange).toBe((P.legacyFms.price - P.gofreightFms.price - P.gofreightAi.price) * 10);
     const tCash = t.cash;
     expect(subscribe(t, 'legacyFms')).toEqual({ ok: true });
     expect(tCash - t.cash).toBe(cost.upfront);
-    expect(cost.upfront).toBe(3000 + 2700);
+    expect(cost.upfront).toBe(MIGRATION + exitOf(9, P.gofreightFms.price * 10));
     expect(openSubscription(t, 'ai')).toBeNull();
     expect(logKeys(t).slice(0, 2)).toEqual(['log.aiEnded', 'log.switched']);
 
@@ -477,15 +517,17 @@ describe('dependent products', () => {
   it('cancelling an FMS goes back to spreadsheets', () => {
     const s = newGame();
     buy(s, 'legacyFms', 0);
+    deliver(s, 35, 3);
     s.day = 40;
     const preview = cancelCost(s, 'legacyFms');
-    // 320 days to day 360: 11 months at half of 300, rounded.
-    expect(preview).toEqual({ exitFee: 1650, endsAi: false, backToSpreadsheets: true });
+    // 320 days to day 360: 11 months at half of the price × 3 shipments, rounded.
+    const fee = exitOf(11, P.legacyFms.price * 3);
+    expect(preview).toEqual({ exitFee: fee, endsAi: false, backToSpreadsheets: true });
     expect(cancelCost(s, 'legacyFms').backToSpreadsheets).toBe(true);
     const cash = s.cash;
     expect(canCancel(s, 'legacyFms')).toEqual({ ok: true });
     expect(cancelSubscription(s, 'legacyFms')).toEqual({ ok: true });
-    expect(cash - s.cash).toBe(1650);
+    expect(cash - s.cash).toBe(fee);
     expect(openSubscription(s, 'fms')).toBeNull();
     expect(s.log[0].msg).toEqual({ key: 'log.cancelled', params: { product: 'Kludgeport 2003' } });
     expect(sourcesOn(s, 41)).toEqual([]);
@@ -495,8 +537,10 @@ describe('dependent products', () => {
   it('cancelling needs the cash for the exit fee', () => {
     const s = newGame();
     buy(s, 'legacyFms', 0);
+    deliver(s, 35, 3);
     s.day = 40;
-    s.cash = 1649;
+    s.cash = cancelCost(s, 'legacyFms').exitFee - 1;
+    expect(s.cash).toBeGreaterThanOrEqual(0);
     const before = structuredClone(s);
     expect(canCancel(s, 'legacyFms')).toEqual({ ok: false, reason: 'error.cannotAfford' });
     expect(cancelSubscription(s, 'legacyFms')).toEqual({ ok: false, reason: 'error.cannotAfford' });
@@ -512,31 +556,167 @@ describe('billing', () => {
     cancelSubscription(s, 'legacyFms');
     buy(s, 'legacyFms', 50);
     expect(s.subscriptions).toHaveLength(2);
+    deliver(s, 45, 4, 1);
     s.day = 60;
-    expect(billSoftware(s)).toBe(300);
+    expect(billSoftware(s)).toBe(P.legacyFms.price * 5);
     const software = s.yearTotals.software;
     payMonth(s, 60);
-    expect(s.yearTotals.software - software).toBe(300);
-    expect(s.log.find((l) => l.msg.key === 'log.softwareBilled')?.msg.params).toEqual({ amount: 300 });
+    expect(s.yearTotals.software - software).toBe(P.legacyFms.price * 5);
+    expect(s.log.find((l) => l.msg.key === 'log.softwareBilled')?.msg.params).toEqual({ amount: P.legacyFms.price * 5 });
   });
 
-  it('a new office raises the bill by one office\'s price, with no migration fee or cut-over', () => {
+  it('a new office adds nothing to the software bill, with no migration fee or cut-over', () => {
     const s = newGame();
     buy(s, 'legacyFms', 0);
     buy(s, 'rateBinderRms', 0);
+    deliver(s, 90, 6, 4);
     s.day = 100;
     s.cash = 100000;
-    expect(softwareMonthlyCost(s)).toBe(600);
-    expect(softwarePerOffice(s)).toBe(600);
+    // An FMS bills every shipment, an RMS only the 6 sold.
+    const monthly = P.legacyFms.price * 10 + P.rateBinderRms.price * 6;
+    expect(softwareMonthlyCost(s)).toBe(monthly);
     const cash = s.cash;
     expect(openOffice(s, 'SIN')).toEqual({ ok: true });
     expect(cash - s.cash).toBe(B.offices.openCost);
     expect(s.yearTotals.upgrades).toBe(0);
     expect(s.subscriptions).toHaveLength(2);
-    expect(softwareMonthlyCost(s)).toBe(1200);
+    expect(softwareMonthlyCost(s)).toBe(monthly);
     expect(sourcesOn(s, 101).some((src) => src.kind === 'cutover')).toBe(false);
     s.day = 120;
-    expect(billSoftware(s)).toBe(1200);
+    deliver(s, 110, 6, 4);
+    expect(billSoftware(s)).toBe(monthly);
+  });
+});
+
+describe('priced per shipment', () => {
+  it("a month end bills GoFreight FMS at its price × the month's deliveries, agents' shipments included, whatever the number of offices", () => {
+    const s = newGame('easy');
+    buy(s, 'gofreightFms', 0);
+    // Day 30 belongs to the month before; days 31 to 60 are this month's.
+    deliver(s, 30, 9, 9);
+    deliver(s, 31, 5, 3);
+    deliver(s, 60, 2);
+    s.day = 60;
+    const one = billSoftware(s);
+    expect(one).toBe(P.gofreightFms.price * 10);
+    secondOffice(s);
+    expect(billSoftware(s)).toBe(one);
+    const software = s.yearTotals.software;
+    payMonth(s, 60);
+    expect(s.yearTotals.software - software).toBe(one);
+    expect(s.log.find((l) => l.msg.key === 'log.softwareBilled')?.msg.params).toEqual({ amount: one });
+  });
+
+  it("GoFreight RMS bills only the shipments sold, and nothing in a month of agents' shipments alone", () => {
+    const s = newGame('easy');
+    buy(s, 'gofreightFms', 0);
+    buy(s, 'gofreightRms', 0);
+    deliver(s, 40, 4, 6);
+    s.day = 60;
+    expect(usualShipments(s, 'gofreightFms')).toBe(10);
+    expect(usualShipments(s, 'gofreightRms')).toBe(4);
+    expect(billSoftware(s)).toBe(P.gofreightFms.price * 10 + P.gofreightRms.price * 4);
+
+    // A month of agents' shipments only: the FMS bills them, the RMS nothing.
+    deliver(s, 70, 0, 8);
+    s.day = 90;
+    expect(usualShipments(s, 'gofreightRms')).toBe(0);
+    expect(billSoftware(s)).toBe(P.gofreightFms.price * 8);
+    expect(softwareMonthlyCost(s)).toBe(P.gofreightFms.price * 8);
+  });
+
+  it('a month with no deliveries bills $0, and every monthly figure with it is $0', () => {
+    const s = newGame();
+    s.cash = 100000;
+    buy(s, 'legacyFms', 0);
+    buy(s, 'rateBinderRms', 0);
+    // Shipments delivered in the first month, then none for over 30 days: the depth of a slump.
+    deliver(s, 20, 5, 5);
+    payMonth(s, 30);
+    const billed = P.legacyFms.price * 10 + P.rateBinderRms.price * 5;
+    expect(s.yearTotals.software).toBe(billed);
+    s.day = 55;
+    expect(usualShipments(s, 'legacyFms')).toBe(0);
+    expect(softwareMonthlyCost(s)).toBe(0);
+    expect(fixedMonthlyCosts(s, foldEffects(s, s.day + 1)).software).toBe(0);
+    expect(exitFee(s, openSubscription(s, 'fms')!)).toBe(0);
+    expect(cancelCost(s, 'rateBinderRms').exitFee).toBe(0);
+    expect(subscribeCost(s, 'monolithFms')).toMatchObject({ migrationFee: MIGRATION, exitFee: 0, upfront: MIGRATION,
+      oldBilledThisMonth: 0, newMonthly: 0, monthlyChange: 0 });
+    s.day = 60;
+    expect(billSoftware(s)).toBe(0);
+    payMonth(s, 60);
+    expect(s.yearTotals.software).toBe(billed);
+    expect(s.log.filter((l) => l.day === 60).map((l) => l.msg.key)).not.toContain('log.softwareBilled');
+  });
+
+  it("a product bought on the month's last day is billed on the whole month's shipments at that month end", () => {
+    const s = newGame('easy');
+    deliver(s, 5, 3, 1);
+    deliver(s, 20, 2, 2);
+    // Bought while day 29 shows, they act from day 30, the month's last day.
+    buy(s, 'gofreightFms', 29);
+    buy(s, 'gofreightRms', 29);
+    payMonth(s, 30);
+    expect(s.yearTotals.software).toBe(P.gofreightFms.price * 8 + P.gofreightRms.price * 5);
+
+    // Bought after day 30's month end, it is first billed at the next one.
+    const t = newGame('easy');
+    deliver(t, 20, 2, 2);
+    buy(t, 'gofreightFms', 30);
+    payMonth(t, 30);
+    expect(t.yearTotals.software).toBe(0);
+    deliver(t, 45, 1);
+    payMonth(t, 60);
+    expect(t.yearTotals.software).toBe(P.gofreightFms.price);
+  });
+
+  it('a switch on day 15 bills both products for the month and charges the migration fee per office', () => {
+    const s = newGame();
+    s.cash = 100000;
+    secondOffice(s);
+    buy(s, 'legacyFms', 0);
+    deliver(s, 10, 6, 2);
+    s.day = 15;
+    const cost = subscribeCost(s, 'monolithFms');
+    // 345 days to day 360: 12 months at half of the price × the last 30 days' 8 shipments.
+    expect(cost).toMatchObject({ replaces: 'legacyFms', migrationFee: MIGRATION * 2,
+      exitFee: exitOf(12, P.legacyFms.price * 8), oldBilledThisMonth: P.legacyFms.price * 8,
+      newMonthly: P.monolithFms.price * 8 });
+    const cash = s.cash;
+    expect(subscribe(s, 'monolithFms')).toEqual({ ok: true });
+    expect(cash - s.cash).toBe(cost.migrationFee + cost.exitFee);
+
+    // Both bill every shipment of the month, before and after the switch.
+    deliver(s, 25, 3, 1);
+    payMonth(s, 30);
+    expect(s.yearTotals.software).toBe((P.legacyFms.price + P.monolithFms.price) * 12);
+    deliver(s, 50, 2);
+    s.day = 60;
+    expect(billSoftware(s)).toBe(P.monolithFms.price * 2);
+  });
+
+  it("the exit fee is half of the months left × the price × the last 30 days' shipments", () => {
+    const s = newGame('easy');
+    buy(s, 'gofreightFms', 0);
+    buy(s, 'gofreightRms', 0);
+    deliver(s, 60, 99, 99);
+    deliver(s, 75, 7, 5);
+    s.day = 100;
+    // 260 days to day 360: 9 months. The RMS counts only the 7 sold.
+    expect(exitFee(s, openSubscription(s, 'fms')!)).toBe(exitOf(9, P.gofreightFms.price * 12));
+    expect(exitFee(s, openSubscription(s, 'rms')!)).toBe(exitOf(9, P.gofreightRms.price * 7));
+  });
+
+  it("the monthly bill on screen is the open products' price × the last 30 days' shipments", () => {
+    const s = newGame('easy');
+    buy(s, 'gofreightFms', 0);
+    buy(s, 'gofreightRms', 0);
+    buy(s, 'gofreightAi', 0);
+    deliver(s, 60, 99, 99);
+    deliver(s, 75, 7, 5);
+    s.day = 100;
+    expect(softwareMonthlyCost(s)).toBe((P.gofreightFms.price + P.gofreightAi.price) * 12 + P.gofreightRms.price * 7);
   });
 });
 

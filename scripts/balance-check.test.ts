@@ -170,6 +170,8 @@ describe('a month-end sample', () => {
     addEmployee(s, 'ops', 4000);
     s.subscriptions.push(sub('gofreightFms', 100));
     s.upgrades.push({ upgradeId: 'website', officeId: s.offices[0].id, level: 1, startDay: 100, endDay: null });
+    // Software is priced per shipment: a month with deliveries has a bill.
+    s.stats.delivered.push({ day: 290, count: 3, sold: 2 });
     const costs = fixedMonthlyCosts(s, nextDayEffects(s));
     // Each part is in the total, so leaving one out would change the figure.
     for (const part of [costs.salaries, costs.rent, costs.software, costs.upgrades]) expect(part).toBeGreaterThan(0);

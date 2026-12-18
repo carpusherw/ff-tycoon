@@ -60,23 +60,26 @@ export const B = {
 
   clock: { tickMs: 50, maxCatchUpDays: 3, maxElapsedMs: 1000 },
 
-  /** Software (§11). Prices are per office per month, billed at each month end on the offices open then. */
+  /**
+   * Software (§11, §14 Balance). Prices are per shipment, billed at each month end on the shipments delivered that
+   * month: every one for an FMS or AI, its agents' shipments too, only the ones the company sold for an RMS.
+   */
   software: {
     products: {
-      legacyFms: { price: 300, capacityAdd: 2, speedMul: 0.95 },
+      legacyFms: { price: 20, capacityAdd: 2, speedMul: 0.95 },
       /** The price rises by `yearlyPriceMul` each year: round(price × mul ^ floor((day − 1) / 360)). */
-      monolithFms: { price: 900, capacityAdd: 2, yearlyPriceMul: 1.1 },
-      rateBinderRms: { price: 300, speedMul: 1.1 },
-      gofreightFms: { price: 600, capacityAdd: 6 },
-      gofreightRms: { price: 500, speedMul: 1.25, winBonus: 0.05 },
-      gofreightAi: { price: 600, speedMul: 1.3, minDurationMul: 0.75 },
+      monolithFms: { price: 45, capacityAdd: 2, yearlyPriceMul: 1.1 },
+      rateBinderRms: { price: 20, speedMul: 1.1 },
+      gofreightFms: { price: 60, capacityAdd: 6 },
+      gofreightRms: { price: 60, speedMul: 1.25, winBonus: 0.05 },
+      gofreightAi: { price: 80, speedMul: 1.3, minDurationMul: 0.75 },
     },
     /** The first days of years 3, 4 and 6, each moved by randInt(−jitterDays, jitterDays), never before day 1. */
     launch: { gofreightFms: 721, gofreightRms: 1081, gofreightAi: 1801, jitterDays: 60 },
     /** While GoFreight FMS and RMS both act. */
     combo: { marginMul: 1.06, invoiceWorkloadMul: 0.7 },
     contractDays: 360,
-    /** Of ceil(daysToAnniversary / 30) × monthly price × offices. */
+    /** Of ceil(daysToAnniversary / 30) × the price per shipment × the last 30 days' shipments. */
     earlyExitShare: 0.5,
     migrationFeePerOffice: 3000,
     /** On the new product's departments, for `switchDays` after a switch or `firstDays` after a first purchase. */

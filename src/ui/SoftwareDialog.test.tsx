@@ -3,6 +3,7 @@ import { createGameStore, type GameStore } from '../app/store';
 import { I18nProvider } from '../i18n/I18nProvider';
 import type { Lang } from '../i18n';
 import { B } from '../rules/balance';
+import { recordDelivery } from '../rules/chain';
 import { nextDayEffects } from '../rules/effects';
 import { cashFlowPerMonth } from '../rules/money';
 import { createGame } from '../rules/newGame';
@@ -21,6 +22,22 @@ function game(): GameState {
 function addOffice(s: GameState) {
   s.offices.push({ id: 'o90', portId: 'SIN', regionId: PORTS.SIN.regionId, rent: 3000 });
 }
+
+/** Records `sold` of the company's own shipments and `handled` agents' shipments as delivered on day `day`. */
+function deliver(s: GameState, day: number, sold: number, handled = 0) {
+  const today = s.day;
+  s.day = day;
+  for (let i = 0; i < sold; i++) recordDelivery(s, 'sale');
+  for (let i = 0; i < handled; i++) recordDelivery(s, 'handling');
+  s.day = today;
+}
+
+const P = B.software.products;
+const usd = (n: number) => `$${n.toLocaleString('en-US')}`;
+/** Half of `months` months of `monthly`, rounded: the early-exit fee. */
+const exitOf = (months: number, monthly: number) => Math.round(B.software.earlyExitShare * months * monthly);
+const BILL_NOTE =
+  'Billed at each month end on the shipments delivered that month. An RMS counts only the shipments you sold.';
 
 /** Subscribes to `id` on day `day`, leaving the game on that day. */
 function boughtOn(s: GameState, day: number, id: Parameters<typeof subscribe>[1]) {
@@ -60,14 +77,29 @@ describe('SoftwareDialog', () => {
     expect(within(list()).getByRole('heading', { name: 'RMS · one at a time' })).toBeInTheDocument();
     expect(within(list()).queryByRole('heading', { name: 'AI' })).not.toBeInTheDocument();
     expect(within(list()).getByText('No software yet: every office runs on spreadsheets.')).toBeInTheDocument();
-    // Each product in plain words, with its price per office.
+    expect(within(list()).getByText(BILL_NOTE)).toBeInTheDocument();
+    // Each product in plain words, with its price per shipment; nothing delivered yet, so no monthly figure.
     const kludgeport = item('Kludgeport 2003');
     expect(kludgeport).toHaveTextContent('Cheap and clunky. Around since 2003.');
-    expect(kludgeport).toHaveTextContent(`Ops: +${B.software.products.legacyFms.capacityAdd} open tasks per person`);
+    expect(kludgeport).toHaveTextContent(`Ops: +${P.legacyFms.capacityAdd} open tasks per person`);
     expect(kludgeport).toHaveTextContent('Ops 5% slower. From year 4 it goes down now and then.');
-    expect(kludgeport).toHaveTextContent('$300 / office / mo');
+    expect(kludgeport).toHaveTextContent(`${usd(P.legacyFms.price)} / shipment`);
+    expect(kludgeport).not.toHaveTextContent('/ mo now');
     expect(kludgeport).toHaveTextContent('Available');
     expect(within(kludgeport).getByRole('button', { name: 'Subscribe' })).toBeEnabled();
+  });
+
+  it("once shipments were delivered, each product shows what it would cost a month now; an RMS counts only the sold", () => {
+    const s = game();
+    deliver(s, 90, 6, 4);
+    s.day = 100;
+    mount(createGameStore(s));
+    expect(item('Kludgeport 2003')).toHaveTextContent(
+      `${usd(P.legacyFms.price)} / shipment · about ${usd(P.legacyFms.price * 10)} / mo now`,
+    );
+    expect(item('Mothbinder')).toHaveTextContent(
+      `${usd(P.rateBinderRms.price)} / shipment · about ${usd(P.rateBinderRms.price * 6)} / mo now`,
+    );
   });
 
   it('GoFreight FMS joins the list on its launch day; GoFreight AI needs a GoFreight parent', () => {
@@ -78,7 +110,7 @@ describe('SoftwareDialog', () => {
         <SoftwareDialog store={createGameStore(s)} open onClose={() => {}} />
       </I18nProvider>,
     );
-    expect(item('GoFreight FMS')).toHaveTextContent('$600 / office / mo');
+    expect(item('GoFreight FMS')).toHaveTextContent(`${usd(P.gofreightFms.price)} / shipment`);
     expect(screen.queryByRole('listitem', { name: 'GoFreight RMS' })).not.toBeInTheDocument();
     unmount();
 
@@ -93,15 +125,19 @@ describe('SoftwareDialog', () => {
   it("subscribing to a first FMS shows the monthly bill and the cut-over, and charges nothing up front", () => {
     const s = game();
     addOffice(s);
+    deliver(s, 90, 6, 4);
     s.day = 100;
     const store = createGameStore(s);
     const before = net(s);
+    const monthly = P.monolithFms.price * 10;
     mount(store);
     fireEvent.click(within(item('Gravalith Suite')).getByRole('button', { name: 'Subscribe' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Subscribe to Gravalith Suite?' });
-    expect(row(dialog, 'Every month (2 offices × $900)')).toHaveTextContent('−$1,800 / mo');
-    expect(row(dialog, 'Net cash flow')).toHaveTextContent(`${perMonth(before)} → ${perMonth(before - 1800)}`);
+    // The last 30 days' shipments × the price, whatever the number of offices.
+    expect(row(dialog, `Every month (about 10 shipments × ${usd(P.monolithFms.price)})`))
+      .toHaveTextContent(`−${usd(monthly)} / mo`);
+    expect(row(dialog, 'Net cash flow')).toHaveTextContent(`${perMonth(before)} → ${perMonth(before - monthly)}`);
     expect(dialog).toHaveTextContent('Cut-over: Operations and Accounting in every office work 20% slower for 14 days.');
     expect(dialog).toHaveTextContent('Spreadsheet overhead ends in every office.');
     expect(dialog).toHaveTextContent('One-year contract, first bill at the month end. Renews on its own on day 460.');
@@ -110,9 +146,22 @@ describe('SoftwareDialog', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Subscribe' }));
     expect(store.getState().cash).toBe(100_000);
     expect(openSubscription(store.getState(), 'fms')?.productId).toBe('monolithFms');
-    expect(net(store.getState())).toBe(before - 1800);
+    expect(net(store.getState())).toBe(before - monthly);
     expect(item('Gravalith Suite')).toHaveTextContent('Cut-over · 14 d left');
-    expect(list()).toHaveTextContent('Software: $1,800 / mo for 2 offices ($900 per office)');
+    expect(within(list()).getByText(`Software: about ${usd(monthly)} / mo at the last 30 days' shipments`))
+      .toHaveClass('sw-total');
+    expect(within(list()).getByText(BILL_NOTE)).toBeInTheDocument();
+  });
+
+  it('with one shipment in the last 30 days the monthly row says shipment', () => {
+    const s = game();
+    deliver(s, 90, 1);
+    s.day = 100;
+    mount(createGameStore(s));
+    fireEvent.click(within(item('Mothbinder')).getByRole('button', { name: 'Subscribe' }));
+    const dialog = screen.getByRole('dialog', { name: 'Subscribe to Mothbinder?' });
+    expect(row(dialog, `Every month (about 1 shipment × ${usd(P.rateBinderRms.price)})`))
+      .toHaveTextContent(`−${usd(P.rateBinderRms.price)} / mo`);
   });
 
   it("the switch confirm lists migration, early exit, this month's double payment, the cut-over and the monthly change, and confirming charges exactly the upfront cost", () => {
@@ -120,6 +169,7 @@ describe('SoftwareDialog', () => {
     const s = game();
     addOffice(s);
     boughtOn(s, 30, 'legacyFms');
+    deliver(s, 755, 10, 4);
     s.day = 760;
     const store = createGameStore(s);
     const before = net(s);
@@ -127,20 +177,28 @@ describe('SoftwareDialog', () => {
     expect(item('Kludgeport 2003')).toHaveTextContent('Subscribed');
     fireEvent.click(within(item('GoFreight FMS')).getByRole('button', { name: 'Switch' }));
 
+    // 14 shipments in the last 30 days; 12 months left in Kludgeport's year; the migration fee is per office.
+    const migration = 2 * B.software.migrationFeePerOffice;
+    const exit = exitOf(12, P.legacyFms.price * 14);
+    const change = (P.gofreightFms.price - P.legacyFms.price) * 14;
     const dialog = screen.getByRole('dialog', { name: 'Switch to GoFreight FMS?' });
-    expect(row(dialog, 'Migration fee (2 offices × $3,000)')).toHaveTextContent('−$6,000');
-    expect(row(dialog, 'Early-exit fee for Kludgeport 2003 (half of the fees until day 1110)')).toHaveTextContent('−$3,600');
-    expect(row(dialog, 'You pay now')).toHaveTextContent('−$9,600');
-    expect(row(dialog, 'Every month (2 offices × $600)')).toHaveTextContent('−$1,200 / mo');
-    expect(row(dialog, 'Net cash flow')).toHaveTextContent(`${perMonth(before)} → ${perMonth(before - 600)}`);
-    expect(dialog).toHaveTextContent('This month you also pay $600 for Kludgeport 2003.');
+    expect(row(dialog, `Migration fee (2 offices × ${usd(B.software.migrationFeePerOffice)})`))
+      .toHaveTextContent(`−${usd(migration)}`);
+    expect(row(dialog,
+      "Early-exit fee for Kludgeport 2003 (half of its bills until day 1110, at the last 30 days' shipments)"))
+      .toHaveTextContent(`−${usd(exit)}`);
+    expect(row(dialog, 'You pay now')).toHaveTextContent(`−${usd(migration + exit)}`);
+    expect(row(dialog, `Every month (about 14 shipments × ${usd(P.gofreightFms.price)})`))
+      .toHaveTextContent(`−${usd(P.gofreightFms.price * 14)} / mo`);
+    expect(row(dialog, 'Net cash flow')).toHaveTextContent(`${perMonth(before)} → ${perMonth(before - change)}`);
+    expect(dialog).toHaveTextContent(`This month end also bills Kludgeport 2003: about ${usd(P.legacyFms.price * 14)}.`);
     expect(dialog).toHaveTextContent('Cut-over: Operations and Accounting in every office work 20% slower for 21 days.');
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Switch · $9,600' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: `Switch · ${usd(migration + exit)}` }));
     const after = store.getState();
-    expect(after.cash).toBe(100_000 - 9_600);
+    expect(after.cash).toBe(100_000 - migration - exit);
     expect(openSubscription(after, 'fms')?.productId).toBe('gofreightFms');
-    expect(net(after)).toBe(before - 600);
+    expect(net(after)).toBe(before - change);
     // Back on the list, with the new product in its cut-over.
     expect(item('GoFreight FMS')).toHaveTextContent('Cut-over · 21 d left');
     expect(within(item('Kludgeport 2003')).getByRole('button', { name: 'Switch' })).toBeInTheDocument();
@@ -150,16 +208,18 @@ describe('SoftwareDialog', () => {
     const s = game();
     addOffice(s);
     boughtOn(s, 30, 'legacyFms');
+    deliver(s, 755, 10, 4);
     s.day = 760;
-    s.cash = 9_599;
+    const upfront = 2 * B.software.migrationFeePerOffice + exitOf(12, P.legacyFms.price * 14);
+    s.cash = upfront - 1;
     const store = createGameStore(s);
     const before = structuredClone(s);
     mount(store);
     fireEvent.click(within(item('GoFreight FMS')).getByRole('button', { name: 'Switch' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Switch to GoFreight FMS?' });
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('Not enough cash: you have $9,599.');
-    const confirm = within(dialog).getByRole('button', { name: 'Switch · $9,600' });
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(`Not enough cash: you have ${usd(upfront - 1)}.`);
+    const confirm = within(dialog).getByRole('button', { name: `Switch · ${usd(upfront)}` });
     expect(confirm).toBeDisabled();
     fireEvent.click(confirm);
     expect(store.getState()).toEqual(before);
@@ -169,25 +229,31 @@ describe('SoftwareDialog', () => {
     const s = game();
     boughtOn(s, 1750, 'gofreightFms');
     boughtOn(s, 1750, 'gofreightAi');
+    deliver(s, 1745, 6, 4);
     const store = createGameStore(s);
     const before = net(s);
     mount(store);
     expect(item('GoFreight AI')).toHaveTextContent('Working on: Operations and Accounting');
     fireEvent.click(within(item('GoFreight FMS')).getByRole('button', { name: 'Cancel' }));
 
+    // A whole contract year left, at the last 30 days' 10 shipments; AI's bill goes with it.
+    const exit = exitOf(12, P.gofreightFms.price * 10);
+    const freed = (P.gofreightFms.price + P.gofreightAi.price) * 10;
     const dialog = screen.getByRole('dialog', { name: 'Cancel GoFreight FMS?' });
-    expect(row(dialog, 'Early-exit fee for GoFreight FMS (half of the fees until day 2110)')).toHaveTextContent('−$3,600');
+    expect(row(dialog,
+      "Early-exit fee for GoFreight FMS (half of its bills until day 2110, at the last 30 days' shipments)"))
+      .toHaveTextContent(`−${usd(exit)}`);
     expect(dialog).toHaveTextContent('Ends GoFreight AI the same day, with no fee of its own.');
     expect(dialog).toHaveTextContent('Back to spreadsheets: spreadsheet overhead returns in every office.');
     expect(dialog).toHaveTextContent('Leaving at the anniversary is free: turn renewal off and it ends on day 2110.');
-    expect(row(dialog, 'Net cash flow')).toHaveTextContent(`${perMonth(before)} → ${perMonth(before + 1200)}`);
+    expect(row(dialog, 'Net cash flow')).toHaveTextContent(`${perMonth(before)} → ${perMonth(before + freed)}`);
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel it · $3,600' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: `Cancel it · ${usd(exit)}` }));
     const after = store.getState();
-    expect(after.cash).toBe(100_000 - 3_600);
+    expect(after.cash).toBe(100_000 - exit);
     expect(openSubscription(after, 'fms')).toBeNull();
     expect(openSubscription(after, 'ai')).toBeNull();
-    expect(net(after)).toBe(before + 1200);
+    expect(net(after)).toBe(before + freed);
   });
 
   it('cancelling GoFreight FMS with GoFreight RMS kept leaves AI on Sales only, and stops the combo', () => {
@@ -247,14 +313,22 @@ describe('SoftwareDialog', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it.each<[Lang, string, string]>([
-    ['zh-Hant', '軟體', '每間辦公室 $300 / 月'],
-    ['zh-Hans', '软件', '每个办公室每月 $300'],
-  ])('speaks %s', (lang, title, price) => {
+  it.each<[Lang, string, string, string, string]>([
+    ['zh-Hant', '軟體', '每票 {price} · 目前約每月 {amount}', '軟體：依近 30 天的票數，約每月 {amount}',
+      '每月底依當月送達的票數計費。RMS 只算自己接的貨，不算指定貨。'],
+    ['zh-Hans', '软件', '每票 {price} · 目前约每月 {amount}', '软件：按近 30 天的票数，约每月 {amount}',
+      '每月底按当月送达的票数计费。RMS 只算自己接的货，不算指定货。'],
+  ])('speaks %s', (lang, title, price, total, note) => {
     const s = game();
+    boughtOn(s, 10, 'legacyFms');
+    deliver(s, 90, 6, 4);
     s.day = 100;
     mount(createGameStore(s), lang);
+    const amount = usd(P.legacyFms.price * 10);
     const dialog = screen.getByRole('dialog', { name: title });
-    expect(within(dialog).getByRole('listitem', { name: 'Kludgeport 2003' })).toHaveTextContent(price);
+    expect(within(dialog).getByRole('listitem', { name: 'Kludgeport 2003' }))
+      .toHaveTextContent(price.replace('{price}', usd(P.legacyFms.price)).replace('{amount}', amount));
+    expect(dialog).toHaveTextContent(total.replace('{amount}', amount));
+    expect(dialog).toHaveTextContent(note);
   });
 });

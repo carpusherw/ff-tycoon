@@ -8,6 +8,7 @@ import { TARGETS, type Target } from '../src/rules/balanceTargets';
 import type { GoFreightId, ProductId } from '../src/rules/catalog';
 import { deliveredSince } from '../src/rules/chain';
 import { companyValue } from '../src/rules/score';
+import { pricePerShipment } from '../src/rules/software';
 import type { GameState, YearReport } from '../src/rules/types';
 import type { HomePortId } from '../src/rules/world';
 import { carefulRun, monthlyCosts } from './save-fixtures';
@@ -106,8 +107,8 @@ export function simulateBalance(job: BalanceJob, watch?: (s: GameState) => void)
   };
 }
 
-/** A GoFreight product's price as the check weighs it against an agent's handling fee. */
-export const softwarePrice = (id: GoFreightId) => B.software.products[id].price;
+/** A GoFreight product's price per shipment as the check weighs it against an agent's handling fee; it never rises. */
+export const softwarePrice = (id: GoFreightId) => pricePerShipment(id, 1);
 
 /** The middle value of `xs`, or the mean of the two middle ones; NaN when there are none. */
 export function median(xs: readonly number[]): number {

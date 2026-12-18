@@ -1,4 +1,5 @@
 import { B } from './balance';
+import { recordDelivery } from './chain';
 import { createGame } from './newGame';
 import { pruneState } from './prune';
 import { billSoftware } from './software';
@@ -88,13 +89,18 @@ describe('pruneState', () => {
       { productId: 'legacyFms', startDay: 0, endDay: 45, replaces: null },
       { productId: 'gofreightRms', startDay: 50, endDay: null, replaces: null },
     ];
+    const { legacyFms, gofreightRms } = B.software.products;
     // Day 60's month end bills Kludgeport's last month (days 31 to 45); Mothbinder's was billed on day 30.
+    s.day = 40;
+    recordDelivery(s, 'sale');
     s.day = 60;
-    expect(billSoftware(s)).toBe(300 + 500);
+    expect(billSoftware(s)).toBe(legacyFms.price + gofreightRms.price);
     pruneState(s);
     expect(s.subscriptions.map((sub) => sub.productId)).toEqual(['legacyFms', 'gofreightRms']);
+    s.day = 70;
+    recordDelivery(s, 'sale');
     s.day = 90;
-    expect(billSoftware(s)).toBe(500);
+    expect(billSoftware(s)).toBe(gofreightRms.price);
     pruneState(s);
     expect(s.subscriptions.map((sub) => sub.productId)).toEqual(['gofreightRms']);
   });

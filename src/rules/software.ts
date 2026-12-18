@@ -1,5 +1,6 @@
 import { B } from './balance';
 import { AI_PARENTS, CATEGORY_OF, PRODUCTS, type Category, type GoFreightId, type ProductId } from './catalog';
+import { deliveredSince, soldSince } from './chain';
 import type { EffectTable } from './effects';
 import { isRevealed } from './guidance';
 import { addLog } from './log';
@@ -11,7 +12,10 @@ import type { GameState, Mode, NewsCard, Result, Subscription } from './types';
  * renewal, dependent products ending together, month-end billing and Kludgeport's outage days. What a product does while it acts is in
  * the effects fold (effects.ts); this file decides what the player owns and what it costs.
  *
- * Prices are per office per month. Every preview here is what the action charges: the rules call the same functions.
+ * Prices are per shipment (§14, Balance): a month end bills each product on the shipments delivered that month, every
+ * one for an FMS or GoFreight AI (agents' shipments too), only the ones the company sold for an RMS. A monthly figure
+ * shown before then (the Money panel, the previews, the early-exit fee) is an estimate: the price × the shipments of
+ * the last 30 days. Every preview here is what the action charges: the rules call the same functions.
  */
 
 const SW = B.software;
@@ -57,8 +61,8 @@ function openSubscriptionTo(s: GameState, id: ProductId): Subscription | null {
   return s.subscriptions.find((sub) => sub.productId === id && isOpen(s, sub)) ?? null;
 }
 
-/** One office's monthly price on played day `day`. Gravalith's rises each year. */
-export function monthlyPrice(id: ProductId, day: number): number {
+/** A product's price per shipment on played day `day`. Gravalith's rises each year. */
+export function pricePerShipment(id: ProductId, day: number): number {
   const product = SW.products[id];
   if (!('yearlyPriceMul' in product)) return product.price;
   const years = Math.max(0, Math.floor((day - 1) / B.daysPerYear));
@@ -71,16 +75,25 @@ export function monthlyPrice(id: ProductId, day: number): number {
  */
 const billingDay = (s: GameState) => s.day + 1;
 
-/** What one more office adds to the monthly software bill: the open products' prices for one office. */
-export function softwarePerOffice(s: GameState): number {
-  let total = 0;
-  for (const sub of s.subscriptions) if (isOpen(s, sub)) total += monthlyPrice(sub.productId, billingDay(s));
-  return total;
+/**
+ * The shipments a product bills, from the 30 days ending today: every delivery for an FMS or GoFreight AI, only the
+ * company's own sales for an RMS. At a month end that is the month's deliveries.
+ */
+export function usualShipments(s: GameState, id: ProductId): number {
+  const since = s.day - B.daysPerMonth;
+  return CATEGORY_OF[id] === 'rms' ? soldSince(s, since) : deliveredSince(s, since);
 }
 
-/** The monthly software bill for the open products on every office. */
+/** What a product would bill a month at the last 30 days' shipments, at the next month end's price. */
+export function monthlyEstimate(s: GameState, id: ProductId): number {
+  return pricePerShipment(id, billingDay(s)) * usualShipments(s, id);
+}
+
+/** The monthly software bill for the open products, at the last 30 days' shipments. */
 export function softwareMonthlyCost(s: GameState): number {
-  return softwarePerOffice(s) * s.offices.length;
+  let total = 0;
+  for (const sub of s.subscriptions) if (isOpen(s, sub)) total += monthlyEstimate(s, sub.productId);
+  return total;
 }
 
 /** Whether `sub` acts on any played day from `from` to `to`. */
@@ -96,11 +109,11 @@ function billedProducts(subs: readonly Subscription[], day: number): Set<Product
 
 /**
  * The software bill at a month end on day `s.day`: each product acting on any day of the month is billed once, even
- * if it was cancelled and bought again, on the offices open now. A new office simply counts from its first month end.
+ * if it was cancelled and bought again, on all of the month's shipments, even if it acted only on its last day.
  */
 export function billSoftware(s: GameState): number {
   let total = 0;
-  for (const id of billedProducts(s.subscriptions, s.day)) total += monthlyPrice(id, s.day) * s.offices.length;
+  for (const id of billedProducts(s.subscriptions, s.day)) total += pricePerShipment(id, s.day) * usualShipments(s, id);
   return total;
 }
 
@@ -111,14 +124,14 @@ export function nextAnniversary(sub: Subscription, day: number): number {
 }
 
 /**
- * Leaving before the contract year ends: half of the fees left until the next anniversary, whole months, on every
- * office, whether or not renewal is on. Leaving on the anniversary itself is free.
+ * Leaving before the contract year ends: half of the fees left until the next anniversary, whole months, each month
+ * at the last 30 days' shipments, whether or not renewal is on. Leaving on the anniversary itself is free.
  */
 export function exitFee(s: GameState, sub: Subscription): number {
   const since = s.day - sub.startDay;
   if (since > 0 && since % SW.contractDays === 0) return 0;
   const months = Math.ceil((nextAnniversary(sub, s.day) - s.day) / B.daysPerMonth);
-  return Math.round(SW.earlyExitShare * months * monthlyPrice(sub.productId, billingDay(s)) * s.offices.length);
+  return Math.round(SW.earlyExitShare * months * monthlyEstimate(s, sub.productId));
 }
 
 /** Days of cut-over: longer when the product replaces another (old data to move). */
@@ -148,7 +161,8 @@ function endAi(s: GameState): void {
  * Everything subscribing to a product costs and changes. A switch (`replaces` set) pays the migration fee and the old
  * product's exit fee now (`upfront`), and the old product is billed once more at this month end (paying twice). Buying
  * a product soon after cancelling another in its category is a switch too, without the exit fee paid at the cancel.
- * `monthlyChange` is the change to the monthly software bill, counting GoFreight AI if the switch ends it.
+ * `monthlyChange` is the change to the monthly software bill, counting GoFreight AI if the switch ends it. The monthly
+ * figures are estimates at the last 30 days' shipments; the migration fee is per office.
  */
 export interface SwitchCost { replaces: ProductId | null; migrationFee: number; exitFee: number; upfront: number;
   oldBilledThisMonth: number; newMonthly: number; monthlyChange: number; cutoverDays: number; endsAi: boolean }
@@ -195,13 +209,13 @@ export function subscribeCost(s: GameState, id: ProductId): SwitchCost {
     const billDay = nextMonthEnd(s.day);
     const after = s.subscriptions.map((sub) => (sub === old && replaced?.open ? { ...sub, endDay: s.day } : sub));
     if (billedProducts(after, billDay).has(old.productId)) {
-      oldBilledThisMonth = monthlyPrice(old.productId, billDay) * offices;
+      oldBilledThisMonth = pricePerShipment(old.productId, billDay) * usualShipments(s, old.productId);
     }
-    if (replaced?.open) oldMonthly = monthlyPrice(old.productId, billingDay(s)) * offices;
+    if (replaced?.open) oldMonthly = monthlyEstimate(s, old.productId);
   }
   const ends = replaced?.open === true && endsAi(s, replaced.sub.productId, id);
-  const newMonthly = monthlyPrice(id, billingDay(s)) * offices;
-  const aiMonthly = ends ? monthlyPrice('gofreightAi', billingDay(s)) * offices : 0;
+  const newMonthly = monthlyEstimate(s, id);
+  const aiMonthly = ends ? monthlyEstimate(s, 'gofreightAi') : 0;
   return { replaces, migrationFee, exitFee: fee, upfront: migrationFee + fee, oldBilledThisMonth, newMonthly,
     monthlyChange: newMonthly - oldMonthly - aiMonthly, cutoverDays: cutoverDays(replaces), endsAi: ends };
 }
