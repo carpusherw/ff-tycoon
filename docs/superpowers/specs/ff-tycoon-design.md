@@ -1,8 +1,8 @@
 # FF Tycoon — Game Design
 
-- **Revised:** 2026-12-16
-- **Status:** Milestone 1 shipped 2026-11-05 and Milestone 2 on 2026-11-27; the game is live at <https://carpusherw.github.io/ff-tycoon/>. Milestone 3 (software and GoFreight, §11) shipped on 2026-12-10. Milestone 3.5 (first-time guidance, §16) was designed and built on 2026-12-10. Milestone 6 (market events, §12) was designed on 2026-12-15 and built on 2026-12-16; it waits for the owner's play-test and isn't live yet. Later milestones are planned (§19).
-- **Tracking:** [#1](https://github.com/carpusherw/ff-tycoon/issues/1) (design), [#3](https://github.com/carpusherw/ff-tycoon/issues/3) (Milestone 1 build), [#9](https://github.com/carpusherw/ff-tycoon/issues/9) (Milestone 2 build), [#11](https://github.com/carpusherw/ff-tycoon/issues/11) (Milestone 3 build), [#24](https://github.com/carpusherw/ff-tycoon/issues/24) (Milestone 3.5 build), [#13](https://github.com/carpusherw/ff-tycoon/issues/13) (Milestone 6 build)
+- **Revised:** 2026-12-18
+- **Status:** Milestone 1 shipped 2026-11-05 and Milestone 2 on 2026-11-27; the game is live at <https://carpusherw.github.io/ff-tycoon/>. Milestone 3 (software and GoFreight, §11) shipped on 2026-12-10. Milestone 3.5 (first-time guidance, §16) was designed and built on 2026-12-10. Milestone 6 (market events, §12) was designed on 2026-12-15 and built on 2026-12-16; the owner play-tested it on 2026-12-17 and it is live. A first round of balancing (§14, Balance) was designed on 2026-12-18 and isn't built yet. Later milestones are planned (§19).
+- **Tracking:** [#1](https://github.com/carpusherw/ff-tycoon/issues/1) (design), [#3](https://github.com/carpusherw/ff-tycoon/issues/3) (Milestone 1 build), [#9](https://github.com/carpusherw/ff-tycoon/issues/9) (Milestone 2 build), [#11](https://github.com/carpusherw/ff-tycoon/issues/11) (Milestone 3 build), [#24](https://github.com/carpusherw/ff-tycoon/issues/24) (Milestone 3.5 build), [#13](https://github.com/carpusherw/ff-tycoon/issues/13) (Milestone 6 build), [#42](https://github.com/carpusherw/ff-tycoon/issues/42) (Balance round 1)
 - **Visual style:** [`2026-11-04-visual-style.md`](2026-11-04-visual-style.md), the owner's pick: "Cozy tycoon" in GoFreight green.
 - **Reference mockup:** [`docs/mockups/2026-11-03-game-screen-v1.html`](../../mockups/2026-11-03-game-screen-v1.html). It's a throwaway that shows the map, departments and upgrade panel. Open it in a browser. Its numbers and art are placeholders, and it's out of date in several ways:
   - it calls tasks "jobs" and workload "M/D";
@@ -366,7 +366,7 @@ All vendor names except GoFreight are fictional placeholders. They were checked 
 - The combo: each shipment earns 6% more (the low end of A's range, **builder**), and invoice tasks need 30% less work.
 
 - **Only one FMS and one RMS at a time.** **(owner)**
-- **Software is priced per office per month**, and one subscription covers every office. Expanding raises software cost, which keeps the cash flow display relevant. **(design call)**
+- **Software is priced per office per month**, and one subscription covers every office. Expanding raises software cost, which keeps the cash flow display relevant. **(design call)** *Planned (M6.2 Balance round 1, #42):* software is priced per shipment instead (§14, Balance). **(owner)**
 - **Vendors change over time** **(design call, the owner will judge it in play)**:
   - Gravalith's price rises 10% a year.
   - Kludgeport ages badly: from year 4 it has an occasional **outage day** with no Ops work in any office, a little more often each year. The log says so ("Kludgeport is down again, Ops lost a day"). *M3:* a 1% chance a day in year 4, 2% in year 5, and so on. The log line is the only sign; department headers show no outage tag. **(builder)**
@@ -655,6 +655,96 @@ At the end of each year the clock pauses (with auto-pause on, §16) and a **"Yea
 - **Emergency loan:** if cash goes below zero, the bank steps in automatically at a worse rate. **(design call)**
 - **Game over** happens when a repayment is due and can't be paid. **(owner)**
 
+### Balance **(owner)**
+
+*Planned (M6.2 Balance round 1, [#42](https://github.com/carpusherw/ff-tycoon/issues/42)).* Designed with the owner on 2026-12-18, from measurements of simulated full games. The owner added the round before difficulty modes (§13), so the modes are built on numbers that hold.
+
+**Why.** The owner found the game too easy, and the top bar's shipments per operator always low: a real operator handles 20–50 shipments a month, and 100–200 with a modern system. **(owner)** Measured on Normal with events on, for a simulated player that hires when its queues outgrow its staff and buys software and upgrades:
+
+- **Shipments per operator** read about 11 a month in a first year and 27 in year 10. The best month of any of 60 games was 36.
+- **After year 3 nothing can go wrong.** Cash grows from about 4 months of fixed costs in year 1 to about 135 in year 10, and profit from 14–24% of revenue in years 1–3 to about 76% from year 6.
+- **Software is the cause.** A company that never buys software or upgrades keeps a profit of 22–33% of revenue in every year and ends with about 21 months of costs in cash (measured with the shipments already doubled, below). Software cuts the salaries a shipment costs by about two thirds and lets the company carry almost twice the shipments, for a bill under 1% of revenue. This is the owner's Milestone 3 note, that upgrades and software are too cheap (§19), with a number on it.
+
+**Targets** on Normal, as the balance check (below) measures them: the typical game of the simulated player above, unless a line names another. "Fixed costs" are a month's salaries, rent, software bill and upgrade costs, as the Money panel adds them up.
+
+| Measure | Today | Target |
+|---|---|---|
+| Shipments per operator a month, for a player that never buys software | 11 in year 1 | 20–50 in every year **(owner)** |
+| The same for the player above, in years 7–10, when it has GoFreight FMS and AI | 27 in year 10 | 100 or more **(owner)** |
+| Cash in months of fixed costs, years 1–4 | 4–8 | as today |
+| The same, years 5–8 | 22–92 | 6–15 |
+| The same, year 10 | about 135 | at most 24 **(owner)** |
+| Games that go bankrupt in years 1–3 | about 1 in 10 (§12) | as today, within 2 points |
+| Games that go bankrupt after year 3 | almost none | under 1 in 20 |
+| The same for a player who expands as fast as cash allows | not measured | about 1 in 4, caught by a slump (§12). Provisional: the check has no such player yet |
+| A company that never buys software | finishes | still finishes: under 1 in 20 bankrupt after year 3 |
+| A company with the GoFreight suite | — | ends with a higher company value (§15) than the player that never buys software |
+| The GoFreight suite's bill, as a share of the year's revenue | under 1% | at most about 20% **(owner)** |
+| An agent's shipment, for a company with the GoFreight suite | earns its handling fee | still earns money after the software's prices |
+
+The cash targets were agreed with the owner as "6–12 months in years 5–10". The trials below reach that in years 5–8; by year 10 the best they do without sinking games in the middle years is 19–27 months, so year 10 gets its own line. Yearly raises (§14, with M5) will close the rest.
+
+The 20% is a limit on the price list, not a rule in the game: no bill is ever cut off, and the player never sees a cap. It keeps GoFreight from looking expensive. **(owner)**
+
+**When targets pull apart** **(design call)**
+- *Must pass before the round ships:* the first three years as today; both shipments-per-operator lines; the company that never buys software still finishes; under 1 in 20 bankrupt after year 3; an agent's shipment still earns money.
+- *Tuned towards, and a miss is recorded with its number:* cash in years 5–8, then the bill's cap, then cash in year 10. The cap holds before the year-10 line does: what is left of the late surplus waits for raises. The trials met the cash lines at prices of 38–47% of revenue with today's effects; at the cap the effects are about half of today's, which hasn't been tried.
+- *Reported only:* the player who expands as fast as cash allows.
+
+**Not in this round**
+- Yearly raises. They arrive with M5 Staff depth & loans (#12), which gets its own balance pass. **(owner)**
+- The Sales queue that passes 200 tasks late in a run (§19). M4's Pricing department changes it (#10).
+- What upgrades do, and how they are laid out (#22). Their prices are retuned, below.
+- The events' numbers (§12), unless the check shows a slump no longer bites or sinks a careful company.
+- The end-of-run story, illustrated icons and phone polish. They stay in M7 Balance & polish (#14).
+
+**Anti-goals**
+- **The first three years change.** They are where the game already works: thin, and risky for a beginner.
+- **GoFreight reads as a tax.** Every price sits next to what the product does, and the whole suite's bill stays under the cap above.
+- **The player has more to learn.** The one new idea is "per shipment".
+- **The screen gets harder to read.** Twice the shipments means twice the task rows and twice the ships. If a laptop or a phone suffers, the build limits what is drawn, never what the rules count.
+
+**Approaches**
+
+*How the operator number becomes real:*
+- **Twice as many shipments, each half the work and half the money.** Chosen. **(owner)** The whole company moves towards a real forwarder, which moves many more shipments than the game's and earns less on each; staffing decisions stay as they are. Tried: shipments per operator read 24 in year 1, 34 in year 3 and 57 in year 10.
+- **Less Operations work per shipment only.** One operator is then enough for the first two years, so hiring for Operations stops being a decision, and the rest of the company stays far from real.
+
+*How the late game stops running away.* Each was tried over 15 to 30 simulated games, by changing numbers from outside the rules; the build measures again with the real ones.
+- **Pay less for owning both ends of a shipment.** No effect: cash in year 10 was 132 months, against 137.
+- **Earn less on every shipment** (60% or 45% of today, with and without more starting cash). It sinks the early game: 6 to 14 of 15 games went bankrupt in the first three years.
+- **Yearly raises of 8%**, for staff and for new hires alike. 11 of 30 games went bankrupt after year 3, most in years 4–6, and the survivors still ended with 51 months of costs in cash.
+- **Rates that slide 5% a year.** 83 months in year 10, and nothing the player can do about it.
+- **Upgrades that do 60% less.** No effect: 150 months, against 164.
+- **Software priced near what it saves.** Chosen. With a price per shipment on each product ($120 on GoFreight FMS and RMS and $150 on AI, where a shipment earns about $1,030), cash was 5, 8, 15 and 27 months of costs in years 3, 5, 7 and 10, with 2 of 30 games bankrupt early and 1 later; at $150, $150 and $180 it was 4, 5, 11 and 19 months, with 2 early and 3 later. Those prices come to about 38% and 47% of what a shipment earns, which is why the effects are resized too (below).
+
+*How software is priced:* per office (as built, §11) doesn't grow with the company; per person grows with headcount, but a seat is small next to a salary; **per shipment** takes a slice of every shipment at any size, costs a small company little, and matches the price to the saving. Chosen. **(owner)**
+
+**Decisions**
+- **Twice the shipments, half the size.** **(owner)** Everything that makes shipments doubles: new prospects, and the handling tasks agents send. Everything counted per shipment or per task halves: workloads, margins, local charges, handling fees and late fees. Each person holds twice as many open tasks, and what is counted in shipments doubles, such as the spreadsheet overhead's thresholds (§11). A company's staff, cash and score stay close to where they were (tried: the same staff and a little more cash); the check confirms it before anything else changes.
+- **Software is priced per shipment.** **(owner)** Each product has a price per shipment, billed at each month end on the shipments delivered that month:
+  - **An FMS and GoFreight AI** bill every shipment the company's offices handled, its own and its agents': the count behind the top bar's shipments per operator. A real office opens a file for an agent's shipment too.
+  - **An RMS** bills the shipments the company sold. An agent's shipment was never quoted, so it pays no RMS price.
+  - **An agent's handling fee** is tuned so its shipment still earns money after the FMS and AI prices.
+
+  The trials billed every product on every delivery. Every vendor uses the same model. It replaces "per office per month" (§11):
+  - Opening an office no longer adds to the software bill, so the Open office button shows only the rent.
+  - The Money panel's Software row, and every monthly figure the Software screen shows, come from the last 30 days' deliveries, as the Payments received row already does. The Software screen shows both: the price per shipment, and what that comes to a month now. **(design call)**
+  - The early-exit fee is half of the months left times the product's last monthly bill. The migration fee stays per office. Gravalith's yearly rise applies to its price per shipment. **(design call)**
+- **A product's price follows what it saves.** A company with the whole GoFreight suite keeps a profit within a few points of the same company without it. What it gains is size: fewer people for the same shipments, and room to carry more. **(design call)**
+- **GoFreight's big effect is on Operations.** FMS and AI together lift what an operator carries to the target of 100 or more, three to four times what it is without software. That is the owner's real-world figure and the number the top bar shows (§2: each product proves its value in the player's numbers). What the suite does for Sales and Accounting is sized so that its whole bill fits the cap. Rival products do less and cost less, by the same rule. **(design call)**
+- **Upgrades: prices only.** Each is priced to pay back in about a year for a company of the size that can first afford it. **(design call)**
+- **The balance check.** One command plays full games and prints every target above next to its measured value, with a pass or a miss: for the player above, for one that never buys software, and for one that expands as fast as cash allows. The targets live beside the balance numbers. It takes minutes, so it isn't part of `npm test`. **(builder: the command and the players)**
+- **Every later milestone keeps the numbers in shape.** **(owner)** A milestone that adds or changes a rule or a number says in its design which targets it moves, runs the check, and records the result in its pull request, as each design already includes its first-time guidance (§16). The agent guide gets the rule.
+- **Saved games carry on.** A game saved before this round keeps its open tasks and shipments at their old size until they finish; new requests use the new numbers. If billing needs a saved count of sold shipments delivered, the save format moves up one version with its migration and fixtures, as the agent guide says. **(design call; the builder confirms)**
+- **First-time guidance.** Nothing new appears on the screen. Any note or tour step that quotes a price or a number changed here is updated (§16).
+
+**Left to the builder**
+- Every number, tuned against the targets with the check.
+- How the doubling is done where two numbers could carry it, such as open tasks per person or minimum durations.
+- What the map and the task lists draw when there are twice as many ships and tasks.
+- The survival check for events (§12, `npm run simulate-events`) is measured again, and §12's figures updated.
+
 ## 15. Scoring and the end screen
 
 **Final score = company value** **(owner)**:
@@ -883,7 +973,7 @@ New player-facing words, confirmed at the owner's mockup review **(owner)**: Tut
 
 ## 17. Left to the builder
 
-- All balance numbers: starting fund, salaries and raises, prices, workloads, minimum durations, deadlines, speed and capacity ranges, factors, growth curves, event probabilities, starter agent counts and the score weights. M1's values are in `src/rules/balance.ts`; tuning is M7 Balance & polish (#14).
+- All balance numbers: starting fund, salaries and raises, prices, workloads, minimum durations, deadlines, speed and capacity ranges, factors, growth curves, event probabilities, starter agent counts and the score weights. M1's values are in `src/rules/balance.ts`; a first round of tuning is M6.2 Balance round 1 (#42; §14, Balance), and the last is M7 Balance & polish (#14).
 - Visual style, the art for the map and ships, fonts and colors, in both light and dark themes (keeping it readable and professional for a business audience). Chosen by the owner in M1: see the visual style doc.
 - The numbers for every software product and upgrade, and how several effects on one lever combine (§11). M3's choices are in §11 and `balance.ts`.
 - Map drawing approach and map data. M1 uses SVG with hand-drawn coastlines.
@@ -1064,10 +1154,13 @@ The roadmap and the milestone order live in [GitHub milestones](https://github.c
 - **M4 Specialist departments & satisfaction:** [#10](https://github.com/carpusherw/ff-tycoon/issues/10), after M6; #11 and #24, which it needed, are built (§6, §7, §9, the customer portal from §11, and the three events that need it from §12).
 - **M5 Staff depth & loans:** [#12](https://github.com/carpusherw/ff-tycoon/issues/12), independent (§8, §14). Letting staff go moved from here to M6 and is built there.
 - **M6 Market events:** [#13](https://github.com/carpusherw/ff-tycoon/issues/13), built 2026-12-16 and play-tested by the owner on 2026-12-17 (§12, letting staff go from §8, and above).
-- **M6.5 Difficulty modes:** [#35](https://github.com/carpusherw/ff-tycoon/issues/35), after #13, which it needs and which is built (§13).
+- **M6.2 Balance round 1:** [#42](https://github.com/carpusherw/ff-tycoon/issues/42), next (§14, Balance). The owner added it on 2026-12-18, before difficulty modes. **(owner)**
+- **M6.5 Difficulty modes:** [#35](https://github.com/carpusherw/ff-tycoon/issues/35), after #42 (§13). #13, which it needs, is built.
 - **M7 Balance & polish:** [#14](https://github.com/carpusherw/ff-tycoon/issues/14), blocked by all of the above.
 
 From M4 on, every milestone's design includes the guidance for what it adds (§16, First-time guidance). **(owner)**
+
+From M6.2 on, every milestone that adds or changes a rule or a number also says which balance targets it moves and runs the balance check (§14, Balance). **(owner)**
 
 The owner moved M6 ahead of M4 on 2026-12-15: the game already asks a lot of the player and M4 adds more to manage, while the people the owner showed it to mostly asked for real-world events. M6 was narrowed to events on Normal, and the difficulty modes became M6.5. The milestone names keep their numbers, so they no longer give the build order. **(owner: the order and the split; builder: keeping the names)**
 
