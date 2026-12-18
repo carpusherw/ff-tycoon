@@ -32,6 +32,7 @@ describe('winChance', () => {
     const both = foldEffects(s, 30);
     const rmsBonus = B.software.products.gofreightRms.winBonus;
     const discountBonus = B.upgrades.discountPricing.winBonus;
+    expect(discountBonus).toBe(0.05);
     expect(winChanceAt(rms, 'o1', 0.3)).toBeCloseTo(0.3 + rmsBonus, 10);
     expect(winChanceAt(both, 'o1', 0.3)).toBeCloseTo(0.3 + rmsBonus + discountBonus, 10);
     // A rate of 0.5 is a rough 0.3.

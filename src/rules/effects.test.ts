@@ -192,8 +192,6 @@ describe('the effects fold', () => {
   it('GoFreight AI acts on what its parents cover', () => {
     const ai = B.software.products.gofreightAi;
     const rms = B.software.products.gofreightRms.speedMul;
-    // Each is an effect, so a department it misses reads differently from one it covers.
-    expect([ai.speedMul > 1, ai.minDurationMul < 1, rms > 1]).toEqual([true, true, true]);
     const cases: { parents: ProductId[]; covered: DeptKey[] }[] = [
       { parents: ['gofreightFms'], covered: ['ops', 'accounting'] },
       { parents: ['gofreightRms'], covered: ['sales'] },
@@ -207,7 +205,7 @@ describe('the effects fold', () => {
       for (const dept of DEPTS) {
         const parentSpeed = dept === 'sales' && parents.includes('gofreightRms') ? rms : 1;
         const aiSpeed = covered.includes(dept) ? ai.speedMul : 1;
-        expect(fx.mod('speed', { officeId: 'o1', dept }).mul).toBeCloseTo(parentSpeed * aiSpeed, 10);
+        expect(fx.mod('speed', { officeId: 'o1', dept }).mul).toBe(parentSpeed * aiSpeed);
         const t = task({ dept, kind: dept === 'sales' ? 'quote' : dept === 'ops' ? 'booking' : 'invoice',
           minDuration: 4 });
         expect(minDurationOf(fx, t)).toBe(covered.includes(dept) ? 4 * ai.minDurationMul : 4);

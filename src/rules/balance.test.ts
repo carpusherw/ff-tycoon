@@ -1,4 +1,5 @@
 import { B } from './balance';
+import { BALANCE_TODAY } from './balanceTargets';
 import { PRODUCTS, type ProductId } from './catalog';
 import { createGame } from './newGame';
 import { overheadAdd } from './overhead';
@@ -40,16 +41,45 @@ describe('balance', () => {
     expect(Math.min(...B.handling.fee)).toBeGreaterThan(gofreightFms.price + gofreightAi.price);
   });
 
-  // A rival costs less and does less than GoFreight's product in its category (design §14, Balance), on the day
-  // GoFreight FMS launches, when a player first weighs them: Gravalith's price only rises after it.
-  const rivals: [ProductId, ProductId][] = [
-    ['legacyFms', 'gofreightFms'], ['monolithFms', 'gofreightFms'], ['rateBinderRms', 'gofreightRms'],
-  ];
-  const levers = (id: ProductId) => new Set(PRODUCTS[id].effects.map((e) => e.lever));
+  it('the numbers balance round 1 settled on', () => {
+    // A change here means running `npm run balance` again.
+    const SW = B.software.products;
+    expect(B.startCash).toBe(50000);
+    expect(B.handling.fee).toEqual([160, 260]);
+    expect(SW.gofreightFms).toEqual({ price: 65, capacityAdd: 6, opsWorkloadMul: 0.35 });
+    expect(SW.gofreightRms).toEqual({ price: 65, speedMul: 1.15, winBonus: 0.1 });
+    expect(SW.gofreightAi).toEqual({ price: 85, speedMul: 1.15, minDurationMul: 0.5 });
+    expect(B.software.combo).toEqual({ marginMul: 1.05, invoiceWorkloadMul: 0.85 });
+    expect(BALANCE_TODAY.earlyBankrupt).toBe(0.06);
+  });
 
-  it.each(rivals)('%s costs less per shipment than %s', (rival, gofreight) => {
-    const day = B.software.launch.gofreightFms;
-    expect(pricePerShipment(rival, day)).toBeLessThan(pricePerShipment(gofreight, day));
+  // A rival costs less and does less than GoFreight's product in its category (design §14, Balance). Kludgeport and
+  // Mothbinder cost less in every year of the run. Gravalith's price rises each year (§11, its weak spot): it costs
+  // less through year 4, which holds GoFreight FMS's whole launch window, and more from the first day of year 5.
+  const levers = (id: ProductId) => new Set(PRODUCTS[id].effects.map((e) => e.lever));
+  /** The first day of each year of the run. */
+  const yearStarts = Array.from({ length: B.runDays / B.daysPerYear }, (_, i) => i * B.daysPerYear + 1);
+
+  it.each([
+    ['legacyFms', 'gofreightFms'],
+    ['rateBinderRms', 'gofreightRms'],
+  ] as [ProductId, ProductId][])('%s costs less per shipment than %s in every year of the run', (rival, gofreight) => {
+    for (const day of yearStarts) {
+      expect(pricePerShipment(rival, day), `day ${day}`).toBeLessThan(pricePerShipment(gofreight, day));
+    }
+  });
+
+  it('Gravalith costs less per shipment than GoFreight FMS through year 4, then more from year 5', () => {
+    const lastCheaperDay = 4 * B.daysPerYear;
+    const { gofreightFms: launch, jitterDays } = B.software.launch;
+    expect(launch + jitterDays).toBeLessThanOrEqual(lastCheaperDay);
+    for (let day = 1; day <= lastCheaperDay; day++) {
+      expect(pricePerShipment('monolithFms', day), `day ${day}`).toBeLessThan(pricePerShipment('gofreightFms', day));
+    }
+    // Year 5: round(45 × 1.1^4) = 66, over GoFreight FMS's 65; the price only rises after.
+    for (const day of yearStarts.filter((d) => d > lastCheaperDay)) {
+      expect(pricePerShipment('monolithFms', day), `day ${day}`).toBeGreaterThan(pricePerShipment('gofreightFms', day));
+    }
   });
 
   it('a rival FMS adds fewer open tasks than GoFreight FMS and cuts no workload', () => {
