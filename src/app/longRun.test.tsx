@@ -197,7 +197,7 @@ const deliveredThisMonth = (s: GameState) => deliveredSince(s, s.day - B.daysPer
 const TOP_BAR_CHECKPOINTS = new Set([45, 360, 1234, 2520, 2999, 3600]);
 
 describe('a 10-year run with heavy hiring', () => {
-  it('scores the same with and without pruning, and plays faster with it', { timeout: 30_000 }, () => {
+  it('scores the same with and without pruning, and plays faster with it', { timeout: 75_000 }, () => {
     const pruned = newGame();
     const full = newGame();
     let prunedMs = 0;

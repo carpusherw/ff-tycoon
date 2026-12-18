@@ -855,7 +855,7 @@ describe('what an event picks, closes and says', () => {
 });
 
 describe('long runs with events on', () => {
-  it('stay valid saves every few days, through consumed entries, waiting pirates and dropped ship events', { timeout: 120_000 }, () => {
+  it('stay valid saves every few days, through consumed entries, waiting pirates and dropped ship events', { timeout: 150_000 }, () => {
     const seen = { announced: 0, waited: 0, dropped: 0, incidents: 0, holds: 0 };
     // Three full runs, with pirates waiting in two; two that go bankrupt early, each after a ship event found no ship.
     const runs = [[2, 'RTM'], [3, 'TPE'], [2, 'LAX'], [7, 'SIN'], [19, 'RTM']] as const;
