@@ -234,6 +234,28 @@ describe('persistence', () => {
       expect(readSave(storage)).toEqual({ kind: 'unreadable', backedUp: true });
       expect(storage.getItem(BACKUP_KEY)).toBe(text);
     });
+
+    it.each<[string, (stored: Record<string, any>) => void]>([
+      ['a key named twice, the second taking the first one\'s place', (stored) => {
+        stored.customers.keys.push('name');
+        for (const row of stored.customers.rows) row.push('Replaced Trading');
+      }],
+      ['a property besides keys and rows', (stored) => {
+        stored.customers.extra = 1;
+      }],
+      ['a list with keys and no rows', (stored) => {
+        stored.tasks.rows = [];
+      }],
+    ])('a packed save with %s is unreadable and backed up exactly as stored', (_name, change) => {
+      const storage = fakeStorage();
+      const stored = JSON.parse(serializeSave(steppedGame())) as Record<string, any>;
+      change(stored);
+      const text = JSON.stringify(stored);
+      storage.setItem(SAVE_KEY, text);
+      expect(readSave(storage)).toEqual({ kind: 'unreadable', backedUp: true });
+      expect(storage.getItem(BACKUP_KEY)).toBe(text);
+      expect(loadGame(storage)).toBeNull();
+    });
   });
 
   it('round-trips a partly hired session with its slots', () => {

@@ -84,9 +84,25 @@ describe('packing a save', () => {
     ['a row of the wrong length', { keys: ['id', 'name'], rows: [['c1']] }],
     ['a row that is not a list', { keys: ['id'], rows: [{ id: 'c1' }] }],
     ['keys that are not strings', { keys: [1], rows: [['c1']] }],
+    ['a key named twice', { keys: ['id', 'name', 'name'], rows: [['c1', 'Acme', 'Other']] }],
+    ['a property besides keys and rows', { keys: ['id'], rows: [['c1']], extra: 1 }],
+    ['no rows', { keys: ['id'], rows: [] }],
+    ['no keys', { keys: [], rows: [[]] }],
   ])('leaves a malformed packed list as it is: %s', (_name, customers) => {
     const raw = { version: 5, customers };
-    expect(unpackSave(raw)).toEqual({ version: 5, customers });
+    const unpacked = unpackSave(raw) as Record<string, unknown>;
+    expect(unpacked.customers).toBe(customers);
+    expect(unpacked).toEqual({ version: 5, customers });
+  });
+
+  it('a record with an undefined value is stored as plain JSON would store it: the list stays plain, the key is dropped', () => {
+    const s = late();
+    (s.customers[0] as unknown as Record<string, unknown>).name = undefined;
+    expect((packSave(s) as Record<string, unknown>).customers).toBe(s.customers);
+    const loaded = throughText(s) as GameState;
+    expect(loaded).toEqual(JSON.parse(JSON.stringify(s)));
+    expect(Object.hasOwn(loaded.customers[0], 'name')).toBe(false);
+    expect(Object.keys(loaded.customers[1])).toContain('name');
   });
 
   it('returns anything that is not a save unchanged', () => {

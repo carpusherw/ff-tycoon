@@ -29,10 +29,21 @@ function packList(list: unknown): unknown {
   return { keys, rows } satisfies Packed;
 }
 
+/**
+ * Whether `v` has exactly the shape `packList` writes: only `keys` and `rows`, at least one of each, no key named
+ * twice and every row as long as the keys. Anything else is left for validation to reject, since unpacking it could
+ * lose data (a key named twice keeps only its last value).
+ */
 function isPacked(v: unknown): v is Packed {
-  if (!isRecord(v) || !Array.isArray(v.keys) || !Array.isArray(v.rows)) return false;
+  if (!isRecord(v) || Object.keys(v).length !== 2 || !Array.isArray(v.keys) || !Array.isArray(v.rows)) return false;
   const keys = v.keys as unknown[];
-  return keys.every((k) => typeof k === 'string') && v.rows.every((r) => Array.isArray(r) && r.length === keys.length);
+  return (
+    keys.length > 0 &&
+    v.rows.length > 0 &&
+    keys.every((k) => typeof k === 'string') &&
+    new Set(keys).size === keys.length &&
+    v.rows.every((r) => Array.isArray(r) && r.length === keys.length)
+  );
 }
 
 function unpackList({ keys, rows }: Packed): Record<string, unknown>[] {
