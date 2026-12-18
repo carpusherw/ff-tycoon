@@ -18,6 +18,7 @@ import { DEPTS, type DeptKey, type GameState } from '../rules/types';
 import { buyUpgrade, nextLevel, upgradeCost } from '../rules/upgrades';
 import { PORTS, type HomePortId, type PortId } from '../rules/world';
 import { TopBar } from '../ui/TopBar';
+import { serializeSave } from './persistence';
 
 // `stepDay` prunes through this module. The flag lets one run play without pruning, as the game did before.
 const pruning = vi.hoisted(() => ({ on: true }));
@@ -250,7 +251,7 @@ describe('a 10-year run growing a full network', () => {
         if (s.offices.length === 4) fullNetworkMs.push(ms);
         if (day === B.daysPerYear * 3) expect(coveredRegions(s).size, 'regions covered by year 3').toBe(23);
         if (day % B.daysPerMonth !== 0) continue;
-        const size = JSON.stringify(s).length;
+        const size = serializeSave(s).length;
         largest = Math.max(largest, size);
         expect(size, `day ${day}`).toBeLessThan(SAVE_BUDGET);
       }
@@ -326,7 +327,7 @@ describe("the fixture player's 10-year saves", () => {
       expect(s.day).toBe(B.runDays);
       expect(s.ended?.reason).toBe('completed');
       expect(s.offices).toHaveLength(2);
-      expect(JSON.stringify(s).length).toBeLessThan(SAVE_BUDGET);
+      expect(serializeSave(s).length).toBeLessThan(SAVE_BUDGET);
     },
   );
 });

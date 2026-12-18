@@ -7,6 +7,7 @@ import { pruneState } from '../rules/prune';
 import { hireCandidate, startHiring } from '../rules/staff';
 import { stepDay } from '../rules/step';
 import type { GameState } from '../rules/types';
+import lateGameV5 from './__fixtures__/saves/v5/day-2000-late-game.json?raw';
 import { CURRENT_SAVE_VERSION } from './migrations';
 import {
   BACKUP_KEY,
@@ -18,6 +19,7 @@ import {
   SAVE_KEY,
   saveGame,
   saveSettings,
+  serializeSave,
   SETTINGS_KEY,
 } from './persistence';
 
@@ -182,6 +184,56 @@ describe('persistence', () => {
     const s = steppedGame();
     expect(saveGame(storage, s)).toBe(true);
     expect(loadGame(storage)).toEqual(s);
+  });
+
+  describe('the stored lists', () => {
+    it('saves shipments, tasks and customers as rows, and loads the game equal', () => {
+      const storage = fakeStorage();
+      const s = steppedGame();
+      expect(s.customers.length).toBeGreaterThan(0);
+      expect(saveGame(storage, s)).toBe(true);
+      const text = storage.getItem(SAVE_KEY)!;
+      expect(text).toBe(serializeSave(s));
+      const stored = JSON.parse(text) as Record<string, unknown>;
+      for (const key of ['shipments', 'tasks', 'customers']) {
+        expect(stored[key], key).toEqual({ keys: expect.any(Array), rows: expect.any(Array) });
+      }
+      expect(loadGame(storage)).toEqual(s);
+    });
+
+    it('a plain save still loads', () => {
+      const storage = fakeStorage();
+      const s = steppedGame();
+      storage.setItem(SAVE_KEY, JSON.stringify({ ...s, version: CURRENT_SAVE_VERSION }));
+      expect(loadGame(storage)).toEqual(s);
+    });
+
+    it('a stored plain version-5 save still loads', () => {
+      const storage = fakeStorage();
+      storage.setItem(SAVE_KEY, lateGameV5);
+      const s = loadGame(storage);
+      expect(s).not.toBeNull();
+      expect(s!.shipments.length).toBeGreaterThan(0);
+    });
+
+    it('a packed save that fails validation is copied to the backup slot as stored', () => {
+      const storage = fakeStorage();
+      const text = serializeSave({ ...steppedGame(), cash: 'lots' } as unknown as GameState);
+      expect(JSON.parse(text).shipments).toHaveProperty('rows');
+      storage.setItem(SAVE_KEY, text);
+      expect(readSave(storage)).toEqual({ kind: 'unreadable', backedUp: true });
+      expect(storage.getItem(BACKUP_KEY)).toBe(text);
+    });
+
+    it('a packed list that is malformed fails validation and is backed up, without throwing', () => {
+      const storage = fakeStorage();
+      const stored = JSON.parse(serializeSave(steppedGame())) as Record<string, any>;
+      stored.tasks.rows[0].pop();
+      const text = JSON.stringify(stored);
+      storage.setItem(SAVE_KEY, text);
+      expect(readSave(storage)).toEqual({ kind: 'unreadable', backedUp: true });
+      expect(storage.getItem(BACKUP_KEY)).toBe(text);
+    });
   });
 
   it('round-trips a partly hired session with its slots', () => {
