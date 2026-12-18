@@ -70,7 +70,8 @@ export const B = {
       /** The price rises by `yearlyPriceMul` each year: round(price × mul ^ floor((day − 1) / 360)). */
       monolithFms: { price: 45, capacityAdd: 2, yearlyPriceMul: 1.1 },
       rateBinderRms: { price: 20, speedMul: 1.1 },
-      gofreightFms: { price: 60, capacityAdd: 6 },
+      /** `opsWorkloadMul` multiplies the workload of every Operations task while it acts. */
+      gofreightFms: { price: 60, capacityAdd: 6, opsWorkloadMul: 0.55 },
       gofreightRms: { price: 60, speedMul: 1.25, winBonus: 0.05 },
       gofreightAi: { price: 80, speedMul: 1.3, minDurationMul: 0.75 },
     },

@@ -1515,8 +1515,10 @@ describe('GameScreen: software and launch cards', () => {
     mount(createGameStore(s));
     const card = screen.getByRole('dialog', { name: 'While you were away' });
     expect(card).toHaveTextContent('GoFreight launched FMS and RMS.');
+    const fms = B.software.products.gofreightFms;
     expect(card).toHaveTextContent(
-      `GoFreight FMS: Ops and Accounting: +${B.software.products.gofreightFms.capacityAdd} open tasks per person`,
+      `GoFreight FMS: Ops tasks need ${Math.round((1 - fms.opsWorkloadMul) * 100)}% less work. Ops and Accounting: ` +
+        `+${fms.capacityAdd} open tasks per person`,
     );
     expect(card).toHaveTextContent(
       `GoFreight RMS: Sales 25% faster and win chance +5 points · $${B.software.products.gofreightRms.price} / shipment`,

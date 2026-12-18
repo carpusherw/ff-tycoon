@@ -101,7 +101,10 @@ export const PRODUCTS: Record<ProductId, Product> = {
     maker: 'gofreight',
     name: 'GoFreight FMS',
     covers: ['ops', 'accounting'],
-    effects: [{ lever: 'capacity', op: 'add', amount: SW.gofreightFms.capacityAdd, depts: ['ops', 'accounting'] }],
+    effects: [
+      { lever: 'capacity', op: 'add', amount: SW.gofreightFms.capacityAdd, depts: ['ops', 'accounting'] },
+      { lever: 'workload', op: 'mul', amount: SW.gofreightFms.opsWorkloadMul, depts: ['ops'] },
+    ],
   },
   gofreightRms: {
     id: 'gofreightRms',

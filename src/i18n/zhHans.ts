@@ -395,7 +395,7 @@ export const zhHans: Record<MsgKey, string> = {
   'product.monolithFms.good': '操作与财务：每人容量 +{n}',
   'product.monolithFms.weak': '每年涨价 {p}%。',
   'product.gofreightFms.persona': '初创公司推出的云端 FMS。',
-  'product.gofreightFms.good': '操作与财务：每人容量 +{n}（账单直接从货件数据生成）',
+  'product.gofreightFms.good': '操作任务的工作量少 {w}%。操作与财务：每人容量 +{n}（账单直接从货件数据生成）',
   'product.gofreightFms.weak': '推出得比较晚；换过来要付数据迁移费，也有系统切换期。',
   'product.rateBinderRms.persona': '一本被虫蛀过的运价本。',
   'product.rateBinderRms.good': '销售报价快 {p}%',

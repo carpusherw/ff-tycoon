@@ -209,10 +209,11 @@ describe('work engine', () => {
 
     s.subscriptions.push({ productId: 'gofreightFms', startDay: 0, endDay: null, replaces: null });
     s.subscriptions.push({ productId: 'gofreightAi', startDay: 0, endDay: null, replaces: null });
-    // Day 30 is past both cut-overs. The minimum duration drops from 4 days to 3, so a day absorbs 2 / 3.
+    // Day 30 is past both cut-overs. GoFreight FMS cuts the booking's workload and the minimum duration drops from 4
+    // days to 3, so a day absorbs a third of the cut workload.
     runDays(s, 1, foldEffects(s, 30));
     expect(B.software.products.gofreightAi.minDurationMul).toBe(0.75);
-    expect(booking.progress).toBeCloseTo(0.5 + 2 / 3, 10);
+    expect(booking.progress).toBeCloseTo(0.5 + (2 * B.software.products.gofreightFms.opsWorkloadMul) / 3, 10);
     expect(booking.minDuration).toBe(4);
   });
 

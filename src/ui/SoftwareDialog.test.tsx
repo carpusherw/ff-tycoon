@@ -122,6 +122,19 @@ describe('SoftwareDialog', () => {
     expect(within(ai).getByRole('button', { name: 'Subscribe' })).toBeDisabled();
   });
 
+  it.each<[Lang, string]>([
+    ['en', 'Ops tasks need {w}% less work. Ops and Accounting: +{n} open tasks per person (invoices come from shipment data)'],
+    ['zh-Hant', 'OP 任務的工作量少 {w}%。OP 與會計：每人容量 +{n}（帳單直接從貨件資料產生）'],
+    ['zh-Hans', '操作任务的工作量少 {w}%。操作与财务：每人容量 +{n}（账单直接从货件数据生成）'],
+  ])("GoFreight FMS's card says how much less work Ops tasks need (%s)", (lang, good) => {
+    const s = game();
+    s.day = 735;
+    mount(createGameStore(s), lang);
+    const w = Math.round((1 - P.gofreightFms.opsWorkloadMul) * 100);
+    expect(screen.getByRole('listitem', { name: 'GoFreight FMS' }))
+      .toHaveTextContent(good.replace('{w}', String(w)).replace('{n}', String(P.gofreightFms.capacityAdd)));
+  });
+
   it("subscribing to a first FMS shows the monthly bill and the cut-over, and charges nothing up front", () => {
     const s = game();
     addOffice(s);

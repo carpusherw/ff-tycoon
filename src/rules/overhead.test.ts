@@ -118,7 +118,12 @@ describe('growing without an FMS', () => {
       const next = nextDayEffects(s);
       expect(overheadAdd(s, 'o1', s.day + 1)).toBe(0);
       expect(overheadTag(next, 'o1')).toBeNull();
-      for (const task of [booking, quote, invoice, elsewhere]) expect(workloadOf(next, task, sh())).toBe(task.workload);
+      // What's left is the product's own effect: GoFreight FMS cuts the work of Ops tasks.
+      const own = (task: Task) =>
+        productId === 'gofreightFms' && task.dept === 'ops' ? B.software.products.gofreightFms.opsWorkloadMul : 1;
+      for (const task of [booking, quote, invoice, elsewhere]) {
+        expect(workloadOf(next, task, sh())).toBeCloseTo(task.workload * own(task), 12);
+      }
       expect(booking.progress).toBe(0.5);
     }
   });

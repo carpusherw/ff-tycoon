@@ -399,7 +399,7 @@ export const en = {
   'product.monolithFms.good': 'Ops and Accounting: +{n} open tasks per person',
   'product.monolithFms.weak': 'Price rises {p}% every year.',
   'product.gofreightFms.persona': 'A cloud FMS from a startup.',
-  'product.gofreightFms.good': 'Ops and Accounting: +{n} open tasks per person (invoices come from shipment data)',
+  'product.gofreightFms.good': 'Ops tasks need {w}% less work. Ops and Accounting: +{n} open tasks per person (invoices come from shipment data)',
   'product.gofreightFms.weak': 'Arrived late; switching to it costs a migration fee and a cut-over.',
   'product.rateBinderRms.persona': 'A binder of rates the moths got into.',
   'product.rateBinderRms.good': 'Sales quotes {p}% faster',

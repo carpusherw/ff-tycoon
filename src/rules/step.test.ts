@@ -234,12 +234,13 @@ describe('stepDay', () => {
     // Literals from the same run on the rules before market events acted (commit 304f53e), retaken when balance
     // round 1 doubled the shipments and halved their size. The hash was retaken again for save version 6, whose
     // delivery entries count the shipments sold: the run itself is the same. Retaken once more when software was
-    // priced per shipment, which changes the bills and so when the player can afford to buy.
+    // priced per shipment, which changes the bills and so when the player can afford to buy. Retaken again when
+    // GoFreight FMS came to cut the work of Operations tasks.
     expect(s.ended).toEqual({ reason: 'completed', day: B.runDays });
-    expect(s.cash).toBe(64024901);
-    expect(s.stats.quotesWon).toBe(90819);
-    expect(s.rngState).toBe(-1323509049);
-    expect((hash >>> 0).toString(16)).toBe('8056c142');
+    expect(s.cash).toBe(64600096);
+    expect(s.stats.quotesWon).toBe(88612);
+    expect(s.rngState).toBe(1948638899);
+    expect((hash >>> 0).toString(16)).toBe('fb937dd3');
   });
 
   it('step is fast', () => {

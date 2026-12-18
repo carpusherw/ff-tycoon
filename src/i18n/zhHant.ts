@@ -395,7 +395,7 @@ export const zhHant: Record<MsgKey, string> = {
   'product.monolithFms.good': 'OP 與會計：每人容量 +{n}',
   'product.monolithFms.weak': '每年漲價 {p}%。',
   'product.gofreightFms.persona': '新創推出的雲端 FMS。',
-  'product.gofreightFms.good': 'OP 與會計：每人容量 +{n}（帳單直接從貨件資料產生）',
+  'product.gofreightFms.good': 'OP 任務的工作量少 {w}%。OP 與會計：每人容量 +{n}（帳單直接從貨件資料產生）',
   'product.gofreightFms.weak': '比較晚推出；換過來要付資料轉換費，也有系統切換期。',
   'product.rateBinderRms.persona': '一本被蟲蛀過的運價本。',
   'product.rateBinderRms.good': '業務報價快 {p}%',
