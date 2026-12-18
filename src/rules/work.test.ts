@@ -58,13 +58,14 @@ describe('work engine', () => {
     expect(s.tasks).toEqual([]);
   });
 
-  it('capacity 1 leaves speed unused', () => {
-    const { s } = setup(1);
+  it('the lowest capacity leaves speed unused', () => {
+    const capacity = B.effects.minCapacity;
+    const { s } = setup(capacity);
     for (const id of ['t1', 't2', 't3', 't4']) addTask(s, id);
 
     const done = runDays(s, 4);
-    expect(done.length).toBe(1);
-    expect(s.tasks.length).toBe(3);
+    expect(done.length).toBe(capacity);
+    expect(s.tasks.length).toBe(4 - capacity);
   });
 
   it('capacity 4 uses the whole day', () => {
@@ -77,12 +78,13 @@ describe('work engine', () => {
   });
 
   it('earliest deadline is assigned first', () => {
-    const { s, owner } = setup(1);
+    const capacity = B.effects.minCapacity;
+    const { s, owner } = setup(capacity);
     const late = addTask(s, 't1', { deadline: 9 });
-    const early = addTask(s, 't2', { deadline: 5 });
+    const early = Array.from({ length: capacity }, (_, i) => addTask(s, `t${i + 2}`, { deadline: 5 }));
 
     assignTasks(s, foldEffects(s, 1));
-    expect(early.assigneeId).toBe(owner.id);
+    expect(early.every((t) => t.assigneeId === owner.id)).toBe(true);
     expect(late.assigneeId).toBeNull();
   });
 
@@ -108,21 +110,22 @@ describe('work engine', () => {
 
   it('an FMS lets an operator open more bookings', () => {
     const { s, owner } = setup(2);
-    for (const id of ['t1', 't2', 't3', 't4', 't5', 't6']) addTask(s, id);
+    const add = B.software.products.gofreightFms.capacityAdd;
+    for (let i = 1; i <= 2 + add + 1; i++) addTask(s, `t${i}`);
     assignTasks(s, foldEffects(s, 1));
     expect(s.tasks.filter((t) => t.assigneeId === owner.id)).toHaveLength(2);
 
     s.subscriptions.push({ productId: 'gofreightFms', startDay: 0, endDay: null, replaces: null });
     assignTasks(s, foldEffects(s, 1));
-    expect(B.software.products.gofreightFms.capacityAdd).toBe(3);
-    expect(s.tasks.filter((t) => t.assigneeId === owner.id)).toHaveLength(5);
+    expect(add).toBe(6);
+    expect(s.tasks.filter((t) => t.assigneeId === owner.id)).toHaveLength(2 + add);
   });
 
   it('with capacity cut below what someone holds, nothing is dropped or unassigned', () => {
     const { s, owner } = setup(3);
     const held = ['t1', 't2', 't3'].map((id) => addTask(s, id, { assigneeId: owner.id }));
     const queued = addTask(s, 't4');
-    // The open-plan office takes one open task off everyone: the owner can keep 2 but holds 3.
+    // The open-plan office takes open tasks off everyone, down to the lowest capacity: the owner holds more.
     s.upgrades.push({ upgradeId: 'openPlan', officeId: 'o1', level: 1, startDay: 0, endDay: null });
 
     expect(runDays(s, 1, foldEffects(s, 1))).toEqual([]);

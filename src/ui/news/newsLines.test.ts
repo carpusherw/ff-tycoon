@@ -125,16 +125,19 @@ describe('tickerLines and newsGroups', () => {
     play(s);
     expect(live(s)[0]).toMatchObject({ event: 'conflict', gate: 'redSea' });
     play(s, 19);
-    const lateBefore = lateDays(s.shipments.find((x) => x.id === sh.id)!);
-    expect(lateBefore).toBeGreaterThan(0);
+    expect(lateDays(s.shipments.find((x) => x.id === sh.id)!)).toBeGreaterThan(0);
+    // The game's own ships sail too; one sent round Africa as well may be the one the accident picks.
+    const lateBefore = new Map(s.shipments.filter((x) => x.status === 'atSea').map((x) => [x.id, lateDays(x)]));
     stepDay(s);
     const card = s.cards.find((c): c is Extract<NewsCard, { kind: 'event' }> => c.kind === 'event' && c.event === 'accident')!;
     const promised = card.body.params!.days as number;
     while (s.cards.length > 0) dismissCard(s);
     s.pauseReasons = [];
     const ev = live(s).find((e) => e.event === 'accident')!;
-    expect(ev.shipmentIds).toEqual([sh.id]);
-    expect(lateDays(s.shipments.find((x) => x.id === sh.id)!)).toBe(lateBefore + promised);
+    expect(ev.shipmentIds).toHaveLength(1);
+    const [hit] = ev.shipmentIds;
+    expect(lateBefore.get(hit)).toBeGreaterThan(0);
+    expect(lateDays(s.shipments.find((x) => x.id === hit)!)).toBe(lateBefore.get(hit)! + promised);
     const said = `Late by ${promised} days`;
     let days = 0;
     while (live(s).includes(ev)) {

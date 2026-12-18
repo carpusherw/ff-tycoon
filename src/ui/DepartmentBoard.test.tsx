@@ -455,7 +455,7 @@ describe('DepartmentBoard', () => {
     expect(within(ops).getByText('1.5 / 2.0')).toHaveClass('num');
     expect(within(ops).getByText('due in 10d')).toHaveClass('num');
     expect(within(ops).getByText('overdue')).toHaveClass('num');
-    const load = within(column('Sales')).getByText('0/3');
+    const load = within(column('Sales')).getByText(`0/${B.owner.capacity}`);
     expect(load).toHaveClass('chip-load');
     expect(load).toHaveClass('num');
   });
@@ -476,7 +476,7 @@ describe('DepartmentBoard', () => {
       within(ops).getByText('2', { selector: '.dept-queue b' }),
       within(ops).getByText('due in 10d'),
       within(ops).getByText('overdue'),
-      within(column('Sales')).getByText('0/3'),
+      within(column('Sales')).getByText(`0/${B.owner.capacity}`),
     ];
     for (const el of hugs) {
       expect(el).toHaveClass('num');
@@ -591,7 +591,7 @@ describe('DepartmentBoard', () => {
     expect(within(card).getByRole('heading', { name: 'You' })).toBeInTheDocument();
     const value = (label: string) => within(card).getByText(label).nextElementSibling?.textContent;
     expect(value('Speed')).toBe('1.2 / day');
-    expect(value('Capacity')).toBe('3 tasks');
+    expect(value('Capacity')).toBe(`${B.owner.capacity} tasks`);
     expect(value('Win rate')).toBe('45%');
     expect(value('Salary')).toBe('No salary');
 
@@ -635,7 +635,8 @@ describe('DepartmentBoard: header upgrades', () => {
     const names = [...pop.querySelectorAll('.up-title')].map((n) => n.textContent);
     expect(names).toEqual(['Printer that never jams', 'Payment reminder letters']);
     expect(pop).toHaveTextContent('Accounting +8% faster');
-    expect(pop).toHaveTextContent('Late-invoice fee $150 → $100');
+    const invoiceFee = B.penalties.invoiceLateFee;
+    expect(pop).toHaveTextContent(`Late-invoice fee $${invoiceFee} → $${invoiceFee + B.upgrades.reminderLetters.lateFeeAdd}`);
     fireEvent.click(within(pop).getAllByRole('button', { name: 'Buy' })[1]);
     expect(onBuyUpgrade).toHaveBeenCalledWith('reminderLetters', 'o1');
     // Escape closes it, back on its button.
@@ -646,7 +647,8 @@ describe('DepartmentBoard: header upgrades', () => {
     fireEvent.click(upgradesButton('Operations')!);
     const ops = screen.getByRole('dialog', { name: 'Operations upgrades' });
     expect([...ops.querySelectorAll('.up-title')].map((n) => n.textContent)).toEqual(['Cut-off wall calendar']);
-    expect(ops).toHaveTextContent('Late-booking fee $600 → $400');
+    const bookingFee = B.penalties.opsMissFee;
+    expect(ops).toHaveTextContent(`Late-booking fee $${bookingFee} → $${bookingFee + B.upgrades.wallCalendar.lateFeeAdd}`);
     // A click elsewhere closes it.
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -971,16 +973,20 @@ describe('DepartmentBoard: effects on the board', () => {
     for (const sh of s.shipments) sh.status = 'atSea';
   }
 
+  /** Halfway from the free active-shipment count to the full one: half of the full overhead, +15%. */
+  const halfway = B.overhead.free + (B.overhead.full - B.overhead.free) / 2;
+
   it('a chip shows the effective capacity and is full when cut below what the employee holds', () => {
     const s = game();
     const mei = addStaff(s, 'ops', 'Mei', { capacity: 3 });
     for (let i = 0; i < 3; i++) addTask(s, 'booking', { assigneeId: mei.id });
-    // Kludgeport 2003 gives Ops one more open task: 3 of 4, room for one more.
+    // Kludgeport 2003 gives Ops more open tasks: room for more than the 3 she holds.
     s.subscriptions.push({ productId: 'legacyFms', startDay: 0, endDay: null, replaces: null });
     const view = mount(s);
     const chip = () => within(staffRow(column('Operations'))).getByRole('button', { name: /^Mei,/ });
-    expect(chip()).toHaveAccessibleName('Mei, 3 of 4 tasks open');
-    expect(chip()).toHaveTextContent('3/4');
+    const withFms = 3 + B.software.products.legacyFms.capacityAdd;
+    expect(chip()).toHaveAccessibleName(`Mei, 3 of ${withFms} tasks open`);
+    expect(chip()).toHaveTextContent(`3/${withFms}`);
     expect(chip()).not.toHaveClass('is-full');
     view.unmount();
 
@@ -1027,12 +1033,14 @@ describe('DepartmentBoard: effects on the board', () => {
       '+10% Overtime',
       '+3% Office equipment I',
     ]);
-    expect(value(mei, 'Capacity')).toHaveTextContent('6 tasks');
-    expect(sources(mei, 'Capacity')).toEqual(['3 on their own', '+3 GoFreight FMS']);
+    const fmsAdd = B.software.products.gofreightFms.capacityAdd;
+    expect(value(mei, 'Capacity')).toHaveTextContent(`${3 + fmsAdd} tasks`);
+    expect(sources(mei, 'Capacity')).toEqual(['3 on their own', `+${fmsAdd} GoFreight FMS`]);
     // Overtime's pay shows as charged; salary has no sources list.
     expect(value(mei, 'Salary')).toHaveTextContent('$2,860 / mo');
     expect(value(mei, 'Salary').nextElementSibling).toBeNull();
-    expect(within(staffRow(column('Operations'))).getByRole('button', { name: /^Mei,/ })).toHaveTextContent('0/6');
+    expect(within(staffRow(column('Operations'))).getByRole('button', { name: /^Mei,/ }))
+      .toHaveTextContent(`0/${3 + fmsAdd}`);
 
     const owner = open('Sales', /^You,/);
     // 1.2 × 1.25 × 0.8 × 1.03 × 1.10 × 1.03 = 1.40
@@ -1084,21 +1092,21 @@ describe('DepartmentBoard: effects on the board', () => {
 
   it('the overhead tag shows the percentage and goes away with an FMS', () => {
     const s = game();
-    busy(s, 75);
+    busy(s, halfway);
     const view = mount(s);
-    // 75 active shipments: (75 − 30) / (120 − 30) × 30% = +15% work on every task in the office.
+    // +15% work on every task in the office.
     for (const name of ['Sales', 'Operations', 'Accounting']) {
       expect(within(column(name)).getByText('Spreadsheet overhead +15%')).toHaveClass('fx-tag', 'is-overhead');
     }
     // Progress is measured against the effective workload, 2 × 1.15.
-    expect(within(column('Operations')).getAllByText('0.0 / 2.3')).toHaveLength(75);
+    expect(within(column('Operations')).getAllByText('0.0 / 2.3')).toHaveLength(halfway);
     view.unmount();
 
     // Kludgeport 2003 bought today ends it from the next played day, with its cut-over on Ops only.
     s.subscriptions.push({ productId: 'legacyFms', startDay: s.day, endDay: null, replaces: null });
     mount(s);
     expect(screen.queryByText(/Spreadsheet overhead/)).not.toBeInTheDocument();
-    expect(within(column('Operations')).getAllByText('0.0 / 2.0')).toHaveLength(75);
+    expect(within(column('Operations')).getAllByText('0.0 / 2.0')).toHaveLength(halfway);
     expect(within(column('Operations')).getByText('Cut-over −20% · 14 d left')).toHaveClass('fx-tag', 'is-cutover');
     expect(within(column('Sales')).queryByText(/Cut-over/)).not.toBeInTheDocument();
   });
@@ -1108,7 +1116,7 @@ describe('DepartmentBoard: effects on the board', () => {
     ['zh-Hans', '维护电子表格的隐性成本 +15%'],
   ] as const)("the overhead tag uses the owner's term (%s)", (lang, text) => {
     const s = game();
-    busy(s, 75);
+    busy(s, halfway);
     render(
       <I18nProvider lang={lang}>
         <DepartmentBoard state={s} officeId="o1" onHire={vi.fn()} onWorkHere={vi.fn()} onLetGo={vi.fn()} />
@@ -1120,7 +1128,7 @@ describe('DepartmentBoard: effects on the board', () => {
   it('the Hire button keeps its x position with an overhead tag shown', () => {
     const s = game();
     s.day = 20;
-    busy(s, 75);
+    busy(s, halfway);
     addTask(s, 'booking', { deadline: 18 });
     s.subscriptions.push({ productId: 'gofreightRms', startDay: s.day, endDay: null, replaces: null });
     mount(s, vi.fn(), { onBuyUpgrade: vi.fn() });
@@ -1177,12 +1185,15 @@ describe('DepartmentBoard: market events', () => {
     s.events!.schedule = [{ event: 'cyber', day: 400 }];
     // A second office: the attack is on the carrier, so every office's Operations waits.
     s.offices.push({ ...s.offices[0], id: 'o2', portId: 'RTM', regionId: PORTS.RTM.regionId });
-    // Each holds one task, so new work waits in the queue and never takes their day.
-    const mei = addStaff(s, 'ops', 'Mei', { speed: 1, capacity: 1 });
-    const ana = addStaff(s, 'ops', 'Ana', { speed: 1, capacity: 1 });
-    const held = addTask(s, 'booking', { workload: 50, minDuration: 1, deadline: 460, assigneeId: mei.id });
+    // Each holds as many tasks as they can, so new work waits in the queue and never takes their day.
+    const capacity = B.effects.minCapacity;
+    const mei = addStaff(s, 'ops', 'Mei', { speed: 1, capacity });
+    const ana = addStaff(s, 'ops', 'Ana', { speed: 1, capacity });
+    const hold = (kind: TaskKind, assigneeId: string) =>
+      Array.from({ length: capacity }, () => addTask(s, kind, { workload: 50, minDuration: 1, deadline: 460, assigneeId }));
+    const [held] = hold('booking', mei.id);
     const queued = addTask(s, 'booking', { workload: 50, deadline: 460, officeId: 'o2' });
-    const arrival = addTask(s, 'arrival', { workload: 50, minDuration: 1, deadline: 460, assigneeId: ana.id });
+    const [arrival] = hold('arrival', ana.id);
 
     /** The board's tag and booking looks for an office tonight, read from a copy so the board sees a new state. */
     const tonight = (officeId: string) => {
@@ -1199,7 +1210,9 @@ describe('DepartmentBoard: market events', () => {
       const cards = [...column('Operations').querySelectorAll<HTMLElement>('.task')];
       const look = cards.map((li) => ({
         held: li.classList.contains('is-held'),
-        kind: li.querySelector('.task-title')!.textContent!.split(' · ')[0],
+        // The title without its tag (an agent's booking carries one).
+        kind: li.querySelector('.task-title')!.textContent!
+          .slice(li.querySelector('.task-tag')?.textContent?.length ?? 0).split(' · ')[0],
         due: li.querySelector('.due')!.textContent,
         said: li.querySelector('.sr-only')?.textContent ?? null,
         faded: li.classList.contains('is-waiting'),
@@ -1236,7 +1249,8 @@ describe('DepartmentBoard: market events', () => {
         expect(look.said).toBe(look.held ? 'On hold: carrier systems down' : null);
         if (look.held) expect(look.faded).toBe(false);
       }
-      expect(here.look.find((l) => l.kind === 'Booking')!.due).toBe(`due in ${held.deadline - s.day}d`);
+      // Mei's booking among them: a booking that comes in today may sort before it.
+      expect(here.look.filter((l) => l.kind === 'Booking').map((l) => l.due)).toContain(`due in ${held.deadline - s.day}d`);
 
       if (day > 399) {
         // The tag shows on exactly the days the bookings stalled, the first and the last included.

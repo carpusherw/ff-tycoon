@@ -9,16 +9,16 @@ export const B = {
   homeRent: 2000,
   starterAgents: { easy: 3, normal: 2, hardcore: 1 },
 
-  owner: { speed: 1.2, capacity: 3, winRate: 0.45 },
+  owner: { speed: 1.2, capacity: 6, winRate: 0.45 },
 
   tasks: {
-    quote: { workload: [1, 2], minDuration: 1, deadlineDays: 5 },
-    booking: { workload: [1.5, 2.5], minDuration: 4, deadlineDays: 10 },
-    arrival: { workload: [1, 2], minDuration: 3, deadlineDays: 8 },
-    invoice: { workload: [0.5, 1], minDuration: 1, deadlineDays: 5 },
-    charges: { workload: [0.5, 1], minDuration: 1, deadlineDays: 5 },
+    quote: { workload: [0.5, 1], minDuration: 1, deadlineDays: 5 },
+    booking: { workload: [0.75, 1.25], minDuration: 4, deadlineDays: 10 },
+    arrival: { workload: [0.5, 1], minDuration: 3, deadlineDays: 8 },
+    invoice: { workload: [0.25, 0.5], minDuration: 1, deadlineDays: 5 },
+    charges: { workload: [0.25, 0.5], minDuration: 1, deadlineDays: 5 },
     /** An Operations task a market event adds at the office that sold the ship's shipment (§12). */
-    incident: { workload: [2, 3], minDuration: 3, deadlineDays: 8 },
+    incident: { workload: [1, 1.5], minDuration: 3, deadlineDays: 8 },
   },
 
   /** A task is "due soon" in the last share of its own deadline window (at least its last day). */
@@ -27,7 +27,7 @@ export const B = {
   /** Signing costs the same as an agent contract's company value, so it doesn't change the score. */
   agents: { signCost: 5000, profitShare: 0.25, handlingDays: 5 },
   /** An agent's daily chance of sending a handling task, its local charges and the share that are exports. */
-  handling: { requestPerAgentPerDay: 0.08, fee: [300, 500], exportShare: 0.5 },
+  handling: { requestPerAgentPerDay: 0.16, fee: [150, 250], exportShare: 0.5 },
   /** A new office's rent is baseRent × its country's rentMult; the home office pays homeRent. */
   offices: { openCost: 50000, baseRent: 2000 },
 
@@ -35,21 +35,21 @@ export const B = {
   winClamp: [0.05, 0.95],
 
   /** An office's new prospects a day are newProspectPerDay × √(its lanes ÷ referenceLanes). */
-  demand: { newProspectPerDay: 0.35, referenceLanes: 2, repeatPerCustomerPerDay: 0.04, exportShare: 0.6 },
+  demand: { newProspectPerDay: 0.7, referenceLanes: 2, repeatPerCustomerPerDay: 0.04, exportShare: 0.6 },
 
   /** Billed by the player's own office at a shipment's far end, on top of the customer's invoice. */
-  localCharges: [250, 450],
+  localCharges: [125, 225],
 
-  margin: { base: 800, perTransitDay: 120, jitter: [0.85, 1.15] },
+  margin: { base: 400, perTransitDay: 60, jitter: [0.85, 1.15] },
 
-  penalties: { opsMissFee: 600, invoiceLateFee: 150 },
+  penalties: { opsMissFee: 300, invoiceLateFee: 75 },
 
   hiring: {
     jobAdCost: 800,
     rerollCost: 400,
     candidatesPerRoll: 3,
     speed: [0.7, 1.6],
-    capacity: { sales: [1, 3], ops: [2, 5], accounting: [2, 5] },
+    capacity: { sales: [2, 6], ops: [4, 10], accounting: [4, 10] },
     winRate: [0.3, 0.6],
     baseSalary: { sales: 3200, ops: 3000, accounting: 2800 },
   },
@@ -63,11 +63,11 @@ export const B = {
   /** Software (§11). Prices are per office per month, billed at each month end on the offices open then. */
   software: {
     products: {
-      legacyFms: { price: 300, capacityAdd: 1, speedMul: 0.95 },
+      legacyFms: { price: 300, capacityAdd: 2, speedMul: 0.95 },
       /** The price rises by `yearlyPriceMul` each year: round(price × mul ^ floor((day − 1) / 360)). */
-      monolithFms: { price: 900, capacityAdd: 1, yearlyPriceMul: 1.1 },
+      monolithFms: { price: 900, capacityAdd: 2, yearlyPriceMul: 1.1 },
       rateBinderRms: { price: 300, speedMul: 1.1 },
-      gofreightFms: { price: 600, capacityAdd: 3 },
+      gofreightFms: { price: 600, capacityAdd: 6 },
       gofreightRms: { price: 500, speedMul: 1.25, winBonus: 0.05 },
       gofreightAi: { price: 600, speedMul: 1.3, minDurationMul: 0.75 },
     },
@@ -90,14 +90,14 @@ export const B = {
    * min(maxAdd, fullAdd × max(0, n − free) / (full − free)). Active shipments are won and not yet done.
    */
   overhead: {
-    free: 30,
-    full: 120,
+    free: 60,
+    full: 240,
     fullAdd: 0.3,
     maxAdd: 0.5,
-    /** From here (45 active shipments) the tag shows, the first-time log line fires and paperwork can get lost. */
+    /** From here (90 active shipments) the tag shows, the first-time log line fires and paperwork can get lost. */
     noticeable: 0.05,
     /** Daily chance per office: min(max, base + perShipment × (n − the count where overhead is noticeable)). */
-    lost: { base: 0.02, perShipment: 0.001, max: 0.15 },
+    lost: { base: 0.02, perShipment: 0.0005, max: 0.15 },
     /** For saves carried over from M2, overhead and the lost chance × min(1, (day − rampFrom) / rampDays). */
     rampDays: 90,
   },
@@ -108,7 +108,7 @@ export const B = {
     espresso: { price: [1500], monthly: [100], speedMul: 1.03 },
     printer: { price: [1200], monthly: [0], speedMul: 1.08 },
     standingDesk: { price: [800], monthly: [0], speedMul: 1.1 },
-    openPlan: { price: [5000], monthly: [0], speedMul: 1.08, capacityAdd: -1 },
+    openPlan: { price: [5000], monthly: [0], speedMul: 1.08, capacityAdd: -2 },
     overtime: { price: [0], monthly: [0], salaryMul: 1.1, speedMul: 1.1 },
     website: { price: [3000, 6000], monthly: [150, 300], requestMul: [1.1, 1.2] },
     tradeShow: { price: [4000], monthly: [0], days: 90, requestMul: 1.3 },
@@ -117,8 +117,8 @@ export const B = {
     discountPricing: { price: [0], monthly: [0], marginMul: 0.9, winBonus: 0.05 },
     rushRequests: { price: [0], monthly: [0], requestMul: 1.2, quoteDeadlineAdd: -1, bookingDeadlineAdd: -2 },
     cheaperBuilding: { price: [4000], monthly: [0], rentMul: 0.75, newRequestMul: 0.9 },
-    wallCalendar: { price: [600], monthly: [0], lateFeeAdd: -200 },
-    reminderLetters: { price: [400], monthly: [0], lateFeeAdd: -50 },
+    wallCalendar: { price: [600], monthly: [0], lateFeeAdd: -100 },
+    reminderLetters: { price: [400], monthly: [0], lateFeeAdd: -25 },
     recruiter: { price: [0], monthly: [300], candidatesAdd: 1 },
     jobBoard: { price: [1500], monthly: [0], rerollCostAdd: -200 },
     agentGala: { price: [5000], monthly: [0], days: 360, handlingMul: 1.25 },
@@ -154,7 +154,7 @@ export const B = {
     gulls: { lasts: [2, 3] }, monster: { warning: [3, 3], lasts: [10, 20] },
     accident: { late: [5, 10] }, duck: { late: [3, 5] }, ghost: { late: [7, 7] },
     pirates: { late: [7, 14], waitDays: 10, caribbeanShare: 0.25 },
-    bankrupt: { warning: [7, 7], late: [10, 20], share: 0.25, max: 6 },
+    bankrupt: { warning: [7, 7], late: [10, 20], share: 0.25, max: 12 },
     cyber: { lasts: [4, 8] },
     peak: { warning: [14, 14], lasts: [60, 60], requests: 1.3, margin: 1.15 },
     ecom: { warning: [14, 14], lasts: [120, 120], requests: 1.2 },
@@ -167,5 +167,5 @@ export const B = {
   },
 
   /** The lowest each lever goes, whatever the effects on it. */
-  effects: { minCapacity: 1, minDurationFloor: 1, minDeadlineDays: 2, minLateFee: 0 },
+  effects: { minCapacity: 2, minDurationFloor: 1, minDeadlineDays: 2, minLateFee: 0 },
 } as const;

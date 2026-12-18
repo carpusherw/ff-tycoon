@@ -211,15 +211,15 @@ describe('stepDay', () => {
     }
     expect(mostActive).toBeLessThanOrEqual(B.overhead.free);
     expect(s.overheadNoticed).toBe(false);
-    // Literals from a run of the same save on the rules before the effects fold (commit 7250fa2).
+    // Literals from a run of the same save on the rules before the effects fold (commit 7250fa2), retaken when
+    // balance round 1 doubled the shipments and halved their size.
     expect(s.ended).toBeNull();
-    expect(s.cash).toBe(55910);
-    expect(s.stats.quotesWon).toBe(22);
-    expect(s.stats.quotesLost).toBe(96);
-    expect(s.rngState).toBe(433937166);
+    expect(s.cash).toBe(69758);
+    expect(s.stats.quotesWon).toBe(50);
+    expect(s.stats.quotesLost).toBe(138);
+    expect(s.rngState).toBe(481811057);
     expect(s.tasks.map((t) => t.id)).toEqual([
-      't452', 't454', 't458', 't460', 't462', 't464', 't467', 't469', 't471', 't472', 't475', 't477', 't479', 't481',
-      't482',
+      't742', 't744', 't747', 't749', 't755', 't760', 't762', 't764', 't765', 't766', 't770', 't772', 't774', 't775',
     ]);
   });
 
@@ -231,12 +231,13 @@ describe('stepDay', () => {
     let hash = 0x811c9dc5;
     const json = JSON.stringify(s);
     for (let i = 0; i < json.length; i++) hash = Math.imul(hash ^ json.charCodeAt(i), 0x01000193);
-    // Literals from the same run on the rules before market events acted (commit 304f53e).
+    // Literals from the same run on the rules before market events acted (commit 304f53e), retaken when balance
+    // round 1 doubled the shipments and halved their size.
     expect(s.ended).toEqual({ reason: 'completed', day: B.runDays });
-    expect(s.cash).toBe(69256292);
-    expect(s.stats.quotesWon).toBe(38642);
-    expect(s.rngState).toBe(647213213);
-    expect((hash >>> 0).toString(16)).toBe('9a2ab42a');
+    expect(s.cash).toBe(80794598);
+    expect(s.stats.quotesWon).toBe(90654);
+    expect(s.rngState).toBe(1047557655);
+    expect((hash >>> 0).toString(16)).toBe('cfc0f490');
   });
 
   it('step is fast', () => {

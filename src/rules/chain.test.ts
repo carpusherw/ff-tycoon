@@ -1,5 +1,7 @@
 import { B } from './balance';
-import { advanceShipments, createTask, customerName, deliveredSince, onTaskCompleted, recordDelivery } from './chain';
+import {
+  advanceShipments, createTask, customerName, deliveredSince, onTaskCompleted, recordDelivery, shipmentsById,
+} from './chain';
 import { generateRequests } from './demand';
 import { deadlineDaysOf, effectTable, foldEffects, type EffectTable } from './effects';
 import { newId } from './ids';
@@ -94,7 +96,7 @@ function addOfficeShipment(s: GameState, customer: Customer, direction: Shipment
 function complete(s: GameState, task: Task, assigneeId: string | null = task.assigneeId): void {
   task.assigneeId = assigneeId;
   s.tasks = s.tasks.filter((t) => t !== task);
-  onTaskCompleted(s, fx(s), task, []);
+  onTaskCompleted(s, fx(s), task, [], shipmentsById(s));
 }
 
 function openTask(s: GameState, shipment: Shipment, kind: TaskKind): Task | undefined {
@@ -527,7 +529,7 @@ describe('closed ports', () => {
       const booking = openTask(s, shipment, 'booking')!;
       booking.assigneeId = owner.id;
       s.tasks = s.tasks.filter((t) => t !== booking);
-      onTaskCompleted(s, fx(s), booking, today());
+      onTaskCompleted(s, fx(s), booking, today(), shipmentsById(s));
     };
 
     s.day = 2;

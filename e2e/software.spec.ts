@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { SAVE_KEY } from '../src/app/persistence';
+import { B } from '../src/rules/balance';
 import type { GameState } from '../src/rules/types';
 import { amount, cash, moneyRow } from './money';
 import { overheadGame, seedSave, softwareGame } from './saves';
@@ -27,8 +28,9 @@ test('a launch card, a switch to GoFreight FMS, an office upgrade and Overtime, 
   const migration = 3000 * offices;
   const exit = 0.5 * Math.ceil((anniversary - game.day) / 30) * 300 * offices;
   const upfront = migration + exit;
-  // Someone in Operations at the office on screen (the owner's), who holds one more task with Kludgeport 2003 and
-  // three more with GoFreight FMS.
+  // Someone in Operations at the office on screen (the owner's), who holds more tasks with Kludgeport 2003 and more
+  // again with GoFreight FMS.
+  const { legacyFms, gofreightFms } = B.software.products;
   const here = game.employees.find((e) => e.isOwner)!.officeId;
   const clerk = game.employees.find((e) => e.officeId === here && e.dept === 'ops' && !e.isOwner)!;
   const chipLoad = (capacity: number) => new RegExp(`^\\d+/${capacity}$`);
@@ -48,7 +50,7 @@ test('a launch card, a switch to GoFreight FMS, an office upgrade and Overtime, 
   await page.getByRole('button', { name: 'Continue your company' }).click();
   const ops = column(page, 'Operations');
   const chip = ops.locator(`[data-chip="${clerk.id}"] .chip-load`);
-  await expect(chip).toHaveText(chipLoad(clerk.capacity + 1));
+  await expect(chip).toHaveText(chipLoad(clerk.capacity + legacyFms.capacityAdd));
 
   // The launch card holds the clock and leads to the software screen.
   const card = page.getByRole('dialog', { name: 'New software: GoFreight FMS' });
@@ -98,7 +100,7 @@ test('a launch card, a switch to GoFreight FMS, an office upgrade and Overtime, 
   await expect(software).toBeHidden();
   await page.getByRole('button', { name: 'Pause' }).click();
   await expect(ops.locator('.fx-tag.is-cutover')).toHaveText(/^Cut-over −20% · \d+ d left$/);
-  await expect(chip).toHaveText(chipLoad(clerk.capacity + 3));
+  await expect(chip).toHaveText(chipLoad(clerk.capacity + gofreightFms.capacityAdd));
 
   // Office equipment I for the office on screen; it offers II next.
   await page.getByRole('button', { name: 'Office upgrades' }).click();
@@ -138,7 +140,7 @@ test('a launch card, a switch to GoFreight FMS, an office upgrade and Overtime, 
   await page.getByRole('button', { name: 'Pause' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(ops.locator('.fx-tag.is-cutover')).toHaveText(/^Cut-over −20% · \d+ d left$/);
-  await expect(chip).toHaveText(chipLoad(clerk.capacity + 3));
+  await expect(chip).toHaveText(chipLoad(clerk.capacity + gofreightFms.capacityAdd));
   await expect(moneyRow(page, 'Salaries (+10% overtime)')).toHaveText(`−${usd(withOvertime)}`);
   await page.getByRole('button', { name: 'Software', exact: true }).click();
   await expect(fms.locator('.sw-badge')).toHaveText(/^Cut-over · \d+ d left$/);

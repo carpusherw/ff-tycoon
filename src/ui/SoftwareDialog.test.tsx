@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createGameStore, type GameStore } from '../app/store';
 import { I18nProvider } from '../i18n/I18nProvider';
 import type { Lang } from '../i18n';
+import { B } from '../rules/balance';
 import { nextDayEffects } from '../rules/effects';
 import { cashFlowPerMonth } from '../rules/money';
 import { createGame } from '../rules/newGame';
@@ -62,7 +63,7 @@ describe('SoftwareDialog', () => {
     // Each product in plain words, with its price per office.
     const kludgeport = item('Kludgeport 2003');
     expect(kludgeport).toHaveTextContent('Cheap and clunky. Around since 2003.');
-    expect(kludgeport).toHaveTextContent('Ops: +1 open task per person');
+    expect(kludgeport).toHaveTextContent(`Ops: +${B.software.products.legacyFms.capacityAdd} open tasks per person`);
     expect(kludgeport).toHaveTextContent('Ops 5% slower. From year 4 it goes down now and then.');
     expect(kludgeport).toHaveTextContent('$300 / office / mo');
     expect(kludgeport).toHaveTextContent('Available');

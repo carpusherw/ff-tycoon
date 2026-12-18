@@ -1,5 +1,5 @@
 import { B } from './balance';
-import { advanceShipments, onTaskCompleted } from './chain';
+import { advanceShipments, onTaskCompleted, shipmentsById } from './chain';
 import { handleMissedDeadlines } from './deadlines';
 import { generateRequests } from './demand';
 import { closuresOn, stepEvents } from './eventStep';
@@ -31,7 +31,9 @@ export function stepDay(s: GameState): void {
   generateRequests(s, fx, today);
   generateHandling(s, fx);
   assignTasks(s, fx);
-  for (const task of progressTasks(s, fx)) onTaskCompleted(s, fx, task, today);
+  // Built once: finishing a task adds no shipment.
+  const shipments = shipmentsById(s);
+  for (const task of progressTasks(s, fx)) onTaskCompleted(s, fx, task, today, shipments);
   noticeOverhead(s, fx);
   lostPaperwork(s, fx);
   assignTasks(s, fx);

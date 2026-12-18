@@ -1,5 +1,5 @@
 import { B } from './balance';
-import { createTask, onTaskCompleted } from './chain';
+import { createTask, onTaskCompleted, shipmentsById } from './chain';
 import { handleMissedDeadlines } from './deadlines';
 import { foldEffects, nextDayEffects, type EffectTable } from './effects';
 import { newId } from './ids';
@@ -86,6 +86,7 @@ describe('year reports', () => {
 
     recordYearReport(s);
 
+    const fees = B.penalties.opsMissFee + B.penalties.invoiceLateFee;
     expect(s.yearReports).toEqual([
       {
         year: 1,
@@ -93,13 +94,13 @@ describe('year reports', () => {
         salaries: 36000,
         rent: 24000,
         software: 0,
-        fees: 750,
+        fees,
         hiring: 0,
         expansion: 0,
         upgrades: 0,
-        profit: 7000 - 36000 - 24000 - 750,
+        profit: 7000 - 36000 - 24000 - fees,
         cashStart: B.startCash,
-        cashEnd: B.startCash + 7000 - 60000 - 750,
+        cashEnd: B.startCash + 7000 - 60000 - fees,
         quotesWon: 4,
         quotesLost: 2,
         shipmentsDelivered: 2,
@@ -119,7 +120,8 @@ describe('year reports', () => {
     handleMissedDeadlines(s, fx(s));
     recordYearReport(s);
     const year1 = s.yearReports[0];
-    expect(year1).toMatchObject({ revenue: 8000, fees: 150, quotesWon: 3, quotesLost: 1, shipmentsDelivered: 1 });
+    expect(year1).toMatchObject({ revenue: 8000, fees: B.penalties.invoiceLateFee, quotesWon: 3, quotesLost: 1,
+      shipmentsDelivered: 1 });
 
     collect(s, 361, 70000);
     s.stats.quotesWon += 1;
@@ -207,7 +209,7 @@ describe('year reports', () => {
     s.day = 40;
     const charges = createTask(s, fx(s), 'charges', s.shipments[0], lax.id);
     s.tasks = s.tasks.filter((t) => t !== charges);
-    onTaskCompleted(s, fx(s), charges, []);
+    onTaskCompleted(s, fx(s), charges, [], shipmentsById(s));
     payYear(s, 1);
 
     recordYearReport(s);

@@ -159,9 +159,23 @@ function completeCharges(s: GameState, task: Task, shipment: Shipment): void {
   maybeFinish(s, shipment);
 }
 
-/** Moves a shipment along its chain once one of its tasks is finished. `closures` are today's. */
-export function onTaskCompleted(s: GameState, fx: EffectTable, task: Task, closures: readonly Closure[]): void {
-  const shipment = s.shipments.find((sh) => sh.id === task.shipmentId);
+/** Each shipment by its id. */
+export function shipmentsById(s: GameState): Map<string, Shipment> {
+  return new Map(s.shipments.map((sh) => [sh.id, sh]));
+}
+
+/**
+ * Moves a shipment along its chain once one of its tasks is finished. `closures` are today's; `shipments` is
+ * `shipmentsById(s)`, built once for the day's finished tasks.
+ */
+export function onTaskCompleted(
+  s: GameState,
+  fx: EffectTable,
+  task: Task,
+  closures: readonly Closure[],
+  shipments: ReadonlyMap<string, Shipment>,
+): void {
+  const shipment = shipments.get(task.shipmentId);
   if (!shipment) return;
   switch (task.kind) {
     case 'quote':

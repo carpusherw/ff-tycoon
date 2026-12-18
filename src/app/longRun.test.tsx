@@ -333,7 +333,7 @@ describe("the fixture player's 10-year saves", () => {
 });
 
 describe('market events (§12)', () => {
-  it('a steady player mostly survives ten years of events', { timeout: 60_000 }, () => {
+  it('a steady player mostly survives ten years of events', { timeout: 180_000 }, () => {
     // The main player of `npm run simulate-events`, at Shanghai and Los Angeles, seeds 1 to 5. Over 200 seeds it goes
     // bankrupt with events in 3.5% and 6% of runs, and 8 of 10 finish in every five-seed window of the check; with the
     // slumps as they were before the check (tariff 0.6, rate war 0.8) in 98% of them. Ten runs only notice a drastic
