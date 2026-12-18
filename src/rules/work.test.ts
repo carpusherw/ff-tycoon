@@ -1,5 +1,5 @@
 import { B } from './balance';
-import { foldEffects, type EffectTable } from './effects';
+import { foldEffects, speedOf, type EffectTable } from './effects';
 import { createGame } from './newGame';
 import type { Employee, GameState, Task } from './types';
 import { assignTasks, progressTasks, unassignAll } from './work';
@@ -60,12 +60,17 @@ describe('work engine', () => {
 
   it('the lowest capacity leaves speed unused', () => {
     const capacity = B.effects.minCapacity;
-    const { s } = setup(capacity);
-    for (const id of ['t1', 't2', 't3', 't4']) addTask(s, id);
+    const { s, owner } = setup(capacity);
+    const fx = foldEffects(s, s.day + 1);
+    const working = Array.from({ length: capacity }, (_, i) => addTask(s, `t${i}`, { workload: 1 }));
+    const queued = addTask(s, 'queued', { workload: 1, deadline: 20 });
+    // Each task gains at most workload / minimum duration = 1 / 4 a day, so the full slots use capacity × 1/4.
+    expect(capacity / 4).toBeLessThan(speedOf(fx, owner));
 
-    const done = runDays(s, 4);
-    expect(done.length).toBe(capacity);
-    expect(s.tasks.length).toBe(4 - capacity);
+    expect(runDays(s, 1, fx)).toEqual([]);
+    for (const task of working) expect(task.progress).toBeCloseTo(1 / 4);
+    expect(queued.assigneeId).toBeNull();
+    expect(queued.progress).toBe(0);
   });
 
   it('capacity 4 uses the whole day', () => {
