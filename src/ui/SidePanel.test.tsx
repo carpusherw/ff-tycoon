@@ -117,7 +117,7 @@ describe('Money panel', () => {
       // `.num`: the body font's digits, all one width (styles.css, `.game .num`).
       expect(row.querySelector('dd')).toHaveClass('num');
     }
-    const rule = (selector: string) => css.match(new RegExp(`(?:^|\\n)${selector.replace(/\./g, '\\.')} \\{([^}]*)\\}`))?.[1] ?? '';
+    const rule = (selector: string) => css.match(new RegExp(`(?:^|\\n)${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`))?.[1] ?? '';
     const label = rule('.money-panel .money-row dt');
     for (const decl of ['min-width: 0;', 'overflow: hidden;', 'text-overflow: ellipsis;', 'white-space: nowrap;']) {
       expect(label).toContain(decl);
