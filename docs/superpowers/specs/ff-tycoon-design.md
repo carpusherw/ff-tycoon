@@ -1,7 +1,7 @@
 # FF Tycoon — Game Design
 
-- **Revised:** 2026-12-19
-- **Status:** Milestone 1 shipped 2026-11-05 and Milestone 2 on 2026-11-27; the game is live at <https://carpusherw.github.io/ff-tycoon/>. Milestone 3 (software and GoFreight, §11) shipped on 2026-12-10. Milestone 3.5 (first-time guidance, §16) was designed and built on 2026-12-10. Milestone 6 (market events, §12) was designed on 2026-12-15 and built on 2026-12-16; the owner play-tested it on 2026-12-17 and it is live. A first round of balancing, Milestone 6.2 (§14, Balance), was designed on 2026-12-18 and built on 2026-12-19; the owner hasn't play-tested it yet. Later milestones are planned (§19).
+- **Revised:** 2026-12-20
+- **Status:** Milestone 1 shipped 2026-11-05 and Milestone 2 on 2026-11-27; the game is live at <https://carpusherw.github.io/ff-tycoon/>. Milestone 3 (software and GoFreight, §11) shipped on 2026-12-10. Milestone 3.5 (first-time guidance, §16) was designed and built on 2026-12-10. Milestone 6 (market events, §12) was designed on 2026-12-15 and built on 2026-12-16; the owner play-tested it on 2026-12-17 and it is live. A first round of balancing, Milestone 6.2 (§14, Balance), was designed on 2026-12-18 and built on 2026-12-19, and its margin was lowered on 2026-12-20 after the owner's review; the owner hasn't play-tested it yet. Later milestones are planned (§19).
 - **Tracking:** [#1](https://github.com/carpusherw/ff-tycoon/issues/1) (design), [#3](https://github.com/carpusherw/ff-tycoon/issues/3) (Milestone 1 build), [#9](https://github.com/carpusherw/ff-tycoon/issues/9) (Milestone 2 build), [#11](https://github.com/carpusherw/ff-tycoon/issues/11) (Milestone 3 build), [#24](https://github.com/carpusherw/ff-tycoon/issues/24) (Milestone 3.5 build), [#13](https://github.com/carpusherw/ff-tycoon/issues/13) (Milestone 6 build), [#42](https://github.com/carpusherw/ff-tycoon/issues/42) (Balance round 1)
 - **Visual style:** [`2026-11-04-visual-style.md`](2026-11-04-visual-style.md), the owner's pick: "Cozy tycoon" in GoFreight green.
 - **Reference mockup:** [`docs/mockups/2026-11-03-game-screen-v1.html`](../../mockups/2026-11-03-game-screen-v1.html). It's a throwaway that shows the map, departments and upgrade panel. Open it in a browser. Its numbers and art are placeholders, and it's out of date in several ways:
@@ -350,21 +350,21 @@ All vendor names except GoFreight are fictional placeholders. They were checked 
 | **Kludgeport 2003** (FMS) | $20 | — | Ops: +2 open tasks per person | **Clunky:** Ops 5% slower |
 | **Gravalith Suite** (FMS) | $45, rising | — | Ops and Accounting: +2 open tasks per person | **Slow-moving:** price rises 10% a year, and it never improves |
 | **Mothbinder** (RMS) | $20 | — | Sales quotes a little faster | **Stale rates:** no win-chance bonus |
-| **GoFreight FMS** | $65 | launches in year 3 | Ops tasks need much less work, and Ops and Accounting: many more open tasks per person (invoices come from shipment data) | Arrives later, and switching costs (below) |
-| **GoFreight RMS** | $65 | launches in year 4 | Sales faster (and Pricing, once M4 opens it) **and** win chance up | |
+| **GoFreight FMS** | $61 | launches in year 3 | Ops tasks need much less work, and Ops and Accounting: many more open tasks per person (invoices come from shipment data) | Arrives later, and switching costs (below) |
+| **GoFreight RMS** | $58 | launches in year 4 | Sales faster (and Pricing, once M4 opens it) **and** win chance up | |
 | **GoFreight FMS + RMS combo** | — | both | **A:** each shipment earns 5–8% more, because the quoted rate carries into the shipment and the invoice. **B:** invoice tasks need less work, because the invoice comes from the quote. **(owner: A+B)** | Tuned together with GoFreight FMS so it doesn't stack too strongly |
-| **GoFreight AI** | $85 | launches in year 6; needs GoFreight FMS or RMS | Faster work and half the minimum duration on the departments its parent products cover: Ops and Accounting with FMS, Sales with RMS | |
+| **GoFreight AI** | $76 | launches in year 6; needs GoFreight FMS or RMS | Faster work and half the minimum duration on the departments its parent products cover: Ops and Accounting with FMS, Sales with RMS | |
 | **Customer portal & tracking** | — | GoFreight FMS | Far fewer "where's my cargo?" inquiries, and satisfaction rises faster. *M4 (#10).* | |
 
 *M6.2 numbers, per shipment* (§14, Balance), with M3's in brackets, when prices were per office per month:
 - Kludgeport 2003 $20 ($300): Ops +2 open tasks (+1), Ops speed ×0.95.
-- Gravalith Suite $45 ($900), rising 10% each year: Ops and Accounting +2 open tasks (+1). Its rise makes it cost less than GoFreight FMS until the end of year 4 and more from year 5 ($66 against $65), which is its weak spot.
+- Gravalith Suite $45 ($900), rising 10% each year: Ops and Accounting +2 open tasks (+1). Its rise makes it cost less than GoFreight FMS until the end of year 4 and more from year 5 ($66 against $61, after $60 in year 4), which is its weak spot.
 - Mothbinder $20 ($300): Sales speed ×1.10.
-- GoFreight FMS $65 ($600): Ops and Accounting +6 open tasks (+3), and Ops tasks need 65% less work (new in M6.2).
-- GoFreight RMS $65 ($500): Sales speed ×1.15 (×1.25) and +10 points of win chance (+5).
-- GoFreight AI $85 ($600): speed ×1.15 (×1.30) and minimum durations ×0.5 (×0.75) on the departments its GoFreight parents cover.
+- GoFreight FMS $61 ($600): Ops and Accounting +6 open tasks (+3), and Ops tasks need 65% less work (new in M6.2).
+- GoFreight RMS $58 ($500): Sales speed ×1.15 (×1.25) and +10 points of win chance (+5).
+- GoFreight AI $76 ($600): speed ×1.15 (×1.30) and minimum durations ×0.5 (×0.75) on the departments its GoFreight parents cover.
 - The combo: each shipment earns 5% more (6%; the low end of A's range, **builder**), and invoice tasks need 15% less work (30%).
-- The open-task numbers doubled with the shipments; the rest were tuned with the balance check.
+- The open-task numbers doubled with the shipments; the rest were tuned with the balance check. GoFreight's three prices were first tuned to $65, $65 and $85; when the owner lowered the margin by 10% (§14, Balance), they were trimmed to the prices above, so the suite's bill stays under 20% of revenue. **(owner: the margin; builder: the prices)**
 
 - **Only one FMS and one RMS at a time.** **(owner)**
 - **Software was priced per office per month** in M3, and one subscription covers every office. Expanding raised software cost, which kept the cash flow display relevant. **(design call)** *M6.2:* software is priced per shipment instead (§14, Balance). **(owner)** Each product is billed at each month end on that month's shipments: an FMS and GoFreight AI on every shipment the company's offices handled, its agents' too, and an RMS only on the shipments the company sold. A company that grows still pays more, now in step with its shipments.
@@ -501,7 +501,7 @@ A random event system makes every run tell a different story and keeps the map a
 **Anti-goals**
 - **It takes a political side** (§2). A tariff or a conflict never names a country or a side. A tariff is "a new round of tariffs" and acts on all trade; a conflict is "fighting near the southern Red Sea" and happens only there, never at a strait whose name would point at a country. Seas, canals and port cities are named, as the map already names them. **(design call)**
 - **It names a real company.** Carriers and ships in event text are made up (§2, and the agent guide). The stuck-ship headline keeps its Chinese pun as 運河大排長龍 / 运河大排长龙, without the carrier's name. **(owner)**
-- **A run ends on an event the player couldn't answer.** There are no loans yet (§14), so a slump is sized to be survivable without one. **(design call)** Simulated runs of full games check it (`npm run simulate-events`): a company that keeps hiring to its workload survives nearly as often with events as without them. Measured in M6 over 1,000 ten-year runs each, a company that hires as work comes in went bankrupt in 8.2% of runs without events and 9.7% with them, 1.5 points more, give or take 0.6. Letting an idle person go when requests fall changed nothing measurable; letting people go all through a slump raised bankruptcies to 16.5%. Slumps may pile up on Normal: allowing only one at a time made no measurable difference for that company. *M6.2:* measured again on the balanced game, the same company goes bankrupt in 5.7% of runs without events and 6.5% with them, 0.8 points more, give or take 0.3. Letting an idle person go still changes nothing measurable (6.5%), and letting people go all through a slump gives 10.0%. The events' numbers stay as they are.
+- **A run ends on an event the player couldn't answer.** There are no loans yet (§14), so a slump is sized to be survivable without one. **(design call)** Simulated runs of full games check it (`npm run simulate-events`): a company that keeps hiring to its workload survives nearly as often with events as without them. Measured in M6 over 1,000 ten-year runs each, a company that hires as work comes in went bankrupt in 8.2% of runs without events and 9.7% with them, 1.5 points more, give or take 0.6. Letting an idle person go when requests fall changed nothing measurable; letting people go all through a slump raised bankruptcies to 16.5%. Slumps may pile up on Normal: allowing only one at a time made no measurable difference for that company. *M6.2:* measured again on the balanced game, the same company went bankrupt in 5.7% of runs without events and 6.5% with them, 0.8 points more, give or take 0.3. With the margin then lowered 10% (§14, Balance), it goes bankrupt in 9.3% of runs without events and 11.2% with them, 1.9 points more, give or take 0.6. Letting an idle person go still changes nothing measurable (11.3%), and letting people go all through a slump gives 17.6%, 8.3 points more than without events (16.5% in M6). The events still sink far fewer than 1 game in 20 more for the company that hires as work comes in, so their numbers stay as they are.
 - **The news nags.** One card per event, never one per stage.
 
 ### Approaches
@@ -682,7 +682,7 @@ At the end of each year the clock pauses (with auto-pause on, §16) and a **"Yea
 | Games that go bankrupt in years 1–3 | about 1 in 10 (§12) | as today, within 2 points |
 | Games that go bankrupt after year 3 | almost none | under 1 in 20 |
 | The same for a player who expands as fast as cash allows | not measured | about 1 in 4, caught by a slump (§12). Provisional: the check has no such player yet |
-| A company that never buys software | finishes | still finishes: under 1 in 20 bankrupt after year 3 |
+| A company that never buys software | finishes | still finishes: under 1 in 10 bankrupt after year 3 (1 in 20 in the plan) **(owner)** |
 | A company with the GoFreight suite | — | ends with a higher company value (§15) than the player that never buys software |
 | The GoFreight suite's bill, as a share of the year's revenue | under 1% | at most about 20% **(owner)** |
 | An agent's shipment, for a company with the GoFreight suite | earns its handling fee | still earns money after the software's prices |
@@ -692,7 +692,7 @@ The cash targets were agreed with the owner as "6–12 months in years 5–10". 
 The 20% is a limit on the price list, not a rule in the game: no bill is ever cut off, and the player never sees a cap. It keeps GoFreight from looking expensive. **(owner)**
 
 **When targets pull apart** **(design call)**
-- *Must pass before the round ships:* the first three years as today; both shipments-per-operator lines; the company that never buys software still finishes; under 1 in 20 bankrupt after year 3; an agent's shipment still earns money.
+- *Must pass before the round ships:* the first three years as today; both shipments-per-operator lines; the company that never buys software still finishes, under 1 in 10 of its games bankrupt after year 3; under 1 in 20 bankrupt after year 3 for the player above; an agent's shipment still earns money.
 - *Tuned towards, and a miss is recorded with its number:* cash in years 5–8, then the bill's cap, then cash in year 10. The cap holds before the year-10 line does: what is left of the late surplus waits for raises. The trials met the cash lines at prices of 38–47% of revenue with today's effects; at the cap the effects are about half of today's, which hasn't been tried.
 - *Reported only:* the player who expands as fast as cash allows.
 
@@ -752,52 +752,61 @@ The 20% is a limit on the price list, not a rule in the game: no bill is ever cu
 
 **As built** *(M6.2)*
 
-*The check, before and after.* `npm run balance` played 100 seeds in each of the five home cities for each of its three players: 1,500 full games, on Normal with events on. "Before" is the game before this round; "after" is the round's final numbers.
+*The check, before and after.* `npm run balance` played 100 seeds in each of the five home cities for each of its three players: 1,500 full games, on Normal with events on. "Before" is the game before this round; "after" is the round's final numbers, with the margin 10% lower (below).
 
 | Measure | Target | Kind | Before | After | Verdict |
 |---|---|---|---|---|---|
-| Shipments per operator a month, a player that never buys software (its worst year) | 20–50, years 1–10 | must | 11.6 | 24.1 | pass |
-| The same, the player above in months with GoFreight FMS and AI (worst year) | 100 or more, years 7–10 | must | 25.8 | 105 | pass |
-| Cash in months of fixed costs, years 1–4 (worst year) | 3–9 | must | 8.3 | 8.1 | pass |
-| The same, years 5–8 (worst year) | 6–15 | aim | 96.5 | 48.8 | **miss** |
-| The same, year 10 | at most 24 | aim | 140 | 67.4 | **miss** |
-| Share of games bankrupt by the end of year 3 | as before, within 2 points: 0.08–0.12 | must | 0.100 | 0.062 | **miss** |
+| Shipments per operator a month, a player that never buys software (its worst year) | 20–50, years 1–10 | must | 11.6 | 24.0 | pass |
+| The same, the player above in months with GoFreight FMS and AI (worst year) | 100 or more, years 7–10 | must | 25.8 | 104 | pass |
+| Cash in months of fixed costs, years 1–4 (worst year) | 3–9 | must | 8.3 | 4.0 | pass |
+| The same, years 5–8 (worst year) | 6–15 | aim | 96.5 | 39.7 | **miss** |
+| The same, year 10 | at most 24 | aim | 140 | 57.4 | **miss** |
+| Share of games bankrupt by the end of year 3 | as before, within 2 points: 0.08–0.12 | must | 0.100 | 0.114 | pass |
 | Share bankrupt after year 3 | under 0.05 | must | 0.006 | 0.010 | pass |
-| The same, for a player that never buys software | under 0.05 | must | 0.028 | 0.022 | pass |
-| Company value on the last day, the player above minus the one that never buys software | above $0 | must | +$59.3M | +$65.9M | pass |
-| The GoFreight suite's bill ÷ revenue | at most 0.20 | aim | 0.003 | 0.197 | pass |
-| An agent's shipment: the lowest handling fee minus GoFreight FMS's and AI's prices | above $0 | must | — (priced per office) | +$10 | pass |
-| Share bankrupt after year 3, a player that expands as fast as cash allows | about 0.25 | report | 0.006 | 0.004 | — |
+| The same, for a player that never buys software | under 0.10 (0.05 in the plan) | must | 0.028 | 0.064 | pass |
+| Company value on the last day, the player above minus the one that never buys software | above $0 | must | +$59.3M | +$54.3M | pass |
+| The GoFreight suite's bill ÷ revenue | at most 0.20 | aim | 0.003 | 0.199 | pass |
+| An agent's shipment: the lowest handling fee minus GoFreight FMS's and AI's prices | above $0 | must | — (priced per office) | +$23 | pass |
+| Share bankrupt after year 3, a player that expands as fast as cash allows | about 0.25 | report | 0.006 | 0.020 | — |
 
 The player above, year by year (the typical game):
 
 | Year | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Shipments per operator a month, before | 11.6 | 15.5 | 16.4 | 18.2 | 19.7 | 23.2 | 25.7 | 26.6 | 27.1 | 27.3 |
-| The same, after | 24.1 | 33.8 | 39.1 | 60.4 | 67.9 | 84.7 | 104.1 | 114.7 | 118.4 | 119.8 |
+| The same, after | 24.0 | 32.8 | 38.2 | 55.2 | 65.1 | 81.9 | 102.7 | 113.9 | 117.4 | 119.8 |
 | Cash in months of fixed costs, before | 4.5 | 5.6 | 6.1 | 8.3 | 24.5 | 46.8 | 73.2 | 96.5 | 118.8 | 139.5 |
-| The same, after | 4.4 | 6.2 | 6.0 | 8.1 | 20.4 | 27.9 | 38.7 | 48.8 | 58.2 | 67.4 |
-| Software bill ÷ revenue, after | 0 | 0 | 0.08 | 0.12 | 0.12 | 0.20 | 0.20 | 0.20 | 0.20 | 0.20 |
+| The same, after | 4.0 | 5.7 | 5.6 | 6.3 | 13.9 | 21.1 | 30.5 | 39.7 | 48.7 | 57.4 |
+| Software bill ÷ revenue, after | 0 | 0 | 0.07 | 0.12 | 0.12 | 0.20 | 0.20 | 0.20 | 0.20 | 0.20 |
+
+*The first three years.*
+- **Bankrupt by the end of year 3: 0.114, inside 0.08–0.12.** The doubling alone made the first three years safer: at the old $60,000 the share fell from 0.100 to about 0.05. Most likely twice as many shipments of half the size make income steadier, and quotes finish sooner; that wasn't measured. No number the plan allowed to change reaches those games, so the build first lowered the starting cash, which the plan had kept. Less cash brings the typical player back (0.082 at $40,000), but it adds a new way to lose: a cautious player that starts alone and hires only with cash to spare is bankrupt by month 6 in a quarter of games at $45,000 and three quarters at $40,000, where none were before. That is the anti-goal "the first three years change". **$50,000** has no such cliff and moved every player part of the way back, to 0.062.
+- **The owner then lowered the margin per shipment by 10%**, to bring early bankruptcies back to about 1 in 10: a request now earns $360 + $54 a transit day before its jitter ($900 for a 10-day voyage, from $400 + $60 and $1,000). **(owner)** It makes years 2 and 3 thinner, not the first months: a cautious start is bankrupt by month 6 in 2 games of 100, as with the full margin. The check stores 0.10 again as the share "as before", the game before the round, and holds later milestones to it within 2 points. What it cost, all accepted by the owner:
+  - The company that never buys software goes bankrupt after year 3 in 0.064 of games, over the plan's 1 in 20, so its line is now under 1 in 10. **(owner)** Singapore carries most of it (21 of its 32 late bankruptcies).
+  - The cautious player that starts alone is bankrupt by year 3 in 0.38 of games, against 0.24 with the full margin.
+  - Late cash and company value fall: 57.4 months of costs in year 10 against 67.4, and the typical company with the GoFreight suite is worth $70.1M on the last day against $90.1M.
+  - GoFreight's prices were trimmed from $65, $65 and $85 to $61, $58 and $76, so the suite's bill stays under 20% of revenue (0.199). GoFreight FMS stays dearer than Gravalith's year-4 price of $60 (§11).
+
+  Share of games bankrupt by month 6 · by year 1 · by year 3, 100 games a cell:
+
+  | Player | Before the round, $60,000 | After, $60,000 | After, $50,000 | After, $45,000 | After, $40,000 | After, $50,000 and the margin 10% lower (built) |
+  |---|---|---|---|---|---|---|
+  | Hires as work comes in (the player above) | 0 · 0.05 · 0.13 | 0 · 0.01 · 0.07 | 0 · 0.03 · 0.09 | 0 · 0.04 · 0.10 | 0 · 0.04 · 0.11 | 0 · 0.04 · 0.15 |
+  | Starts alone, hires only with cash to spare | 0 · 0.06 · 0.48 | 0 · 0.04 · 0.21 | 0.02 · 0.03 · 0.24 | 0.26 · 0.27 · 0.50 | 0.75 · 0.76 · 0.80 | 0.02 · 0.05 · 0.38 |
+  | Expands as fast as cash allows | 0.01 · 0.22 · 0.46 | 0.01 · 0.08 · 0.41 | 0.04 · 0.13 · 0.40 | 0.05 · 0.23 · 0.54 | 0.08 · 0.21 · 0.53 | 0.04 · 0.22 · 0.65 |
 
 *What missed, and why.*
-- **Bankrupt in the first three years: 0.062, against 0.08–0.12 (a must).** The doubling alone made the first three years safer: at the old $60,000 the share fell from 0.100 to about 0.05. Most likely twice as many shipments of half the size make income steadier, and quotes finish sooner; that wasn't measured. No number the plan allowed to change reaches those games, so the build lowered the starting cash, which the plan had kept. Less cash brings the typical player back (0.082 at $40,000), but it adds a new way to lose: a cautious player that starts alone and hires only with cash to spare is bankrupt by month 6 in a quarter of games at $45,000 and three quarters at $40,000, where none were before. That is the anti-goal "the first three years change". **$50,000** has no such cliff and moves every player part of the way back. The check now holds later milestones to 0.06, the game as built, within 2 points. Share of games bankrupt by month 6 · by year 1 · by year 3, 100 games a cell:
-
-  | Player | Before the round, $60,000 | After, $60,000 | After, $50,000 (built) | After, $45,000 | After, $40,000 |
-  |---|---|---|---|---|---|
-  | Hires as work comes in (the player above) | 0 · 0.05 · 0.13 | 0 · 0.01 · 0.07 | 0 · 0.03 · 0.09 | 0 · 0.04 · 0.10 | 0 · 0.04 · 0.11 |
-  | Starts alone, hires only with cash to spare | 0 · 0.06 · 0.48 | 0 · 0.04 · 0.21 | 0.02 · 0.03 · 0.24 | 0.26 · 0.27 · 0.50 | 0.75 · 0.76 · 0.80 |
-  | Expands as fast as cash allows | 0.01 · 0.22 · 0.46 | 0.01 · 0.08 · 0.41 | 0.04 · 0.13 · 0.40 | 0.05 · 0.23 · 0.54 | 0.08 · 0.21 · 0.53 |
-
-- **Cash in years 5–8 and in year 10 (aims).** Both halved, from 96.5 to 48.8 and from 140 to 67.4 months, but neither can be met with the suite's bill at the 20% cap. In year 8 the typical company takes in $18.8M, pays $3.7M in salaries and $3.7M for software, and keeps $11.3M, 60% of revenue. Fifteen months of costs is less than one year's profit, and nothing takes the surplus back. The trials above met these lines only with software at 38–47% of revenue. They wait for yearly raises (M5) or a higher cap, as "When targets pull apart" planned.
-- **The player that expands as fast as cash allows** reads 0.004 after year 3, not about 1 in 4: it goes bankrupt early instead (160 of 500 games by year 3), so the line says nothing about late slumps yet.
+- **Cash in years 5–8 and in year 10 (aims).** Both fell by more than half, from 96.5 to 39.7 and from 140 to 57.4 months, but neither can be met with the suite's bill at the 20% cap. In year 8 the typical company takes in $15.7M, pays $3.4M in salaries and $3.1M for software, and keeps $9.0M, 57% of revenue. Fifteen months of costs is less than one year's profit, and nothing takes the surplus back. The trials above met these lines only with software at 38–47% of revenue. They wait for yearly raises (M5) or a higher cap, as "When targets pull apart" planned.
+- **The player that expands as fast as cash allows** reads 0.020 after year 3, not about 1 in 4: it goes bankrupt early instead (272 of 500 games by year 3), so the line says nothing about late slumps yet.
 
 *Where the build departs from the plan above.*
 - **Starting cash is $50,000**, not $60,000 (above).
-- **Upgrade prices didn't change.** Priced by the payback rule for a company of the size the plan assumed (8 people an office, year-3 revenue), 13 of the 23 would cost more than 5 times what they do now: the website 24 times, the gift baskets 53 times ($132,500). That is out of a first-year company's reach, while the tutorial brings upgrades in on days 60–120 as small buys, and upgrade prices made no measurable difference to the cash lines. The owner chooses from two price lists in the round's pull request: the payback valued on revenue, and on profit.
+- **The margin per shipment is 10% lower**, $360 + $54 a transit day, where the plan kept margins as they were (above). **(owner)**
+- **Upgrade prices didn't change.** Priced by the payback rule for a company of the size the plan assumed (8 people an office, year-3 revenue), 13 of the 23 would cost more than 5 times what they do now: the website 22.5 times, the gift baskets 49 times ($123,000). That is out of a first-year company's reach, while the tutorial brings upgrades in on days 60–120 as small buys, and upgrade prices made no measurable difference to the cash lines. The owner chooses from two price lists in the round's pull request: the payback valued on revenue, and on profit.
 - **GoFreight RMS adds 10 points of win chance**, not 5. The operator line's hardest year is year 7: GoFreight AI arrives in year 6, and the Ops staff hired before it stay. Only more shipments lift that year, and on a typical win chance of about 27% (a 45% salesperson at rough rates), 10 points is about 37% more quotes won. 12 points grew late companies so much that the largest save of the ten-year stress test went over its budget (§16, Saving).
 - **GoFreight FMS cuts the work of every Ops task by 65%.** It is the lever that lifts shipments per operator; GoFreight AI still makes staff faster and halves the waits.
-- **Gravalith costs more than GoFreight FMS from year 5** ($66 against $65 a shipment), because its price rises 10% a year. §11 names that rise as its weak spot; holding it under GoFreight for ten years would mean a start price of about $27 or no rise.
-- **The handling fee is $160–$260**, $10 above half the old $300–$500, so an agent's shipment still earns $10 after GoFreight FMS's and AI's prices.
+- **Gravalith costs more than GoFreight FMS from year 5** ($66 against $61 a shipment), because its price rises 10% a year. §11 names that rise as its weak spot; holding it under GoFreight for ten years would mean a start price of about $25 or no rise.
+- **The handling fee is $160–$260**, $10 above half the old $300–$500, so an agent's shipment still earns money after GoFreight FMS's and AI's prices: $23 at the lowest fee, with the prices trimmed.
 
 *What was left to the builder.*
 - **The doubling is carried by open tasks per person.** Every capacity doubled, workloads halved, and minimum durations and deadlines stayed, so a booking still takes its 4 days.
@@ -1209,25 +1218,26 @@ Plan: [`2026-12-16-m6-market-events.md`](../plans/2026-12-16-m6-market-events.md
 
 ### Milestone 6.2: Balance round 1 — built 2026-12-19
 
-Plan: [`2026-12-18-m6.2-balance-round-1.md`](../plans/2026-12-18-m6.2-balance-round-1.md). Scope issue: [#42](https://github.com/carpusherw/ff-tycoon/issues/42). A new command, `npm run balance`, plays full games and prints every target of §14 beside its measured value. The game then changed in three steps, each measured with it. Twice as many shipments, each half the work and half the money, with every capacity doubled. Software is priced per shipment instead of per office. GoFreight FMS also cuts the work of every Operations task, and the prices and effects were tuned to the targets. A shipment-per-operator figure that read 11–27 a month now reads 24–34 in the first two years and about 120 late in a run with GoFreight. The company starts with $50,000. A department column draws its 80 most urgent tasks and the map at most 250 ships. M6 saves load as save format 6, stored as rows. Built, not yet play-tested by the owner.
+Plan: [`2026-12-18-m6.2-balance-round-1.md`](../plans/2026-12-18-m6.2-balance-round-1.md). Scope issue: [#42](https://github.com/carpusherw/ff-tycoon/issues/42). A new command, `npm run balance`, plays full games and prints every target of §14 beside its measured value. The game then changed in three steps, each measured with it. Twice as many shipments, each half the work and half the money, with every capacity doubled. Software is priced per shipment instead of per office. GoFreight FMS also cuts the work of every Operations task, and the prices and effects were tuned to the targets. A shipment-per-operator figure that read 11–27 a month now reads 24–33 in the first two years and about 120 late in a run with GoFreight. The company starts with $50,000, and after reviewing the build the owner lowered the margin per shipment by 10%, so the first three years are as risky as before the round. A department column draws its 80 most urgent tasks and the map at most 250 ships. M6 saves load as save format 6, stored as rows. Built, not yet play-tested by the owner.
 
 **Decided by the owner** (recorded above as **(owner)** decisions, made in the design on 2026-12-18):
 - The targets of §14: 20–50 shipments per operator without software, 100 or more with GoFreight FMS and AI, cash that stops running away after year 3, and a suite bill of at most about 20% of revenue (§14).
 - Twice the shipments, each half the size, rather than less Operations work alone (§14).
 - Software priced per shipment: an FMS and GoFreight AI on every shipment the offices handle, an RMS on the shipments sold (§11, §14).
 - Every later milestone runs the balance check and records the result in its pull request (§14, below).
+- After the build: the margin per shipment 10% lower, bringing early bankruptcies back to about 1 in 10, with the line for the company that never buys software loosened to under 1 in 10 bankrupt after year 3 (§14, As built).
 
 **Builder choices, for the owner to check at the play-test:**
-- Starting cash $50,000 instead of $60,000, and the early-bankruptcy target held to the game as built (§14, As built).
+- Starting cash $50,000 instead of $60,000 (§14, As built).
 - GoFreight RMS adds 10 points of win chance instead of 5 (§7, §14).
 - Upgrade prices left as they were, with two payback price lists in the pull request to choose from (§11, §14).
-- Gravalith costs more than GoFreight FMS from year 5 (§11).
+- GoFreight's prices trimmed to $61, $58 and $76 with the lower margin, and Gravalith costs more than GoFreight FMS from year 5 (§11).
 - The 80-task column and its "+N more tasks" line, with no first-time note; the 250-ship map, where a ship not drawn has no route line (§16).
 - A save from before the round doubles its staff's open tasks and keeps its tasks at their old size (§16, Saving).
 
 **Open for the owner:** the cash lines in years 5–8 and year 10 still miss, and wait for yearly raises (M5) or a higher cap; the player that expands as fast as cash allows needs another look before its line means anything; and late in a run Sales can carry hundreds of open quotes (554 in one measured game), left to M4 (§14).
 
-**How it was built:** the balance check came first, then the compact save, then the doubling, the save format, the price per shipment and GoFreight FMS's cut to Operations work, each measured with the check. Tuning took eight rounds of 60 games a player, then a 600-game confirm and a 1,500-game record run. Last came the screen at double volume, measured on a slowed laptop before and after its limits. Each step had its own code review.
+**How it was built:** the balance check came first, then the compact save, then the doubling, the save format, the price per shipment and GoFreight FMS's cut to Operations work, each measured with the check. Tuning took eight rounds of 60 games a player, then a 600-game confirm and a 1,500-game record run. After the owner's review the margin was lowered, GoFreight's prices were trimmed in 100-seed runs, and the record run was made again. Last came the screen at double volume, measured on a slowed laptop before and after its limits. Each step had its own code review.
 
 ### Later milestones
 
