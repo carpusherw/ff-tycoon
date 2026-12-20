@@ -4,7 +4,7 @@
   "rngState": 985764334,
   "mode": "normal",
   "day": 150,
-  "cash": 42390,
+  "cash": 39541,
   "nextId": 826,
   "offices": [
     {
@@ -305,8 +305,8 @@
         "agentId": "a4"
       },
       "status": "atSea",
-      "margin": 1092,
-      "agentShare": 273,
+      "margin": 983,
+      "agentShare": 246,
       "localCharges": 0,
       "chargesPaid": false,
       "departDay": 142,
@@ -425,8 +425,8 @@
         "agentId": "a4"
       },
       "status": "atSea",
-      "margin": 994,
-      "agentShare": 249,
+      "margin": 895,
+      "agentShare": 224,
       "localCharges": 0,
       "chargesPaid": false,
       "departDay": 148,
@@ -455,8 +455,8 @@
         "agentId": "a4"
       },
       "status": "atSea",
-      "margin": 954,
-      "agentShare": 239,
+      "margin": 859,
+      "agentShare": 215,
       "localCharges": 0,
       "chargesPaid": false,
       "departDay": 150,
@@ -515,8 +515,8 @@
         "agentId": "a4"
       },
       "status": "origin",
-      "margin": 936,
-      "agentShare": 234,
+      "margin": 843,
+      "agentShare": 211,
       "localCharges": 0,
       "chargesPaid": false,
       "departDay": null,
@@ -605,8 +605,8 @@
         "agentId": "a4"
       },
       "status": "origin",
-      "margin": 1068,
-      "agentShare": 267,
+      "margin": 961,
+      "agentShare": 240,
       "localCharges": 0,
       "chargesPaid": false,
       "departDay": null,
@@ -635,8 +635,8 @@
         "officeId": "o1"
       },
       "status": "origin",
-      "margin": 947,
-      "agentShare": 237,
+      "margin": 853,
+      "agentShare": 213,
       "localCharges": 0,
       "chargesPaid": false,
       "departDay": null,
@@ -695,8 +695,8 @@
         "agentId": "a4"
       },
       "status": "quoting",
-      "margin": 1080,
-      "agentShare": 270,
+      "margin": 972,
+      "agentShare": 243,
       "localCharges": 0,
       "chargesPaid": false,
       "departDay": null,
@@ -755,8 +755,8 @@
         "officeId": "o1"
       },
       "status": "quoting",
-      "margin": 608,
-      "agentShare": 152,
+      "margin": 548,
+      "agentShare": 137,
       "localCharges": 0,
       "chargesPaid": false,
       "departDay": null,
@@ -785,8 +785,8 @@
         "agentId": "a76"
       },
       "status": "quoting",
-      "margin": 502,
-      "agentShare": 126,
+      "margin": 452,
+      "agentShare": 113,
       "localCharges": 0,
       "chargesPaid": false,
       "departDay": null,
@@ -815,8 +815,8 @@
         "agentId": "a4"
       },
       "status": "quoting",
-      "margin": 1015,
-      "agentShare": 254,
+      "margin": 914,
+      "agentShare": 229,
       "localCharges": 0,
       "chargesPaid": false,
       "departDay": null,
@@ -845,8 +845,8 @@
         "agentId": "a3"
       },
       "status": "quoting",
-      "margin": 749,
-      "agentShare": 187,
+      "margin": 674,
+      "agentShare": 169,
       "localCharges": 0,
       "chargesPaid": false,
       "departDay": null,
@@ -875,8 +875,8 @@
         "officeId": "o1"
       },
       "status": "quoting",
-      "margin": 765,
-      "agentShare": 191,
+      "margin": 689,
+      "agentShare": 172,
       "localCharges": 0,
       "chargesPaid": false,
       "departDay": null,
@@ -905,8 +905,8 @@
         "officeId": "o1"
       },
       "status": "quoting",
-      "margin": 504,
-      "agentShare": 126,
+      "margin": 454,
+      "agentShare": 114,
       "localCharges": 0,
       "chargesPaid": false,
       "departDay": null,
@@ -1175,7 +1175,7 @@
         "key": "log.paid",
         "params": {
           "customer": "Glimfrondle Crafts",
-          "amount": 745
+          "amount": 671
         }
       }
     },
@@ -1216,7 +1216,7 @@
         "key": "log.paid",
         "params": {
           "customer": "Whiskerwhizzle Pet Supplies",
-          "amount": 592
+          "amount": 533
         }
       }
     },
@@ -1344,7 +1344,7 @@
         "key": "log.paid",
         "params": {
           "customer": "Gumbuckleroo Gizmos",
-          "amount": 819
+          "amount": 737
         }
       }
     },
@@ -1495,7 +1495,7 @@
         "key": "log.paid",
         "params": {
           "customer": "Cobblesquinch Cookware",
-          "amount": 622
+          "amount": 559
         }
       }
     },
@@ -1538,7 +1538,7 @@
         "key": "log.paid",
         "params": {
           "customer": "Kerfloppity Kites",
-          "amount": 571
+          "amount": 514
         }
       }
     },
@@ -1611,7 +1611,7 @@
         "key": "log.paid",
         "params": {
           "customer": "Snorkablo Swimwear",
-          "amount": 463
+          "amount": 418
         }
       }
     },
@@ -1622,7 +1622,7 @@
         "key": "log.paid",
         "params": {
           "customer": "Noodlefrabble Kitchenware",
-          "amount": 625
+          "amount": 562
         }
       }
     },
@@ -1697,7 +1697,7 @@
         "key": "log.paid",
         "params": {
           "customer": "Squiggleflim Paper",
-          "amount": 472
+          "amount": 424
         }
       }
     },
@@ -2069,22 +2069,22 @@
     "revenue": [
       {
         "day": 61,
-        "invoices": 2473,
+        "invoices": 2225,
         "charges": 0
       },
       {
         "day": 62,
-        "invoices": 2202,
+        "invoices": 1982,
         "charges": 0
       },
       {
         "day": 63,
-        "invoices": 1368,
+        "invoices": 1231,
         "charges": 195
       },
       {
         "day": 64,
-        "invoices": 548,
+        "invoices": 493,
         "charges": 617
       },
       {
@@ -2094,12 +2094,12 @@
       },
       {
         "day": 66,
-        "invoices": 1109,
+        "invoices": 999,
         "charges": 239
       },
       {
         "day": 67,
-        "invoices": 1400,
+        "invoices": 1259,
         "charges": 459
       },
       {
@@ -2119,17 +2119,17 @@
       },
       {
         "day": 75,
-        "invoices": 892,
+        "invoices": 802,
         "charges": 0
       },
       {
         "day": 76,
-        "invoices": 694,
+        "invoices": 625,
         "charges": 0
       },
       {
         "day": 77,
-        "invoices": 689,
+        "invoices": 620,
         "charges": 0
       },
       {
@@ -2144,7 +2144,7 @@
       },
       {
         "day": 81,
-        "invoices": 704,
+        "invoices": 634,
         "charges": 0
       },
       {
@@ -2164,22 +2164,22 @@
       },
       {
         "day": 87,
-        "invoices": 393,
+        "invoices": 353,
         "charges": 0
       },
       {
         "day": 88,
-        "invoices": 618,
+        "invoices": 556,
         "charges": 0
       },
       {
         "day": 91,
-        "invoices": 687,
+        "invoices": 618,
         "charges": 218
       },
       {
         "day": 92,
-        "invoices": 1079,
+        "invoices": 971,
         "charges": 191
       },
       {
@@ -2194,12 +2194,12 @@
       },
       {
         "day": 96,
-        "invoices": 498,
+        "invoices": 448,
         "charges": 0
       },
       {
         "day": 97,
-        "invoices": 392,
+        "invoices": 353,
         "charges": 248
       },
       {
@@ -2209,7 +2209,7 @@
       },
       {
         "day": 100,
-        "invoices": 623,
+        "invoices": 561,
         "charges": 406
       },
       {
@@ -2219,7 +2219,7 @@
       },
       {
         "day": 104,
-        "invoices": 386,
+        "invoices": 348,
         "charges": 0
       },
       {
@@ -2229,7 +2229,7 @@
       },
       {
         "day": 107,
-        "invoices": 639,
+        "invoices": 575,
         "charges": 0
       },
       {
@@ -2239,22 +2239,22 @@
       },
       {
         "day": 110,
-        "invoices": 441,
+        "invoices": 397,
         "charges": 232
       },
       {
         "day": 111,
-        "invoices": 1381,
+        "invoices": 1243,
         "charges": 0
       },
       {
         "day": 112,
-        "invoices": 414,
+        "invoices": 372,
         "charges": 221
       },
       {
         "day": 113,
-        "invoices": 899,
+        "invoices": 809,
         "charges": 0
       },
       {
@@ -2274,7 +2274,7 @@
       },
       {
         "day": 118,
-        "invoices": 461,
+        "invoices": 415,
         "charges": 0
       },
       {
@@ -2284,7 +2284,7 @@
       },
       {
         "day": 120,
-        "invoices": 372,
+        "invoices": 334,
         "charges": 388
       },
       {
@@ -2294,7 +2294,7 @@
       },
       {
         "day": 124,
-        "invoices": 603,
+        "invoices": 542,
         "charges": 0
       },
       {
@@ -2314,12 +2314,12 @@
       },
       {
         "day": 129,
-        "invoices": 874,
+        "invoices": 787,
         "charges": 0
       },
       {
         "day": 131,
-        "invoices": 715,
+        "invoices": 644,
         "charges": 437
       },
       {
@@ -2329,7 +2329,7 @@
       },
       {
         "day": 133,
-        "invoices": 472,
+        "invoices": 424,
         "charges": 0
       },
       {
@@ -2339,17 +2339,17 @@
       },
       {
         "day": 135,
-        "invoices": 1088,
+        "invoices": 980,
         "charges": 0
       },
       {
         "day": 138,
-        "invoices": 571,
+        "invoices": 514,
         "charges": 0
       },
       {
         "day": 139,
-        "invoices": 622,
+        "invoices": 559,
         "charges": 0
       },
       {
@@ -2364,7 +2364,7 @@
       },
       {
         "day": 143,
-        "invoices": 819,
+        "invoices": 737,
         "charges": 0
       },
       {
@@ -2379,12 +2379,12 @@
       },
       {
         "day": 147,
-        "invoices": 592,
+        "invoices": 533,
         "charges": 174
       },
       {
         "day": 149,
-        "invoices": 745,
+        "invoices": 671,
         "charges": 0
       },
       {

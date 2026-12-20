@@ -298,7 +298,7 @@ function m3Fixtures(): Record<string, GameState> {
 
   // A player who never buys software, busy enough that paperwork was just lost.
   const overheadDay = 1000;
-  const overhead = newGame(16, 'RTM');
+  const overhead = newGame(27, 'RTM');
   playTo(overhead, overheadDay, { software: false });
 
   // The whole GoFreight set, ten days after the month end that bought AI. Then overtime on, a trade-show booth and
