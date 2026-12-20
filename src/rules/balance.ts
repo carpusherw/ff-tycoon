@@ -40,7 +40,7 @@ export const B = {
   /** Billed by the player's own office at a shipment's far end, on top of the customer's invoice. */
   localCharges: [125, 225],
 
-  margin: { base: 400, perTransitDay: 60, jitter: [0.85, 1.15] },
+  margin: { base: 360, perTransitDay: 54, jitter: [0.85, 1.15] },
 
   penalties: { opsMissFee: 300, invoiceLateFee: 75 },
 
@@ -71,9 +71,9 @@ export const B = {
       monolithFms: { price: 45, capacityAdd: 2, yearlyPriceMul: 1.1 },
       rateBinderRms: { price: 20, speedMul: 1.1 },
       /** `opsWorkloadMul` multiplies the workload of every Operations task while it acts. */
-      gofreightFms: { price: 65, capacityAdd: 6, opsWorkloadMul: 0.35 },
-      gofreightRms: { price: 65, speedMul: 1.15, winBonus: 0.1 },
-      gofreightAi: { price: 85, speedMul: 1.15, minDurationMul: 0.5 },
+      gofreightFms: { price: 61, capacityAdd: 6, opsWorkloadMul: 0.35 },
+      gofreightRms: { price: 58, speedMul: 1.15, winBonus: 0.1 },
+      gofreightAi: { price: 76, speedMul: 1.15, minDurationMul: 0.5 },
     },
     /** The first days of years 3, 4 and 6, each moved by randInt(−jitterDays, jitterDays), never before day 1. */
     launch: { gofreightFms: 721, gofreightRms: 1081, gofreightAi: 1801, jitterDays: 60 },

@@ -309,11 +309,12 @@ test('a stuck ship makes a queue at the canal', async ({ page }) => {
 
 test("an accident's task can be worked off in Operations", async ({ page }) => {
   // The accident hits a ship still at sea, which its hold keeps one day longer than its delay, so a count read from
-  // the event's dates would be one too many.
+  // the event's dates would be one too many. Its task waits unstarted on its first day, so the screen shows it start.
   const game = eventGameWhere('accident', (g) => {
     const ev = announced(g);
-    return lasts(ev) !== ev.late;
-  }, 'the accident hits a ship still at sea');
+    const task = played(g, 1).tasks.find((x) => x.kind === 'incident');
+    return lasts(ev) !== ev.late && task?.progress === 0;
+  }, 'the accident hits a ship still at sea and its task waits unstarted on its first day');
   const s = played(game, 1);
   const ev = s.events!.live[0];
   expect(lasts(ev), 'the ship is due in port today').not.toBe(ev.late);

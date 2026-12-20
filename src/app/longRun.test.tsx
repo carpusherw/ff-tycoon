@@ -335,11 +335,12 @@ describe("the fixture player's 10-year saves", () => {
 describe('market events (§12)', () => {
   it('a steady player mostly survives ten years of events', { timeout: 180_000 }, () => {
     // The main player of `npm run simulate-events`, at Shanghai and Los Angeles, seeds 1 to 5. Over 200 seeds it goes
-    // bankrupt with events in 0.5% and 4% of runs, and at least 9 of 10 finish in every five-seed window of the check
-    // (balance round 1). Measured before the round: 3.5% and 6%, and 8 of 10 finished in every window; with the
-    // slumps as they were before the check (tariff 0.6, rate war 0.8) in 98% of them. Ten runs only notice a drastic
-    // change: with a tariff at 0.25 of requests, a rate war and fuel at 0.5 and 0.6 of margin and a crash at 0.25,
-    // these seeds and 42% of windows fell short. Whether events are fair is the script's question, not this test's.
+    // bankrupt with events in 3% and 6.5% of runs, and at least 8 of 10 finish in every five-seed window of the check
+    // (balance round 1, with its 10% lower margin; 0.5%, 4% and 9 of 10 at the full margin). Measured before the round:
+    // 3.5% and 6%, and 8 of 10 finished in every window; with the slumps as they were before the check (tariff 0.6,
+    // rate war 0.8) in 98% of them. Ten runs only notice a drastic change: with a tariff at 0.25 of requests, a rate
+    // war and fuel at 0.5 and 0.6 of margin and a crash at 0.25, these seeds and 42% of windows fell short. Whether
+    // events are fair is the script's question, not this test's.
     let downturnDays = 0;
     const ends: string[] = [];
     for (const port of ['SHA', 'LAX'] as const) {

@@ -231,13 +231,13 @@ export function guidedGame(day: number): GameState {
 }
 
 /**
- * The careful player's Shanghai company, seed 12, on GoFreight FMS's launch day (day 757), with that launch card up
+ * The careful player's Shanghai company, seed 21, on GoFreight FMS's launch day (day 710), with that launch card up
  * and the clock held for it. It took a Kludgeport 2003 contract the day it opened its second office, so switching
- * to GoFreight FMS now costs a migration fee for two offices and an early-exit fee. Seed 12, the first seed whose
+ * to GoFreight FMS now costs a migration fee for two offices and an early-exit fee. Seed 21, the first seed whose
  * second office opens before the launch with cash for the contract. No cash added.
  */
 export function softwareGame(): GameState {
-  const s = createGame({ seed: 12, homePortId: 'SHA', mode: 'normal' });
+  const s = createGame({ seed: 21, homePortId: 'SHA', mode: 'normal' });
   playUntil(s, (g) => g.offices.length > 1);
   const r = subscribe(s, 'legacyFms');
   if (!r.ok) throw new Error(`can't subscribe to Kludgeport 2003 on day ${s.day}: ${r.reason}`);

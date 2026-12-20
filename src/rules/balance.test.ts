@@ -23,8 +23,8 @@ describe('balance', () => {
   });
 
   // The numbers here are the point, so they are written out (design §14, Balance).
-  it('the base margin of a request with 10 transit days and no jitter is $1,000', () => {
-    expect(B.margin.base + B.margin.perTransitDay * 10).toBe(1000);
+  it('the base margin of a request with 10 transit days and no jitter is $900', () => {
+    expect(B.margin.base + B.margin.perTransitDay * 10).toBe(900);
   });
 
   it('the spreadsheet overhead is first noticeable at 90 active shipments', () => {
@@ -46,11 +46,11 @@ describe('balance', () => {
     const SW = B.software.products;
     expect(B.startCash).toBe(50000);
     expect(B.handling.fee).toEqual([160, 260]);
-    expect(SW.gofreightFms).toEqual({ price: 65, capacityAdd: 6, opsWorkloadMul: 0.35 });
-    expect(SW.gofreightRms).toEqual({ price: 65, speedMul: 1.15, winBonus: 0.1 });
-    expect(SW.gofreightAi).toEqual({ price: 85, speedMul: 1.15, minDurationMul: 0.5 });
+    expect(SW.gofreightFms).toEqual({ price: 61, capacityAdd: 6, opsWorkloadMul: 0.35 });
+    expect(SW.gofreightRms).toEqual({ price: 58, speedMul: 1.15, winBonus: 0.1 });
+    expect(SW.gofreightAi).toEqual({ price: 76, speedMul: 1.15, minDurationMul: 0.5 });
     expect(B.software.combo).toEqual({ marginMul: 1.05, invoiceWorkloadMul: 0.85 });
-    expect(BALANCE_TODAY.earlyBankrupt).toBe(0.06);
+    expect(BALANCE_TODAY.earlyBankrupt).toBe(0.1);
   });
 
   // A rival costs less and does less than GoFreight's product in its category (design §14, Balance). Kludgeport and
@@ -76,7 +76,8 @@ describe('balance', () => {
     for (let day = 1; day <= lastCheaperDay; day++) {
       expect(pricePerShipment('monolithFms', day), `day ${day}`).toBeLessThan(pricePerShipment('gofreightFms', day));
     }
-    // Year 5: round(45 × 1.1^4) = 66, over GoFreight FMS's 65; the price only rises after.
+    // Year 4: round(45 × 1.1^3) = 60, under GoFreight FMS's 61. Year 5: round(45 × 1.1^4) = 66, over it; the price
+    // only rises after.
     for (const day of yearStarts.filter((d) => d > lastCheaperDay)) {
       expect(pricePerShipment('monolithFms', day), `day ${day}`).toBeGreaterThan(pricePerShipment('gofreightFms', day));
     }

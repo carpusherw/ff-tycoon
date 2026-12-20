@@ -212,9 +212,10 @@ describe('stepDay', () => {
     expect(mostActive).toBeLessThanOrEqual(B.overhead.free);
     expect(s.overheadNoticed).toBe(false);
     // Literals from a run of the same save on the rules before the effects fold (commit 7250fa2), retaken when
-    // balance round 1 doubled the shipments and halved their size, and again when its tuning raised the handling fee.
+    // balance round 1 doubled the shipments and halved their size, again when its tuning raised the handling fee, and
+    // again when the margin was lowered 10% (only the cash moved).
     expect(s.ended).toBeNull();
-    expect(s.cash).toBe(70208);
+    expect(s.cash).toBe(66755);
     expect(s.stats.quotesWon).toBe(50);
     expect(s.stats.quotesLost).toBe(138);
     expect(s.rngState).toBe(481811057);
@@ -235,12 +236,13 @@ describe('stepDay', () => {
     // round 1 doubled the shipments and halved their size. The hash was retaken again for save version 6, whose
     // delivery entries count the shipments sold: the run itself is the same. Retaken once more when software was
     // priced per shipment, which changes the bills and so when the player can afford to buy. Retaken again when
-    // GoFreight FMS came to cut the work of Operations tasks. Retaken again for balance round 1's tuned numbers.
+    // GoFreight FMS came to cut the work of Operations tasks. Retaken again for balance round 1's tuned numbers, and
+    // again for its 10% lower margin and GoFreight's trimmed prices.
     expect(s.ended).toEqual({ reason: 'completed', day: B.runDays });
-    expect(s.cash).toBe(77269580);
-    expect(s.stats.quotesWon).toBe(107533);
-    expect(s.rngState).toBe(-1434389786);
-    expect((hash >>> 0).toString(16)).toBe('d22354f8');
+    expect(s.cash).toBe(47916120);
+    expect(s.stats.quotesWon).toBe(78562);
+    expect(s.rngState).toBe(-102477593);
+    expect((hash >>> 0).toString(16)).toBe('a5b9b8d1');
   });
 
   it('step is fast', () => {

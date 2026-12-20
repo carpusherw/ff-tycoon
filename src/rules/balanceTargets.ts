@@ -25,10 +25,11 @@ export interface Target {
 }
 
 /**
- * Today's game as the check measured it after balance round 1 (100 seeds; before the round it was 0.10): the first
- * three years are to stay where they are.
+ * Today's game: the share of early bankruptcies the game had before balance round 1 (0.10, at 100 seeds). The round
+ * first brought it down to 0.06; the owner then lowered the margin 10% to bring it back, so the first three years are
+ * as risky as before the round.
  */
-export const BALANCE_TODAY = { earlyBankrupt: 0.06 };
+export const BALANCE_TODAY = { earlyBankrupt: 0.1 };
 
 /** How far the share of early bankruptcies may move from today's. */
 const EARLY_ROOM = 0.02;
@@ -47,7 +48,8 @@ export const TARGETS: readonly Target[] = [
     max: BALANCE_TODAY.earlyBankrupt + EARLY_ROOM, kind: 'must' },
   /** The share of games bankrupt after day 1080. */
   { id: 'lateBankrupt', player: 'steady', years: null, min: null, max: 0.05, kind: 'must', strict: true },
-  { id: 'plainFinishes', player: 'spreadsheets', years: null, min: null, max: 0.05, kind: 'must', strict: true },
+  /** The player that never buys software: under 1 in 10 (the owner's choice with the lower margin). */
+  { id: 'plainFinishes', player: 'spreadsheets', years: null, min: null, max: 0.1, kind: 'must', strict: true },
   /** The steady player's median company value on the last day, less the spreadsheets player's. */
   { id: 'valueLead', player: 'steady', years: null, min: 0, max: null, kind: 'must', strict: true },
   /** The software bill ÷ revenue, in the years all three GoFreight products acted every day. */
