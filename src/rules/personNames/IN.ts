@@ -1,0 +1,36 @@
+/**
+ * India: given names in Latin letters, from across the country. Women's names first, then men's. Proper names are not
+ * localized.
+ */
+export const IN: readonly string[] = [
+  'Ananya', 'Priya', 'Neha', 'Pooja', 'Anjali', 'Kavya', 'Divya', 'Shreya', 'Aditi', 'Riya',
+  'Sneha', 'Isha', 'Meera', 'Nisha', 'Pallavi', 'Swati', 'Shruti', 'Aishwarya', 'Deepika', 'Kavita',
+  'Sunita', 'Anita', 'Rekha', 'Asha', 'Usha', 'Geeta', 'Seema', 'Sangeeta', 'Rashmi', 'Archana',
+  'Preeti', 'Payal', 'Komal', 'Jyoti', 'Ritu', 'Megha', 'Nidhi', 'Shweta', 'Tanvi', 'Aarti',
+  'Lakshmi', 'Revathi', 'Kavitha', 'Gayathri', 'Sowmya', 'Bhavana', 'Keerthana', 'Nandini', 'Padma', 'Saranya',
+  'Divyashree', 'Harini', 'Janani', 'Meenakshi', 'Sindhu', 'Lavanya', 'Vidya', 'Malini', 'Aparna', 'Anusha',
+  'Sreeja', 'Anjana', 'Reshma', 'Asha Rani', 'Bindu', 'Remya', 'Sruthi', 'Athira', 'Devika', 'Gopika',
+  'Ritika', 'Moumita', 'Sharmila', 'Debjani', 'Rupa', 'Ishita', 'Sohini', 'Mousumi', 'Tanushree', 'Paromita',
+  'Gurpreet', 'Harpreet', 'Manpreet', 'Simran', 'Jaspreet', 'Navneet', 'Kiran', 'Amrit', 'Rajwinder', 'Baljit',
+  'Ayesha', 'Sana', 'Zoya', 'Fatima', 'Nazia', 'Farah', 'Shabnam', 'Rukhsar', 'Heena', 'Saba',
+  'Aanya', 'Diya', 'Saanvi', 'Myra', 'Anika', 'Kiara', 'Avni', 'Ira', 'Pari', 'Navya',
+  'Mansi', 'Khushi', 'Sakshi', 'Tanya', 'Vaishnavi', 'Prachi', 'Rutuja', 'Shraddha', 'Mrunal', 'Gauri',
+  'Hetal', 'Krupa', 'Dhara', 'Bhumi', 'Nikita', 'Rachana', 'Varsha', 'Madhuri', 'Sapna', 'Poonam',
+  'Ankita', 'Bhavya', 'Charu', 'Ekta', 'Garima', 'Juhi', 'Kanika', 'Lata', 'Mamta', 'Nandita',
+  'Pratibha', 'Smita', 'Vandana', 'Shilpa', 'Sushma', 'Radhika', 'Trisha', 'Bhagyashree', 'Manisha', 'Priyanka',
+  'Arjun', 'Rahul', 'Aditya', 'Rohan', 'Vikram', 'Amit', 'Rajesh', 'Suresh', 'Ramesh', 'Sanjay',
+  'Vijay', 'Anil', 'Sunil', 'Manoj', 'Deepak', 'Ashok', 'Prakash', 'Rakesh', 'Mukesh', 'Ajay',
+  'Karthik', 'Venkatesh', 'Srinivas', 'Ganesh', 'Murali', 'Senthil', 'Prasad', 'Raghav', 'Bharath', 'Naveen',
+  'Harish', 'Sathish', 'Dinesh', 'Vignesh', 'Arun', 'Balaji', 'Kumaran', 'Madhavan', 'Sriram', 'Ravi',
+  'Anoop', 'Sreejith', 'Vineeth', 'Rajeev', 'Sajith', 'Nikhil', 'Akhil', 'Jithin', 'Sandeep', 'Arnab',
+  'Sourav', 'Debashis', 'Subhajit', 'Abhijit', 'Anirban', 'Partha', 'Sayan', 'Tanmay', 'Indranil', 'Harjit',
+  'Manjit', 'Jaspal', 'Balwinder', 'Kuldeep', 'Amarjit', 'Sukhwinder', 'Paramjit', 'Ranjit', 'Imran', 'Faisal',
+  'Arif', 'Sameer', 'Salman', 'Irfan', 'Javed', 'Wasim', 'Asif', 'Zaid', 'Aarav', 'Vihaan',
+  'Vivaan', 'Reyansh', 'Ayaan', 'Krish', 'Ishaan', 'Shaurya', 'Atharv', 'Kabir', 'Siddharth', 'Varun',
+  'Kunal', 'Nitin', 'Pranav', 'Abhishek', 'Ankit', 'Gaurav', 'Saurabh', 'Vishal', 'Mihir', 'Chirag',
+  'Hardik', 'Jignesh', 'Parth', 'Dhruv', 'Yash', 'Tushar', 'Omkar', 'Sagar', 'Pankaj', 'Vinod',
+  'Mahesh', 'Naresh', 'Dilip', 'Rajendra', 'Satish', 'Girish', 'Hemant', 'Pradeep', 'Akash', 'Aman',
+  'Ashish', 'Hitesh', 'Lokesh', 'Mohit', 'Neeraj', 'Rohit', 'Tarun', 'Uday', 'Raju', 'Shankar',
+  'Manish', 'Abhinav', 'Rajat', 'Sumit', 'Vivek', 'Ritesh', 'Pavan', 'Sudhir', 'Ashwin', 'Gopal',
+  'Jagdish', 'Kishore', 'Lalit', 'Mayank', 'Nilesh', 'Pratik', 'Tejas', 'Umesh', 'Vinay', 'Yogesh',
+];
