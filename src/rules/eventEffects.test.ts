@@ -1,5 +1,5 @@
 import { B } from './balance';
-import { onTaskCompleted } from './chain';
+import { onTaskCompleted, shipmentsById } from './chain';
 import { eventEffects } from './eventEffects';
 import { stepEvents } from './eventStep';
 import {
@@ -210,7 +210,7 @@ describe('margin events price quotes as they are decided', () => {
       const task: Task = { id: 'tq', kind: 'quote', officeId: 'o1', dept: 'sales', shipmentId: sh.id, workload: 1,
         progress: 1, minDuration: 1, createdDay: day - 3, deadline: day + 2, assigneeId: seller.id, late: false,
         what: null };
-      onTaskCompleted(copy, foldEffects(copy, day), task, []);
+      onTaskCompleted(copy, foldEffects(copy, day), task, [], shipmentsById(copy));
       if (sh.status === 'origin') return sh;
     }
     throw new Error(`the quote decided on day ${day} was never won`);
@@ -234,11 +234,11 @@ describe('margin events price quotes as they are decided', () => {
       dept: 'accounting', shipmentId: sh.id, workload: 1, progress: 1, minDuration: 1, createdDay: 440,
       deadline: 460, assigneeId: null, late: false, what: null });
     const cash = s.cash;
-    onTaskCompleted(s, fx, done(sold, 'invoice'), []);
+    onTaskCompleted(s, fx, done(sold, 'invoice'), [], shipmentsById(s));
     expect(s.cash - cash).toBe(750);
-    onTaskCompleted(s, fx, done(handled, 'charges'), []);
+    onTaskCompleted(s, fx, done(handled, 'charges'), [], shipmentsById(s));
     expect(s.cash - cash).toBe(750 + 300);
-    onTaskCompleted(s, fx, done(charged, 'charges'), []);
+    onTaskCompleted(s, fx, done(charged, 'charges'), [], shipmentsById(s));
     expect(s.cash - cash).toBe(750 + 300 + 200);
     expect([sold.margin, charged.margin]).toEqual([1000, 900]);
   });

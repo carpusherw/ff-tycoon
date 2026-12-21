@@ -717,8 +717,8 @@ test.describe('a wide company: an office at every port, the GoFreight set and up
             for (const x of places) expect(Math.abs(x - places[0]), `Hire places ${places.join(', ')}`).toBeLessThanOrEqual(0.5);
           });
 
-          test('the Open office line adds rent and software, on one line', async ({ page }) => {
-            // Every port but Durban has an office.
+          test('the Open office line shows the rent alone, on one line, with the whole suite subscribed', async ({ page }) => {
+            // Every port but Durban has an office. Software is billed per shipment, so a new office adds only rent.
             await seedSave(page, wideCompany('DUR'));
             await continuePaused(page);
             await clickMiddle(page, page.locator('.port-btn[data-port="DUR"] circle.port'));
@@ -726,12 +726,8 @@ test.describe('a wide company: an office at every port, the GoFreight set and up
             await expect(popup).toBeVisible();
             await settle(page);
             const rent = Math.round(B.offices.baseRent * COUNTRIES[REGIONS[PORTS.DUR.regionId].country].rentMult);
-            // GoFreight FMS, RMS and AI: $600 + $500 + $600 per office a month (the Numbers).
-            const software = 600 + 500 + 600;
             const line = popup.locator('[data-row="open"] .pop-rent');
-            await expect(line).toHaveText(
-              t(lang, 'pop.rentSoftware', { rent: formatMoney(lang, rent), software: formatMoney(lang, software) }),
-            );
+            await expect(line).toHaveText(t(lang, 'pop.rent', { rent: formatMoney(lang, rent) }));
             await expectOneLine(line, lang);
             await expectButtonsOneLine(popup);
           });
@@ -1540,7 +1536,11 @@ test.describe('a cyberattack holds every booking without making the page taller 
           if (viewport.width < 500) await page.locator('.dept-tabs [role=tab]').nth(DEPTS.indexOf('ops')).click();
           const held = page.locator('li.task.is-held');
           await expect(held.first()).toBeAttached();
-          if (more > 0) expect(await held.count()).toBeGreaterThan(more);
+          // The long list is full: its 80 most urgent tasks are drawn, every one a held booking, and a line counts the rest.
+          if (more > 0) {
+            expect(await held.count()).toBe(80);
+            await expect(page.locator('.dept').filter({ has: held }).locator('.tasks-more')).toHaveText(/^\+\d+ more tasks$/);
+          }
           await settle(page);
           const { page: tall, screen } = await page.evaluate(() => ({
             page: document.documentElement.scrollHeight,

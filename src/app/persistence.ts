@@ -3,6 +3,7 @@ import { pruneState } from '../rules/prune';
 import type { GameState } from '../rules/types';
 import type { ThemePref } from '../theme/theme';
 import { CURRENT_SAVE_VERSION, migrateSave } from './migrations';
+import { packSave, unpackSave } from './pack';
 import { isRecord, isValidSave } from './validateSave';
 
 export interface Settings {
@@ -91,14 +92,14 @@ export type SaveRead =
   | { kind: 'unreadable'; backedUp: boolean };
 
 /**
- * Reads the stored game: parse, migrate to the current version, validate. Loading prunes it, so a save written
- * before pruning existed shrinks. A stored save that can't be loaded is copied, exactly as stored, to the backup
- * slot before anything (a new game) can overwrite it; only the latest backup is kept.
+ * Reads the stored game: parse, unpack its lists, migrate to the current version, validate. Loading prunes it, so a
+ * save written before pruning existed shrinks. A stored save that can't be loaded is copied, exactly as stored, to
+ * the backup slot before anything (a new game) can overwrite it; only the latest backup is kept.
  */
 export function readSave(storage: Storage | null): SaveRead {
   const raw = readRaw(storage, SAVE_KEY);
   if (raw === null) return { kind: 'none' };
-  const migrated = migrateSave(parse(raw));
+  const migrated = migrateSave(unpackSave(parse(raw)));
   if (migrated.ok && isValidSave(migrated.state)) {
     pruneState(migrated.state);
     return { kind: 'loaded', state: migrated.state };
@@ -113,9 +114,19 @@ export function loadGame(storage: Storage | null): GameState | null {
   return read.kind === 'loaded' ? read.state : null;
 }
 
-/** Always writes the current save version. */
+/** The text `saveGame` stores: the game at the current save version, its long lists as rows (see `packSave`). */
+export function serializeSave(s: GameState): string {
+  return JSON.stringify(packSave({ ...s, version: CURRENT_SAVE_VERSION } satisfies GameState));
+}
+
 export function saveGame(storage: Storage | null, s: GameState): boolean {
-  return writeJson(storage, SAVE_KEY, { ...s, version: CURRENT_SAVE_VERSION } satisfies GameState);
+  if (!storage) return false;
+  try {
+    storage.setItem(SAVE_KEY, serializeSave(s));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

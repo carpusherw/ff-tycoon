@@ -1,4 +1,5 @@
 import { B } from './balance';
+import { recordDelivery } from './chain';
 import { createGame } from './newGame';
 import { pruneState } from './prune';
 import { billSoftware } from './software';
@@ -54,7 +55,7 @@ describe('pruneState', () => {
     // Day 640 is 360 days back: the oldest day any reader still counts is 641.
     const days = [10, 640, 641, 900, 1000];
     s.stats.revenue = days.map((day) => ({ day, invoices: day, charges: 1 }));
-    s.stats.delivered = days.map((day) => ({ day, count: 2 }));
+    s.stats.delivered = days.map((day) => ({ day, count: 2, sold: 2 }));
     pruneState(s);
     expect(s.stats.revenue.map((r) => r.day)).toEqual([641, 900, 1000]);
     expect(s.stats.delivered.map((d) => d.day)).toEqual([641, 900, 1000]);
@@ -88,13 +89,18 @@ describe('pruneState', () => {
       { productId: 'legacyFms', startDay: 0, endDay: 45, replaces: null },
       { productId: 'gofreightRms', startDay: 50, endDay: null, replaces: null },
     ];
+    const { legacyFms, gofreightRms } = B.software.products;
     // Day 60's month end bills Kludgeport's last month (days 31 to 45); Mothbinder's was billed on day 30.
+    s.day = 40;
+    recordDelivery(s, 'sale');
     s.day = 60;
-    expect(billSoftware(s)).toBe(300 + 500);
+    expect(billSoftware(s)).toBe(legacyFms.price + gofreightRms.price);
     pruneState(s);
     expect(s.subscriptions.map((sub) => sub.productId)).toEqual(['legacyFms', 'gofreightRms']);
+    s.day = 70;
+    recordDelivery(s, 'sale');
     s.day = 90;
-    expect(billSoftware(s)).toBe(500);
+    expect(billSoftware(s)).toBe(gofreightRms.price);
     pruneState(s);
     expect(s.subscriptions.map((sub) => sub.productId)).toEqual(['gofreightRms']);
   });

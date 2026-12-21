@@ -21,6 +21,9 @@ import { DeptUpgrades, type BuyUpgrade } from './Upgrades';
 import { useDoubleActivate } from './useDoubleActivate';
 import { hireKeys } from './useHotkeys';
 
+/** A column draws at most this many task rows, the most urgent first; a line under them counts the rest. */
+export const TASK_ROWS = 80;
+
 const HINT_KEYS: Record<DeptKey, MsgKey> = {
   sales: 'dept.salesHint',
   ops: 'dept.opsHint',
@@ -297,8 +300,10 @@ function DeptColumn({
   const cutovers = effectsOn(table, 'speed', { officeId, dept }).filter((e) => e.source.kind === 'cutover');
   // A carrier's cyberattack stalls every office's bookings (Operations' tasks), so only Operations carries its tag.
   const carrierDown = dept === 'ops' ? carrierDays : null;
-  // Every task is shown; the list scrolls inside the column.
+  // The most urgent tasks are drawn, then one line counts the rest; the header and the late badge count them all.
   tasks.sort(byUrgency);
+  const drawn = tasks.slice(0, TASK_ROWS);
+  const more = tasks.length - drawn.length;
   const headingId = `dept-${dept}`;
   const shift = hireKeys(dept);
   // A double-click or double-tap anywhere in the column (but on its buttons) moves the owner here too:
@@ -404,7 +409,7 @@ function DeptColumn({
         tabIndex={scrollTasks ? 0 : undefined}
       >
         <ul className="tasks">
-          {tasks.map((task) => (
+          {drawn.map((task) => (
             <TaskCard
               key={task.id}
               {...labelOf(task)}
@@ -417,6 +422,7 @@ function DeptColumn({
             />
           ))}
         </ul>
+        {more > 0 && <p className="tasks-more num">{tn('dept.moreTasks', more)}</p>}
       </div>
     </section>
   );

@@ -4,9 +4,12 @@ import { drawSchedule } from '../rules/marketEvents';
 import { AGENT_NAMES } from '../rules/names';
 import { createGame } from '../rules/newGame';
 import { pruneState } from '../rules/prune';
+import { softwareMonthlyCost } from '../rules/software';
 import { hireCandidate, startHiring } from '../rules/staff';
 import { stepDay } from '../rules/step';
 import type { GameState } from '../rules/types';
+import lateGameV5 from './__fixtures__/saves/v5/day-2000-late-game.json?raw';
+import lateGameV6 from './__fixtures__/saves/v6/day-2000-late-game.json?raw';
 import { CURRENT_SAVE_VERSION } from './migrations';
 import {
   BACKUP_KEY,
@@ -18,6 +21,7 @@ import {
   SAVE_KEY,
   saveGame,
   saveSettings,
+  serializeSave,
   SETTINGS_KEY,
 } from './persistence';
 
@@ -184,6 +188,78 @@ describe('persistence', () => {
     expect(loadGame(storage)).toEqual(s);
   });
 
+  describe('the stored lists', () => {
+    it('saves shipments, tasks and customers as rows, and loads the game equal', () => {
+      const storage = fakeStorage();
+      const s = steppedGame();
+      expect(s.customers.length).toBeGreaterThan(0);
+      expect(saveGame(storage, s)).toBe(true);
+      const text = storage.getItem(SAVE_KEY)!;
+      expect(text).toBe(serializeSave(s));
+      const stored = JSON.parse(text) as Record<string, unknown>;
+      for (const key of ['shipments', 'tasks', 'customers']) {
+        expect(stored[key], key).toEqual({ keys: expect.any(Array), rows: expect.any(Array) });
+      }
+      expect(loadGame(storage)).toEqual(s);
+    });
+
+    it('a plain save still loads', () => {
+      const storage = fakeStorage();
+      const s = steppedGame();
+      storage.setItem(SAVE_KEY, JSON.stringify({ ...s, version: CURRENT_SAVE_VERSION }));
+      expect(loadGame(storage)).toEqual(s);
+    });
+
+    it('a stored plain version-5 save still loads', () => {
+      const storage = fakeStorage();
+      storage.setItem(SAVE_KEY, lateGameV5);
+      const s = loadGame(storage);
+      expect(s).not.toBeNull();
+      expect(s!.shipments.length).toBeGreaterThan(0);
+    });
+
+    it('a packed save that fails validation is copied to the backup slot as stored', () => {
+      const storage = fakeStorage();
+      const text = serializeSave({ ...steppedGame(), cash: 'lots' } as unknown as GameState);
+      expect(JSON.parse(text).shipments).toHaveProperty('rows');
+      storage.setItem(SAVE_KEY, text);
+      expect(readSave(storage)).toEqual({ kind: 'unreadable', backedUp: true });
+      expect(storage.getItem(BACKUP_KEY)).toBe(text);
+    });
+
+    it('a packed list that is malformed fails validation and is backed up, without throwing', () => {
+      const storage = fakeStorage();
+      const stored = JSON.parse(serializeSave(steppedGame())) as Record<string, any>;
+      stored.tasks.rows[0].pop();
+      const text = JSON.stringify(stored);
+      storage.setItem(SAVE_KEY, text);
+      expect(readSave(storage)).toEqual({ kind: 'unreadable', backedUp: true });
+      expect(storage.getItem(BACKUP_KEY)).toBe(text);
+    });
+
+    it.each<[string, (stored: Record<string, any>) => void]>([
+      ['a key named twice, the second taking the first one\'s place', (stored) => {
+        stored.customers.keys.push('name');
+        for (const row of stored.customers.rows) row.push('Replaced Trading');
+      }],
+      ['a property besides keys and rows', (stored) => {
+        stored.customers.extra = 1;
+      }],
+      ['a list with keys and no rows', (stored) => {
+        stored.tasks.rows = [];
+      }],
+    ])('a packed save with %s is unreadable and backed up exactly as stored', (_name, change) => {
+      const storage = fakeStorage();
+      const stored = JSON.parse(serializeSave(steppedGame())) as Record<string, any>;
+      change(stored);
+      const text = JSON.stringify(stored);
+      storage.setItem(SAVE_KEY, text);
+      expect(readSave(storage)).toEqual({ kind: 'unreadable', backedUp: true });
+      expect(storage.getItem(BACKUP_KEY)).toBe(text);
+      expect(loadGame(storage)).toBeNull();
+    });
+  });
+
   it('round-trips a partly hired session with its slots', () => {
     const storage = fakeStorage();
     const s = steppedGame();
@@ -214,6 +290,46 @@ describe('persistence', () => {
     expect(loadGame(storage)).toBeNull();
   });
 
+  describe('a delivery count that would break the software bill', () => {
+    /** `raw`, a stored late game subscribed to the GoFreight suite, with its latest day's delivery count replaced. */
+    function withLatestCount(raw: string, count: number): Record<string, any> {
+      const s = JSON.parse(raw) as Record<string, any>;
+      s.stats.delivered.at(-1).count = count;
+      return s;
+    }
+
+    it('a loaded game with a huge count would bill more than any cash', () => {
+      const s = withLatestCount(lateGameV6, Number.MAX_VALUE) as GameState;
+      expect(s.subscriptions.some((sub) => sub.productId === 'gofreightFms' && sub.endDay === null)).toBe(true);
+      expect(softwareMonthlyCost(s)).toBe(Infinity);
+    });
+
+    it.each([
+      ['huge', Number.MAX_VALUE],
+      ['past the safe integers', 2 ** 53],
+      ['negative', -1],
+      ['fractional', 2.5],
+    ])('a packed version-6 save with a %s count is unreadable and backed up, never loaded', (_name, count) => {
+      const storage = fakeStorage();
+      const text = serializeSave(withLatestCount(lateGameV6, count) as GameState);
+      storage.setItem(SAVE_KEY, text);
+      expect(readSave(storage)).toEqual({ kind: 'unreadable', backedUp: true });
+      expect(storage.getItem(BACKUP_KEY)).toBe(text);
+      expect(loadGame(storage)).toBeNull();
+    });
+
+    it.each([
+      ['huge', Number.MAX_VALUE],
+      ['past the safe integers', 2 ** 53],
+    ])('a version-5 save with a %s count is unreadable after its step to version 6, never loaded', (_name, count) => {
+      const storage = fakeStorage();
+      const text = JSON.stringify(withLatestCount(lateGameV5, count));
+      storage.setItem(SAVE_KEY, text);
+      expect(readSave(storage)).toEqual({ kind: 'unreadable', backedUp: true });
+      expect(storage.getItem(BACKUP_KEY)).toBe(text);
+    });
+  });
+
   describe('a save from before hired slots existed (pre fix round 1)', () => {
     /** The pre-fix format, a version-1 save whose session has only `candidates`, no `hired`. */
     function preFixSave(hiresBeforeSave: number) {
@@ -233,11 +349,14 @@ describe('persistence', () => {
       expect(loaded).not.toBeNull();
       expect(loaded!.hiring).toBeNull();
       // The v2 → v3 step starts the M3 fields afresh: the overhead ramps in from the save's day, not yet noticed. The
-      // v4 → v5 step draws the run's market events from 30 days on.
+      // v4 → v5 step draws the run's market events from 30 days on. The v5 → v6 step doubles everyone's capacity and
+      // counts every delivery as sold.
       const from = Math.max(s.day + B.events.oldSaveDelay, B.events.firstDay);
       const events = { ...drawSchedule(s.seed, from), live: [], news: [], tipShown: false };
+      const employees = s.employees.map((e) => ({ ...e, capacity: e.capacity * 2 }));
+      const stats = { ...s.stats, delivered: s.stats.delivered.map((d) => ({ ...d, sold: d.count })) };
       expect(loaded).toEqual({ ...s, hiring: null, agents: namedAsMigrated(s), overheadNoticed: false,
-        overheadRampFrom: s.day, events });
+        overheadRampFrom: s.day, events, employees, stats });
     });
 
     it('still rejects a pre-fix session that is itself corrupt', () => {
@@ -446,7 +565,7 @@ describe('persistence', () => {
     const template = s.shipments[0];
     s.shipments.unshift({ ...template, id: 'sh-old-done', status: 'done' }, { ...template, id: 'sh-old-lost', status: 'lost' });
     s.stats.revenue.unshift({ day: 3, invoices: 900, charges: 0 });
-    s.stats.delivered.unshift({ day: 3, count: 1 });
+    s.stats.delivered.unshift({ day: 3, count: 1, sold: 1 });
     expect(saveGame(storage, s)).toBe(true);
 
     const loaded = loadGame(storage)!;

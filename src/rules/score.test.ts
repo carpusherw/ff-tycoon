@@ -1,3 +1,4 @@
+import { B } from './balance';
 import { createGame } from './newGame';
 import { companyValue } from './score';
 import { subscribe, subscribeCost } from './software';
@@ -7,7 +8,7 @@ describe('company value', () => {
     const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
     expect(s.offices).toHaveLength(1);
     expect(s.agents).toHaveLength(2);
-    expect(companyValue(s)).toEqual({ cash: 60000, network: 60000, customerBook: 0, total: 120000 });
+    expect(companyValue(s)).toEqual({ cash: B.startCash, network: 60000, customerBook: 0, total: B.startCash + 60000 });
   });
 
   it('payments in the last year count', () => {
@@ -15,7 +16,7 @@ describe('company value', () => {
     s.stats.revenue = [{ day: 300, invoices: 10000, charges: 0 }];
     s.day = 360;
     expect(companyValue(s).customerBook).toBe(10000);
-    expect(companyValue(s).total).toBe(130000);
+    expect(companyValue(s).total).toBe(B.startCash + 70000);
   });
 
   it("payments older than a year don't count", () => {

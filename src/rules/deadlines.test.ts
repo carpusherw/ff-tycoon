@@ -64,7 +64,7 @@ describe('missed deadlines', () => {
     expect(s.log[0].msg).toEqual({ key: 'log.quoteExpired', params: { customer: 'Test Co' } });
   });
 
-  it('a late booking costs 600 once', () => {
+  it('a late booking costs the Ops late fee once', () => {
     const { s, customer, shipment } = setup();
     customer.status = 'active';
     shipment.status = 'origin';
@@ -73,19 +73,19 @@ describe('missed deadlines', () => {
 
     s.day = task.deadline + 1;
     handleMissedDeadlines(s, fx(s));
-    expect(s.cash).toBe(cash - 600);
-    expect(B.penalties.opsMissFee).toBe(600);
+    expect(s.cash).toBe(cash - B.penalties.opsMissFee);
+    expect(B.penalties.opsMissFee).toBe(300);
     expect(task.late).toBe(true);
     expect(s.tasks).toContain(task);
-    expect(s.log[0].msg).toEqual({ key: 'log.opsLate', params: { customer: 'Test Co', fee: 600 } });
+    expect(s.log[0].msg).toEqual({ key: 'log.opsLate', params: { customer: 'Test Co', fee: B.penalties.opsMissFee } });
 
     s.day += 1;
     handleMissedDeadlines(s, fx(s));
-    expect(s.cash).toBe(cash - 600);
+    expect(s.cash).toBe(cash - B.penalties.opsMissFee);
     expect(s.log.filter((e) => e.msg.key === 'log.opsLate')).toHaveLength(1);
   });
 
-  it('a late invoice costs 150 and the task stays', () => {
+  it('a late invoice costs the invoice late fee and the task stays', () => {
     const { s, customer, shipment } = setup();
     customer.status = 'active';
     shipment.status = 'atSea';
@@ -94,12 +94,12 @@ describe('missed deadlines', () => {
 
     s.day = task.deadline + 1;
     handleMissedDeadlines(s, fx(s));
-    expect(s.cash).toBe(cash - 150);
+    expect(s.cash).toBe(cash - B.penalties.invoiceLateFee);
     expect(task.late).toBe(true);
     expect(s.tasks).toContain(task);
     expect(shipment.status).toBe('atSea');
     expect(s.customers).toContain(customer);
-    expect(s.log[0].msg).toEqual({ key: 'log.invoiceLate', params: { customer: 'Test Co', fee: 150 } });
+    expect(s.log[0].msg).toEqual({ key: 'log.invoiceLate', params: { customer: 'Test Co', fee: B.penalties.invoiceLateFee } });
   });
 
   it('late charges cost the invoice late fee once', () => {
@@ -128,7 +128,7 @@ describe('missed deadlines', () => {
     expect(s.yearTotals.fees).toBe(B.penalties.invoiceLateFee);
     expect(task.late).toBe(true);
     expect(s.tasks).toContain(task);
-    expect(s.log[0].msg).toEqual({ key: 'log.chargesLate', params: { city: 'LAX', fee: 150 } });
+    expect(s.log[0].msg).toEqual({ key: 'log.chargesLate', params: { city: 'LAX', fee: B.penalties.invoiceLateFee } });
 
     s.day += 1;
     handleMissedDeadlines(s, fx(s));
@@ -138,7 +138,8 @@ describe('missed deadlines', () => {
 });
 
 describe('late fees under effects', () => {
-  it('the wall calendar makes a late booking cost 400 in that office only', () => {
+  it('the wall calendar makes a late booking cost less in that office only', () => {
+    const calendarFee = B.penalties.opsMissFee + B.upgrades.wallCalendar.lateFeeAdd;
     const { s, customer, shipment } = setup();
     customer.status = 'active';
     shipment.status = 'origin';
@@ -152,13 +153,14 @@ describe('late fees under effects', () => {
     s.day = Math.max(home.deadline, far.deadline) + 1;
     handleMissedDeadlines(s, fx(s));
     expect(home.late && far.late).toBe(true);
-    expect(s.cash).toBe(cash - 400 - B.penalties.opsMissFee);
-    expect(s.yearTotals.fees).toBe(400 + B.penalties.opsMissFee);
+    expect(s.cash).toBe(cash - calendarFee - B.penalties.opsMissFee);
+    expect(s.yearTotals.fees).toBe(calendarFee + B.penalties.opsMissFee);
     const fees = s.log.filter((e) => e.msg.key === 'log.opsLate').map((e) => e.msg.params?.fee);
-    expect(fees.sort()).toEqual([400, B.penalties.opsMissFee]);
+    expect(fees.sort((a, b) => Number(a) - Number(b))).toEqual([calendarFee, B.penalties.opsMissFee]);
   });
 
-  it('reminder letters make a late invoice cost 100', () => {
+  it('reminder letters make a late invoice cost less', () => {
+    const letterFee = B.penalties.invoiceLateFee + B.upgrades.reminderLetters.lateFeeAdd;
     const { s, customer, shipment } = setup();
     customer.status = 'active';
     shipment.status = 'atSea';
@@ -168,8 +170,8 @@ describe('late fees under effects', () => {
 
     s.day = task.deadline + 1;
     handleMissedDeadlines(s, fx(s));
-    expect(s.cash).toBe(cash - 100);
-    expect(s.log[0].msg).toEqual({ key: 'log.invoiceLate', params: { customer: 'Test Co', fee: 100 } });
+    expect(s.cash).toBe(cash - letterFee);
+    expect(s.log[0].msg).toEqual({ key: 'log.invoiceLate', params: { customer: 'Test Co', fee: letterFee } });
   });
 });
 

@@ -99,7 +99,7 @@ Added for the market-event terms (M6), on 2026-12-16. Most are freight news rath
 | FMS (forwarder management system) | FMS（貨代管理系統；口語常只說「系統」或 ERP） | TW-pr「雲端貨代一站式管理軟體」「貨運承攬（Freight Forwarder）管理系統」 | FMS（货代系统；也说货代 ERP） | CN-fx「货代系统」「货代 ERP/FMS」 | M3: the category tag on each FMS card. The game keeps the acronym and explains it once: FMS（貨代管理系統）/ FMS（货代系统）. TW-pr is a vendor's own press release, so it shows the market's word, not forwarders' speech. |
 | RMS (rate management system) | RMS（運價管理系統） | TW-rate「海運運價」 for 運價; no TW page found for 運價管理系統 itself | RMS（运价管理系统） | CN-rate「智能运价管理型厂商」「运价查询」 | M3: the category tag on each RMS card. **Owner's choice** (M3 mockup review). |
 | Subscription | 訂閱（訂閱制） | TW-sub「訂閱制服務」; TW-pr「訂閱制服務」 | 订阅 | CN-saas「按照年订阅的方式进行收费」 | M3: the Subscribe button and the "subscriptions" money line. |
-| Monthly fee | 月費 | TW-sub「支付月費」; TW-erp「月費」 | 月费（每…每月） | CN-price「每账号」「每月」 | M3: prices per office per month (每間辦公室月費 / 每个办公室每月). CN-price quotes software per account per month rather than writing 月费. |
+| Monthly fee | 月費 | TW-sub「支付月費」; TW-erp「月費」 | 月费（每…每月） | CN-price「每账号」「每月」 | M3: prices per office per month (每間辦公室月費 / 每个办公室每月). CN-price quotes software per account per month rather than writing 月费. M6.2: prices are per shipment, and the monthly figure is an estimate: 目前約每月 / 目前约每月. |
 | Contract (one year) | 合約 | TW-ithome「授權合約」; TW-exit | 合同 | no CN page opened for 合同; CN-exit says 合约 for a broadband plan | M3: the contract line on a product card. 合同 is the mainland word for a business contract; 合约 reads like a phone plan. |
 | Renewal (renews on its own) | 續約 / 自動續約 | TW-renew「禁止預設自動續約」 | 续约 / 自动续约（续费） | CN-saas「续约率」「一年为期的续费」 | M3: the renewal switch (自動續約 / 自动续约). CN-saas has 续约 and 续费 but not 自动续约 itself. |
 | Contract end | 合約到期（到期日） | TW-exit「合約到期前一天解約」 | 合同到期（到期日） | CN-terms「协议到期后寻求续约」 | M3: "Ends free on day N" (第 N 天到期，不收費 / 第 N 天到期，不收费). |
@@ -156,6 +156,8 @@ These use plain business Chinese rather than forwarder jargon, and no market sou
 | Network (offices and agents, map summary, end screen) | 版圖 | 版图 | **Owner's choice** (M2 mockup review), replacing 據點與國外代理 / 网点与国外代理. |
 | Not covered (a port outside the network) | 尚未納入版圖 | 尚未纳入版图 | **Owner's choice** (M2 mockup review), replacing 尚未覆蓋 / 尚未覆盖. |
 | Agent job (tag on an agent's handling task) | 指定貨 | 指定货 | Forwarders' word for cargo an overseas agent nominates to you. Not looked up in a market source. |
+| Priced per shipment (software) | 按票計費 | 按票计费 | M6.2: the Money panel's software row (軟體（按票計費）/ 软件（按票计费）); a price reads 每票 {price}. Not looked up in a market source. |
+| A shipment you sold (your own, not an agent's) | 自己接的貨 | 自己接的货 | M6.2: the Software screen's note, where an RMS counts only these. The opposite of 指定貨 / 指定货. Not looked up in a market source. |
 | Payments received (revenue, M2) | 已收款項 | 已收款 | Replaces "Invoices paid" once local charges and agent fees count as revenue. |
 | Offices (phone tab: office switcher and departments) | 辦公室 | 办公室 | Replaces the 部門 / 部门 tab in M2. |
 | Launch (a product launches) | 推出 | 推出 | M3: launch cards. The mainland 上线 means a company going live on a system (CN-switch), so a vendor's launch stays 推出. |

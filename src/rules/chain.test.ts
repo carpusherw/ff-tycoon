@@ -1,5 +1,7 @@
 import { B } from './balance';
-import { advanceShipments, createTask, customerName, deliveredSince, onTaskCompleted, recordDelivery } from './chain';
+import {
+  advanceShipments, createTask, customerName, deliveredSince, onTaskCompleted, recordDelivery, shipmentsById, soldSince,
+} from './chain';
 import { generateRequests } from './demand';
 import { deadlineDaysOf, effectTable, foldEffects, type EffectTable } from './effects';
 import { newId } from './ids';
@@ -94,7 +96,7 @@ function addOfficeShipment(s: GameState, customer: Customer, direction: Shipment
 function complete(s: GameState, task: Task, assigneeId: string | null = task.assigneeId): void {
   task.assigneeId = assigneeId;
   s.tasks = s.tasks.filter((t) => t !== task);
-  onTaskCompleted(s, fx(s), task, []);
+  onTaskCompleted(s, fx(s), task, [], shipmentsById(s));
 }
 
 function openTask(s: GameState, shipment: Shipment, kind: TaskKind): Task | undefined {
@@ -160,7 +162,7 @@ describe('task chain', () => {
     advanceShipments(s, fx(s), []);
     expect(shipment.arrived).toBe(true);
     expect(shipment.status).toBe('done');
-    expect(s.stats.delivered).toEqual([{ day: 7 + days, count: 1 }]);
+    expect(s.stats.delivered).toEqual([{ day: 7 + days, count: 1, sold: 1 }]);
     expect(s.tasks.filter((t) => t.shipmentId === shipment.id)).toEqual([]);
   });
 
@@ -203,7 +205,7 @@ describe('task chain', () => {
     complete(s, arrival);
     expect(shipment.arrivalDone).toBe(true);
     expect(shipment.status).toBe('done');
-    expect(s.stats.delivered).toEqual([{ day: s.day, count: 1 }]);
+    expect(s.stats.delivered).toEqual([{ day: s.day, count: 1, sold: 1 }]);
   });
 
   it('lost quote removes a prospect', () => {
@@ -275,9 +277,10 @@ describe('task chain', () => {
 
     s.day = 2;
     quote(s, combo, owner, 2);
-    expect(combo.margin).toBe(2120);
+    const withCombo = Math.round(2000 * B.software.combo.marginMul);
+    expect(combo.margin).toBe(withCombo);
     expect(combo.agentShare).toBe(0);
-    expect(invoicePaid(s, combo, owner)).toBe(2120);
+    expect(invoicePaid(s, combo, owner)).toBe(withCombo);
 
     // GoFreight RMS ends on day 2, so from day 3 the combo is gone and the next quote keeps the base margin.
     s.subscriptions[1].endDay = 2;
@@ -402,7 +405,7 @@ describe('task chain', () => {
     complete(s, charges);
     expect(shipment.chargesPaid).toBe(true);
     expect(shipment.status).toBe('done');
-    expect(s.stats.delivered).toEqual([{ day: s.day, count: 1 }]);
+    expect(s.stats.delivered).toEqual([{ day: s.day, count: 1, sold: 1 }]);
     expect(s.cash).toBe(cashStart + 2000 + 300);
     expect(s.stats.revenue).toEqual([
       { day: s.day - 3, invoices: 2000, charges: 0 },
@@ -527,7 +530,7 @@ describe('closed ports', () => {
       const booking = openTask(s, shipment, 'booking')!;
       booking.assigneeId = owner.id;
       s.tasks = s.tasks.filter((t) => t !== booking);
-      onTaskCompleted(s, fx(s), booking, today());
+      onTaskCompleted(s, fx(s), booking, today(), shipmentsById(s));
     };
 
     s.day = 2;
@@ -565,16 +568,42 @@ describe('deliveries', () => {
   it('counts deliveries in one entry per day, and counts only days after `since`', () => {
     const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
     s.day = 5;
-    recordDelivery(s);
-    recordDelivery(s);
+    recordDelivery(s, 'sale');
+    recordDelivery(s, 'sale');
     s.day = 9;
-    recordDelivery(s);
+    recordDelivery(s, 'sale');
     expect(s.stats.delivered).toEqual([
-      { day: 5, count: 2 },
-      { day: 9, count: 1 },
+      { day: 5, count: 2, sold: 2 },
+      { day: 9, count: 1, sold: 1 },
     ]);
     expect(deliveredSince(s, 4)).toBe(3);
     expect(deliveredSince(s, 5)).toBe(1);
     expect(deliveredSince(s, 9)).toBe(0);
+  });
+
+  it("a sale counts as delivered and sold; an agent's shipment only as delivered", () => {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
+    s.day = 5;
+    recordDelivery(s, 'handling');
+    expect(s.stats.delivered).toEqual([{ day: 5, count: 1, sold: 0 }]);
+    recordDelivery(s, 'sale');
+    expect(s.stats.delivered).toEqual([{ day: 5, count: 2, sold: 1 }]);
+    s.day = 6;
+    recordDelivery(s, 'sale');
+    recordDelivery(s, 'handling');
+    expect(s.stats.delivered).toEqual([
+      { day: 5, count: 2, sold: 1 },
+      { day: 6, count: 2, sold: 1 },
+    ]);
+  });
+
+  it('soldSince adds up the sales delivered after day `since`, up to today', () => {
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
+    s.stats.delivered = [{ day: 3, count: 4, sold: 3 }, { day: 7, count: 2, sold: 0 }, { day: 9, count: 5, sold: 2 }];
+    expect(soldSince(s, 2)).toBe(5);
+    expect(soldSince(s, 3)).toBe(2);
+    expect(soldSince(s, 8)).toBe(2);
+    expect(soldSince(s, 9)).toBe(0);
+    expect(deliveredSince(s, 2)).toBe(11);
   });
 });

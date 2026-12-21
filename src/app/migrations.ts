@@ -9,7 +9,7 @@ import { arrayOf, candidate, dept, isRecord, str } from './saveGuards';
  * The format of the saved game. Any change to `GameState`'s shape bumps it, adds a step to `migrations` and a new
  * fixture folder under `__fixtures__/saves/` (see AGENTS.md). `GameState['version']` must be bumped with it.
  */
-export const CURRENT_SAVE_VERSION = 5;
+export const CURRENT_SAVE_VERSION = 6;
 
 type SaveRecord = Record<string, unknown>;
 type Step = (s: SaveRecord) => unknown;
@@ -174,9 +174,31 @@ function marketEvents(s: SaveRecord): SaveRecord {
   };
 }
 
+/** `capacity` doubled on each record of the list `v`. Anything malformed is left for validation. */
+function doubleCapacity(v: unknown): unknown {
+  return extendEach(v, (r) => (typeof r.capacity === 'number' ? { capacity: r.capacity * 2 } : {}));
+}
+
+/**
+ * Version 5 → 6: a company handles twice as many shipments, each half the work, so a person holds twice as many open
+ * tasks. Every employee's capacity is doubled, the owner's too, and so is each candidate's of an open job ad; tasks
+ * and shipments keep the size they had. Each day's deliveries gain `sold`, the company's own sales among them; before
+ * version 6 they weren't told apart, so all of them count as sold. It draws no random numbers, so `rngState` and the
+ * run that follows stay as they were.
+ */
+function doubleVolume(s: SaveRecord): SaveRecord {
+  const { stats, hiring } = s;
+  return {
+    ...s,
+    employees: doubleCapacity(s.employees),
+    hiring: isRecord(hiring) ? { ...hiring, candidates: doubleCapacity(hiring.candidates) } : hiring,
+    stats: isRecord(stats) ? { ...stats, delivered: extendEach(stats.delivered, (d) => ({ sold: d.count })) } : stats,
+  };
+}
+
 /** Upgrade steps for every past save version: step N takes a version-N save to version N + 1. */
 export const migrations: Record<number, Step> = {
-  1: namedAgentsAndLocalCharges, 2: noSoftwareYet, 3: noGuidance, 4: marketEvents,
+  1: namedAgentsAndLocalCharges, 2: noSoftwareYet, 3: noGuidance, 4: marketEvents, 5: doubleVolume,
 };
 
 /** A hiring session exactly as saved before hired slots existed: no `hired`, and every other part well formed. */

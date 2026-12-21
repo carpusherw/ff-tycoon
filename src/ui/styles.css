@@ -1610,6 +1610,16 @@ html:has(.game.is-fixed-height) {
   padding: 0;
   list-style: none;
 }
+/* Under a column's drawn tasks: how many more there are. */
+.tasks-more {
+  margin: var(--space-3) 0 0;
+  padding: 6px 10px;
+  border: var(--border) dashed var(--line);
+  border-radius: var(--radius-inner);
+  color: var(--muted);
+  font: 700 12.5px/1.35 var(--font-body);
+  text-align: center;
+}
 .task {
   min-width: 0;
   padding: 8px 10px 9px;
@@ -2328,6 +2338,13 @@ kbd.kbd-combo,
 .sw-total {
   background: var(--panel-2);
   border: var(--border) dotted var(--line);
+}
+/* How the bill is counted, under the total. */
+.sw-note {
+  margin: var(--space-2) 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 700;
 }
 .sw-combo {
   margin: 0 0 var(--space-4);

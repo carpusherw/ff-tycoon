@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import type { Lang } from '../i18n';
 import { I18nProvider } from '../i18n/I18nProvider';
+import { B } from '../rules/balance';
 import { createGame } from '../rules/newGame';
 import type { GameState, YearReport } from '../rules/types';
 import { MoneySection } from './SidePanel';
@@ -38,9 +39,11 @@ const rows = (card: HTMLElement) =>
 describe('Money panel', () => {
   it('the Money panel and year report show Software and Upgrades and still add up', () => {
     const s = company();
-    // GoFreight FMS ($600 / office / mo), an espresso machine ($100 / mo), Overtime (+10% pay) and a cheaper
-    // building (rent −25%).
+    // GoFreight FMS (10 shipments in the last 30 days at its price), an espresso machine ($100 / mo), Overtime (+10%
+    // pay) and a cheaper building (rent −25%).
     s.subscriptions.push({ productId: 'gofreightFms', startDay: 10, endDay: null, replaces: null });
+    s.stats.delivered.push({ day: 35, count: 10, sold: 6 });
+    const softwareBill = B.software.products.gofreightFms.price * 10;
     s.upgrades.push(
       { upgradeId: 'espresso', officeId: 'o1', level: 1, startDay: 10, endDay: null },
       { upgradeId: 'overtime', officeId: null, level: 1, startDay: 10, endDay: null },
@@ -51,10 +54,10 @@ describe('Money panel', () => {
       ['Payments received (last 30 days)', '+$50,000'],
       ['Salaries (+10% overtime)', '−$2,640'],
       ['Office rent (1 office)', '−$3,000'],
-      ['Software (1 office)', '−$600'],
+      ['Software (per shipment)', `−$${softwareBill.toLocaleString('en-US')}`],
       ['Upgrades (monthly costs)', '−$100'],
-      ['Net cash flow', '+$43,660 / mo'],
-      ['Cash on hand', '$60,000'],
+      ['Net cash flow', `+$${(50_000 - 2_640 - 3_000 - softwareBill - 100).toLocaleString('en-US')} / mo`],
+      ['Cash on hand', `$${B.startCash.toLocaleString('en-US')}`],
     ]);
     // The lines add up to the net.
     const [received, salaries, rent, software, upgrades, net] = rows(card).map(([, v]) => amount(v));
@@ -98,7 +101,7 @@ describe('Money panel', () => {
     expect(rows(card).slice(1, 5)).toEqual([
       ['Salaries', '−$2,400'],
       ['Office rent (2 offices)', '−$6,000'],
-      ['Software (2 offices)', '$0'],
+      ['Software (per shipment)', '$0'],
       ['Upgrades (monthly costs)', '$0'],
     ]);
   });
@@ -128,8 +131,8 @@ describe('Money panel', () => {
   });
 
   it.each<[Lang, string[]]>([
-    ['zh-Hant', ['薪資（含加班 +10%）', '辦公室房租（1 間）', '軟體（1 間辦公室）', '升級（每月費用）']],
-    ['zh-Hans', ['工资（含加班 +10%）', '办公室房租（1 个）', '软件（1 个办公室）', '升级（每月费用）']],
+    ['zh-Hant', ['薪資（含加班 +10%）', '辦公室房租（1 間）', '軟體（按票計費）', '升級（每月費用）']],
+    ['zh-Hans', ['工资（含加班 +10%）', '办公室房租（1 个）', '软件（按票计费）', '升级（每月费用）']],
   ])('names the cost lines in %s', (lang, labels) => {
     const s = company();
     s.upgrades.push({ upgradeId: 'overtime', officeId: null, level: 1, startDay: 10, endDay: null });

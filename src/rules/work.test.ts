@@ -1,5 +1,5 @@
 import { B } from './balance';
-import { foldEffects, type EffectTable } from './effects';
+import { foldEffects, speedOf, type EffectTable } from './effects';
 import { createGame } from './newGame';
 import type { Employee, GameState, Task } from './types';
 import { assignTasks, progressTasks, unassignAll } from './work';
@@ -58,13 +58,19 @@ describe('work engine', () => {
     expect(s.tasks).toEqual([]);
   });
 
-  it('capacity 1 leaves speed unused', () => {
-    const { s } = setup(1);
-    for (const id of ['t1', 't2', 't3', 't4']) addTask(s, id);
+  it('the lowest capacity leaves speed unused', () => {
+    const capacity = B.effects.minCapacity;
+    const { s, owner } = setup(capacity);
+    const fx = foldEffects(s, s.day + 1);
+    const working = Array.from({ length: capacity }, (_, i) => addTask(s, `t${i}`, { workload: 1 }));
+    const queued = addTask(s, 'queued', { workload: 1, deadline: 20 });
+    // Each task gains at most workload / minimum duration = 1 / 4 a day, so the full slots use capacity × 1/4.
+    expect(capacity / 4).toBeLessThan(speedOf(fx, owner));
 
-    const done = runDays(s, 4);
-    expect(done.length).toBe(1);
-    expect(s.tasks.length).toBe(3);
+    expect(runDays(s, 1, fx)).toEqual([]);
+    for (const task of working) expect(task.progress).toBeCloseTo(1 / 4);
+    expect(queued.assigneeId).toBeNull();
+    expect(queued.progress).toBe(0);
   });
 
   it('capacity 4 uses the whole day', () => {
@@ -77,12 +83,13 @@ describe('work engine', () => {
   });
 
   it('earliest deadline is assigned first', () => {
-    const { s, owner } = setup(1);
+    const capacity = B.effects.minCapacity;
+    const { s, owner } = setup(capacity);
     const late = addTask(s, 't1', { deadline: 9 });
-    const early = addTask(s, 't2', { deadline: 5 });
+    const early = Array.from({ length: capacity }, (_, i) => addTask(s, `t${i + 2}`, { deadline: 5 }));
 
     assignTasks(s, foldEffects(s, 1));
-    expect(early.assigneeId).toBe(owner.id);
+    expect(early.every((t) => t.assigneeId === owner.id)).toBe(true);
     expect(late.assigneeId).toBeNull();
   });
 
@@ -108,21 +115,22 @@ describe('work engine', () => {
 
   it('an FMS lets an operator open more bookings', () => {
     const { s, owner } = setup(2);
-    for (const id of ['t1', 't2', 't3', 't4', 't5', 't6']) addTask(s, id);
+    const add = B.software.products.gofreightFms.capacityAdd;
+    for (let i = 1; i <= 2 + add + 1; i++) addTask(s, `t${i}`);
     assignTasks(s, foldEffects(s, 1));
     expect(s.tasks.filter((t) => t.assigneeId === owner.id)).toHaveLength(2);
 
     s.subscriptions.push({ productId: 'gofreightFms', startDay: 0, endDay: null, replaces: null });
     assignTasks(s, foldEffects(s, 1));
-    expect(B.software.products.gofreightFms.capacityAdd).toBe(3);
-    expect(s.tasks.filter((t) => t.assigneeId === owner.id)).toHaveLength(5);
+    expect(add).toBe(6);
+    expect(s.tasks.filter((t) => t.assigneeId === owner.id)).toHaveLength(2 + add);
   });
 
   it('with capacity cut below what someone holds, nothing is dropped or unassigned', () => {
     const { s, owner } = setup(3);
     const held = ['t1', 't2', 't3'].map((id) => addTask(s, id, { assigneeId: owner.id }));
     const queued = addTask(s, 't4');
-    // The open-plan office takes one open task off everyone: the owner can keep 2 but holds 3.
+    // The open-plan office takes open tasks off everyone, down to the lowest capacity: the owner holds more.
     s.upgrades.push({ upgradeId: 'openPlan', officeId: 'o1', level: 1, startDay: 0, endDay: null });
 
     expect(runDays(s, 1, foldEffects(s, 1))).toEqual([]);
@@ -135,15 +143,16 @@ describe('work engine', () => {
     const { s, owner } = setup(3);
     owner.dept = 'accounting';
     owner.speed = 0;
-    const invoice = addTask(s, 't1', { kind: 'invoice', dept: 'accounting', workload: 1, progress: 0.8,
+    const invoice = addTask(s, 't1', { kind: 'invoice', dept: 'accounting', workload: 1, progress: 0.9,
       minDuration: 1, assigneeId: owner.id });
     expect(runDays(s, 1)).toEqual([]);
 
-    // GoFreight FMS and RMS together cut an invoice's workload to 0.7, under the 0.8 already done.
+    // GoFreight FMS and RMS together cut an invoice's workload under the 0.9 already done.
+    expect(B.software.combo.invoiceWorkloadMul).toBeLessThan(0.9);
     s.subscriptions.push({ productId: 'gofreightFms', startDay: 0, endDay: null, replaces: null });
     s.subscriptions.push({ productId: 'gofreightRms', startDay: 0, endDay: null, replaces: null });
     expect(runDays(s, 1, foldEffects(s, 30))).toEqual([invoice]);
-    expect(invoice.progress).toBe(0.8);
+    expect(invoice.progress).toBe(0.9);
     expect(invoice.workload).toBe(1);
     expect(s.tasks).toEqual([]);
   });
@@ -195,17 +204,22 @@ describe('work engine', () => {
 
   it('AI shortens the minimum duration of tasks already open', () => {
     const { s, owner } = setup(3);
-    const booking = addTask(s, 't1', { assigneeId: owner.id });
+    owner.dept = 'accounting';
+    // An invoice, whose work GoFreight FMS alone doesn't cut: 2 of work over at least 4 days.
+    const invoice = addTask(s, 't1', { kind: 'invoice', dept: 'accounting', assigneeId: owner.id });
     runDays(s, 1);
-    expect(booking.progress).toBe(0.5);
+    expect(invoice.progress).toBe(0.5);
 
     s.subscriptions.push({ productId: 'gofreightFms', startDay: 0, endDay: null, replaces: null });
     s.subscriptions.push({ productId: 'gofreightAi', startDay: 0, endDay: null, replaces: null });
-    // Day 30 is past both cut-overs. The minimum duration drops from 4 days to 3, so a day absorbs 2 / 3.
+    // Day 30 is past both cut-overs. The minimum duration drops from 4 days to 4 × minDurationMul, so a day absorbs
+    // that much more of the work.
     runDays(s, 1, foldEffects(s, 30));
-    expect(B.software.products.gofreightAi.minDurationMul).toBe(0.75);
-    expect(booking.progress).toBeCloseTo(0.5 + 2 / 3, 10);
-    expect(booking.minDuration).toBe(4);
+    const days = 4 * B.software.products.gofreightAi.minDurationMul;
+    // The day's share, 2 / days, stays under the 1.5 of work left, so the invoice is still open.
+    expect(days).toBeGreaterThan(2 / 1.5);
+    expect(invoice.progress).toBeCloseTo(0.5 + 2 / days, 10);
+    expect(invoice.minDuration).toBe(4);
   });
 
   it("during a cyberattack bookings don't move, keep their slots, and their people work on other tasks", () => {

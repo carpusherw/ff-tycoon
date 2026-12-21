@@ -14,7 +14,8 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "save-fixtures": "node scripts/make-save-fixtures.mjs",
-    "simulate-events": "node scripts/simulate-events.mjs"
+    "simulate-events": "node scripts/simulate-events.mjs",
+    "balance": "node scripts/balance-check.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

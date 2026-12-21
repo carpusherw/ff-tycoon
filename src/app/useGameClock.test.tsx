@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { B } from '../rules/balance';
 import { createGame } from '../rules/newGame';
+import { pruneState } from '../rules/prune';
 import type { GameState } from '../rules/types';
 import { getStorage, loadGame, type Settings } from './persistence';
 import { createGameStore, type GameStore } from './store';
@@ -13,6 +14,13 @@ function gameOnDay(day: number, cash = 1_000_000): GameState {
   s.day = day;
   s.cash = cash;
   return s;
+}
+
+/** `s` as loading gives it back: pruned, so a quote lost today is gone. */
+function asLoaded(s: GameState): GameState {
+  const copy = structuredClone(s);
+  pruneState(copy);
+  return copy;
 }
 
 function mount(store: GameStore, autoPause: boolean) {
@@ -270,7 +278,7 @@ describe('useGameClock', () => {
 
     run(B.dayMs);
     expect(store.getState().day).toBe(30);
-    expect(loadGame(getStorage())).toEqual(store.getState());
+    expect(loadGame(getStorage())).toEqual(asLoaded(store.getState()));
     unmount();
   });
 
@@ -284,7 +292,7 @@ describe('useGameClock', () => {
     run(B.dayMs + B.clock.tickMs);
     expect(store.getState().day).toBe(B.daysPerYear);
     expect(onSaved).toHaveBeenCalledTimes(1);
-    expect(loadGame(getStorage())).toEqual(store.getState());
+    expect(loadGame(getStorage())).toEqual(asLoaded(store.getState()));
     unmount();
   });
 
@@ -296,7 +304,7 @@ describe('useGameClock', () => {
       act(() => {
         document.dispatchEvent(new Event('visibilitychange'));
       });
-      expect(loadGame(getStorage())).toEqual(store.getState());
+      expect(loadGame(getStorage())).toEqual(asLoaded(store.getState()));
     } finally {
       visibility.mockRestore();
       unmount();
@@ -311,7 +319,7 @@ describe('useGameClock', () => {
     expect(loadGame(getStorage())).toBeNull();
 
     act(() => result.current.setSpeed(0));
-    expect(loadGame(getStorage())).toEqual(store.getState());
+    expect(loadGame(getStorage())).toEqual(asLoaded(store.getState()));
     unmount();
   });
 
@@ -324,7 +332,7 @@ describe('useGameClock', () => {
     act(() => {
       window.dispatchEvent(new Event(type));
     });
-    expect(loadGame(getStorage())).toEqual(store.getState());
+    expect(loadGame(getStorage())).toEqual(asLoaded(store.getState()));
     unmount();
     // Unmounted, the listener is gone.
     localStorage.clear();
@@ -352,7 +360,7 @@ describe('useGameClock', () => {
       setItem.mockRestore();
     }
     act(() => result.current.setSpeed(0));
-    expect(loadGame(getStorage())).toEqual(store.getState());
+    expect(loadGame(getStorage())).toEqual(asLoaded(store.getState()));
     expect(onSaved).toHaveBeenLastCalledWith(true);
     unmount();
   });

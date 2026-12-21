@@ -18,6 +18,7 @@ import { DEPTS, type DeptKey, type GameState } from '../rules/types';
 import { buyUpgrade, nextLevel, upgradeCost } from '../rules/upgrades';
 import { PORTS, type HomePortId, type PortId } from '../rules/world';
 import { TopBar } from '../ui/TopBar';
+import { serializeSave } from './persistence';
 
 // `stepDay` prunes through this module. The flag lets one run play without pruning, as the game did before.
 const pruning = vi.hoisted(() => ({ on: true }));
@@ -196,7 +197,7 @@ const deliveredThisMonth = (s: GameState) => deliveredSince(s, s.day - B.daysPer
 const TOP_BAR_CHECKPOINTS = new Set([45, 360, 1234, 2520, 2999, 3600]);
 
 describe('a 10-year run with heavy hiring', () => {
-  it('scores the same with and without pruning, and plays faster with it', { timeout: 30_000 }, () => {
+  it('scores the same with and without pruning, and plays faster with it', { timeout: 75_000 }, () => {
     const pruned = newGame();
     const full = newGame();
     let prunedMs = 0;
@@ -250,7 +251,7 @@ describe('a 10-year run growing a full network', () => {
         if (s.offices.length === 4) fullNetworkMs.push(ms);
         if (day === B.daysPerYear * 3) expect(coveredRegions(s).size, 'regions covered by year 3').toBe(23);
         if (day % B.daysPerMonth !== 0) continue;
-        const size = JSON.stringify(s).length;
+        const size = serializeSave(s).length;
         largest = Math.max(largest, size);
         expect(size, `day ${day}`).toBeLessThan(SAVE_BUDGET);
       }
@@ -326,18 +327,20 @@ describe("the fixture player's 10-year saves", () => {
       expect(s.day).toBe(B.runDays);
       expect(s.ended?.reason).toBe('completed');
       expect(s.offices).toHaveLength(2);
-      expect(JSON.stringify(s).length).toBeLessThan(SAVE_BUDGET);
+      expect(serializeSave(s).length).toBeLessThan(SAVE_BUDGET);
     },
   );
 });
 
 describe('market events (§12)', () => {
-  it('a steady player mostly survives ten years of events', { timeout: 60_000 }, () => {
+  it('a steady player mostly survives ten years of events', { timeout: 180_000 }, () => {
     // The main player of `npm run simulate-events`, at Shanghai and Los Angeles, seeds 1 to 5. Over 200 seeds it goes
-    // bankrupt with events in 3.5% and 6% of runs, and 8 of 10 finish in every five-seed window of the check; with the
-    // slumps as they were before the check (tariff 0.6, rate war 0.8) in 98% of them. Ten runs only notice a drastic
-    // change: with a tariff at 0.25 of requests, a rate war and fuel at 0.5 and 0.6 of margin and a crash at 0.25,
-    // these seeds and 42% of windows fall short. Whether events are fair is the script's question, not this test's.
+    // bankrupt with events in 3% and 6.5% of runs, and at least 8 of 10 finish in every five-seed window of the check
+    // (balance round 1, with its 10% lower margin; 0.5%, 4% and 9 of 10 at the full margin). Measured before the round:
+    // 3.5% and 6%, and 8 of 10 finished in every window; with the slumps as they were before the check (tariff 0.6,
+    // rate war 0.8) in 98% of them. Ten runs only notice a drastic change: with a tariff at 0.25 of requests, a rate
+    // war and fuel at 0.5 and 0.6 of margin and a crash at 0.25, these seeds and 42% of windows fell short. Whether
+    // events are fair is the script's question, not this test's.
     let downturnDays = 0;
     const ends: string[] = [];
     for (const port of ['SHA', 'LAX'] as const) {

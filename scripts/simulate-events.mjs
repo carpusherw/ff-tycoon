@@ -7,7 +7,6 @@
 // warns when the check was stopped before all its runs were played.
 // After a change to `B.events`, `--with earlier.jsonl` plays only the events-on runs and takes the events-off ones from
 // the earlier check, which refuses unless that check played the same game and players and holds every run needed.
-import { fork } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -15,6 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { runnerImport } from 'vite';
+import { runJobs, serveJobs } from './pool.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const load = async (path) => (await runnerImport(join(root, path), { configFile: false, logLevel: 'error' })).module;
@@ -47,9 +47,7 @@ const fail = (msg) => {
 };
 
 if (process.env.SIMULATE_EVENTS_WORKER) {
-  const { simulate } = await sim();
-  process.on('message', (job) => process.send(simulate(job)));
-  process.send('ready');
+  serveJobs((await sim()).simulate);
 } else {
   const { values } = parseArgs({
     options: {
@@ -105,34 +103,12 @@ if (process.env.SIMULATE_EVENTS_WORKER) {
       for (const r of earlier) done.set(jobKey(r), r);
     }
     const jobs = jobsFor(seeds, players, values.with !== undefined).filter((j) => !done.has(jobKey(j)));
-    // Bankrupt runs end early, so the slow full runs are spread best by handing out one job at a time.
-    const queue = [...jobs];
-    const fresh = [];
-    const started = Date.now();
-    const elapsed = () => `${((Date.now() - started) / 1000).toFixed(0)} s`;
-    const workers = Math.min(Number(values.workers), jobs.length);
-    console.log(`${jobs.length} runs on ${workers} processes`);
-    await Promise.all(Array.from({ length: workers }, () => new Promise((resolve, reject) => {
-      const child = fork(fileURLToPath(import.meta.url), [], { env: { ...process.env, SIMULATE_EVENTS_WORKER: '1' } });
-      const next = () => {
-        const job = queue.shift();
-        if (job) child.send(job);
-        else child.disconnect();
-      };
-      child.on('message', (msg) => {
-        if (msg !== 'ready') {
-          fresh.push(msg);
-          if (values.out) appendFileSync(values.out, `${JSON.stringify(msg)}\n`);
-          if (fresh.length % 50 === 0 || fresh.length === jobs.length) {
-            const left = ((Date.now() - started) / fresh.length) * (jobs.length - fresh.length) / 1000;
-            console.log(`${fresh.length}/${jobs.length} runs, ${elapsed()}, about ${left.toFixed(0)} s left`);
-          }
-        }
-        next();
-      });
-      child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`a worker exited with ${code}`))));
-    })));
-    console.log(`Done: ${jobs.length} runs in ${elapsed()}`);
+    const fresh = await runJobs(import.meta.url, 'SIMULATE_EVENTS_WORKER', jobs, {
+      workers: Number(values.workers),
+      onResult: (r) => {
+        if (values.out) appendFileSync(values.out, `${JSON.stringify(r)}\n`);
+      },
+    });
     results = [...done.values(), ...fresh, ...earlier.filter((r) => !done.has(jobKey(r)))];
   }
   console.log(`\n${report(results)}`);

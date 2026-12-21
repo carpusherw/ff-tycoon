@@ -4,6 +4,7 @@ import { listOf, type MsgKey } from '../i18n';
 import { useT } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
 import { AI_PARENTS, CATEGORY_OF, PRODUCT_IDS, PRODUCTS, type Category, type ProductId } from '../rules/catalog';
+import { deliveredSince } from '../rules/chain';
 import { nextDayEffects } from '../rules/effects';
 import { cashFlowPerMonth } from '../rules/money';
 import {
@@ -13,14 +14,15 @@ import {
   cancelSubscription,
   cutoverDays,
   isLaunched,
-  monthlyPrice,
+  monthlyEstimate,
   nextAnniversary,
   openSubscription,
+  pricePerShipment,
   setRenewal,
   softwareMonthlyCost,
-  softwarePerOffice,
   subscribe,
   subscribeCost,
+  usualShipments,
 } from '../rules/software';
 import { DEPTS, type DeptKey, type GameState, type Result, type Subscription } from '../rules/types';
 import { runAction } from './actions';
@@ -46,7 +48,7 @@ export function productParams(id: ProductId): Record<string, number> {
     case 'monolithFms':
       return { n: P.monolithFms.capacityAdd, p: pct(P.monolithFms.yearlyPriceMul) };
     case 'gofreightFms':
-      return { n: P.gofreightFms.capacityAdd };
+      return { n: P.gofreightFms.capacityAdd, w: Math.round((1 - P.gofreightFms.opsWorkloadMul) * 100) };
     case 'rateBinderRms':
       return { p: pct(P.rateBinderRms.speedMul) };
     case 'gofreightRms':
@@ -67,8 +69,8 @@ const WEAK_KEYS: Partial<Record<ProductId, MsgKey>> = {
   gofreightAi: 'product.gofreightAi.weak',
 };
 
-/** One office's price for the next month end's bill: what the company total and the previews use. */
-export const pricePerOffice = (s: GameState, id: ProductId) => monthlyPrice(id, s.day + 1);
+/** A product's price per shipment for the next month end's bill: what the company total and the previews use. */
+export const priceNow = (s: GameState, id: ProductId) => pricePerShipment(id, s.day + 1);
 
 /** The open subscription to exactly this product, if any. */
 function mine(s: GameState, id: ProductId): Subscription | null {
@@ -190,7 +192,7 @@ interface ListProps {
 }
 
 function ProductList({ ref, state, holdsClock, refusal, onClose, onStep, onRenewalOn }: ListProps) {
-  const { t, tn, money } = useT();
+  const { t, money } = useT();
   const titleId = useId();
   const owned = PRODUCT_IDS.some((id) => mine(state, id));
   return (
@@ -229,13 +231,9 @@ function ProductList({ ref, state, holdsClock, refusal, onClose, onStep, onRenew
         );
       })}
       <p className="sw-total">
-        {owned
-          ? tn('software.total', state.offices.length, {
-              total: money(softwareMonthlyCost(state)),
-              price: money(softwarePerOffice(state)),
-            })
-          : t('software.none')}
+        {owned ? t('software.total', { total: money(softwareMonthlyCost(state)) }) : t('software.none')}
       </p>
+      <p className="sw-note">{t('software.billNote')}</p>
       {refusal && (
         <p className="error" role="alert">
           {t(refusal)}
@@ -254,6 +252,8 @@ function ProductItem({ state, id, onStep, onRenewalOn }: { state: GameState; id:
   const params = productParams(id);
   const weak = WEAK_KEYS[id];
   const cutoverLeft = sub ? sub.startDay + cutoverDays(sub.replaces) - state.day : 0;
+  // What a product comes to a month shows once there are shipments in the last 30 days to count.
+  const delivered = deliveredSince(state, state.day - B.daysPerMonth) > 0;
 
   let badge: ReactNode;
   if (sub && cutoverLeft > 0) badge = <span className="sw-badge is-cutover">{t('software.inCutover', { n: cutoverLeft })}</span>;
@@ -317,7 +317,10 @@ function ProductItem({ state, id, onStep, onRenewalOn }: { state: GameState; id:
       <p className="sw-persona">{t(personaKey(id))}</p>
       <p className="sw-good">{t(productGoodKey(id), params)}</p>
       {weak && <p className="sw-weak">{t(weak, params)}</p>}
-      <p className="sw-price">{t('software.perOffice', { price: money(pricePerOffice(state, id)) })}</p>
+      <p className="sw-price">
+        {t('software.perShipment', { price: money(priceNow(state, id)) })}
+        {delivered && <> · {t('software.aboutMonthly', { amount: money(monthlyEstimate(state, id)) })}</>}
+      </p>
       {contract}
       <div className="sw-actions">{actions}</div>
     </li>
@@ -437,7 +440,7 @@ function ConfirmStep({ ref, state: s, step, refusal, onBack, onConfirm }: Confir
       );
     }
     rows.push(
-      <Row key="monthly" label={tn('software.monthly', offices, { price: money(pricePerOffice(s, id)) })}>
+      <Row key="monthly" label={tn('software.monthly', usualShipments(s, id), { price: money(priceNow(s, id)) })}>
         {amount(t('money.perMonth', { amount: `−${money(cost.newMonthly)}` }))}
       </Row>,
     );
@@ -475,7 +478,7 @@ function ConfirmStep({ ref, state: s, step, refusal, onBack, onConfirm }: Confir
     notes.push(...dropNotes(id, cost.endsAi));
     if (cost.backToSpreadsheets) notes.push(t('software.backToSheets'));
     if (sub?.endDay === null) note = t('software.freeHint', { day: nextAnniversary(sub, s.day) });
-    const freed = (pricePerOffice(s, id) + (cost.endsAi ? pricePerOffice(s, 'gofreightAi') : 0)) * offices;
+    const freed = monthlyEstimate(s, id) + (cost.endsAi ? monthlyEstimate(s, 'gofreightAi') : 0);
     netAfter = net + freed;
     check = canCancel(s, id);
     action = cost.exitFee > 0 ? t('software.doCancel', { amount: money(cost.exitFee) }) : t('software.doCancelFree');
