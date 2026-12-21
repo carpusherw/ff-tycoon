@@ -41,10 +41,10 @@ const spacedLetter = (ch: string | undefined) => ch !== undefined && /\p{L}/u.te
  * Chinese typesetting puts a space between Chinese characters and a word in another writing ("招募 OP", "錄用 Mia："),
  * but none before a Chinese or Japanese name ("錄用宏仁："). The copy has those spaces where it can see the word; a
  * param dropped in ("OP", a name) gets them here. The value's own first and last letters decide, looked at inside the
- * isolates of a right-to-left value, and the space goes outside them.
+ * isolates of a right-to-left value (however many there are), and the space goes outside them.
  */
 function spaced(value: string, before: string | undefined, after: string | undefined): string {
-  const inner = value.replace(/^\u2068|\u2069$/g, '');
+  const inner = value.replace(/^[\u2066-\u2068]+|\u2069+$/g, '');
   let out = value;
   if (before && HAN.test(before) && spacedLetter(inner.match(/^\p{L}/u)?.[0])) out = ` ${out}`;
   if (after && HAN.test(after) && spacedLetter(inner.match(/(\p{L})\p{M}*$/u)?.[1])) out = `${out} `;
@@ -58,8 +58,20 @@ const RIGHT_TO_LEFT = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Sc
  * it would pull the number or punctuation that follows it to its side ("Hiring ⁨محمد⁩: −$3,200 / mo"). A
  * left-to-right param can't be pulled out of place in the game's left-to-right sentences, so it goes in as it is.
  */
-function isolated(value: string): string {
-  return RIGHT_TO_LEFT.test(value) ? `\u2068${value}\u2069` : value;
+export function isolated(value: string): string {
+  return RIGHT_TO_LEFT.test(value) && !isOneIsolate(value) ? `\u2068${value}\u2069` : value;
+}
+
+/** Whether the value is a single isolate from its first character to its last ("⁨محمد⁩", not "⁨a⁩ b ⁨c⁩"). */
+function isOneIsolate(value: string): boolean {
+  if (!/^[\u2066-\u2068]/.test(value) || !value.endsWith('\u2069')) return false;
+  let depth = 0;
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i];
+    if (ch >= '\u2066' && ch <= '\u2068') depth++;
+    else if (ch === '\u2069' && depth > 0 && --depth === 0) return i === value.length - 1;
+  }
+  return false;
 }
 
 export function t(lang: Lang, key: MsgKey, params?: Record<string, string | number>): string {

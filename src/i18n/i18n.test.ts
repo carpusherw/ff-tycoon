@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { EVENT_IDS } from '../rules/marketEvents';
 import { en } from './en';
-import { detectLang, formatMoney, listOf, t, tn, type MsgKey } from './index';
+import { detectLang, formatMoney, isolated, listOf, t, tn, type MsgKey } from './index';
 import { I18nProvider, useT } from './I18nProvider';
 import { zhHans } from './zhHans';
 import { zhHant } from './zhHant';
@@ -227,6 +227,39 @@ describe('i18n', () => {
       expect(t('zh-Hans', 'staff.letGoAsk', { name, cost: '$3,200' })).toBe(`要辞退${spaced}吗？要付 $3,200，相当于一个月的工资。`);
       expect(t('zh-Hans', 'log.hired', { name })).toBe(`已录用${trimEnd(spaced)}。`);
       expect(t('zh-Hans', 'log.letGo', { name, amount: '$3,200' })).toBe(`已辞退${trimEnd(spaced)}，支付 $3,200。`);
+    });
+
+    it('an already-isolated Arabic name keeps exactly one pair of marks and reads as the bare name', () => {
+      for (const name of [ar, `\u2067محمد\u2069`]) {
+        expect(t('en', 'hire.hired', { name })).toBe(`Hired ${name}!`);
+        expect(t('zh-Hant', 'hire.hired', { name })).toBe(`已錄用 ${name}！`);
+        expect(t('zh-Hans', 'staff.letGoAsk', { name, cost: '$3,200' }))
+          .toBe(`要辞退 ${name} 吗？要付 $3,200，相当于一个月的工资。`);
+      }
+      // Marks nested by someone else are left as they are, and the letter inside them still decides the space.
+      const nested = `\u2068${ar}\u2069`;
+      expect(t('zh-Hant', 'staff.letGoAsk', { name: nested, cost: '$3,200' }))
+        .toBe(`要資遣 ${nested} 嗎？要付 $3,200，等於一個月的薪資。`);
+      expect(t('zh-Hant', 'hire.hired', { name: `\u2068\u2068宏仁\u2069\u2069` })).toBe('已錄用\u2068\u2068宏仁\u2069\u2069！');
+    });
+
+    it('wrapping twice gives the same text as wrapping once', () => {
+      for (const v of ['محمد', 'Mia', '宏仁', `${ar} و ${ar}`, `Hired ${ar}!`]) expect(isolated(isolated(v))).toBe(isolated(v));
+      // Two isolates side by side are not one isolate: the whole goes in a pair of its own.
+      expect(isolated(`${ar} و ${ar}`)).toBe(`\u2068${ar} و ${ar}\u2069`);
+    });
+
+    it('a sentence holding an isolated name, passed in as a param, keeps its inner pair and gets one outer pair', () => {
+      const sentence = t('en', 'hire.hired', { name: 'محمد' });
+      expect(sentence).toBe(`Hired ${ar}!`);
+      // The outer pair starts with "H", so the sentence runs left to right; the name inside stays its own run.
+      expect(t('en', 'hire.hired', { name: sentence })).toBe(`Hired \u2068Hired ${ar}!\u2069!`);
+      // In Chinese the edge letters are "H" (a space before) and "!" (not a letter: no space after).
+      expect(t('zh-Hant', 'staff.letGoAsk', { name: sentence, cost: '$3,200' }))
+        .toBe(`要資遣 \u2068Hired ${ar}!\u2069嗎？要付 $3,200，等於一個月的薪資。`);
+      const zh = t('zh-Hant', 'hire.hired', { name: 'محمد' });
+      expect(zh).toBe(`已錄用 ${ar}！`);
+      expect(t('zh-Hans', 'hire.hired', { name: zh })).toBe(`已录用\u2068${zh}\u2069！`);
     });
 
     it('the hired placeholder keeps its space after the check mark, whatever the name', () => {
