@@ -2,15 +2,15 @@
  * Indonesia: given names in Latin letters. Women's names first, then men's. Proper names are not localized.
  */
 export const ID: readonly string[] = [
-  'Dewi', 'Putri', 'Sri', 'Rina', 'Siti', 'Wulan', 'Ayu', 'Indah', 'Lestari', 'Ratna',
-  'Fitri', 'Yuni', 'Nur', 'Rahayu', 'Wati', 'Dian', 'Intan', 'Kartika', 'Novi', 'Sari',
+  'Dewi', 'Putri', 'Sri', 'Rina', 'Siti', 'Endah', 'Ayu', 'Indah', 'Lestari', 'Ratna',
+  'Nurlela', 'Yuni', 'Nur', 'Rahayu', 'Wati', 'Dian', 'Intan', 'Kartika', 'Pratiwi', 'Sari',
   'Rini', 'Endang', 'Tuti', 'Yanti', 'Ani', 'Eka', 'Dwi', 'Tri', 'Nurul', 'Fitriani',
   'Ratih', 'Anisa', 'Anggun', 'Citra', 'Dinda', 'Eva', 'Febri', 'Gita', 'Hana', 'Ika',
-  'Juwita', 'Kurnia', 'Lina', 'Maya', 'Mega', 'Nadia', 'Nia', 'Novita', 'Okta', 'Puspita',
+  'Juwita', 'Kurnia', 'Lina', 'Maya', 'Mega', 'Nadia', 'Nia', 'Novita', 'Anggraini', 'Puspita',
   'Rani', 'Ria', 'Rizka', 'Santi', 'Sinta', 'Tika', 'Tiara', 'Vina', 'Wahyuni', 'Winda',
-  'Yulia', 'Yustina', 'Zahra', 'Aisyah', 'Amelia', 'Anjani', 'Annisa', 'Aulia', 'Ayu Lestari', 'Bunga',
+  'Yulia', 'Yustina', 'Zahra', 'Aisyah', 'Amelia', 'Anjani', 'Aprilia', 'Aulia', 'Permata', 'Bunga',
   'Cahya', 'Desi', 'Diah', 'Dita', 'Elsa', 'Erna', 'Fajriah', 'Fani', 'Fika', 'Hesti',
-  'Heni', 'Ida', 'Irma', 'Iis', 'Kiki', 'Laras', 'Lilis', 'Lusi', 'Mira', 'Murni',
+  'Heni', 'Ida', 'Irma', 'Iis', 'Kiki', 'Wiwik', 'Lilis', 'Lusi', 'Mira', 'Murni',
   'Nining', 'Nuraini', 'Nurhayati', 'Ningsih', 'Oktavia', 'Purwanti', 'Rahmawati', 'Retno', 'Rika', 'Rosita',
   'Sekar', 'Septi', 'Setyowati', 'Siska', 'Sulastri', 'Suryani', 'Susanti', 'Tari', 'Titin', 'Utami',
   'Vera', 'Wening', 'Widya', 'Winarti', 'Yeni', 'Yosephine', 'Yuliana', 'Zaskia', 'Arum', 'Bella',

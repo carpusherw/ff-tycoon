@@ -238,12 +238,13 @@ describe('stepDay', () => {
     // priced per shipment, which changes the bills and so when the player can afford to buy. Retaken again when
     // GoFreight FMS came to cut the work of Operations tasks. Retaken again for balance round 1's tuned numbers, and
     // again for its 10% lower margin and GoFreight's trimmed prices. The hash alone was retaken when staff names came
-    // from each country's own list: the saved names changed, the run did not.
+    // from each country's own list, and again when a reviewer swapped some of them: the saved names changed, the run
+    // did not.
     expect(s.ended).toEqual({ reason: 'completed', day: B.runDays });
     expect(s.cash).toBe(47916120);
     expect(s.stats.quotesWon).toBe(78562);
     expect(s.rngState).toBe(-102477593);
-    expect((hash >>> 0).toString(16)).toBe('7f821bb3');
+    expect((hash >>> 0).toString(16)).toBe('75891a9a');
   });
 
   it('step is fast', () => {

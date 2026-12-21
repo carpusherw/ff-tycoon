@@ -13,7 +13,7 @@ export const US: readonly string[] = [
   'Danielle', 'Rebecca', 'Kimberly', 'Amy', 'Michelle', 'Angela', 'Christina', 'Kelly', 'Laura', 'Mary',
   'Patricia', 'Linda', 'Barbara', 'Susan', 'Nancy', 'Lisa', 'Betty', 'Sandra', 'Donna', 'Carol',
   'Sharon', 'Deborah', 'Cynthia', 'Kathleen', 'Pamela', 'Debra', 'Brenda', 'Diane', 'Maria', 'Guadalupe',
-  'Rosa', 'Ana', 'Carmen', 'Lucia', 'Elena', 'Sofia', 'Valeria', 'Ximena', 'Daniela', 'Gabriela',
+  'Rosa', 'Lorena', 'Carmen', 'Lucia', 'Elena', 'Paola', 'Valeria', 'Ximena', 'Daniela', 'Esperanza',
   'Mariana', 'Andrea', 'Alejandra', 'Veronica', 'Adriana', 'Yesenia', 'Marisol', 'Leticia', 'Tiffany', 'Crystal',
   'Erin', 'Kayla', 'Morgan', 'Taylor', 'Sydney', 'Jasmine', 'Destiny', 'Alexis', 'Courtney', 'Kristen',
   'Lindsey', 'Molly', 'Paige', 'Shelby', 'Tara', 'Whitney', 'Wendy', 'Tamara', 'Keisha', 'Tanya',

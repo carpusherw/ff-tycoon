@@ -9,7 +9,7 @@ export const IN: readonly string[] = [
   'Preeti', 'Payal', 'Komal', 'Jyoti', 'Ritu', 'Megha', 'Nidhi', 'Shweta', 'Tanvi', 'Aarti',
   'Lakshmi', 'Revathi', 'Kavitha', 'Gayathri', 'Sowmya', 'Bhavana', 'Keerthana', 'Nandini', 'Padma', 'Saranya',
   'Divyashree', 'Harini', 'Janani', 'Meenakshi', 'Sindhu', 'Lavanya', 'Vidya', 'Malini', 'Aparna', 'Anusha',
-  'Sreeja', 'Anjana', 'Reshma', 'Asha Rani', 'Bindu', 'Remya', 'Sruthi', 'Athira', 'Devika', 'Gopika',
+  'Sreeja', 'Anjana', 'Reshma', 'Rani', 'Bindu', 'Remya', 'Sruthi', 'Athira', 'Devika', 'Gopika',
   'Ritika', 'Moumita', 'Sharmila', 'Debjani', 'Rupa', 'Ishita', 'Sohini', 'Mousumi', 'Tanushree', 'Paromita',
   'Gurpreet', 'Harpreet', 'Manpreet', 'Simran', 'Jaspreet', 'Navneet', 'Kiran', 'Amrit', 'Rajwinder', 'Baljit',
   'Ayesha', 'Sana', 'Zoya', 'Fatima', 'Nazia', 'Farah', 'Shabnam', 'Rukhsar', 'Heena', 'Saba',
