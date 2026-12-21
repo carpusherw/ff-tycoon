@@ -513,6 +513,7 @@ export function GameScreen({
       onOpenDeptUpgrades={setSheetDept}
       upgradesFresh={fresh('deptUpgrades')}
       onUpgradesSeen={deptUpgradesSeen}
+      onOpenSoftware={shown('software') ? openSoftware : undefined}
       hireError={hireError}
       scrollTasks={!narrow}
       layout={narrow ? 'tabs' : 'columns'}
@@ -618,6 +619,7 @@ export function GameScreen({
               store={store}
               open={softwareOpen}
               holdsClock={settings.autoPause}
+              fx={fx}
               onClose={() => setSoftwareOpen(false)}
               onClosed={focusRoot}
             />

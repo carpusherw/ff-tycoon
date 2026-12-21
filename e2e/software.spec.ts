@@ -182,16 +182,20 @@ test('subscribing to an FMS ends spreadsheet overhead from the next day', async 
   await page.getByRole('button', { name: 'Continue your company' }).click();
   await page.getByRole('button', { name: 'Pause' }).click();
   const ops = column(page, 'Operations');
-  await expect(ops.locator('.fx-tag.is-overhead')).toHaveText(/^Spreadsheet overhead \+\d+%$/);
+  const tag = ops.getByRole('button', { name: /^Spreadsheet overhead \+\d+%$/ });
+  await expect(tag).toHaveText(/^Spreadsheet overhead \+\d+%$/);
 
-  await page.getByRole('button', { name: 'Software', exact: true }).click();
+  // The tag is a button that opens Software, which says an FMS ends the overhead.
+  await tag.click();
   const software = page.getByRole('dialog', { name: 'Software', exact: true });
+  await expect(software.locator('.sw-hint')).toHaveText(/^Any FMS ends spreadsheet overhead \(now \+\d+% in [A-Z][a-z]+\)\.$/);
   await expect(software.locator('.sw-total')).toHaveText('No software yet: every office runs on spreadsheets.');
   await software.locator('[data-product="legacyFms"]').getByRole('button', { name: 'Subscribe' }).click();
   const confirm = page.getByRole('dialog', { name: 'Subscribe to Kludgeport 2003?' });
   await expect(confirm.locator('.confirm-list li')).toContainText(['Spreadsheet overhead ends in every office.']);
   await confirm.getByRole('button', { name: 'Subscribe', exact: true }).click();
   await expect(software.locator('[data-product="legacyFms"] .sw-badge')).toHaveText('Cut-over · 14 d left');
+  await expect(software.locator('.sw-hint')).toHaveCount(0);
   await software.getByRole('button', { name: 'Close' }).click();
 
   // One day on: no overhead in any department, and Kludgeport 2003's cut-over on Operations.

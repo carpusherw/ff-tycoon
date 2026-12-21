@@ -61,6 +61,8 @@ export interface DepartmentBoardProps {
   upgradesFresh?: boolean;
   /** Called when any department's upgrades open. */
   onUpgradesSeen?: () => void;
+  /** Opens the Software screen; with it the overhead tag is a button for it. Left out while Software is hidden. */
+  onOpenSoftware?: () => void;
   hireError?: HireError | null;
   /** Each task list scrolls inside its column; otherwise the page around it scrolls. Tabs always scroll. */
   scrollTasks?: boolean;
@@ -284,6 +286,7 @@ function DeptColumn({
   onOpenDeptUpgrades,
   upgradesFresh,
   onUpgradesSeen,
+  onOpenSoftware,
   hireError,
   scrollTasks,
   layout = 'columns',
@@ -370,9 +373,7 @@ function DeptColumn({
         </div>
         {(overhead !== null || cutovers.length > 0 || carrierDown !== null) && (
           <div className="dept-extras">
-            {overhead !== null && (
-              <span className="fx-tag is-overhead">{t('dept.overheadTag', { pct: Math.round(overhead * 100) })}</span>
-            )}
+            {overhead !== null && <OverheadTag pct={Math.round(overhead * 100)} onOpenSoftware={onOpenSoftware} />}
             {cutovers.map((e, i) => (
               <span key={i} className="fx-tag is-cutover">
                 {/* Days left: from the next played day (the table's) through the cut-over's last one. */}
@@ -425,6 +426,23 @@ function DeptColumn({
         {more > 0 && <p className="tasks-more num">{tn('dept.moreTasks', more)}</p>}
       </div>
     </section>
+  );
+}
+
+/**
+ * The spreadsheet overhead tag. With Software on screen it's a button that opens it, its tooltip saying what the
+ * overhead is and that any FMS ends it; while Software is hidden it stays a plain tag.
+ */
+function OverheadTag({ pct, onOpenSoftware }: { pct: number; onOpenSoftware?: () => void }) {
+  const { t } = useT();
+  const text = t('dept.overheadTag', { pct });
+  if (!onOpenSoftware) return <span className="fx-tag is-overhead">{text}</span>;
+  return (
+    <Tooltip text={t('dept.overheadTip', { pct })}>
+      <button type="button" className="fx-tag is-overhead is-action" onClick={onOpenSoftware}>
+        {text}
+      </button>
+    </Tooltip>
   );
 }
 

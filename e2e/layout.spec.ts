@@ -582,6 +582,9 @@ test.describe('the Hire button stays put', () => {
 
         await expect(late).toBeVisible();
         await expect(tag).toHaveText(/^Spreadsheet overhead \+\d+%$/);
+        // The tag is a button that opens Software, and adds no sideways scroll.
+        await expect(tag).toHaveRole('button');
+        await expectNoSidewaysOverflow(page, 'overhead tag');
         await expect(here).toHaveCount(0);
         await record();
         await page.keyboard.press('o');

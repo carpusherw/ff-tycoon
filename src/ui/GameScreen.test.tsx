@@ -126,6 +126,13 @@ function addTaskAt(s: GameState, officeId: string, kind: TaskKind, deadline = s.
   });
 }
 
+/** `n` won shipments at sea sold by `officeId`, each with a booking: `n` active shipments there for spreadsheet overhead. */
+function withOverheadAt(s: GameState, officeId: string, n: number = B.overhead.full) {
+  for (let i = 0; i < n; i++) addTaskAt(s, officeId, 'booking');
+  for (const sh of s.shipments) if (sh.sellingOfficeId === officeId) sh.status = 'atSea';
+  return s;
+}
+
 /** Adds an office at `portId`, with one Ops employee unless `staffed` is false. */
 function addOffice(s: GameState, id: string, portId: PortId, staffed = true) {
   s.offices.push({ id, portId, regionId: PORTS[portId].regionId, rent: 3000 });
@@ -1394,6 +1401,26 @@ describe('GameScreen: software and launch cards', () => {
     expect(screen.getByRole('dialog', { name: 'Software' })).toBeInTheDocument();
   });
 
+  it('the overhead tag opens Software as its button does, and the screen says the same percentage', () => {
+    vi.useFakeTimers();
+    stubWidth(false);
+    const store = createGameStore(withOverheadAt(gameOnDay(100), 'o1'));
+    mount(store);
+    fireEvent.click(screen.getByRole('button', { name: '3×' }));
+    const tag = within(screen.getByRole('region', { name: 'Operations' })).getByRole('button', {
+      name: /^Spreadsheet overhead \+\d+%$/,
+    });
+    const pct = /\+(\d+)%/.exec(tag.textContent!)![1];
+    fireEvent.click(tag);
+    const dialog = screen.getByRole('dialog', { name: 'Software' });
+    expect(dialog).toHaveTextContent(`Any FMS ends spreadsheet overhead (now +${pct}% in Taipei).`);
+    // The clock holds while it's open and comes back at the speed it had, as with the Software button.
+    expect(pressed('Pause')).toBe('true');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(pressed('3×')).toBe('true');
+  });
+
   it('closing the software dialog opened with W puts focus back without opening the tooltip; Tab still opens it', async () => {
     focusVisibleLikeChromium();
     const user = userEvent.setup();
@@ -2124,6 +2151,19 @@ describe('first-time guidance', () => {
     const all = screen.getByRole('dialog', { name: 'Keyboard shortcuts' });
     expect(within(all).getByText('Software')).toBeInTheDocument();
     expect(within(all).getByText('Company upgrades and policies')).toBeInTheDocument();
+  });
+
+  it('while Software is hidden the overhead tag is a plain tag, and a button once Software shows', () => {
+    stubWidth(false);
+    mount(createGameStore(withOverheadAt(guidedGame(100, ['deptUpgrades', 'officeUpgrades']), 'o1')));
+    const ops = () => within(screen.getByRole('region', { name: 'Operations' }));
+    expect(ops().getByText(/^Spreadsheet overhead \+\d+%$/).tagName).toBe('SPAN');
+    expect(screen.queryByRole('button', { name: /Spreadsheet overhead/ })).not.toBeInTheDocument();
+    cleanup();
+
+    mount(createGameStore(withOverheadAt(guidedGame(100, ['deptUpgrades', 'officeUpgrades', 'software']), 'o1')));
+    fireEvent.click(ops().getByRole('button', { name: /^Spreadsheet overhead \+\d+%$/ }));
+    expect(screen.getByRole('dialog', { name: 'Software' })).toBeInTheDocument();
   });
 
   it('while hidden, headers have no Upgrades button, Hire keeps its place, and one office shows no office row', () => {

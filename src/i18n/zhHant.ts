@@ -377,6 +377,7 @@ export const zhHant: Record<MsgKey, string> = {
   'software.total': '軟體：依近 30 天的票數，約每月 {total}',
   'software.billNote': '每月底依當月送達的票數計費。RMS 只算自己接的貨，不算指定貨。',
   'software.none': '還沒有軟體：每間辦公室都在用試算表。',
+  'software.overheadHint': '導入任何一套 FMS 都能消除維護試算表的隱形成本（目前{city} +{pct}%）。',
   'software.owned': '已訂閱',
   'software.inCutover': '系統切換期 · 還有 {n} 天',
   'software.available': '可訂閱',
@@ -482,6 +483,7 @@ export const zhHant: Record<MsgKey, string> = {
   'hotkey.upgrades': '全公司升級與政策',
   // M3 effects and costs on screen (Task 12).
   'dept.overheadTag': '維護試算表的隱形成本 +{pct}%',
+  'dept.overheadTip': '這間辦公室還在用試算表，每項任務的工作量多 {pct}%。導入任何一套 FMS 就能解決。',
   'dept.cutoverTag': '系統切換期 {pct} · 還有 {n} 天',
   'staff.base': '本身 {v}',
   'staff.source': '{amount} {source}',
