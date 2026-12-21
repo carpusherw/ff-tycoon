@@ -2569,6 +2569,38 @@ describe('first-time guidance', () => {
       expect(hiring().contains(document.activeElement)).toBe(true);
     });
 
+    it('a game loaded with the note up plays on at 1× once the note and the dialog are put away, as after any note', () => {
+      stubWidth(false);
+      // Saved with the hiring dialog open and the note queued: the news pause stops the loaded clock.
+      const s = guidedGame(10);
+      startHiring(s, nextDayEffects(s), s.offices[0].id, 'sales');
+      expect(s.cards).toEqual([{ kind: 'note', part: 'potential' }]);
+      expect(s.pauseReasons).toEqual(['news']);
+      const store = createGameStore(s);
+      mount(store);
+      expect(note()).toHaveTextContent(STARS);
+      expect(pressed('Pause')).toBe('true');
+      fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+      expect(store.getState().pauseReasons).toEqual([]);
+      // The dialog still holds the clock.
+      expect(pressed('Pause')).toBe('true');
+      fireEvent.click(within(hiring()).getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(pressed('1×')).toBe('true');
+    });
+
+    it('a clock the player paused before the job ad stays paused after the note and the dialog', () => {
+      stubWidth(false);
+      const store = createGameStore(guidedGame(10));
+      mount(store);
+      fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+      fireEvent.click(hireButton('Sales'));
+      fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+      fireEvent.click(within(hiring()).getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(pressed('Pause')).toBe('true');
+    });
+
     it('a run with the tutorial off never shows it', () => {
       stubWidth(false);
       const store = createGameStore(gameOnDay(10));
