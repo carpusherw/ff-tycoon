@@ -114,9 +114,15 @@ export function loadGame(storage: Storage | null): GameState | null {
   return read.kind === 'loaded' ? read.state : null;
 }
 
-/** The text `saveGame` stores: the game at the current save version, its long lists as rows (see `packSave`). */
+/**
+ * The text `saveGame` stores: the game at the current save version, pruned as loading prunes it (so a save made
+ * between month ends leaves out what a reload would drop), its long lists as rows (see `packSave`). `s` itself isn't
+ * changed: `pruneState` only puts new lists on the copy and its `stats`.
+ */
 export function serializeSave(s: GameState): string {
-  return JSON.stringify(packSave({ ...s, version: CURRENT_SAVE_VERSION } satisfies GameState));
+  const copy: GameState = { ...s, stats: { ...s.stats }, version: CURRENT_SAVE_VERSION };
+  pruneState(copy);
+  return JSON.stringify(packSave(copy));
 }
 
 export function saveGame(storage: Storage | null, s: GameState): boolean {
