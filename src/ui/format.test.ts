@@ -115,6 +115,20 @@ describe('firstLetter', () => {
   });
 });
 
+describe('renderMsg with the year end raises', () => {
+  it('shows the total and the biggest raise as money in every language', () => {
+    const msg = { key: 'log.raises', params: { total: 4200, name: 'Nora', amount: 600 } } as const;
+    expect(renderMsg(i18n('en'), msg)).toBe('Raises from this month: +$4,200 / mo · biggest: Nora +$600 / mo');
+    expect(renderMsg(i18n('zh-Hant'), msg)).toBe('本月起調薪：每月 +$4,200 · 加最多的是 Nora：每月 +$600');
+    expect(renderMsg(i18n('zh-Hans'), msg)).toBe('本月起调薪：每月 +$4,200 · 加得最多的是 Nora：每月 +$600');
+  });
+
+  it('sets a Chinese name against the text with no space', () => {
+    const msg = { key: 'log.raises', params: { total: 4200, name: '怡君', amount: 600 } } as const;
+    expect(renderMsg(i18n('zh-Hant'), msg)).toBe('本月起調薪：每月 +$4,200 · 加最多的是怡君：每月 +$600');
+  });
+});
+
 describe('renderMsg with a person', () => {
   it('keeps an Arabic name isolated in a log line', () => {
     const msg = { key: 'log.letGo', params: { name: 'فاطمة', amount: 3200 } } as const;

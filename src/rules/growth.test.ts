@@ -1,7 +1,9 @@
 import { B } from './balance';
-import { growStaff, potentialOf } from './growth';
+import { applyRaises, growStaff, potentialOf } from './growth';
 import { createGame } from './newGame';
+import { stepDay } from './step';
 import type { Employee, GameState, Task } from './types';
+import { recordYearReport } from './yearReport';
 
 describe('potential', () => {
   it('is a whole number of stars from 1 to 5', () => {
@@ -217,5 +219,155 @@ describe('worked days and stars', () => {
     for (let i = 0; i < 50; i++) addTask(s, null);
     growDays(s, 1);
     expect(people.every((e) => e.workedDays === 1)).toBe(true);
+  });
+});
+
+/** Ends year 1 the way the day loop does: its report first, then the raises. */
+function endYear(s: GameState): void {
+  s.day = B.daysPerYear;
+  recordYearReport(s);
+  applyRaises(s);
+}
+
+const raiseLogs = (s: GameState) => s.log.filter((l) => l.msg.key === 'log.raises');
+
+describe('raises', () => {
+  it('gives 2% to someone who earned no star that year', () => {
+    const s = growthGame();
+    const e = addStaff(s, 'e1', { salary: 3000, stars: 1, raiseStars: 1 });
+    endYear(s);
+    expect(e.salary).toBe(3060);
+  });
+
+  it('gives 14% to someone who earned two stars that year, and 2% the next year', () => {
+    const s = growthGame();
+    const e = addStaff(s, 'e1', { salary: 3000, stars: 2, raiseStars: 0 });
+    endYear(s);
+    expect(e.salary).toBe(3420);
+    expect(e.raiseStars).toBe(2);
+
+    s.day = 2 * B.daysPerYear;
+    recordYearReport(s);
+    applyRaises(s);
+    // 3,420 × 1.02 = 3,488.4.
+    expect(e.salary).toBe(3488);
+    expect(e.raiseStars).toBe(2);
+  });
+
+  it('counts only the stars earned since the last year end', () => {
+    const s = growthGame();
+    const e = addStaff(s, 'e1', { salary: 4000, stars: 3, raiseStars: 2 });
+    endYear(s);
+    expect(e.salary).toBe(4320);
+    expect(e.raiseStars).toBe(3);
+  });
+
+  it('raises someone hired that year too', () => {
+    const s = growthGame();
+    const e = addStaff(s, 'e1', { salary: 2500, hiredDay: 300, hiredSalary: 2500 });
+    endYear(s);
+    expect(e.salary).toBe(2550);
+  });
+
+  it('never changes the owner or what anyone was hired at', () => {
+    const s = growthGame();
+    const owner = { ...s.employees[0] };
+    const e = addStaff(s, 'e1', { salary: 3000, stars: 1, hiredSalary: 2800 });
+    endYear(s);
+    expect(s.employees[0]).toEqual(owner);
+    expect(e.hiredSalary).toBe(2800);
+  });
+
+  it("fills the year's report with the monthly total and the biggest raise, and logs the same", () => {
+    const s = growthGame();
+    const second = { ...s.offices[0], id: 'o-second' };
+    s.offices.push(second);
+    addStaff(s, 'e1', { name: 'Nora Quill', salary: 3000 });
+    addStaff(s, 'e2', { name: 'Ivo Brandt', salary: 2000, stars: 2, officeId: second.id });
+    addStaff(s, 'e3', { name: 'Tess Arlen', salary: 5000 });
+    const cash = s.cash;
+    endYear(s);
+    // 60 + 280 + 100.
+    const raises = { total: 440, topName: 'Ivo Brandt', topOfficeId: second.id, topAmount: 280 };
+    expect(s.yearReports).toHaveLength(1);
+    expect(s.yearReports[0].raises).toEqual(raises);
+    expect(raiseLogs(s)).toEqual([
+      {
+        day: B.daysPerYear, tone: 'info',
+        msg: { key: 'log.raises', params: { total: 440, name: 'Ivo Brandt', amount: 280 } },
+      },
+    ]);
+    // A raise is paid from the next month end: nothing leaves the cash now.
+    expect(s.cash).toBe(cash);
+  });
+
+  it('names the first by id when two raises are the same', () => {
+    const s = growthGame();
+    addStaff(s, 'e7', { name: 'Later Hire', salary: 3000 });
+    addStaff(s, 'e3', { name: 'Earlier Hire', salary: 3000 });
+    endYear(s);
+    expect(s.yearReports[0].raises).toMatchObject({ topName: 'Earlier Hire', topAmount: 60 });
+  });
+
+  it('records no raises and logs nothing for the owner alone', () => {
+    const s = growthGame();
+    endYear(s);
+    expect(s.yearReports[0].raises).toBeNull();
+    expect(raiseLogs(s)).toEqual([]);
+  });
+});
+
+describe('raises in the day loop', () => {
+  /** A game with one hire who can't earn a star, and cash enough to play on. */
+  function loopGame(): { s: GameState; e: Employee } {
+    const s = growthGame();
+    s.cash = 1_000_000;
+    s.yearStart.cash = s.cash;
+    const e = addStaff(s, 'e-hire', { name: 'Nora Quill', salary: 3000, potential: 0 });
+    return { s, e };
+  }
+
+  it("raises on a year's last day and logs it after the year end's line", () => {
+    const { s, e } = loopGame();
+    while (s.day < B.daysPerYear) stepDay(s);
+    expect(e.salary).toBe(3060);
+    expect(s.yearReports[0].raises).toEqual({
+      total: 60, topName: 'Nora Quill', topOfficeId: e.officeId, topAmount: 60,
+    });
+    // The log is newest first: the raises come right after the year end's line.
+    const today = s.log.filter((l) => l.day === s.day).map((l) => l.msg.key);
+    expect(today.indexOf('log.raises')).toBe(today.indexOf('log.yearEnd') - 1);
+    expect(raiseLogs(s)).toHaveLength(1);
+  });
+
+  it('gives no raise when the year\'s last month end bankrupts the company', () => {
+    const { s, e } = loopGame();
+    while (s.day < B.daysPerYear - 1) stepDay(s);
+    s.offices[0].rent = 100_000_000;
+    stepDay(s);
+    expect(s.ended).toEqual({ reason: 'bankrupt', day: B.daysPerYear });
+    expect(e.salary).toBe(3000);
+    expect(e.raiseStars).toBe(0);
+    expect(s.yearReports[0].raises).toBeNull();
+    expect(raiseLogs(s)).toEqual([]);
+  });
+
+  it('gives no raise at the last year end, on day 3,600', () => {
+    const { s, e } = loopGame();
+    s.day = B.runDays - 1;
+    stepDay(s);
+    expect(s.ended).toEqual({ reason: 'completed', day: B.runDays });
+    expect(e.salary).toBe(3000);
+    expect(s.yearReports.at(-1)!.raises).toBeNull();
+    expect(raiseLogs(s)).toEqual([]);
+  });
+
+  it('records no raises for the owner alone', () => {
+    const s = growthGame();
+    s.cash = 1_000_000;
+    while (s.day < B.daysPerYear) stepDay(s);
+    expect(s.ended).toBeNull();
+    expect(s.yearReports[0].raises).toBeNull();
+    expect(raiseLogs(s)).toEqual([]);
   });
 });

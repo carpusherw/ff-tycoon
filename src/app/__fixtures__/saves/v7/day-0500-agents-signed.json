@@ -4,7 +4,7 @@
   "rngState": -449625915,
   "mode": "normal",
   "day": 500,
-  "cash": 212422,
+  "cash": 206706,
   "nextId": 5616,
   "offices": [
     {
@@ -76,7 +76,7 @@
       "officeId": "o1",
       "dept": "ops",
       "isOwner": false,
-      "salary": 3192,
+      "salary": 3639,
       "hiredDay": 30,
       "speed": 1.3499141697660089,
       "capacity": 8,
@@ -86,7 +86,7 @@
       "workedDays": 466,
       "starDay": 331,
       "hiredSalary": 3192,
-      "raiseStars": 0
+      "raiseStars": 2
     },
     {
       "id": "e257",
@@ -94,7 +94,7 @@
       "officeId": "o1",
       "dept": "accounting",
       "isOwner": false,
-      "salary": 3572,
+      "salary": 3858,
       "hiredDay": 60,
       "speed": 1.8361322224456817,
       "capacity": 10,
@@ -104,7 +104,7 @@
       "workedDays": 357,
       "starDay": 440,
       "hiredSalary": 3572,
-      "raiseStars": 0
+      "raiseStars": 1
     },
     {
       "id": "e866",
@@ -112,7 +112,7 @@
       "officeId": "o1",
       "dept": "sales",
       "isOwner": false,
-      "salary": 3284,
+      "salary": 3547,
       "hiredDay": 150,
       "speed": 0.8523892684038727,
       "capacity": 6,
@@ -122,7 +122,7 @@
       "workedDays": 342,
       "starDay": 456,
       "hiredSalary": 3284,
-      "raiseStars": 0
+      "raiseStars": 1
     },
     {
       "id": "e1445",
@@ -130,7 +130,7 @@
       "officeId": "o1",
       "dept": "sales",
       "isOwner": false,
-      "salary": 3692,
+      "salary": 3987,
       "hiredDay": 210,
       "speed": 0.89862284310814,
       "capacity": 7,
@@ -140,7 +140,7 @@
       "workedDays": 287,
       "starDay": 333,
       "hiredSalary": 3692,
-      "raiseStars": 0
+      "raiseStars": 1
     },
     {
       "id": "e2062",
@@ -148,7 +148,7 @@
       "officeId": "o1",
       "dept": "ops",
       "isOwner": false,
-      "salary": 3536,
+      "salary": 3607,
       "hiredDay": 270,
       "speed": 1.3612658834215257,
       "capacity": 11,
@@ -166,7 +166,7 @@
       "officeId": "o1",
       "dept": "sales",
       "isOwner": false,
-      "salary": 3346,
+      "salary": 3413,
       "hiredDay": 330,
       "speed": 0.8882787675010041,
       "capacity": 7,
@@ -6438,7 +6438,12 @@
       "quotesLost": 711,
       "shipmentsDelivered": 390,
       "staffEnd": 7,
-      "raises": null
+      "raises": {
+        "total": 1429,
+        "topName": "詩涵",
+        "topOfficeId": "o1",
+        "topAmount": 447
+      }
     }
   ],
   "yearStart": {
@@ -6447,7 +6452,7 @@
     "quotesLost": 711
   },
   "yearTotals": {
-    "salaries": 90082,
+    "salaries": 95798,
     "rent": 8000,
     "software": 0,
     "fees": 0,

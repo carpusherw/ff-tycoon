@@ -249,6 +249,7 @@ export const en = {
   'log.payroll': 'Paid {amount} in salaries and rent.',
   'log.bankrupt': 'Cash fell below zero at month end. The company is bankrupt.',
   'log.yearEnd': 'Year {year} is over.',
+  'log.raises': 'Raises from this month: +{total} / mo · biggest: {name} +{amount} / mo',
   'log.agentSigned': 'Signed {name} as your agent in {city}.',
   'log.officeOpened': 'Opened an office in {city}. Rent is {rent} a month.',
   'log.handlingRequest': '{agent} sent you a shipment to handle: {from} → {to}.',

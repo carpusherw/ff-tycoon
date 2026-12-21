@@ -249,6 +249,7 @@ export const zhHans: Record<MsgKey, string> = {
   'log.payroll': '支付工资和房租 {amount}。',
   'log.bankrupt': '月底账上资金为负，公司破产了。',
   'log.yearEnd': '第 {year} 年结束了。',
+  'log.raises': '本月起调薪：每月 +{total} · 加得最多的是{name}：每月 +{amount}',
   'log.agentSigned': '已签下 {name}，担任{city}的国外代理。',
   'log.officeOpened': '在{city}开了办公室，月租 {rent}。',
   'log.handlingRequest': '国外代理 {agent} 交给你一票指定货：{from} → {to}。',

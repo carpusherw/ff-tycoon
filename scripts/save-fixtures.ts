@@ -284,13 +284,13 @@ function m3Fixtures(): Record<string, GameState> {
   const launchCard = newGame(2, 'RTM');
   playTo(launchCard, cardDay);
 
-  // Seed 6 TPE has Kludgeport when GoFreight FMS launches (seed 2 did before format 7's salaries, seed 15 before staff
-  // earned stars). On the launch day the player reads the card and switches, mid-month, so the save is a week into
-  // the cut-over with Kludgeport ended and its last month not billed yet.
-  const switchDay = launchDays(6, 'normal').gofreightFms;
+  // Seed 18 TPE has Kludgeport when GoFreight FMS launches (seed 2 did before format 7's salaries, seed 15 before staff
+  // earned stars, seed 6 before the yearly raise). On the launch day the player reads the card and switches,
+  // mid-month, so the save is a week into the cut-over with Kludgeport ended and its last month not billed yet.
+  const switchDay = launchDays(18, 'normal').gofreightFms;
   const cutoverDay = switchDay + 7;
   if (cutoverDay >= nextMonthEnd(switchDay)) throw new Error(`the switch on day ${switchDay} is too near a month end`);
-  const cutover = newGame(6, 'TPE');
+  const cutover = newGame(18, 'TPE');
   playTo(cutover, switchDay);
   dismissCards(cutover);
   const switched = subscribe(cutover, 'gofreightFms');
@@ -298,9 +298,9 @@ function m3Fixtures(): Record<string, GameState> {
   playTo(cutover, cutoverDay);
 
   // A player who never buys software, busy enough that paperwork was just lost (seed 27 before format 7's salaries,
-  // seed 3 before staff earned stars).
+  // seed 3 before staff earned stars, seed 9 before the yearly raise).
   const overheadDay = 1000;
-  const overhead = newGame(9, 'RTM');
+  const overhead = newGame(5, 'RTM');
   playTo(overhead, overheadDay, { software: false });
 
   // The whole GoFreight set, ten days after the month end that bought AI. Then overtime on, a trade-show booth and
@@ -441,7 +441,7 @@ function m6Fixtures(): Record<string, GameState> {
   playTo(incident, incidentDay);
 
   // Seed 2 Rotterdam: a port is closed, ships wait offshore for it and a booked shipment waits in port.
-  const portDay = 374;
+  const portDay = 376;
   const port = newGame(2, 'RTM', true);
   playTo(port, portDay);
 

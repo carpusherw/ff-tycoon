@@ -67,3 +67,32 @@ function earnStar(e: Employee): void {
   e.stars += 1;
   if (g.capacityAtStars.some((star) => star === e.stars)) e.capacity += 1;
 }
+
+/**
+ * The year-end raise (Raises in the design): every employee but the owner gets `raiseAll` of their salary, and
+ * `raisePerStar` more for each star earned since the last year end. Call it after the year's report is recorded: the
+ * month end that closed the year paid the old salaries, so the report's costs and profit stay as they are, and it gets
+ * the raises that start now in `raises`, null when nobody got one. The log carries the same line, as a run with
+ * "Pause for big moments" off shows no report.
+ */
+export function applyRaises(s: GameState): void {
+  const g = B.growth;
+  let total = 0;
+  let top: { e: Employee; amount: number } | null = null;
+  for (const e of s.employees) {
+    if (e.isOwner) continue;
+    const old = e.salary;
+    e.salary = Math.round(old * (1 + g.raiseAll + g.raisePerStar * (e.stars - e.raiseStars)));
+    e.raiseStars = e.stars;
+    const amount = e.salary - old;
+    total += amount;
+    // The biggest by amount; on a tie the first id, in the order the engine sorts ids.
+    if (amount > 0 && (!top || amount > top.amount || (amount === top.amount && e.id < top.e.id))) top = { e, amount };
+  }
+  const raises = top ? { total, topName: top.e.name, topOfficeId: top.e.officeId, topAmount: top.amount } : null;
+  const report = s.yearReports.at(-1);
+  if (report) report.raises = raises;
+  if (raises) {
+    addLog(s, 'info', { key: 'log.raises', params: { total, name: raises.topName, amount: raises.topAmount } });
+  }
+}

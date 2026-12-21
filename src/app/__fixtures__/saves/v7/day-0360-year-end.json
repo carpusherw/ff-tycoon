@@ -55,7 +55,7 @@
       "officeId": "o1",
       "dept": "ops",
       "isOwner": false,
-      "salary": 5942,
+      "salary": 6774,
       "hiredDay": 30,
       "speed": 1.6641401742812247,
       "capacity": 11,
@@ -65,7 +65,7 @@
       "workedDays": 310,
       "starDay": 350,
       "hiredSalary": 5942,
-      "raiseStars": 0
+      "raiseStars": 2
     },
     {
       "id": "e230",
@@ -73,7 +73,7 @@
       "officeId": "o1",
       "dept": "accounting",
       "isOwner": false,
-      "salary": 4798,
+      "salary": 5182,
       "hiredDay": 60,
       "speed": 1.4938784854752016,
       "capacity": 8,
@@ -83,7 +83,7 @@
       "workedDays": 152,
       "starDay": 299,
       "hiredSalary": 4798,
-      "raiseStars": 0
+      "raiseStars": 1
     }
   ],
   "customers": [
@@ -1448,6 +1448,18 @@
       "day": 360,
       "tone": "info",
       "msg": {
+        "key": "log.raises",
+        "params": {
+          "total": 1216,
+          "name": "Anna",
+          "amount": 832
+        }
+      }
+    },
+    {
+      "day": 360,
+      "tone": "info",
+      "msg": {
         "key": "log.yearEnd",
         "params": {
           "year": 1
@@ -2051,16 +2063,6 @@
         "key": "log.quoteLost",
         "params": {
           "customer": "Tumbleknoodle Knitwear"
-        }
-      }
-    },
-    {
-      "day": 345,
-      "tone": "good",
-      "msg": {
-        "key": "log.quoteWon",
-        "params": {
-          "customer": "Gigglequonzo Watches"
         }
       }
     }
@@ -3635,7 +3637,12 @@
       "quotesLost": 620,
       "shipmentsDelivered": 217,
       "staffEnd": 3,
-      "raises": null
+      "raises": {
+        "total": 1216,
+        "topName": "Anna",
+        "topOfficeId": "o1",
+        "topAmount": 832
+      }
     }
   ],
   "yearStart": {

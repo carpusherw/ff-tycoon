@@ -256,12 +256,13 @@ describe('stepDay', () => {
     // again for its 10% lower margin and GoFreight's trimmed prices. The hash alone was retaken when staff names came
     // from each country's own list, and again when a reviewer swapped some of them: the saved names changed, the run
     // did not. Retaken for save format 7, whose candidates ask more for their potential and for each year of the game,
-    // so the player hires differently. Retaken when staff came to earn stars as they work.
+    // so the player hires differently. Retaken when staff came to earn stars as they work, and again for the yearly
+    // raise.
     expect(s.ended).toEqual({ reason: 'completed', day: B.runDays });
-    expect(s.cash).toBe(76075008);
-    expect(s.stats.quotesWon).toBe(119261);
-    expect(s.rngState).toBe(-332457793);
-    expect((hash >>> 0).toString(16)).toBe('bd625f21');
+    expect(s.cash).toBe(55818954);
+    expect(s.stats.quotesWon).toBe(93036);
+    expect(s.rngState).toBe(1387499463);
+    expect((hash >>> 0).toString(16)).toBe('678678ce');
   });
 
   it('step is fast', () => {
