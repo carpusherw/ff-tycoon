@@ -244,6 +244,8 @@ export const zhHant: Record<MsgKey, string> = {
   'log.chargesPaid': '{city}收到 Local Charge {amount}。',
   'log.chargesLate': '{city}的 Local Charge 帳單開晚了，罰款 {fee}。',
   'log.hired': '已錄用{name}。',
+  'log.starEarned': '{name}升上 {n} 星（最多 {max} 星）。',
+  'log.starsEarned': '{count} 人升星了。',
   'log.payroll': '支付薪資和房租 {amount}。',
   'log.bankrupt': '月底現金跌破零，公司破產了。',
   'log.yearEnd': '第 {year} 年結束了。',

@@ -884,7 +884,7 @@ describe('long runs with events on', () => {
       });
       ends.push(`${end.ended!.reason} ${end.ended!.day}`);
     }
-    expect(ends).toEqual(['completed 3600', 'completed 3600', 'completed 3600', 'bankrupt 390', 'bankrupt 540']);
+    expect(ends).toEqual(['completed 3600', 'completed 3600', 'completed 3600', 'bankrupt 360', 'bankrupt 540']);
     expect(seen.announced).toBeGreaterThan(100);
     expect(seen.waited).toBeGreaterThan(0);
     expect(seen.dropped).toBeGreaterThan(0);

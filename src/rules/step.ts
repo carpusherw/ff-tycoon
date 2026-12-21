@@ -6,6 +6,7 @@ import { closuresOn, stepEvents } from './eventStep';
 import { revealDue } from './guidance';
 import { foldEffects } from './effects';
 import { generateHandling } from './handling';
+import { growStaff } from './growth';
 import { addLog } from './log';
 import { monthEnd } from './money';
 import { lostPaperwork, noticeOverhead } from './overhead';
@@ -31,6 +32,8 @@ export function stepDay(s: GameState): void {
   generateRequests(s, fx, today);
   generateHandling(s, fx);
   assignTasks(s, fx);
+  // Before the day's work, so a task assigned and finished today still counts as a worked day.
+  growStaff(s);
   // Built once: finishing a task adds no shipment and no customer.
   const shipments = shipmentsById(s);
   const customers = customersById(s);

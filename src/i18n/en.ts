@@ -244,6 +244,8 @@ export const en = {
   'log.chargesPaid': 'Collected {amount} in local charges in {city}.',
   'log.chargesLate': 'Late local charges in {city}: {fee} fee.',
   'log.hired': 'Hired {name}.',
+  'log.starEarned': '{name} earned a star ({n} of {max}).',
+  'log.starsEarned': '{count} people earned a star.',
   'log.payroll': 'Paid {amount} in salaries and rent.',
   'log.bankrupt': 'Cash fell below zero at month end. The company is bankrupt.',
   'log.yearEnd': 'Year {year} is over.',

@@ -28,8 +28,12 @@ vi.mock('../rules/prune', async (importOriginal) => {
   return { ...real, pruneState: (s: GameState) => (pruning.on ? real.pruneState(s) : undefined) };
 });
 
-/** Save budget in characters: browsers keep about 5.2M per site, leaving room for the backup copy. */
-const SAVE_BUDGET = 1_500_000;
+/**
+ * A guard on the uncompressed save text's growth, in characters: what loading parses and holds in memory. It is not
+ * the storage limit; the stored, compressed save has its own, `STORED_BUDGET`. It was 1.5M before staff growth (M5)
+ * raised the volume a late company handles.
+ */
+const SAVE_BUDGET = 1_750_000;
 /**
  * The stored (compressed) save's limit in the stress run below, at month ends and the day before: twice the largest
  * measured when it was set (90,841 characters, Rotterdam; #50).

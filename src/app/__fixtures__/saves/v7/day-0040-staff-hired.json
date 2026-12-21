@@ -62,7 +62,7 @@
       "winRate": 0,
       "potential": 5,
       "stars": 0,
-      "workedDays": 0,
+      "workedDays": 33,
       "starDay": null,
       "hiredSalary": 3441,
       "raiseStars": 0
@@ -80,7 +80,7 @@
       "winRate": 0,
       "potential": 2,
       "stars": 0,
-      "workedDays": 0,
+      "workedDays": 16,
       "starDay": null,
       "hiredSalary": 2718,
       "raiseStars": 0

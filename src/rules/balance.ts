@@ -60,7 +60,7 @@ export const B = {
    * each gives `starSpeed` of the speed hired with, `starWinRate` to Sales, and 1 capacity at the stars in
    * `capacityAtStars`. At a year end everyone gets `raiseAll`, and `raisePerStar` more for each star earned since the
    * last one; a candidate asks `askingPerYear` more for each year of the game. A star's "↑" mark shows for
-   * `markDays`; more than `sharedLogOver` people earning a star in one office on one day may share one log line.
+   * `markDays`; when more than `sharedLogOver` people in the company earn a star on one day, they share one log line.
    */
   growth: {
     potentialChance: [0.25, 0.3, 0.25, 0.14, 0.06],
