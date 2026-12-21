@@ -537,6 +537,52 @@ describe('HiringDialog', () => {
       expect(potentialTargets()[0].closest('li')).toBe(candSlots()[1]);
     });
 
+    it("while the note is up the dialog is inert, so its buttons can't take focus; after, they work again", () => {
+      // jsdom lets content inside `inert` take focus; a browser doesn't. Makes `focus()` a no-op there, as in a browser.
+      const focus = HTMLElement.prototype.focus;
+      const spy = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement, o?: FocusOptions) {
+        if (!this.closest('[inert]')) focus.call(this, o);
+      });
+      try {
+        const store = storeHiring('ops');
+        const view = render(
+          <I18nProvider lang="en">
+            <HiringDialog store={store} noteOpen />
+          </I18nProvider>,
+        );
+        const dialog = document.querySelector<HTMLElement>('.hire')!;
+        expect(dialog.closest('[inert]')).not.toBeNull();
+        const buttons = () => [
+          within(candSlots()[0]).getByRole('button', { name: 'Hire' }),
+          within(dialog).getByRole('button', { name: /^Re-roll/ }),
+          within(dialog).getByRole('button', { name: 'Close' }),
+        ];
+        document.body.focus();
+        for (const button of buttons()) {
+          button.focus();
+          expect(document.activeElement).toBe(document.body);
+        }
+
+        view.rerender(
+          <I18nProvider lang="en">
+            <HiringDialog store={store} noteOpen={false} />
+          </I18nProvider>,
+        );
+        // Inert goes before focus comes back, so the dialog takes it.
+        expect(dialog.closest('[inert]')).toBeNull();
+        expect(document.activeElement).toBe(dialog);
+        for (const button of buttons()) {
+          button.focus();
+          expect(document.activeElement).toBe(button);
+        }
+        const cash = store.getState().cash;
+        fireEvent.click(within(dialog).getByRole('button', { name: /^Re-roll/ }));
+        expect(store.getState().cash).toBeLessThan(cash);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
     it('while the note is up the keys wait; once it goes, focus is back in the dialog', () => {
       const store = storeHiring('ops');
       const view = render(

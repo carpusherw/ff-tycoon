@@ -2516,6 +2516,9 @@ describe('first-time guidance', () => {
       expect(pressed('Pause')).toBe('true');
       // Nothing on the screen appeared with it: no dot anywhere.
       expect(document.querySelector('.new-dot')).toBeNull();
+      // The dialog under it is inert; the note isn't.
+      expect(hiring().closest('[inert]')).not.toBeNull();
+      expect(bubble.closest('[inert]')).toBeNull();
 
       // The dialog's own keys wait for it: 1 doesn't hire, R doesn't re-roll, Esc closes only the note.
       const { cash, employees } = store.getState();
@@ -2526,6 +2529,7 @@ describe('first-time guidance', () => {
       expect(note()).not.toBeInTheDocument();
       expect(hiring()).toBeInTheDocument();
       expect(hiring().contains(document.activeElement)).toBe(true);
+      expect(hiring().closest('[inert]')).toBeNull();
       expect(store.getState().cards).toEqual([]);
       expect(store.getState().pauseReasons).toEqual([]);
       // The dialog's keys are back, and the clock still waits for the dialog.

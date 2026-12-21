@@ -96,7 +96,7 @@ export function HiringDialog({ store, onClosed, noteOpen = false }: HiringDialog
   });
   useModalKeys(open && !noteOpen, dialogRef, close, keys);
   const backdrop = useBackdropDismiss(close);
-  // The note took focus as it opened; once it's put away, focus is back in the dialog.
+  // The note took focus as it opened; once it's put away (and the dialog is no longer inert), focus is back in it.
   const noteWasOpen = useRef(false);
   useEffect(() => {
     if (noteOpen) noteWasOpen.current = true;
@@ -137,7 +137,8 @@ export function HiringDialog({ store, onClosed, noteOpen = false }: HiringDialog
   const firstOpen = slots.findIndex((slot) => slot.kind === 'open');
 
   return (
-    <div className="dialog-backdrop" {...backdrop}>
+    // Under the note the whole dialog is inert: no focus, no clicks, hidden from screen readers. The note is not inside.
+    <div className="dialog-backdrop" inert={noteOpen} {...backdrop}>
       <div
         ref={dialogRef}
         className="card hire"

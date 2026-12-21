@@ -192,7 +192,10 @@ async function starsNoteOverHiring(page: Page) {
   await page.getByRole('region', { name: 'Sales', exact: true }).getByRole('button', { name: /^Hire · / }).click();
   const hiring = page.getByRole('dialog', { name: 'Hiring · Sales' });
   const note = page.getByRole('dialog', { name: 'New' });
-  await expect(hiring).toBeVisible();
+  // The dialog is drawn, but inert under the note until Got it; the note itself isn't.
+  await expect(page.locator('.hire')).toBeVisible();
+  expect(await page.locator('.hire').evaluate((el) => el.closest('[inert]') !== null)).toBe(true);
+  expect(await note.evaluate((el) => el.closest('[inert]') === null)).toBe(true);
   await expect(note).toContainText(STARS);
   await expect(note.getByRole('button', { name: 'Got it' })).toBeFocused();
   // It draws above the dialog: what's under its middle is the note itself.
@@ -203,7 +206,7 @@ async function starsNoteOverHiring(page: Page) {
   );
   expect(top).toBe(true);
   // It outlines the first candidate's Potential row, and leaves it in sight.
-  const target = hiring.locator('.cands > li').first().locator('[data-guide="potential"]');
+  const target = page.locator('.hire .cands > li').first().locator('[data-guide="potential"]');
   await expect(target).toBeVisible();
   await expect(page.locator('.guide-ring')).toHaveCount(1);
   const row = (await target.boundingBox())!;
@@ -218,14 +221,23 @@ async function starsNoteOverHiring(page: Page) {
 test("a guided run's first job ad brings the stars note over the hiring dialog, once", async ({ page }) => {
   const { hiring, note } = await starsNoteOverHiring(page);
   const hireButtons = hiring.getByRole('button', { name: 'Hire', exact: true });
-  await expect(hireButtons).toHaveCount(3);
   // The dialog's keys wait for the note: 1 hires no one.
   await page.keyboard.press('1');
-  await expect(hireButtons).toHaveCount(3);
+  await expect(page.locator('.hire .cand:not(.is-hired) .btn')).toHaveCount(3);
+  // The dialog under the note is inert: its buttons can't take focus.
+  const focusable = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.hire button')].some((b) => {
+      b.focus();
+      return document.activeElement === b;
+    }),
+  );
+  expect(focusable).toBe(false);
+  await expect(note.getByRole('button', { name: 'Got it' })).toBeFocused();
   // Enter is Got it: it neither hires nor closes the dialog, and focus goes back into it.
   await page.keyboard.press('Enter');
   await expect(note).toBeHidden();
   await expect(hiring).toBeVisible();
+  expect(await page.locator('.hire').evaluate((el) => el.closest('[inert]') === null)).toBe(true);
   await expect(hireButtons).toHaveCount(3);
   expect(await page.evaluate(() => document.activeElement?.closest('.hire') != null)).toBe(true);
   await page.keyboard.press('Escape');
