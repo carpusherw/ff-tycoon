@@ -3,7 +3,7 @@
 A browser-based freight forwarding management game, built as a side project that doubles as GoFreight marketing (the end screen offers "Book a demo").
 
 - Design (source of truth): `docs/superpowers/specs/ff-tycoon-design.md`
-- Current build plan: `docs/superpowers/plans/2026-12-18-m6.2-balance-round-1.md`
+- Current build plan: `docs/superpowers/plans/2026-12-21-m5-staff-depth.md`
 
 ## Tracking
 
