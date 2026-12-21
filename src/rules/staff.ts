@@ -1,5 +1,6 @@
 import { B } from './balance';
 import { rerollCostOf, rollSizeOf, type EffectTable } from './effects';
+import { potentialOf } from './growth';
 import { newId } from './ids';
 import { addLog } from './log';
 import { PERSON_NAMES } from './personNames';
@@ -41,8 +42,10 @@ function position(value: number, min: number, max: number): number {
 /**
  * Rolls one candidate from the office's country pool. Speed and win rate are scaled by the
  * pool's `skillMult`; capacity is an integer drawn from the department's range, unscaled.
- * The asking salary rises with quality: the mean position of each rolled stat in its range.
- * The name comes from the country's list and is none of `rolled`, the names already in this roll.
+ * The asking salary rises with quality: the mean position of each rolled stat in its range. It rises a little with
+ * the candidate's potential, which comes from their id and draws nothing from the main stream, and by
+ * `askingPerYear` for each year of the game. The name comes from the country's list and is none of `rolled`, the
+ * names already in this roll.
  */
 export function rollCandidate(s: GameState, officeId: string, dept: DeptKey, rolled: readonly string[] = []): Candidate {
   const { salaryMult, skillMult } = officePool(s, officeId);
@@ -62,8 +65,15 @@ export function rollCandidate(s: GameState, officeId: string, dept: DeptKey, rol
   }
 
   const quality = parts.reduce((a, b) => a + b, 0) / parts.length;
-  const salary = Math.round(h.baseSalary[dept] * salaryMult * (0.75 + 0.5 * quality));
-  return { candidateId: newId(s, 'k'), name: rollName(s, officeId, rolled), speed, capacity, winRate, salary };
+  const candidateId = newId(s, 'k');
+  const potential = potentialOf(s.seed, candidateId);
+  const g = B.growth;
+  const years = Math.floor(s.day / B.daysPerYear);
+  const salary = Math.round(
+    h.baseSalary[dept] * salaryMult * (0.75 + 0.5 * quality) * (1 + g.potentialSalary * potential) *
+      (1 + g.askingPerYear) ** years,
+  );
+  return { candidateId, name: rollName(s, officeId, rolled), speed, capacity, winRate, salary, potential };
 }
 
 function rollAll(s: GameState, officeId: string, dept: DeptKey, rollSize: number): Candidate[] {
@@ -142,6 +152,12 @@ export function hireCandidate(s: GameState, candidateId: string): Result {
     speed: c.speed,
     capacity: c.capacity,
     winRate: c.winRate,
+    potential: c.potential,
+    stars: 0,
+    workedDays: 0,
+    starDay: null,
+    hiredSalary: c.salary,
+    raiseStars: 0,
   });
   session.candidates = session.candidates.filter((x) => x !== c);
   session.hired.push({ slot, name: c.name, employeeId });

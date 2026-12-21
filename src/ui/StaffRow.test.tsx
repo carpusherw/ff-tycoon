@@ -5,6 +5,7 @@ import { nextDayEffects } from '../rules/effects';
 import { createGame } from '../rules/newGame';
 import type { Employee, GameState } from '../rules/types';
 import { fitChips, StaffRow } from './StaffRow';
+import { noGrowth } from '../rules/testStaff';
 
 describe('fitChips', () => {
   // A 100 px line with a 10 px gap holds two 40 px chips, so two lines hold four.
@@ -33,7 +34,7 @@ function salesWith(names: string[]): { s: GameState; people: Employee[] } {
   const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
   const people = names.map((name, i) => {
     const e: Employee = { id: `e9${i}`, name, officeId: 'o1', dept: 'sales', isOwner: false, salary: 3200,
-      hiredDay: 0, speed: 1, capacity: 3, winRate: 0.3 };
+      hiredDay: 0, speed: 1, capacity: 3, winRate: 0.3, ...noGrowth(3200) };
     s.employees.push(e);
     return e;
   });

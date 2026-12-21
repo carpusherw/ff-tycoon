@@ -19,6 +19,7 @@ import css from './styles.css?raw';
 import { focusVisibleLikeChromium } from './focusVisibleLikeChromium';
 import { GameScreen } from './GameScreen';
 import { project } from './map/projection';
+import { noGrowth } from '../rules/testStaff';
 
 const NARROW = '(max-width: 768px)';
 const baseSettings: Settings = { lang: 'en', theme: 'system', autoPause: true, tutorial: false };
@@ -86,6 +87,7 @@ const REPORT: YearReport = {
   quotesLost: 10,
   shipmentsDelivered: 25,
   staffEnd: 4,
+  raises: null,
 };
 
 /** A game stopped on the last day of year 1, with that year's report recorded. */
@@ -139,7 +141,7 @@ function addOffice(s: GameState, id: string, portId: PortId, staffed = true) {
   if (staffed) {
     s.employees.push({
       id: `e-${id}`, name: 'Ravi', officeId: id, dept: 'ops', isOwner: false, salary: 2400, hiredDay: 1,
-      speed: 0.8, capacity: 2, winRate: 0.3,
+      speed: 0.8, capacity: 2, winRate: 0.3, ...noGrowth(2400),
     });
   }
 }
@@ -652,7 +654,7 @@ describe('GameScreen', () => {
   it("letting someone go pays a month's salary, and focus goes to their department's Hire button", () => {
     const s = gameOnDay(1);
     s.employees.push({ id: 'e90', name: 'Orrin Vale', officeId: 'o1', dept: 'ops', isOwner: false, salary: 2600,
-      hiredDay: 0, speed: 1, capacity: 3, winRate: 0 });
+      hiredDay: 0, speed: 1, capacity: 3, winRate: 0, ...noGrowth(2600) });
     const store = createGameStore(s);
     mount(store);
     const cash = store.getState().cash;
@@ -671,7 +673,7 @@ describe('GameScreen', () => {
     const s = gameOnDay(1);
     s.cash = 100;
     s.employees.push({ id: 'e90', name: 'Orrin Vale', officeId: 'o1', dept: 'ops', isOwner: false, salary: 2600,
-      hiredDay: 0, speed: 1, capacity: 3, winRate: 0 });
+      hiredDay: 0, speed: 1, capacity: 3, winRate: 0, ...noGrowth(2600) });
     const store = createGameStore(s);
     mount(store);
     fireEvent.click(hireButton('Sales'));
@@ -2503,7 +2505,7 @@ describe('first-time guidance', () => {
       for (let i = 0; i < n; i++) {
         s.employees.push({
           id: `e-crowd-${i}`, name: 'Ravi', officeId: 'o1', dept: 'sales', isOwner: false, salary: 2400, hiredDay: 1,
-          speed: 0.8, capacity: 2, winRate: 0.3,
+          speed: 0.8, capacity: 2, winRate: 0.3, ...noGrowth(2400),
         });
       }
       return s;

@@ -9,6 +9,7 @@ import { softwareMonthlyCost, subscribe } from './software';
 import type { GameState } from './types';
 import { setPolicy } from './upgrades';
 import { recordYearReport } from './yearReport';
+import { noGrowth } from './testStaff';
 
 /** Today's effects, as the daily loop folds them. */
 const fx = (s: GameState): EffectTable => foldEffects(s, s.day);
@@ -26,6 +27,7 @@ function gameWithHire(salary: number): GameState {
     speed: 1,
     capacity: 3,
     winRate: 0.4,
+    ...noGrowth(salary),
   });
   return s;
 }

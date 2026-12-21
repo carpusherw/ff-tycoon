@@ -189,6 +189,7 @@ describe('stepDay', () => {
       quotesLost: s.stats.quotesLost - before.yearStart.quotesLost,
       shipmentsDelivered: s.stats.delivered.reduce((a, d) => (d.day > first ? a + d.count : a), 0),
       staffEnd: 1,
+      raises: null,
     });
     expect(r.cashEnd).toBeLessThan(0);
     expect(s.yearTotals).toEqual({ salaries: 0, rent: 0, software: 0, fees: 0, hiring: 0, expansion: 0, upgrades: 0 });
@@ -239,12 +240,13 @@ describe('stepDay', () => {
     // GoFreight FMS came to cut the work of Operations tasks. Retaken again for balance round 1's tuned numbers, and
     // again for its 10% lower margin and GoFreight's trimmed prices. The hash alone was retaken when staff names came
     // from each country's own list, and again when a reviewer swapped some of them: the saved names changed, the run
-    // did not.
+    // did not. Retaken for save format 7, whose candidates ask more for their potential and for each year of the game,
+    // so the player hires differently.
     expect(s.ended).toEqual({ reason: 'completed', day: B.runDays });
-    expect(s.cash).toBe(47916120);
-    expect(s.stats.quotesWon).toBe(78562);
-    expect(s.rngState).toBe(-102477593);
-    expect((hash >>> 0).toString(16)).toBe('75891a9a');
+    expect(s.cash).toBe(36887165);
+    expect(s.stats.quotesWon).toBe(67976);
+    expect(s.rngState).toBe(1748043614);
+    expect((hash >>> 0).toString(16)).toBe('f0f2db42');
   });
 
   it('step is fast', () => {

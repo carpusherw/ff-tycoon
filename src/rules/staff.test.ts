@@ -1,5 +1,6 @@
 import { B } from './balance';
 import { foldEffects, nextDayEffects, rerollCostOf, rollSizeOf } from './effects';
+import { potentialOf } from './growth';
 import { createGame } from './newGame';
 import { PERSON_NAMES } from './personNames';
 import { nextFloat } from './rng';
@@ -122,6 +123,15 @@ describe('gacha hiring', () => {
       speed: pick.speed,
       capacity: pick.capacity,
       winRate: pick.winRate,
+    });
+    // They bring their potential and have earned nothing yet; their pay is remembered as hired.
+    expect(hired).toMatchObject({
+      potential: pick.potential,
+      stars: 0,
+      workedDays: 0,
+      starDay: null,
+      hiredSalary: pick.salary,
+      raiseStars: 0,
     });
     expect(s.hiring).not.toBeNull();
     expect(s.hiring!.candidates).toEqual([first, third]);
@@ -296,8 +306,9 @@ describe('gacha hiring', () => {
         } else {
           expect(c.winRate).toBe(0);
         }
-        expect(c.salary).toBeGreaterThanOrEqual(Math.round(base * 0.75));
-        expect(c.salary).toBeLessThanOrEqual(Math.round(base * 1.25));
+        // Day 0: no yearly rise yet; potential adds up to 5 × 2%.
+        expect(c.salary).toBeGreaterThanOrEqual(Math.round(base * 0.75 * (1 + B.growth.potentialSalary)));
+        expect(c.salary).toBeLessThanOrEqual(Math.round(base * 1.25 * (1 + 5 * B.growth.potentialSalary)));
       }
     }
   });
@@ -310,6 +321,43 @@ describe('gacha hiring', () => {
     const mean = (xs: { salary: number }[]) => xs.reduce((a, x) => a + x.salary, 0) / xs.length;
 
     expect(mean(rolls.slice(-50))).toBeGreaterThan(mean(rolls.slice(0, 50)));
+  });
+
+  it("a candidate's potential is the fixed rule's for their id, apart from their stats", () => {
+    const s = newGame();
+    const rolls = Array.from({ length: 300 }, () => rollCandidate(s, 'o1', 'ops'));
+    for (const c of rolls) expect(c.potential).toBe(potentialOf(s.seed, c.candidateId));
+    expect(new Set(rolls.map((c) => c.potential))).toEqual(new Set([1, 2, 3, 4, 5]));
+  });
+
+  it.each([0, 359, 360, 800, 3599])(
+    'the asking salary is the stats-based ask, 2%% more a star of potential and 2%% more a year (day %i)',
+    (day) => {
+      const s = newGame();
+      s.day = day;
+      const years = Math.floor(day / B.daysPerYear);
+      for (const dept of DEPTS) {
+        for (let i = 0; i < 50; i++) {
+          const c = rollCandidate(s, 'o1', dept);
+          const ask = B.hiring.baseSalary[dept] * (0.75 + 0.5 * quality(c, dept, 1));
+          const raw = ask * (1 + B.growth.potentialSalary * c.potential) * (1 + B.growth.askingPerYear) ** years;
+          expect(Math.abs(c.salary - raw)).toBeLessThanOrEqual(0.5 + 1e-6);
+          expect(Number.isInteger(c.salary)).toBe(true);
+        }
+      }
+    },
+  );
+
+  it.each(DEPTS)('rolling a %s candidate draws from the main random stream exactly as before', (dept) => {
+    const s = newGame();
+    const replay = { rngState: s.rngState };
+    const nextId = s.nextId;
+    const id = rollCandidate(s, 'o1', dept).candidateId;
+    // Speed, capacity, the win rate for Sales, and the name: the potential takes nothing from it.
+    for (let i = 0; i < (dept === 'sales' ? 4 : 3); i++) nextFloat(replay);
+    expect(s.rngState).toBe(replay.rngState);
+    expect(id).toBe(`k${nextId}`);
+    expect(s.nextId).toBe(nextId + 1);
   });
 
   it('the recruiter rolls 4 candidates and the session remembers it', () => {

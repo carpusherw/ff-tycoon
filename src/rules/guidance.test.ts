@@ -19,6 +19,7 @@ import { dismissCard } from './software';
 import { stepDay } from './step';
 import { ship } from './testShips';
 import type { GameState, NewsCard } from './types';
+import { noGrowth } from './testStaff';
 
 const opts = { seed: 1, homePortId: 'TPE', mode: 'normal' } as const;
 
@@ -31,7 +32,7 @@ function staffed(s: GameState): GameState {
   s.cash = 10_000_000;
   for (const dept of ['ops', 'accounting'] as const) {
     s.employees.push({ id: `staff-${dept}`, name: 'Test Staff', officeId: 'o1', dept, isOwner: false, salary: 3000,
-      hiredDay: 0, speed: 1, capacity: 3, winRate: 0.4 });
+      hiredDay: 0, speed: 1, capacity: 3, winRate: 0.4, ...noGrowth(3000) });
   }
   return s;
 }

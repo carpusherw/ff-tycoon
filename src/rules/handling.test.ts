@@ -9,6 +9,7 @@ import { createGame } from './newGame';
 import { moveOwner } from './staff';
 import { stepDay } from './step';
 import type { Agent, DeptKey, Employee, GameState, Shipment, Task, TaskKind } from './types';
+import { noGrowth } from './testStaff';
 
 /** Today's effects, as the daily loop folds them. */
 const fx = (s: GameState): EffectTable => foldEffects(s, s.day);
@@ -24,7 +25,7 @@ function setup(): { s: GameState; agent: Agent } {
 
 function addEmployee(s: GameState, officeId: string, dept: DeptKey): Employee {
   const employee: Employee = { id: newId(s, 'e'), name: 'Test Staff', officeId, dept, isOwner: false, salary: 3000,
-    hiredDay: s.day, speed: 1, capacity: 3, winRate: 0.4 };
+    hiredDay: s.day, speed: 1, capacity: 3, winRate: 0.4, ...noGrowth(3000) };
   s.employees.push(employee);
   return employee;
 }

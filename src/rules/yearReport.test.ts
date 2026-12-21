@@ -11,6 +11,7 @@ import { hireCandidate, rerollCandidates, startHiring } from './staff';
 import type { GameState, Task, TaskKind } from './types';
 import { PORTS, type PortId } from './world';
 import { recordYearReport } from './yearReport';
+import { noGrowth } from './testStaff';
 
 /** Today's effects, as the daily loop folds them. */
 const fx = (s: GameState): EffectTable => foldEffects(s, s.day);
@@ -28,6 +29,7 @@ function gameWithHire(salary: number): GameState {
     speed: 1,
     capacity: 3,
     winRate: 0,
+    ...noGrowth(salary),
   });
   return s;
 }
@@ -105,6 +107,7 @@ describe('year reports', () => {
         quotesLost: 2,
         shipmentsDelivered: 2,
         staffEnd: 2,
+        raises: null,
       },
     ]);
   });
@@ -148,6 +151,7 @@ describe('year reports', () => {
       quotesLost: 0,
       shipmentsDelivered: 1,
       staffEnd: 2,
+      raises: null,
     });
     expect(s.yearStart).toEqual({ cash: s.cash, quotesWon: 4, quotesLost: 1 });
     expect(s.yearTotals).toEqual({ salaries: 0, rent: 0, software: 0, fees: 0, hiring: 0, expansion: 0, upgrades: 0 });

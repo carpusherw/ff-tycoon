@@ -1,6 +1,7 @@
 import { createGame } from './newGame';
 import { officeAlerts } from './overview';
 import type { DeptKey, Employee, GameState, Task } from './types';
+import { noGrowth } from './testStaff';
 
 function newGame(): GameState {
   return createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
@@ -14,6 +15,7 @@ function addOffice(s: GameState, id: string): void {
 function addEmployee(s: GameState, id: string, officeId: string, dept: DeptKey): void {
   const e: Employee = {
     id, name: 'Wei', officeId, dept, isOwner: false, salary: 3000, hiredDay: 0, speed: 1, capacity: 5, winRate: 0,
+    ...noGrowth(3000),
   };
   s.employees.push(e);
 }

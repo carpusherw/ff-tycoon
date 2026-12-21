@@ -1,15 +1,16 @@
 import { B } from '../rules/balance';
+import { potentialOf } from '../rules/growth';
 import { drawSchedule } from '../rules/marketEvents';
 import { AGENT_NAMES } from '../rules/names';
 import { launchedProducts } from '../rules/software';
 import type { Mode } from '../rules/types';
-import { arrayOf, candidate, dept, isRecord, str } from './saveGuards';
+import { arrayOf, candidateBefore7, dept, isRecord, str } from './saveGuards';
 
 /**
  * The format of the saved game. Any change to `GameState`'s shape bumps it, adds a step to `migrations` and a new
  * fixture folder under `__fixtures__/saves/` (see AGENTS.md). `GameState['version']` must be bumped with it.
  */
-export const CURRENT_SAVE_VERSION = 6;
+export const CURRENT_SAVE_VERSION = 7;
 
 type SaveRecord = Record<string, unknown>;
 type Step = (s: SaveRecord) => unknown;
@@ -196,14 +197,46 @@ function doubleVolume(s: SaveRecord): SaveRecord {
   };
 }
 
+/**
+ * Version 6 → 7: people grow. Each employee gets the potential the fixed rule gives their id with the run's seed (the
+ * owner none), so the same save always loads to the same potentials; nobody has earned a star or worked a day yet, so
+ * a whole company isn't handed its stars on loading. Salaries stay as they are and count as what each was hired at;
+ * the first raise comes at the next year end. Candidates of an open job ad get their potential the same way, and the
+ * year reports already written had no raises. It draws no random numbers, so `rngState` and the run that follows
+ * stay as they were. A malformed seed or id is left for validation.
+ */
+function staffGrowth(s: SaveRecord): SaveRecord {
+  const { seed, hiring } = s;
+  if (typeof seed !== 'number') return s;
+  const potential = (id: unknown) => (typeof id === 'string' ? { potential: potentialOf(seed, id) } : {});
+  return {
+    ...s,
+    employees: extendEach(s.employees, (e) => ({
+      ...(e.isOwner === true ? { potential: 0 } : potential(e.id)),
+      stars: 0,
+      workedDays: 0,
+      starDay: null,
+      hiredSalary: e.salary,
+      raiseStars: 0,
+    })),
+    hiring: isRecord(hiring)
+      ? { ...hiring, candidates: extendEach(hiring.candidates, (c) => potential(c.candidateId)) }
+      : hiring,
+    yearReports: extendEach(s.yearReports, () => ({ raises: null })),
+  };
+}
+
 /** Upgrade steps for every past save version: step N takes a version-N save to version N + 1. */
 export const migrations: Record<number, Step> = {
-  1: namedAgentsAndLocalCharges, 2: noSoftwareYet, 3: noGuidance, 4: marketEvents, 5: doubleVolume,
+  1: namedAgentsAndLocalCharges, 2: noSoftwareYet, 3: noGuidance, 4: marketEvents, 5: doubleVolume, 6: staffGrowth,
 };
 
 /** A hiring session exactly as saved before hired slots existed: no `hired`, and every other part well formed. */
 function isPreSlotsHiringSession(h: unknown): boolean {
-  return isRecord(h) && !Object.hasOwn(h, 'hired') && str(h.officeId) && dept(h.dept) && arrayOf(candidate)(h.candidates);
+  return (
+    isRecord(h) && !Object.hasOwn(h, 'hired') && str(h.officeId) && dept(h.dept) &&
+    arrayOf(candidateBefore7)(h.candidates)
+  );
 }
 
 /**

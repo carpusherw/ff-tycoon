@@ -34,6 +34,7 @@ export function recordYearReport(s: GameState): void {
     quotesLost: s.stats.quotesLost - s.yearStart.quotesLost,
     shipmentsDelivered: deliveredSince(s, first),
     staffEnd: s.employees.length,
+    raises: null,
   });
 
   s.yearStart = { cash: s.cash, quotesWon: s.stats.quotesWon, quotesLost: s.stats.quotesLost };

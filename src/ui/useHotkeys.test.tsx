@@ -46,6 +46,7 @@ const REPORT: YearReport = {
   quotesLost: 10,
   shipmentsDelivered: 25,
   staffEnd: 4,
+  raises: null,
 };
 
 function pausedAtYearEnd(report: YearReport | null) {

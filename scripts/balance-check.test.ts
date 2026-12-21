@@ -198,7 +198,7 @@ describe("suiteBill's years", () => {
   /** A year's report with only its revenue and software bill filled in. */
   const report = (year: number, revenue: number, software: number): YearReport => ({ year, revenue, software,
     salaries: 0, rent: 0, fees: 0, hiring: 0, expansion: 0, upgrades: 0, profit: 0, cashStart: 0, cashEnd: 0,
-    quotesWon: 0, quotesLost: 0, shipmentsDelivered: 0, staffEnd: 0 });
+    quotesWon: 0, quotesLost: 0, shipmentsDelivered: 0, staffEnd: 0, raises: null });
 
   it('counts a year only when all three GoFreight products acted on every day of it', () => {
     const s = gameOn(0);

@@ -236,7 +236,8 @@ function HiredCard({ name, nameLang, employee: e, dept, fx }: { name: string; na
   const { t } = useT();
   // The new employee has the candidate's stats, which lay the hidden card out exactly as it was.
   const ghost: Candidate | null = e
-    ? { candidateId: e.id, name: e.name, salary: e.salary, speed: e.speed, capacity: e.capacity, winRate: e.winRate }
+    ? { candidateId: e.id, name: e.name, salary: e.salary, speed: e.speed, capacity: e.capacity, winRate: e.winRate,
+        potential: e.potential }
     : null;
   return (
     <li className="cand is-hired">

@@ -6,6 +6,7 @@ import { createGame } from './newGame';
 import { companyValue } from './score';
 import type { GameState } from './types';
 import { PORTS, REGIONS, type PortId } from './world';
+import { noGrowth } from './testStaff';
 
 /** A Taipei game with no agents, so tests choose every region's coverage themselves. */
 function bareGame(cash = 1_000_000): GameState {
@@ -18,7 +19,7 @@ function bareGame(cash = 1_000_000): GameState {
 /** Hires one Ops employee at an office, so it works shipments for the rest of the network. */
 function staff(s: GameState, officeId: string): void {
   s.employees.push({ id: newId(s, 'e'), name: 'Test Hire', officeId, dept: 'ops', isOwner: false, salary: 3000,
-    hiredDay: s.day, speed: 1, capacity: 3, winRate: 0.4 });
+    hiredDay: s.day, speed: 1, capacity: 3, winRate: 0.4, ...noGrowth(3000) });
 }
 
 const clone = (s: GameState): GameState => JSON.parse(JSON.stringify(s)) as GameState;

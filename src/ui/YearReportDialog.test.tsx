@@ -21,6 +21,7 @@ const REPORT: YearReport = {
   quotesLost: 4,
   shipmentsDelivered: 30,
   staffEnd: 6,
+  raises: null,
 };
 
 function mount(lang: Lang = 'en') {

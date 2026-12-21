@@ -6,6 +6,7 @@ import { createGame } from './newGame';
 import { startHiring } from './staff';
 import { stepDay } from './step';
 import type { DeptKey, Employee, GameState, Task, TaskKind } from './types';
+import { noGrowth } from './testStaff';
 
 function newGame(): GameState {
   return createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
@@ -13,7 +14,7 @@ function newGame(): GameState {
 
 function hire(s: GameState, dept: DeptKey, name: string, salary: number): Employee {
   const e: Employee = { id: newId(s, 'e'), name, officeId: 'o1', dept, isOwner: false, salary, hiredDay: 0,
-    speed: 1, capacity: 3, winRate: 0.3 };
+    speed: 1, capacity: 3, winRate: 0.3, ...noGrowth(salary) };
   s.employees.push(e);
   return e;
 }

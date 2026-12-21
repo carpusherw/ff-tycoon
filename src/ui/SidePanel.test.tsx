@@ -67,7 +67,7 @@ describe('Money panel', () => {
     const report: YearReport = {
       year: 3, revenue: 600_000, salaries: 120_000, rent: 40_000, software: 7_200, fees: 1_500, hiring: 1_600,
       expansion: 50_000, upgrades: 9_350, profit: 370_350, cashStart: 100_000, cashEnd: 470_350, quotesWon: 40,
-      quotesLost: 10, shipmentsDelivered: 35, staffEnd: 8,
+      quotesLost: 10, shipmentsDelivered: 35, staffEnd: 8, raises: null,
     };
     render(
       <I18nProvider lang="en">
