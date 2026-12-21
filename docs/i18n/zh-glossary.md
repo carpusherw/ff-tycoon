@@ -134,7 +134,7 @@ Added for the market-event terms (M6), on 2026-12-16. Most are freight news rath
 
 ## Other game wording
 
-These use plain business Chinese rather than forwarder jargon, and no market source was looked up for them. The earlier rows came in after play-testing; the M3 rows (upgrades and policies) were written for the build; the M3.5 rows (first-time guidance) are the **owner's choice** at the M3.5 mockup review.
+These use plain business Chinese rather than forwarder jargon, and no market source was looked up for them. The earlier rows came in after play-testing; the M3 rows (upgrades and policies) were written for the build; the M3.5 rows (first-time guidance) are the **owner's choice** at the M3.5 mockup review; the M5 rows (staff growth) come from the M5 design and its mockup review.
 
 | Concept (English copy) | zh-Hant | zh-Hans | Note |
 |---|---|---|---|
@@ -197,6 +197,9 @@ These use plain business Chinese rather than forwarder jargon, and no market sou
 | Got it | 知道了 | 知道了 | M3.5: the one button on a note, when an upgrade button or Software first appears. |
 | New | 新功能 | 新功能 | M3.5: not a visible label. A note's name for screen readers, and the hidden text of the red dot on a button that has just appeared. |
 | Step N of M (tour step count) | 第 N 步，共 M 步 | 第 N 步，共 M 步 | M3.5: the step count on each tour bubble. |
+| Potential (how many stars a person can earn) | 潛力 | 潜力 | M5: the hiring card's Potential row. |
+| Earn a star | 升星 | 升星 | M5: the log line (「怡君升上 2 星（最多 5 星）。」 / 「怡君升到 2 星（最多 5 星）。」), the stars' words and the "↑" mark. Never 升級 / 升级, which is the Upgrades panel's word. **Owner's choice** (M5 design). |
+| Raise (yearly pay rise) | 調薪 | 调薪 | M5: the yearly report's note and its log line, 本月起調薪 / 本月起调薪, and the first-time stars note. |
 
 ## Market events (M6)
 
