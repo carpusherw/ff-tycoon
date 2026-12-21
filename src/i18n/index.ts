@@ -31,14 +31,23 @@ export function detectLang(languages: readonly string[]): Lang {
 
 const HAN = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
 
+/** Chinese and Japanese letters, which sit against Chinese text with no space. */
+const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u30fc]/u;
+
+/** Whether Chinese typesetting spaces this letter from Chinese text: any letter but a Chinese or Japanese one. */
+const spacedLetter = (ch: string | undefined) => ch !== undefined && /\p{L}/u.test(ch) && !CJK.test(ch);
+
 /**
- * Chinese typesetting puts a space between Chinese characters and a Latin word ("招募 OP"). The copy has
- * those spaces where it can see the word; a param dropped in ("OP", a name) gets them here.
+ * Chinese typesetting puts a space between Chinese characters and a word in another writing ("招募 OP", "錄用 Mia："),
+ * but none before a Chinese or Japanese name ("錄用宏仁："). The copy has those spaces where it can see the word; a
+ * param dropped in ("OP", a name) gets them here. The value's own first and last letters decide, looked at inside the
+ * isolates of a right-to-left value, and the space goes outside them.
  */
 function spaced(value: string, before: string | undefined, after: string | undefined): string {
+  const inner = value.replace(/^\u2068|\u2069$/g, '');
   let out = value;
-  if (before && HAN.test(before) && /^[A-Za-z]/.test(value)) out = ` ${out}`;
-  if (after && HAN.test(after) && /[A-Za-z]$/.test(value)) out = `${out} `;
+  if (before && HAN.test(before) && spacedLetter(inner.match(/^\p{L}/u)?.[0])) out = ` ${out}`;
+  if (after && HAN.test(after) && spacedLetter(inner.match(/(\p{L})\p{M}*$/u)?.[1])) out = `${out} `;
   return out;
 }
 

@@ -198,4 +198,46 @@ describe('i18n', () => {
     expect(t('en', 'hire.hired', { name: 'สมชาย' })).toBe('Hired สมชาย!');
     expect(t('en', 'hire.hired', { name: 'Émilie' })).toBe('Hired Émilie!');
   });
+
+  describe('a person\'s name in Chinese copy', () => {
+    const ar = '\u2068محمد\u2069';
+    // Each name: how it reads beside Chinese text, a Chinese or Japanese name with no space, any other with one.
+    const cases: [string, string, string][] = [
+      ['Taiwanese', '宏仁', '宏仁'],
+      ['Japanese', 'さくら', 'さくら'],
+      ['Latin', 'Mia', ' Mia '],
+      ['accented Latin', 'Émilie', ' Émilie '],
+      ['Arabic', 'محمد', ` ${ar} `],
+      ['Thai', 'สมชาย', ' สมชาย '],
+      ['Korean', '민준', ' 민준 '],
+    ];
+    const trimEnd = (s: string) => s.replace(/ $/, '');
+
+    it.each(cases)('zh-Hant, a %s name', (_, name, spaced) => {
+      expect(t('zh-Hant', 'hire.preview', { name, amount: '$3,200' })).toBe(`錄用${trimEnd(spaced)}：−$3,200 / 月`);
+      expect(t('zh-Hant', 'hire.hired', { name })).toBe(`已錄用${trimEnd(spaced)}！`);
+      expect(t('zh-Hant', 'staff.letGoAsk', { name, cost: '$3,200' })).toBe(`要資遣${spaced}嗎？要付 $3,200，等於一個月的薪資。`);
+      expect(t('zh-Hant', 'log.hired', { name })).toBe(`已錄用${trimEnd(spaced)}。`);
+      expect(t('zh-Hant', 'log.letGo', { name, amount: '$3,200' })).toBe(`已資遣${trimEnd(spaced)}，支付 $3,200。`);
+    });
+
+    it.each(cases)('zh-Hans, a %s name', (_, name, spaced) => {
+      expect(t('zh-Hans', 'hire.preview', { name, amount: '$3,200' })).toBe(`录用${trimEnd(spaced)}：−$3,200 / 月`);
+      expect(t('zh-Hans', 'hire.hired', { name })).toBe(`已录用${trimEnd(spaced)}！`);
+      expect(t('zh-Hans', 'staff.letGoAsk', { name, cost: '$3,200' })).toBe(`要辞退${spaced}吗？要付 $3,200，相当于一个月的工资。`);
+      expect(t('zh-Hans', 'log.hired', { name })).toBe(`已录用${trimEnd(spaced)}。`);
+      expect(t('zh-Hans', 'log.letGo', { name, amount: '$3,200' })).toBe(`已辞退${trimEnd(spaced)}，支付 $3,200。`);
+    });
+
+    it('the hired placeholder keeps its space after the check mark, whatever the name', () => {
+      expect(t('zh-Hant', 'hire.slotHired', { name: '宏仁' })).toBe('已錄用 ✓ 宏仁');
+      expect(t('zh-Hans', 'hire.slotHired', { name: 'Mia' })).toBe('已录用 ✓ Mia');
+    });
+
+    it('English is unchanged', () => {
+      expect(t('en', 'hire.preview', { name: '宏仁', amount: '$3,200' })).toBe('Hiring 宏仁: −$3,200 / mo');
+      expect(t('en', 'staff.letGoAsk', { name: 'Émilie', cost: '$3,200' })).toBe('Let Émilie go? It costs $3,200, one month of salary.');
+      expect(t('en', 'log.letGo', { name: 'สมชาย', amount: '$3,200' })).toBe('Let สมชาย go for $3,200.');
+    });
+  });
 });
