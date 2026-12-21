@@ -16,6 +16,7 @@ import { DiceIcon } from './Icons';
 import { Tooltip } from './Tooltip';
 import { HIRING_UPGRADES, UpgradeList } from './Upgrades';
 import { PersonName } from './PersonName';
+import { Stars } from './Stars';
 import type { HotkeyMap } from './useHotkeys';
 import { useBackdropDismiss } from './useBackdropDismiss';
 import { useModalKeys } from './useModalKeys';
@@ -288,6 +289,7 @@ function CandidateBody({ candidate: c, salary, hotkey, dept, nameLang, onHire }:
             fill={c.winRate / PIP_MAX.winRate}
           />
         )}
+        <PotentialStat potential={c.potential} dept={dept} />
       </dl>
       <span className="salary">{t('money.perMonth', { amount: money(salary) })}</span>
       <Tooltip text={hotkey ? t('hire.hire') : null} keys={hotkey ? [hotkey] : undefined} className="tip-block">
@@ -297,6 +299,39 @@ function CandidateBody({ candidate: c, salary, hotkey, dept, nameLang, onHire }:
       </Tooltip>
     </>
   );
+}
+
+/**
+ * The candidate's potential as a stat row: five star places, the potential in gold, and no number. Hovering the
+ * stars (a tap on a phone) says in words what they mean; a screen reader hears the first sentence as their name.
+ */
+function PotentialStat({ potential, dept }: { potential: number; dept: DeptKey }) {
+  const { t } = useT();
+  const sales = dept === 'sales';
+  const key: MsgKey =
+    potential === 1
+      ? sales
+        ? 'hire.starsTipSalesOne'
+        : 'hire.starsTipOne'
+      : sales
+        ? 'hire.starsTipSales'
+        : 'hire.starsTip';
+  const words = t(key, { n: potential });
+  return (
+    <div className="stat stat-potential">
+      <dt>{t('hire.potential')}</dt>
+      <dd>
+        <Tooltip text={words} tap>
+          <Stars potential={potential} slots={5} label={firstSentence(words)} />
+        </Tooltip>
+      </dd>
+    </div>
+  );
+}
+
+/** The text up to its first full stop (English or Chinese), without the stop. */
+function firstSentence(text: string): string {
+  return text.split(/[.。]/)[0].trim();
 }
 
 function Stat({ label, value, fill }: { label: string; value: string; fill: number }) {

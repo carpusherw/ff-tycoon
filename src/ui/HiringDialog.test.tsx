@@ -393,4 +393,132 @@ describe('HiringDialog', () => {
       expect(candSlots().map((li) => li.querySelector('h3 bdi')!.getAttribute('lang'))).toEqual(['ja', 'ja', 'ja']);
     });
   });
+
+  describe('Potential', () => {
+    /** A roll whose candidates can earn these many stars, in slot order. */
+    function storeWithPotential(dept: DeptKey, potentials: number[]): GameStore {
+      const store = storeHiring(dept);
+      store.update((s) => {
+        s.hiring!.candidates.forEach((c, i) => {
+          c.potential = potentials[i];
+        });
+      });
+      return store;
+    }
+    const rowLabels = (li: HTMLElement) => [...li.querySelectorAll('.stats dt')].map((dt) => dt.textContent);
+    const starsOf = (li: HTMLElement) => within(li).getByRole('img');
+    /** Taps a candidate's stars, as a finger would, and returns the tooltip it opened. */
+    const tap = (li: HTMLElement) => {
+      const stars = starsOf(li);
+      fireEvent.pointerDown(stars, { pointerType: 'touch' });
+      fireEvent.pointerUp(stars, { pointerType: 'touch' });
+      return screen.getByRole('tooltip');
+    };
+
+    it('each open candidate has a Potential row under capacity, the stars drawn with no number', () => {
+      mount(storeWithPotential('ops', [3, 1, 5]));
+      const slots = candSlots();
+      for (const li of slots) expect(rowLabels(li)).toEqual(['Speed', 'Capacity', 'Potential']);
+      expect(slots.map((li) => starsOf(li).getAttribute('aria-label'))).toEqual([
+        'Can earn 3 stars',
+        'Can earn 1 star',
+        'Can earn 5 stars',
+      ]);
+      // Five places each, the potential in gold.
+      expect(slots.map((li) => starsOf(li).querySelectorAll('.is-on').length)).toEqual([3, 1, 5]);
+      for (const li of slots) {
+        expect(starsOf(li).querySelectorAll('svg')).toHaveLength(5);
+        // The row writes nothing next to the stars.
+        expect(starsOf(li).closest('dd')).toHaveTextContent(/^$/);
+      }
+    });
+
+    it("a Sales candidate's Potential row sits under win rate", () => {
+      mount(storeWithPotential('sales', [2, 2, 2]));
+      for (const li of candSlots()) expect(rowLabels(li)).toEqual(['Speed', 'Capacity', 'Win rate', 'Potential']);
+    });
+
+    it('a tap on the stars says in words what they mean, with the one-star wording at 1', () => {
+      mount(storeWithPotential('ops', [3, 1, 5]));
+      const [a, b, c] = candSlots();
+      expect(tap(a)).toHaveTextContent(
+        /^Can earn 3 stars\. With each star they work faster and can hold more tasks\.$/,
+      );
+      expect(tap(b)).toHaveTextContent(/^Can earn 1 star\. With it they work faster and can hold more tasks\.$/);
+      expect(screen.getAllByRole('tooltip')).toHaveLength(1);
+      expect(tap(c)).toHaveTextContent(/^Can earn 5 stars\. With each star/);
+      // Each star image is described by its own tooltip.
+      expect(starsOf(c).getAttribute('aria-describedby')).toBe(screen.getByRole('tooltip').id);
+    });
+
+    it("a Sales candidate's adds that they win more quotes", () => {
+      mount(storeWithPotential('sales', [4, 1, 2]));
+      const [a, b] = candSlots();
+      expect(tap(a)).toHaveTextContent(
+        /^Can earn 4 stars\. With each star they work faster, can hold more tasks and win more quotes\.$/,
+      );
+      expect(tap(b)).toHaveTextContent(
+        /^Can earn 1 star\. With it they work faster, can hold more tasks and win more quotes\.$/,
+      );
+    });
+
+    it('no figure but the star count is ever in the words, in any language', () => {
+      for (const lang of ['en', 'zh-Hant', 'zh-Hans'] as const) {
+        for (const dept of ['ops', 'sales'] as const) {
+          const potentials = [1, 3, 5];
+          const { unmount } = render(
+            <I18nProvider lang={lang}>
+              <HiringDialog store={storeWithPotential(dept, potentials)} />
+            </I18nProvider>,
+          );
+          candSlots().forEach((li, i) => {
+            const words = tap(li).textContent!;
+            expect(words, words).toContain(String(potentials[i]));
+            expect(words.replace(String(potentials[i]), ''), words).not.toMatch(/\d/);
+          });
+          unmount();
+        }
+      }
+    });
+
+    it('reads in Traditional Chinese', () => {
+      render(
+        <I18nProvider lang="zh-Hant">
+          <HiringDialog store={storeWithPotential('sales', [3, 1, 2])} />
+        </I18nProvider>,
+      );
+      const [a, b] = candSlots();
+      expect(rowLabels(a).at(-1)).toBe('潛力');
+      expect(starsOf(a)).toHaveAccessibleName('最多能升到 3 星');
+      expect(tap(a)).toHaveTextContent('最多能升到 3 星。每升一星，做事更快、能接更多任務，報價也更容易成交。');
+      expect(tap(b)).toHaveTextContent('最多能升到 1 星。升星後做事更快、能接更多任務，報價也更容易成交。');
+    });
+
+    it('the stars add no Tab stop and the number keys still hire', () => {
+      const store = storeWithPotential('ops', [3, 1, 5]);
+      mount(store);
+      const dialog = screen.getByRole('dialog');
+      for (const li of candSlots()) {
+        expect(starsOf(li)).not.toHaveAttribute('tabindex');
+        expect(starsOf(li).closest('[tabindex]')).toBe(dialog);
+      }
+      const second = store.getState().hiring!.candidates[1];
+      fireEvent.keyDown(document.body, { key: '2', code: 'Digit2' });
+      expect(store.getState().employees.at(-1)!.name).toBe(second.name);
+    });
+
+    it("a hired slot's hidden card keeps the Potential row, so the slot keeps its size", () => {
+      const store = storeWithPotential('ops', [3, 1, 5]);
+      mount(store);
+      fireEvent.click(within(candSlots()[0]).getByRole('button', { name: 'Hire' }));
+      const ghost = candSlots()[0].querySelector('.cand-ghost')!;
+      expect(ghost).toHaveAttribute('aria-hidden', 'true');
+      expect([...ghost.querySelectorAll('.stats dt')].map((dt) => dt.textContent)).toEqual([
+        'Speed',
+        'Capacity',
+        'Potential',
+      ]);
+      expect(ghost.querySelectorAll('.stars .is-on')).toHaveLength(3);
+    });
+  });
 });
