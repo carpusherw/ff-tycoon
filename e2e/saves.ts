@@ -22,6 +22,7 @@ import { cancelHiring, hireCandidate, moveOwner, startHiring } from '../src/rule
 import { stepDay } from '../src/rules/step';
 import { DEPTS, type Candidate, type DeptKey, type GameState, type Result } from '../src/rules/types';
 import { buyUpgrade, setPolicy } from '../src/rules/upgrades';
+import { byUrgency } from '../src/rules/work';
 import { PORTS, route, type PortId } from '../src/rules/world';
 
 /**
@@ -169,21 +170,42 @@ export function eventGame(event: EventId, opts: { rngState?: number } = {}): Gam
   return s;
 }
 
+/** How many bookings `cyberattackGame` checks it can add with every one drawn: the long list's row count. */
+const LONG_LIST = 80;
+
 /**
- * The careful player's company on the first day of a carrier's cyberattack, its card put away, with `more` extra
- * bookings in its home Operations (copies of one it has, under new ids), for layout checks only: every booking then
- * looks held.
+ * `game` (from `eventGame`) played to the first day of its carrier's cyberattack, its card put away, with `more` extra
+ * bookings in its home Operations: copies of its most urgent one there, under new ids. Null if the attack doesn't
+ * start that day or home Operations has no booking.
  */
-export function cyberattackGame(more = 0): GameState {
-  const s = eventGame('cyber');
+function attackDay(game: GameState, more: number): GameState | null {
+  const s = structuredClone(game);
   stepDay(s);
   while (s.cards.length > 0) dismissCard(s);
   s.pauseReasons = [];
-  if (!s.events!.live.some((ev) => ev.event === 'cyber' && ev.startDay === s.day)) throw new Error('no cyberattack today');
+  if (!s.events!.live.some((ev) => ev.event === 'cyber' && ev.startDay === s.day)) return null;
   const home = s.offices[0].id;
-  const model = s.tasks.find((t) => t.kind === 'booking' && t.officeId === home);
-  if (!model) throw new Error('no booking at the home office to copy');
+  const model = s.tasks.filter((t) => t.kind === 'booking' && t.officeId === home).sort(byUrgency)[0];
+  if (!model) return null;
   for (let i = 0; i < more; i++) s.tasks.push({ ...model, id: newId(s, 't'), assigneeId: null, progress: 0 });
+  return s;
+}
+
+/**
+ * The careful player's company on the first day of a carrier's cyberattack, its card put away, with `more` extra
+ * bookings in its home Operations (copies of its most urgent one), for layout checks only: every booking then looks
+ * held. The save is the first (`eventGameWhere`) where, with `LONG_LIST` copies, home Operations' `LONG_LIST` most
+ * urgent tasks are all bookings: a task of another kind due sooner (an arrival) would take a row of the long list.
+ */
+export function cyberattackGame(more = 0): GameState {
+  const game = eventGameWhere('cyber', (g) => {
+    const s = attackDay(g, LONG_LIST);
+    if (!s) return false;
+    const home = s.offices[0].id;
+    const ops = s.tasks.filter((t) => t.officeId === home && t.dept === 'ops').sort(byUrgency);
+    return ops.slice(0, LONG_LIST).every((t) => t.kind === 'booking');
+  }, `a cyberattack starts and home Operations' ${LONG_LIST} most urgent tasks are all bookings`);
+  const s = attackDay(game, more)!;
   pruneState(s);
   return s;
 }
@@ -253,15 +275,23 @@ export function softwareGame(): GameState {
 }
 
 /**
- * The careful player's Shanghai company on day 1100: no software, and both offices past the point where spreadsheet
- * overhead shows. No cash added.
+ * The day `overheadGame` is saved on. Since staff earn stars and raises (save format 7), the second office opens at
+ * Durban, whose overhead shows from about day 1240 on (the day was 1100 before, with the second office at Rotterdam).
+ */
+const OVERHEAD_DAY = 1300;
+
+/**
+ * The careful player's Shanghai company on `OVERHEAD_DAY`: no software, and both offices (Shanghai and Durban) past
+ * the point where spreadsheet overhead shows. No cash added.
  */
 export function overheadGame(): GameState {
-  const s = savedGame(1100);
+  const s = savedGame(OVERHEAD_DAY);
   const fx = nextDayEffects(s);
   if (s.subscriptions.length > 0) throw new Error('the careful player bought software');
   for (const office of s.offices) {
-    if (overheadTag(fx, office.id) === null) throw new Error(`no spreadsheet overhead at ${office.portId} on day 1100`);
+    if (overheadTag(fx, office.id) === null) {
+      throw new Error(`no spreadsheet overhead at ${office.portId} on day ${OVERHEAD_DAY}`);
+    }
   }
   return s;
 }
