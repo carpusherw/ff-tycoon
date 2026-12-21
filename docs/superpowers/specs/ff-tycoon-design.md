@@ -1,8 +1,8 @@
 # FF Tycoon — Game Design
 
-- **Revised:** 2026-12-20
-- **Status:** Milestone 1 shipped 2026-11-05 and Milestone 2 on 2026-11-27; the game is live at <https://carpusherw.github.io/ff-tycoon/>. Milestone 3 (software and GoFreight, §11) shipped on 2026-12-10. Milestone 3.5 (first-time guidance, §16) was designed and built on 2026-12-10. Milestone 6 (market events, §12) was designed on 2026-12-15 and built on 2026-12-16; the owner play-tested it on 2026-12-17 and it is live. A first round of balancing, Milestone 6.2 (§14, Balance), was designed on 2026-12-18 and built on 2026-12-19, and its margin was lowered on 2026-12-20 after the owner's review; the owner hasn't play-tested it yet. Later milestones are planned (§19).
-- **Tracking:** [#1](https://github.com/carpusherw/ff-tycoon/issues/1) (design), [#3](https://github.com/carpusherw/ff-tycoon/issues/3) (Milestone 1 build), [#9](https://github.com/carpusherw/ff-tycoon/issues/9) (Milestone 2 build), [#11](https://github.com/carpusherw/ff-tycoon/issues/11) (Milestone 3 build), [#24](https://github.com/carpusherw/ff-tycoon/issues/24) (Milestone 3.5 build), [#13](https://github.com/carpusherw/ff-tycoon/issues/13) (Milestone 6 build), [#42](https://github.com/carpusherw/ff-tycoon/issues/42) (Balance round 1)
+- **Revised:** 2026-12-21
+- **Status:** Milestone 1 shipped 2026-11-05 and Milestone 2 on 2026-11-27; the game is live at <https://carpusherw.github.io/ff-tycoon/>. Milestone 3 (software and GoFreight, §11) shipped on 2026-12-10. Milestone 3.5 (first-time guidance, §16) was designed and built on 2026-12-10. Milestone 6 (market events, §12) was designed on 2026-12-15 and built on 2026-12-16; the owner play-tested it on 2026-12-17 and it is live. A first round of balancing, Milestone 6.2 (§14, Balance), was designed on 2026-12-18 and built on 2026-12-19, and its margin was lowered on 2026-12-20 after the owner's review; the owner play-tested it, and it has been live since 2026-12-21. Milestone 5 (staff depth, §8) was designed on 2026-12-21, without the loans it first carried. Later milestones are planned (§19).
+- **Tracking:** [#1](https://github.com/carpusherw/ff-tycoon/issues/1) (design), [#3](https://github.com/carpusherw/ff-tycoon/issues/3) (Milestone 1 build), [#9](https://github.com/carpusherw/ff-tycoon/issues/9) (Milestone 2 build), [#11](https://github.com/carpusherw/ff-tycoon/issues/11) (Milestone 3 build), [#24](https://github.com/carpusherw/ff-tycoon/issues/24) (Milestone 3.5 build), [#13](https://github.com/carpusherw/ff-tycoon/issues/13) (Milestone 6 build), [#42](https://github.com/carpusherw/ff-tycoon/issues/42) (Balance round 1), [#12](https://github.com/carpusherw/ff-tycoon/issues/12) (Milestone 5)
 - **Visual style:** [`2026-11-04-visual-style.md`](2026-11-04-visual-style.md), the owner's pick: "Cozy tycoon" in GoFreight green.
 - **Reference mockup:** [`docs/mockups/2026-11-03-game-screen-v1.html`](../../mockups/2026-11-03-game-screen-v1.html). It's a throwaway that shows the map, departments and upgrade panel. Open it in a browser. Its numbers and art are placeholders, and it's out of date in several ways:
   - it calls tasks "jobs" and workload "M/D";
@@ -222,12 +222,12 @@ Each employee has:
 - **Speed:** how much workload they get through per day (§5).
 - **Capacity:** how many tasks they can keep open at once (§5).
 - **Win rate:** only matters for Sales.
-- **Potential:** the ceiling their stats can grow to through experience. *Planned (M5 Staff depth & loans, #12).*
+- **Potential:** how far they can grow, as 1 to 5 stars: each star is a level they can gain. *Planned (M5 Staff depth, #12; Growth and raises, below).*
 - **Salary:** paid monthly. It starts at what they asked for when hired.
 
-Stats grow with experience toward potential. **(owner: the idea of potential; the growth curve is builder tuning)** *Planned (M5 Staff depth & loans, #12).*
+Stats grow with experience toward potential. **(owner: the idea of potential; the growth curve is builder tuning)** *Planned (M5 Staff depth, #12; Growth and raises, below).*
 
-**Salaries rise every year.** **(owner)** Each employee gets an automatic yearly raise, bigger for those whose stats grew that year, so a star employee becomes expensive over time. **(owner)** Raise sizes are builder tuning. *Planned (M5 Staff depth & loans, #12).*
+**Salaries rise every year.** **(owner)** Each employee gets an automatic yearly raise, bigger for those whose stats grew that year, so a star employee becomes expensive over time. **(owner)** Raise sizes are builder tuning. *Planned (M5 Staff depth, #12; Growth and raises, below).*
 
 **The owner** starts with speed 1.2, capacity 3 and a 45% win rate, and takes no salary. **(builder numbers)** *M6.2:* capacity 6, as every capacity doubled with the shipments (§14, Balance); a candidate's capacity is now 2–6 in Sales and 4–10 in Operations and Accounting, and nobody's capacity goes below 2.
 
@@ -249,6 +249,143 @@ Stats grow with experience toward potential. **(owner: the idea of potential; th
 - **Only the owner can move** between departments and offices. Early on, that's how a one-person company covers everything.
 - The owner isn't paid a salary. **(design call)**
 - **Letting an employee go.** The player can let an employee go for a one-off cost of one month of their salary. Their open tasks go back to the queue with the progress made, and the owner can't be let go. **(design call)** The owner first kept this for M5, then moved it into M6 Market events on 2026-12-15, because it is the player's answer to a slump (§12). **(owner)** It's a **Let go** button on the employee's stats card, with a confirm step that shows the cost, the tasks going back and the monthly saving; the cost counts as salaries. **(design call)** In Chinese, "Let go" is 資遣 / 辞退. **(owner, from the mockup review)** *M6:* built as written. The button reads "Let go · $X" and is also on each row of the department's "+N" staff list; X is the salary the card shows, policies such as Overtime included. Letting go is allowed even when the payment takes cash below zero, since it's meant as a way out of a slump, but not while the hiring dialog is open. Cancel or Esc goes back to the card; after a let-go, focus moves to that department's Hire button. A person's card opens on the side of their row (below, else above) with room for the confirm step too, so it doesn't move when the step opens; where neither side has that room, the whole card still stays on screen and scrolls inside itself. **(builder)**
+
+### Growth and raises **(owner)**
+
+*Planned (M5 Staff depth, [#12](https://github.com/carpusherw/ff-tycoon/issues/12)).* Designed with the owner on 2026-12-21, with the raise sizes argued from trial runs of the balance check (below). Loans, which this milestone first carried, were split off the same day (§14, Loans).
+
+**Why.** Staff are the same on their last day as on their first, so a hire is a number the player buys once. The owner wants people to be worth caring about: a first hire who becomes the company's star, and a price for that. **(owner)** It also has to add nothing to manage, since the game already asks a lot of the player (§19, Later milestones). **(owner)**
+
+**Goals**
+- **The hiring roll has a find.** A cheap candidate with a lot of room to grow is the rare pull; an experienced one is good today and has little room left.
+- **The player sees their people get better**, without clicking anything.
+- **Stars get expensive.** Someone who grew a lot costs clearly more than when they were hired, so late in a run the player weighs more people against software.
+- **Pay rises the way it does in a real company:** a little for everyone, more for those who got better. A flat 5% a year for everybody reads wrong. **(owner)**
+
+**Non-goals**
+- Training, promotions, salary negotiation, and people quitting. Each adds a screen or a decision. **(owner)** They are parked (§18).
+- Reaching the late cash targets with raises. The trials below show a yearly raise can't; the owner accepted that the late cash lines needn't be met. **(owner)**
+- The owner's own stats growing. The first three years lean on the owner, and they are balanced as they are. **(design call)**
+- Loans and the low-cash warning (§14, Loans).
+
+**Anti-goals**
+- **Something new to manage.** No new screen, and no decision beyond the two the player already has: whom to hire and whom to let go.
+- **A raise the player didn't see coming.** The year's raises are always told, in the yearly report or the log.
+- **The first three years change.** They stay as risky as they are (§14, Balance).
+- **A loophole around raises.** Letting a veteran go and hiring a new person at year-one pay must not undo the yearly raise (see Raises).
+
+#### Approaches
+
+*How people grow.*
+1. **By the days they work, in levels (picked).** A day counts when the person has work on their desk. Levels come at set numbers of worked days, the same for every department, so an idle hire doesn't grow and a busy one grows at a pace the player can learn.
+2. **By tasks finished.** What the owner was first shown. A person finishes very different numbers of tasks by department, by capacity and above all by software: an operator with GoFreight FMS finishes several times the tasks of one without. One set of thresholds would have some people at their ceiling within a year and others never near it. **(design call: 1 over 2; the owner said yes to "experience from the tasks they finish", and 1 keeps what that meant, that people grow by working.)**
+3. **By time in the company.** Simplest, but an idle person grows too, and nothing about it rewards keeping people busy.
+
+*How pay rises.* Measured with a throwaway yearly raise in the balance check, 100 simulated ten-year games a cell (500 for the first row):
+
+| Raise a year, for everyone | Cash in years 5–8, months of costs | Cash in year 10 | Typical player bankrupt after year 3 | No-software player bankrupt after year 3 |
+|---|---|---|---|---|
+| None (today) | 39.7 | 57.4 | 1% | 6% |
+| 2% | 36.1 | 52.0 | 5% | 8% |
+| 3% | 35.3 | 50.8 | 7% | 15% |
+| 5% | 32.3 | 46.7 | 9% | 26% |
+| 10% | 24.7 | 36.4 | 17% | 58% |
+| 20% | 4.0 | 20.8 | 50% | 79% |
+| 10%, and everyone 5% faster a year for 4 years | 29.9 | 42.5 | 10% | 27% |
+
+A company with the GoFreight suite pays about 22% of its revenue in salaries, so a raise barely touches it; a company without software pays 85–100%, so a few percent tips it over. No size of raise brings late cash near 6–15 months before it sinks the weak company. Growth takes back about half of a raise, because faster staff mean fewer hires. The simulated players never let anyone go and hire while losing money, so a person playing would do better than these shares; by how much wasn't measured.
+
+1. **Raises only with levels**, plus 1–2% for everyone. Nobody is sunk; late cash stays where it is.
+2. **A flat 3–5% for everyone**, plus more for levels. A harder middle game; it reads wrong for a real company.
+3. **A cost that grows with profit**, such as a year-end bonus. Only this kind reaches the late cash targets, but it lowers the score without adding risk, and it needs its own design. Parked (§18).
+4. **A mix (picked): about 2% for everyone and about 6% more for each level gained that year.** **(owner)** The owner took the risk that comes with it: about 1 in 10 typical players and about 1 in 4 no-software players bankrupt after year 3 "is not that worse". **(owner)**
+
+#### Potential and levels
+
+- Every employee but the owner has a **level**, 0 when hired, and a **potential** of 1 to 5 **stars**: how many levels they can gain. **(owner: stars, 1–5)**
+- **A candidate's stars are rolled** apart from their stats, so a roll can hold a strong candidate with one star and a weak one with five. Five stars is rare. Starting chances: 25%, 30%, 25%, 14% and 6% for one to five stars. **(builder numbers)**
+- **Stars raise the asking salary only a little**: 2% a star to start with. **(owner: a little; builder: the number)**
+- **A level comes with worked days.** A day counts for a person when they have at least one task on their desk that day. Levels 1 to 5 come at 120, 300, 540, 840 and 1,200 worked days: someone always busy gains two levels in their first year, then one a year, and reaches level 5 early in their fourth year. **(builder numbers)**
+- **What a level gives**, to start with **(builder numbers)**:
+  - speed: 8% of the speed they were hired with;
+  - win rate, for Sales staff: 2 points;
+  - capacity: 1 more at levels 2 and 4.
+
+  So a five-star salesperson hired at 1.2 speed, capacity 4 and a 45% win rate ends at 1.68, 6 and 55%.
+- A person **stops growing at their potential**. Nothing else changes for them.
+- **The owner** has no level and no stars, and never changes. **(design call)**
+
+#### Raises
+
+- **At each year end, every employee but the owner gets a raise:** 2% for everyone, and 6% more for each level they gained since the last year end. **(owner: the mix; builder: the two numbers, kept within 1–3% and 4–8%)** A hire who gained two levels in their first year gets 14%; a veteran at their potential gets 2%.
+- **A level is worth more than it costs:** about 8% more work for 6% more pay. Growing people stays a good deal, and the 2% is the squeeze.
+- **A candidate's asking salary rises 2% a year** with the game's year, on top of what the roll asks. **(design call)** It is the same 2% as everyone's raise, so a new hire in year 6 costs what a year-1 hire with no levels has come to cost, and letting people go to hire them again saves only what their levels added.
+- The raise takes effect with the new year: the month end that closes the year still pays the old salaries.
+- **The last year end gives no raise**, since the run ends there.
+- Letting someone go costs a month of the salary they have now (§8, Placement rules).
+
+#### What the player sees
+
+The look and the words are in the mockup ([`docs/mockups/m5-staff-depth.html`](../../mockups/m5-staff-depth.html)), which the owner reviews before the build; its five open choices are marked there, with the builder's pick.
+
+- **Hiring card:** a row of five stars under the stats, as many filled as the candidate's potential, with a line under it for what they can reach ("Can gain 3 levels: up to speed 1.5, capacity 7"). The asking salary and the monthly cost read as today.
+- **Stats card:** "Level 2 of 5" with the stars (filled for levels gained, outlined for levels still to gain), and a thin bar for the way to the next level. The lists under each stat gain a line for levels ("+0.2 from 2 levels"), next to the lines for software and policies (§8, Staff on screen). The salary line says what they were hired at.
+- **A level-up is a small moment, and never a pause.** **(owner)**
+  - A line in the log: "Nora reached level 2: speed 1.2 → 1.3."
+  - A sparkle on the person's chip, once.
+  - A small "↑" on their chip, and on their row in the "+N" list, for 7 days, so the player can find who it was.
+  - **Someone folded into "+N":** the "+N" chip sparkles, once however many of its people levelled up that day; the log line and the "↑" are the same as for anyone. **(owner)**
+- **"+N" staff list:** each row shows the person's level and stars with their stats.
+- **Yearly report:** one line for the raises that start now, with the biggest one named: "Raises: +$4,200 / mo from this month · biggest: Nora +$600 / mo." **(owner)** With "Pause for big moments" off there is no report (§14), so the log carries the same line.
+- **Money this month** and the top bar's net per month show the new salaries from the first day of the year, as any salary change does.
+
+In Chinese: potential is 潛力 / 潜力, level 等級 / 等级 ("2 級 / 2 级"), and a raise 調薪 / 调薪. A level-up isn't called 升級 / 升级, which is the Upgrades panel's word (§11); the log says 升上 2 級 / 升到 2 级. **(design call, for the owner to check at the mockup review)**
+
+#### First-time guidance
+
+Nothing this milestone adds starts hidden: the stars are on the first hiring card, where the player meets them.
+
+- **One note**, the first time the hiring dialog opens in a run with the tutorial on: it points at a candidate's stars and says "Stars show how far a person can grow. People level up as they work, and get a raise each year end." "Got it" closes it, as for the other notes (§16, First-time guidance).
+- The first level-up and the first raise need no note: the log line, the sparkle and the yearly report's line say what happened where it happens.
+- A run that started before this milestone and has the tutorial on shows the note the next time it hires.
+
+#### Saves
+
+Saves become **format 7** (§16, Saving). A save from before:
+- every employee starts at level 0 with no worked days, and gets their stars by a fixed rule from their id, at the chances above, so the same save always loads to the same stars;
+- candidates in an open hiring roll get stars the same way;
+- salaries stay as they are, and the first raise comes at the next year end.
+
+Past time in the company isn't counted: it would level up a whole company on loading and hand it one large raise at the next year end. **(design call)**
+
+#### Balance
+
+This milestone moves these targets (§14, Balance):
+
+| Target | Before | From M5 |
+|---|---|---|
+| Typical player bankrupt after year 3 | under 5%, must | under 12%, must **(owner)** |
+| No-software player bankrupt after year 3 | under 10%, must | under 30%, must **(owner)** |
+| Cash in months of costs, years 5–8 and year 10 | aims | reported only **(owner)** |
+| Bankrupt in years 1–3 | 8–12%, must | unchanged |
+| Cash in months of costs, years 1–4 | 3–9, must | unchanged |
+| Shipments per operator, both lines | musts | unchanged |
+| The suite's company is worth more than the no-software one | must | unchanged |
+
+- **Tuned towards:** about 1 in 10 for the typical player and about 1 in 4 for the no-software player. The raise numbers stay believable before they chase those: if the starting numbers leave the game safer than that, it is recorded, not tuned up.
+- **The first three years are the tight one.** Levels and raises both start in year 1. In the trials above the share bankrupt by year 3 read 15% with no raise, 16% at 2–5%, 18% at 10% and 17% at 10% with faster staff, at 100 games each (the check's own figure, at 500 games, is 11.4%). To hold the band the builder may change what a level gives, the worked days a level takes, and the two raise sizes within their ranges. Start cash, the margin and when raises happen are the owner's. If nothing within the ranges holds the band, the build stops and brings the owner the table. **(design call)**
+- **Growth lifts shipments per operator.** The no-software line (20–50) is the one at risk late in a run; if it goes over, a level gives less.
+- The check's simulated players stay as they are: they pick hires by speed × capacity ÷ salary, ignore stars and never let anyone go.
+- The events' survival check is run again (§12).
+
+#### Left to the builder
+
+- Every number above marked as a builder number, within the ranges given.
+- How a worked day is counted in the day step, and where the level-up is applied.
+- Stars are drawn from a random stream of their own, as the events' schedule is (§12), so a seed's other results stay what they were and the balance check compares like with like.
+- More than a few level-ups in one office on one day may share one log line.
+- The sparkle follows the browser's reduced-motion setting, as the game's other movement does.
+- How the yearly report stores its raise figures.
 
 ## 9. Customers and satisfaction **(owner)**
 
@@ -497,7 +634,7 @@ A random event system makes every run tell a different story and keeps the map a
 - Events that ask the player to choose ("pay to reroute, or wait"). An event happens; the player's answer is in how they run the company.
 - Events that change demand on one lane only. Demand and price events act on the whole company.
 - A Lunar New Year shutdown (it's a calendar rule, not an event) and a carrier alliance reshuffle (it only makes sense with Pricing).
-- Loans (M5) and the run's story on the end screen (M7).
+- Loans (#54) and the run's story on the end screen (M7).
 
 **Anti-goals**
 - **It takes a political side** (§2). A tariff or a conflict never names a country or a side. A tariff is "a new round of tariffs" and acts on all trade; a conflict is "fighting near the southern Red Sea" and happens only there, never at a strait whose name would point at a country. Seas, canals and port cities are named, as the map already names them. **(design call)**
@@ -655,7 +792,7 @@ How the pieces work:
 At the end of each year the clock pauses (with auto-pause on, §16) and a **"Year N report"** opens with that year's numbers: payments received (invoices paid in M1; local charges and handling fees too from M2), salaries, rent, late fees, **hiring (job ads and re-rolls)**, **expansion (agents and offices)** (M2), **software** and **upgrades** (M3), **profit**, cash at the start → end of the year, quotes won / lost and the win rate, shipments delivered, and staff at year end. Profit counts every cost, so **profit always equals the change in cash** over the year. **"Continue"** (or Enter / Space / Esc) resumes at the speed the player had. With auto-pause off, no report pops up. The final year's report is shown on the end screen instead (§15).
 
 ### Loans **(owner)**
-*Planned (M5 Staff depth & loans, #12).* Until then, **the company goes bankrupt when cash is below zero at a month end.**
+*Planned ([#54](https://github.com/carpusherw/ff-tycoon/issues/54)).* The owner took loans out of M5 on 2026-12-21: the risk of bankruptcy is still low, so a loan has little to answer yet. **(owner)** The low-cash warning waits with them. Until then, **the company goes bankrupt when cash is below zero at a month end.**
 
 - **The player can take a loan at any time**, up to a limit based on company value, with monthly interest and repayments. **(design call)**
 - **Emergency loan:** if cash goes below zero, the bank steps in automatically at a worse rate. **(design call)**
@@ -688,7 +825,7 @@ At the end of each year the clock pauses (with auto-pause on, §16) and a **"Yea
 | The GoFreight suite's bill, as a share of the year's revenue | under 1% | at most about 20% **(owner)** |
 | An agent's shipment, for a company with the GoFreight suite | earns its handling fee | still earns money after the software's prices |
 
-The cash targets were agreed with the owner as "6–12 months in years 5–10". The trials below reach that in years 5–8; by year 10 the best they do without sinking games in the middle years is 19–27 months, so year 10 gets its own line. Yearly raises (§14, with M5) will close the rest.
+The cash targets were agreed with the owner as "6–12 months in years 5–10". The trials below reach that in years 5–8; by year 10 the best they do without sinking games in the middle years is 19–27 months, so year 10 gets its own line. Yearly raises (§14, with M5) will close the rest. *M5 design, 2026-12-21:* trial runs showed raises can't (§8, Growth and raises), and the owner accepted that the late cash lines needn't be met; from M5 they are reported only. **(owner)**
 
 The 20% is a limit on the price list, not a rule in the game: no bill is ever cut off, and the player never sees a cap. It keeps GoFreight from looking expensive. **(owner)**
 
@@ -698,7 +835,7 @@ The 20% is a limit on the price list, not a rule in the game: no bill is ever cu
 - *Reported only:* the player who expands as fast as cash allows.
 
 **Not in this round**
-- Yearly raises. They arrive with M5 Staff depth & loans (#12), which gets its own balance pass. **(owner)**
+- Yearly raises. They arrive with M5 Staff depth (#12), which gets its own balance pass. **(owner)**
 - The Sales queue that passes 200 tasks late in a run (§19). M4's Pricing department changes it (#10).
 - What upgrades do, and how they are laid out (#22). Their prices are retuned, below. *As built:* they weren't (As built, below).
 - The events' numbers (§12), unless the check shows a slump no longer bites or sinks a careful company.
@@ -830,7 +967,7 @@ The formula shape is a **(design call)**. The weights are builder tuning.
 
 *M3:* software and upgrades don't add to company value; they pay back through profit (§11). **(design call, built)**
 
-*M1:* company value = cash + network ($50,000 per office, $5,000 per agent) + customer book (what active customers paid over the last 360 days). Loans arrive with M5 Staff depth & loans (#12) and the satisfaction weighting with M4 Specialist departments & satisfaction (#10). *M2:* the same formula, now with every office and agent the player adds. Signing or opening costs exactly its network value, so it moves money from cash to network. The customer book counts customer invoices only, not local charges or handling fees. In Chinese, "Network" is 版圖 / 版图 **(owner)**.
+*M1:* company value = cash + network ($50,000 per office, $5,000 per agent) + customer book (what active customers paid over the last 360 days). Loans are planned (#54) and the satisfaction weighting with M4 Specialist departments & satisfaction (#10). *M2:* the same formula, now with every office and agent the player adds. Signing or opening costs exactly its network value, so it moves money from cash to network. The customer book counts customer invoices only, not local charges or handling fees. In Chinese, "Network" is 版圖 / 版图 **(owner)**.
 
 **End-of-run screen:**
 - The headline value with its breakdown, e.g. "Cash $2.1M + Network $1.4M + Customer book $4.7M = **$8.2M** · Normal". *Built.*
@@ -904,7 +1041,7 @@ Tab is left alone so it keeps moving keyboard focus. There's no key for expandin
 - **Phone map** **(owner)**: the map is drawn wider than the screen (1.6× its width in M2, about 220 px tall) in a strip that scrolls sideways; the page itself still never scrolls sideways. The strip centers on the office on screen, as far as the map's edges allow: at once on load, then smoothly when the office changes (at once with reduced motion). **(builder: the timing)** A label that doesn't fit near its pin is hidden; the pin stays tappable. On a landscape phone the map is capped in height and shows the whole world without scrolling. **(builder)** *M6:* the map is drawn 1.44× the screen's width at the same height, showing more sea above Europe, so the news ticker on the strip's top edge covers no port's pin. **(builder, for the owner to check at the play-test)**
 - **On phone the popup is a bottom sheet** **(owner)** that slides up below the map, so the map stays visible and its pins stay tappable. Its content is centered, and a backdrop tap, Esc or its close button closes it. On laptop the popup stays anchored to the pin.
 
-**Hiring screen:** shows the rolled candidates side by side in fixed slots with their stats and salary, plus Hire and Re-roll buttons (§8). Potential is added in M5 Staff depth & loans (#12). **(owner: gacha-style review)** *M3:* with the Recruiter partnership a roll fills a **fourth slot** (key 4). The recruiter and the job board account are offered under the candidates. **(owner, from the mockup review)**
+**Hiring screen:** shows the rolled candidates side by side in fixed slots with their stats and salary, plus Hire and Re-roll buttons (§8). Potential is added in M5 Staff depth (#12; §8, Growth and raises). **(owner: gacha-style review)** *M3:* with the Recruiter partnership a roll fills a **fourth slot** (key 4). The recruiter and the job board account are offered under the candidates. **(owner, from the mockup review)**
 
 **Auto-pause** on Easy and Normal for important moments: event warnings, loan warnings, a customer about to leave, the end of a year, and the hiring screen. **(design call)** The player can switch it off. **On Hardcore the clock never pauses on its own** (§13). **(owner)** *M1:* the clock pauses at each year end (with the yearly report) and holds while the hiring dialog is open, both controlled by the "Pause at each year end" setting (on by default). Bankruptcy and the end of the run always stop the clock. The other moments come with their features. *M6:* an event card pauses the game the way a launch card does (§12).
 
@@ -1069,6 +1206,8 @@ New player-facing words, confirmed at the owner's mockup review **(owner)**: Tut
 - Rotating upgrade offers: a few limited-time offers each month that disappear if skipped, such as a radio campaign or a discounted trade show (from the M3 brainstorm). The owner left them out of M6 on 2026-12-15. **(owner)**
 - A "Restore backup" button for the backup save slot (§16). **(owner)**
 - Ending an agent contract (§10). The owner left it out of M2. **(owner)**
+- Staff training, promotions, salary negotiation and people quitting. The owner left them out of M5: each adds a screen or a decision (§8, Growth and raises). **(owner)**
+- A cost that grows with profit, such as a year-end bonus, to take back a rich company's late surplus. Yearly raises can't do it (§8, Growth and raises).
 
 ## 19. Milestones
 
@@ -1255,7 +1394,8 @@ The roadmap and the milestone order live in [GitHub milestones](https://github.c
 
 - **M3.5 First-time guidance:** [#24](https://github.com/carpusherw/ff-tycoon/issues/24), built 2026-12-10 (§16, and above). The owner added it on 2026-12-10, before M4: the screen had become too much for a first-time player, and M4 adds more to it. **(owner)**
 - **M4 Specialist departments & satisfaction:** [#10](https://github.com/carpusherw/ff-tycoon/issues/10), after M6; #11 and #24, which it needed, are built (§6, §7, §9, the customer portal from §11, and the three events that need it from §12).
-- **M5 Staff depth & loans:** [#12](https://github.com/carpusherw/ff-tycoon/issues/12), independent (§8, §14). Letting staff go moved from here to M6 and is built there.
+- **M5 Staff depth:** [#12](https://github.com/carpusherw/ff-tycoon/issues/12), designed 2026-12-21 (§8, Growth and raises). Letting staff go moved from here to M6 and is built there. Loans moved to [#54](https://github.com/carpusherw/ff-tycoon/issues/54) on 2026-12-21: the owner left them out because the risk of bankruptcy is still low. **(owner)**
+- **Loans:** [#54](https://github.com/carpusherw/ff-tycoon/issues/54), not scheduled (§14, Loans).
 - **M6 Market events:** [#13](https://github.com/carpusherw/ff-tycoon/issues/13), built 2026-12-16 and play-tested by the owner on 2026-12-17 (§12, letting staff go from §8, and above).
 - **M6.2 Balance round 1:** [#42](https://github.com/carpusherw/ff-tycoon/issues/42), built 2026-12-19 (§14, Balance, and above). The owner added it on 2026-12-18, before difficulty modes. **(owner)**
 - **M6.5 Difficulty modes:** [#35](https://github.com/carpusherw/ff-tycoon/issues/35), after #42 (§13). #13, which it needs, is built.
