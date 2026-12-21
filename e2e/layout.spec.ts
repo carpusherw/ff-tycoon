@@ -642,8 +642,13 @@ test.describe("a phone with the software screen, a launch card or the hiring dia
 
         await page.locator('[data-hire-dept]').first().click();
         await expect(page.locator('.cands > li')).toHaveCount(4);
+        // Each candidate's Potential row, its five star places in sight.
+        for (const candidate of await page.locator('.cands > li').all()) {
+          await expect(candidate.locator('.stat-potential .stars svg')).toHaveCount(5);
+          await expect(candidate.locator('.stat-potential .stars')).toBeVisible();
+        }
         await settle(page);
-        await expectNoSidewaysOverflow(page, `${lang} hiring dialog`);
+        await expectNoSidewaysOverflow(page, `${lang} hiring dialog with its stars`);
       });
     });
   }
