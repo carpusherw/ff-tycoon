@@ -41,7 +41,7 @@ import { SoftwareDialog } from './SoftwareDialog';
 import { Tooltip } from './Tooltip';
 import { LogSection, MoneySection, SidePanel } from './SidePanel';
 import { TopBar } from './TopBar';
-import { CompanyUpgrades, DeptUpgradesSheet, OFFICE_UPGRADES, UpgradeList, UpgradesDialog } from './Upgrades';
+import { CompanyUpgrades, DeptUpgradesSheet, OFFICE_UPGRADES, OFFICE_UPGRADES_HOTKEY, UpgradeList, UpgradesDialog } from './Upgrades';
 import { useMediaQuery } from './useMediaQuery';
 import { YearReportDialog } from './YearReportDialog';
 
@@ -442,9 +442,11 @@ export function GameScreen({
     const owner = store.getState().employees.find((e) => e.isOwner);
     if (owner?.dept !== dept || owner.officeId !== viewedOfficeId) workHere(dept);
   };
-  const stepTo = (step: 1 | -1) => () => {
+  /** Shows the previous or next office in office order; the office it went to, or null with one office. */
+  const stepView = (step: 1 | -1) => {
     const id = stepOffice(store.getState(), viewedOfficeId, step);
     if (id) setViewedOfficeId(id);
+    return id;
   };
   // The game's own keys; each dialog brings its own keys while it's open.
   useHotkeys(!frozen && !modalOpen && holds === 0, {
@@ -467,15 +469,34 @@ export function GameScreen({
     'shift+s': () => hireHere('sales'),
     'shift+o': () => hireHere('ops'),
     'shift+a': () => hireHere('accounting'),
-    '[': stepTo(-1),
-    ']': stepTo(1),
+    '[': () => void stepView(-1),
+    ']': () => void stepView(1),
     '?': () => setHelpOpen(true),
     // A hidden part's key does nothing.
     ...(shown('software') ? { w: openSoftware } : {}),
     ...(shown('companyUpgrades') ? { u: openUpgrades } : {}),
+    // Bound even while hidden, as the job-ad keys are, so it never falls back to U: it does nothing until its button shows.
+    'shift+u': () => {
+      if (shown('officeUpgrades')) openOfficeUpgrades();
+    },
     ...(newsShown ? { n: toggleNews } : {}),
   });
 
+  // The office upgrades window has the board's office row, and [ and ] like the board's; a key puts focus on the chip of
+  // the office it went to, once that chip is the pressed one.
+  const [chipFocus, setChipFocus] = useState<string | null>(null);
+  useEffect(() => {
+    if (!chipFocus) return;
+    const chip = rootRef.current?.querySelector<HTMLElement>(`.up-dialog .office-tab[data-office="${chipFocus}"]`);
+    chip?.focus();
+    // On the phone the row scrolls sideways; the whole chip comes into it, not just as much as focus scrolls.
+    chip?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    setChipFocus(null);
+  }, [chipFocus]);
+  const officeUpgradesKeys = {
+    '[': () => setChipFocus(stepView(-1)),
+    ']': () => setChipFocus(stepView(1)),
+  };
   const viewedPort = state.offices.find((o) => o.id === viewedOfficeId)?.portId;
   const viewedCity = viewedPort && viewedPort in PORTS ? t(PORTS[viewedPort as PortId].cityKey) : '';
   const officeUpgradesTitle = t('upgrades.officeTitle', { city: viewedCity });
@@ -486,10 +507,11 @@ export function GameScreen({
       onSelect={setViewedOfficeId}
       actions={
         shown('officeUpgrades') && (
-          <Tooltip text={officeUpgradesTitle} className="office-ups">
+          <Tooltip text={officeUpgradesTitle} keys={[OFFICE_UPGRADES_HOTKEY]} className="office-ups">
             <button
               type="button"
               className={fresh('officeUpgrades') ? 'btn btn-soft btn-small has-dot' : 'btn btn-soft btn-small'}
+              aria-keyshortcuts={OFFICE_UPGRADES_HOTKEY.join('+')}
               onClick={openOfficeUpgrades}
               {...guideAttr('officeUpgrades')}
             >
@@ -513,6 +535,7 @@ export function GameScreen({
       onOpenDeptUpgrades={setSheetDept}
       upgradesFresh={fresh('deptUpgrades')}
       onUpgradesSeen={deptUpgradesSeen}
+      onOpenSoftware={shown('software') ? openSoftware : undefined}
       hireError={hireError}
       scrollTasks={!narrow}
       layout={narrow ? 'tabs' : 'columns'}
@@ -618,6 +641,7 @@ export function GameScreen({
               store={store}
               open={softwareOpen}
               holdsClock={settings.autoPause}
+              fx={fx}
               onClose={() => setSoftwareOpen(false)}
               onClosed={focusRoot}
             />
@@ -690,6 +714,7 @@ export function GameScreen({
               onClosed={focusRoot}
               showSoftware={shown('software')}
               showUpgrades={shown('companyUpgrades')}
+              showOfficeUpgrades={shown('officeUpgrades')}
               showNews={newsShown}
             />
             <UpgradesDialog
@@ -707,6 +732,9 @@ export function GameScreen({
               onClose={() => setOfficeUpgradesOpen(false)}
               onClosed={focusRoot}
               held={settings.autoPause}
+              // The window is for the office on screen: stepping in it changes that office, as [ and ] do on the board.
+              top={<OfficeSwitcher state={state} officeId={viewedOfficeId} onSelect={setViewedOfficeId} />}
+              keys={officeUpgradesKeys}
             >
               <UpgradeList state={state} ids={OFFICE_UPGRADES} officeId={viewedOfficeId} onBuy={buy} />
             </UpgradesDialog>

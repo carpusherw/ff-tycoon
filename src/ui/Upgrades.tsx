@@ -20,7 +20,7 @@ import { NewDot } from './guide/NewDot';
 import { Tooltip } from './Tooltip';
 import { useBackdropDismiss } from './useBackdropDismiss';
 import { useOpenPopover } from './openPopovers';
-import { useHoldHotkeys } from './useHotkeys';
+import { useHoldHotkeys, type HotkeyMap } from './useHotkeys';
 import { useModalKeys } from './useModalKeys';
 import { visibleBox, type Box } from './visibleBox';
 
@@ -31,6 +31,8 @@ export type SetPolicy = (id: UpgradeId, on: boolean) => Result;
 
 /** The key that opens the company upgrades and policies. */
 export const UPGRADES_HOTKEY = 'U';
+/** The keys that open the office upgrades of the office on screen: Shift and the company upgrades' key. */
+export const OFFICE_UPGRADES_HOTKEY = ['Shift', UPGRADES_HOTKEY] as const;
 
 const where = (id: UpgradeId) => UPGRADES[id].where;
 /** The items bought in an office, in catalog order. */
@@ -289,6 +291,10 @@ export interface UpgradesDialogProps {
   onClosed?: () => void;
   /** Whether the screen holds the clock while it is open ("Pause for big moments" on); the ribbon says which. */
   held: boolean;
+  /** Drawn under the ribbon, above the list: the office upgrades' row of offices. */
+  top?: ReactNode;
+  /** The dialog's own keys while it is open (the office upgrades' [ and ]); the game's keys are off meanwhile. */
+  keys?: HotkeyMap;
   children: ReactNode;
 }
 
@@ -296,7 +302,7 @@ export interface UpgradesDialogProps {
  * A modal list of upgrades with the M1 dialog's ribbon (the company's, or an office's). It says whether the screen
  * holds the clock while it is open. Renders nothing while closed.
  */
-export function UpgradesDialog({ open, title, onClose, onClosed, held, children }: UpgradesDialogProps) {
+export function UpgradesDialog({ open, title, onClose, onClosed, held, top, keys, children }: UpgradesDialogProps) {
   const { t } = useT();
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -320,7 +326,7 @@ export function UpgradesDialog({ open, title, onClose, onClosed, held, children 
     }
   }, [open, onClosed]);
 
-  useModalKeys(open, dialogRef, onClose);
+  useModalKeys(open, dialogRef, onClose, keys);
   const backdrop = useBackdropDismiss(onClose);
 
   if (!open) return null;
@@ -338,6 +344,7 @@ export function UpgradesDialog({ open, title, onClose, onClosed, held, children 
             </button>
           </Tooltip>
         </div>
+        {top}
         {children}
       </div>
     </div>

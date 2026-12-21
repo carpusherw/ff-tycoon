@@ -1,12 +1,13 @@
-import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useGameState, type GameStore } from '../app/store';
 import { listOf, type MsgKey } from '../i18n';
 import { useT } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
 import { AI_PARENTS, CATEGORY_OF, PRODUCT_IDS, PRODUCTS, type Category, type ProductId } from '../rules/catalog';
 import { deliveredSince } from '../rules/chain';
-import { nextDayEffects } from '../rules/effects';
+import { nextDayEffects, type EffectTable } from '../rules/effects';
 import { cashFlowPerMonth } from '../rules/money';
+import { overheadTag } from '../rules/overhead';
 import {
   cancelCost,
   canCancel,
@@ -25,6 +26,7 @@ import {
   usualShipments,
 } from '../rules/software';
 import { DEPTS, type DeptKey, type GameState, type Result, type Subscription } from '../rules/types';
+import { PORTS, type PortId } from '../rules/world';
 import { runAction } from './actions';
 import { DEPT_KEYS, signedMoney, yearOfDay } from './format';
 import { Tooltip } from './Tooltip';
@@ -93,11 +95,28 @@ const comboActs = (s: GameState) => mine(s, 'gofreightFms') !== null && mine(s, 
 
 type Step = { kind: 'subscribe' | 'cancel' | 'renewal'; id: ProductId };
 
+/**
+ * The office with the most spreadsheet overhead, as the department headers show it in whole percent (the first in
+ * office order when two show the same), or null while no office shows the tag, which is also while any FMS acts.
+ */
+function mostOverhead(s: GameState, fx: EffectTable): { portId: string; pct: number } | null {
+  let most: { portId: string; pct: number } | null = null;
+  for (const office of s.offices) {
+    const share = overheadTag(fx, office.id);
+    if (share === null) continue;
+    const pct = Math.round(share * 100);
+    if (most === null || pct > most.pct) most = { portId: office.portId, pct };
+  }
+  return most;
+}
+
 export interface SoftwareDialogProps {
   store: GameStore;
   open: boolean;
   /** Whether the clock is held while the dialog is open ("Pause for big moments" on), which its ribbon says. */
   holdsClock?: boolean;
+  /** The effects acting on the next played day (`nextDayEffects`), as the department headers use them. */
+  fx?: EffectTable;
   onClose: () => void;
   /** Called after the dialog closes when the element focused before it is gone. */
   onClosed?: () => void;
@@ -107,7 +126,7 @@ export interface SoftwareDialogProps {
  * The software screen (§11): the products by category with what each does, and Subscribe, Switch, Cancel and the
  * renewal switch, each through a confirm step that shows what the rules will charge. Renders nothing while closed.
  */
-export function SoftwareDialog({ store, open, holdsClock = true, onClose, onClosed }: SoftwareDialogProps) {
+export function SoftwareDialog({ store, open, holdsClock = true, fx, onClose, onClosed }: SoftwareDialogProps) {
   const state = useGameState(store, (s) => s);
   const [step, setStep] = useState<Step | null>(null);
   const [refusal, setRefusal] = useState<MsgKey | null>(null);
@@ -167,6 +186,7 @@ export function SoftwareDialog({ store, open, holdsClock = true, onClose, onClos
         <ProductList
           ref={dialogRef}
           state={state}
+          fx={fx}
           holdsClock={holdsClock}
           refusal={refusal}
           onClose={onClose}
@@ -184,6 +204,7 @@ export function SoftwareDialog({ store, open, holdsClock = true, onClose, onClos
 interface ListProps {
   ref: Ref<HTMLDivElement>;
   state: GameState;
+  fx?: EffectTable;
   holdsClock: boolean;
   refusal: MsgKey | null;
   onClose: () => void;
@@ -191,10 +212,12 @@ interface ListProps {
   onRenewalOn: (id: ProductId) => void;
 }
 
-function ProductList({ ref, state, holdsClock, refusal, onClose, onStep, onRenewalOn }: ListProps) {
+function ProductList({ ref, state, fx, holdsClock, refusal, onClose, onStep, onRenewalOn }: ListProps) {
   const { t, money } = useT();
   const titleId = useId();
   const owned = PRODUCT_IDS.some((id) => mine(state, id));
+  const overhead = useMemo(() => mostOverhead(state, fx ?? nextDayEffects(state)), [state, fx]);
+  const city = overhead && overhead.portId in PORTS ? t(PORTS[overhead.portId as PortId].cityKey) : '';
   return (
     <div ref={ref} className="card hire sw-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
       <div className="ribbon">
@@ -215,6 +238,9 @@ function ProductList({ ref, state, holdsClock, refusal, onClose, onStep, onRenew
             invoice: pct(B.software.combo.invoiceWorkloadMul),
           })}
         </p>
+      )}
+      {overhead && (
+        <p className="sw-hint">{t('software.overheadHint', { pct: overhead.pct, city })}</p>
       )}
       {CATEGORIES.map(({ id: category, key }) => {
         const ids = PRODUCT_IDS.filter((id) => CATEGORY_OF[id] === category && isLaunched(state, id));

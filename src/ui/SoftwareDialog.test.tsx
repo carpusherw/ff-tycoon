@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createGameStore, type GameStore } from '../app/store';
 import { I18nProvider } from '../i18n/I18nProvider';
 import type { Lang } from '../i18n';
@@ -31,6 +31,37 @@ function deliver(s: GameState, day: number, sold: number, handled = 0) {
   for (let i = 0; i < handled; i++) recordDelivery(s, 'handling');
   s.day = today;
 }
+
+/** `n` won shipments at sea sold by `officeId`: `n` active shipments there for spreadsheet overhead. */
+function busy(s: GameState, officeId: string, n: number) {
+  for (let i = 0; i < n; i++) {
+    s.shipments.push({
+      id: `s8${officeId}${i}`,
+      kind: 'sale',
+      customerId: null,
+      sellingOfficeId: officeId,
+      direction: 'export',
+      fromPortId: 'TPE',
+      toPortId: 'LAX',
+      origin: { kind: 'office', officeId },
+      destination: { kind: 'agent', agentId: s.agents[0].id },
+      status: 'atSea',
+      margin: 1000,
+      agentShare: 250,
+      localCharges: 0,
+      chargesPaid: false,
+      departDay: null,
+      arriveDay: null,
+      agentReadyDay: null,
+      arrived: false,
+      paid: false,
+      arrivalDone: false, voyage: null, readyDay: null,
+    });
+  }
+}
+/** Active shipments for +15% overhead (half of the full), and for the full +30%. */
+const HALF = B.overhead.free + (B.overhead.full - B.overhead.free) / 2;
+const FULL = B.overhead.full;
 
 const P = B.software.products;
 const usd = (n: number) => `$${n.toLocaleString('en-US')}`;
@@ -313,6 +344,83 @@ describe('SoftwareDialog', () => {
     fireEvent.click(within(kludgeport()).getByRole('switch', { name: 'Renews' }));
     expect(openSubscription(store.getState(), 'fms')?.endDay).toBeNull();
     expect(kludgeport()).toHaveTextContent('Contract anniversary: day 390. Renews on its own.');
+  });
+
+  describe('the spreadsheet overhead line', () => {
+    const hint = () => within(list()).queryByText(/^Any FMS ends spreadsheet overhead/);
+
+    it('without an FMS it names the office with the most overhead, above the FMS section', () => {
+      const s = game();
+      s.day = 100;
+      addOffice(s);
+      busy(s, 'o1', HALF);
+      busy(s, 'o90', FULL);
+      mount(createGameStore(s));
+      expect(hint()).toHaveTextContent('Any FMS ends spreadsheet overhead (now +30% in Singapore).');
+      // Near the top: directly above the FMS section.
+      const fms = within(list()).getByRole('heading', { name: 'FMS · one at a time' }).closest('section')!;
+      expect(hint()!.nextElementSibling).toBe(fms);
+    });
+
+    it.each([
+      ['the same overhead', HALF],
+      ['a little more that shows as the same percentage', HALF + 1],
+    ])('a tie names the first office: Singapore with %s', (_, singapore) => {
+      const s = game();
+      s.day = 100;
+      addOffice(s);
+      busy(s, 'o1', HALF);
+      busy(s, 'o90', singapore);
+      mount(createGameStore(s));
+      expect(hint()).toHaveTextContent('Any FMS ends spreadsheet overhead (now +15% in Taipei).');
+    });
+
+    it('shows with an RMS but no FMS', () => {
+      const s = game();
+      boughtOn(s, 10, 'rateBinderRms');
+      s.day = 100;
+      busy(s, 'o1', HALF);
+      mount(createGameStore(s));
+      expect(hint()).toHaveTextContent('Any FMS ends spreadsheet overhead (now +15% in Taipei).');
+    });
+
+    it('is gone once an FMS acts, from the day it is bought, with the tag', () => {
+      const s = game();
+      boughtOn(s, 10, 'legacyFms');
+      s.day = 100;
+      busy(s, 'o1', FULL);
+      mount(createGameStore(s));
+      expect(hint()).not.toBeInTheDocument();
+      cleanup();
+
+      // Bought today: it acts from the next played day, the day the tag already reads.
+      const today = game();
+      busy(today, 'o1', FULL);
+      boughtOn(today, 100, 'legacyFms');
+      mount(createGameStore(today));
+      expect(hint()).not.toBeInTheDocument();
+    });
+
+    it('is absent while no office reaches the overhead the tag shows', () => {
+      const s = game();
+      s.day = 100;
+      addOffice(s);
+      busy(s, 'o1', B.overhead.free + 1);
+      mount(createGameStore(s));
+      expect(within(list()).getByText('No software yet: every office runs on spreadsheets.')).toBeInTheDocument();
+      expect(hint()).not.toBeInTheDocument();
+    });
+
+    it.each<[Lang, string, string]>([
+      ['zh-Hant', '軟體', '導入任何一套 FMS 都能消除維護試算表的隱形成本（目前台北 +15%）。'],
+      ['zh-Hans', '软件', '用上任何一套 FMS 都能消除维护电子表格的隐性成本（目前台北 +15%）。'],
+    ])('speaks %s', (lang, title, text) => {
+      const s = game();
+      s.day = 100;
+      busy(s, 'o1', HALF);
+      mount(createGameStore(s), lang);
+      expect(screen.getByRole('dialog', { name: title })).toHaveTextContent(text);
+    });
   });
 
   it('Escape in a confirm step goes back to the list; Escape on the list closes', () => {

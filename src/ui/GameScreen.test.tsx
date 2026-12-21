@@ -126,6 +126,13 @@ function addTaskAt(s: GameState, officeId: string, kind: TaskKind, deadline = s.
   });
 }
 
+/** `n` won shipments at sea sold by `officeId`, each with a booking: `n` active shipments there for spreadsheet overhead. */
+function withOverheadAt(s: GameState, officeId: string, n: number = B.overhead.full) {
+  for (let i = 0; i < n; i++) addTaskAt(s, officeId, 'booking');
+  for (const sh of s.shipments) if (sh.sellingOfficeId === officeId) sh.status = 'atSea';
+  return s;
+}
+
 /** Adds an office at `portId`, with one Ops employee unless `staffed` is false. */
 function addOffice(s: GameState, id: string, portId: PortId, staffed = true) {
   s.offices.push({ id, portId, regionId: PORTS[portId].regionId, rent: 3000 });
@@ -1394,6 +1401,26 @@ describe('GameScreen: software and launch cards', () => {
     expect(screen.getByRole('dialog', { name: 'Software' })).toBeInTheDocument();
   });
 
+  it('the overhead tag opens Software as its button does, and the screen says the same percentage', () => {
+    vi.useFakeTimers();
+    stubWidth(false);
+    const store = createGameStore(withOverheadAt(gameOnDay(100), 'o1'));
+    mount(store);
+    fireEvent.click(screen.getByRole('button', { name: '3×' }));
+    const tag = within(screen.getByRole('region', { name: 'Operations' })).getByRole('button', {
+      name: /^Spreadsheet overhead \+\d+%$/,
+    });
+    const pct = /\+(\d+)%/.exec(tag.textContent!)![1];
+    fireEvent.click(tag);
+    const dialog = screen.getByRole('dialog', { name: 'Software' });
+    expect(dialog).toHaveTextContent(`Any FMS ends spreadsheet overhead (now +${pct}% in Taipei).`);
+    // The clock holds while it's open and comes back at the speed it had, as with the Software button.
+    expect(pressed('Pause')).toBe('true');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(pressed('3×')).toBe('true');
+  });
+
   it('closing the software dialog opened with W puts focus back without opening the tooltip; Tab still opens it', async () => {
     focusVisibleLikeChromium();
     const user = userEvent.setup();
@@ -1834,6 +1861,132 @@ describe('GameScreen: buying upgrades', () => {
     expect(within(row(taipei, 'Headsets')).getByRole('button', { name: 'Buy' })).toBeEnabled();
   });
 
+  describe('switching offices inside office upgrades', () => {
+    const officeUps = () => within(switcher()).getByRole('button', { name: 'Office upgrades' });
+    /** The window's own office row, as the board's: a group named Offices with a chip per office between two arrows. */
+    const rowIn = (dialog: HTMLElement) => within(dialog).getByRole('group', { name: 'Offices' });
+    const chip = (dialog: HTMLElement, city: string) =>
+      within(rowIn(dialog)).getByRole('button', { name: new RegExp(`^${city}`) });
+    const selected = (dialog: HTMLElement) =>
+      within(rowIn(dialog)).getAllByRole('button', { pressed: true }).map((b) => b.textContent);
+    /** Nothing but the ✕ beside the title: the old arrows by the title are gone. */
+    const ribbonButtons = (dialog: HTMLElement) =>
+      [...dialog.querySelectorAll('.ribbon button')].map((b) => b.getAttribute('aria-label'));
+
+    it('with one office the window has no office row', () => {
+      stubWidth(false);
+      mount(createGameStore(gameOnDay(10)));
+      fireEvent.click(officeUps());
+      const dialog = screen.getByRole('dialog', { name: 'Taipei office upgrades' });
+      expect(within(dialog).queryByRole('group', { name: 'Offices' })).not.toBeInTheDocument();
+      expect(within(dialog).queryByRole('button', { name: /office$/ })).not.toBeInTheDocument();
+      expect(ribbonButtons(dialog)).toEqual(['Close']);
+      // [ and ] do nothing there either.
+      fireEvent.keyDown(document.body, { key: ']', code: 'BracketRight' });
+      expect(screen.getByRole('dialog', { name: 'Taipei office upgrades' })).toBe(dialog);
+    });
+
+    it("shows the board's office row under its header; a chip selects that office in place, and the board follows", () => {
+      vi.useFakeTimers();
+      stubWidth(false);
+      const s = threeOffices();
+      s.upgrades.push({ upgradeId: 'officeEquipment', officeId: 'o90', level: 1, startDay: 5, endDay: null });
+      const store = createGameStore(s);
+      mount(store);
+      fireEvent.click(screen.getByRole('button', { name: '3×' }));
+      fireEvent.click(officeUps());
+      const dialog = screen.getByRole('dialog', { name: 'Taipei office upgrades' });
+      // One control: the row under the header, none by the title.
+      expect(ribbonButtons(dialog)).toEqual(['Close']);
+      const officeRow = rowIn(dialog);
+      expect(dialog.querySelector('.ribbon')!.compareDocumentPosition(officeRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(officeRow.compareDocumentPosition(dialog.querySelector('.up-list')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // Every office by name, the one on screen pressed, the owner's star on Taipei, and the board's arrows with their keys.
+      expect(within(officeRow).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
+        'Previous office',
+        expect.stringMatching(/^⌂★Taipei/),
+        expect.stringMatching(/^●Singapore/),
+        expect.stringMatching(/^●Houston/),
+        'Next office',
+      ]);
+      expect(selected(dialog)).toEqual([expect.stringContaining('Taipei')]);
+      expect(within(officeRow).getByRole('button', { name: 'Previous office' })).toHaveAttribute('aria-keyshortcuts', '[');
+      expect(within(officeRow).getByRole('button', { name: 'Next office' })).toHaveAttribute('aria-keyshortcuts', ']');
+      expect(within(officeRow).getByRole('button', { name: 'Next office' })).toHaveAccessibleDescription('Next office (])');
+      expect(levelsOwned(row(dialog, 'Office equipment'))).toBe('0 of 3 levels owned');
+
+      // Singapore's chip: the same window, now Singapore's, with Singapore's levels; focus stays on the chip.
+      const singapore = chip(dialog, 'Singapore');
+      singapore.focus();
+      fireEvent.click(singapore);
+      expect(screen.getByRole('dialog', { name: 'Singapore office upgrades' })).toBe(dialog);
+      expect(selected(dialog)).toEqual([expect.stringContaining('Singapore')]);
+      expect(levelsOwned(row(dialog, 'Office equipment'))).toBe('1 of 3 levels owned');
+      expect(document.activeElement).toBe(singapore);
+      // Buying there buys for Singapore.
+      fireEvent.click(within(row(dialog, 'Office equipment')).getByRole('button', { name: 'Buy' }));
+      expect(store.getState().upgrades.filter((u) => u.upgradeId === 'officeEquipment')).toEqual([
+        { upgradeId: 'officeEquipment', officeId: 'o90', level: 1, startDay: 5, endDay: null },
+        { upgradeId: 'officeEquipment', officeId: 'o90', level: 2, startDay: 10, endDay: null },
+      ]);
+
+      // The row's arrows wrap as on the board: previous twice goes Taipei, then Houston.
+      fireEvent.click(within(rowIn(dialog)).getByRole('button', { name: 'Previous office' }));
+      fireEvent.click(within(rowIn(dialog)).getByRole('button', { name: 'Previous office' }));
+      expect(screen.getByRole('dialog', { name: 'Houston office upgrades' })).toBe(dialog);
+
+      // The clock stayed held throughout; closing brings it back at 3×, with Houston on the board.
+      act(() => {
+        vi.advanceTimersByTime(B.dayMs * 3);
+      });
+      expect(store.getState().day).toBe(10);
+      expect(pressed('Pause')).toBe('true');
+      fireEvent.keyDown(dialog, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(pressed('3×')).toBe('true');
+      expect(officeButton('Houston')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it("[ and ] step and wrap inside the window, putting focus on the chip of the office now selected", () => {
+      stubWidth(false);
+      mount(createGameStore(threeOffices()));
+      fireEvent.click(officeButton('Singapore'));
+      fireEvent.keyDown(document.body, { key: 'U', code: 'KeyU', shiftKey: true });
+      const dialog = screen.getByRole('dialog', { name: 'Singapore office upgrades' });
+      fireEvent.keyDown(document.body, { key: ']', code: 'BracketRight' });
+      expect(screen.getByRole('dialog', { name: 'Houston office upgrades' })).toBe(dialog);
+      expect(document.activeElement).toBe(chip(dialog, 'Houston'));
+      fireEvent.keyDown(document.body, { key: ']', code: 'BracketRight' });
+      expect(screen.getByRole('dialog', { name: 'Taipei office upgrades' })).toBe(dialog);
+      expect(document.activeElement).toBe(chip(dialog, 'Taipei'));
+      fireEvent.keyDown(document.body, { key: '[', code: 'BracketLeft' });
+      expect(screen.getByRole('dialog', { name: 'Houston office upgrades' })).toBe(dialog);
+      expect(document.activeElement).toBe(chip(dialog, 'Houston'));
+      // The focus trap still holds: Tab from the last control goes back to the first, inside the window.
+      fireEvent.keyDown(document.activeElement!, { key: 'Tab' });
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      fireEvent.keyDown(dialog, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(officeButton('Houston')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it.each(['Software', 'Company upgrades and policies', 'Hiring · Sales'])('[ and ] do nothing in %s', (name) => {
+      stubWidth(false);
+      mount(createGameStore(threeOffices()));
+      if (name === 'Software') fireEvent.keyDown(document.body, { key: 'w', code: 'KeyW' });
+      else if (name === 'Hiring · Sales') fireEvent.click(hireButton('Sales'));
+      else fireEvent.keyDown(document.body, { key: 'u', code: 'KeyU' });
+      const dialog = screen.getByRole('dialog', { name });
+      fireEvent.keyDown(document.body, { key: ']', code: 'BracketRight' });
+      fireEvent.keyDown(document.body, { key: '[', code: 'BracketLeft' });
+      fireEvent.keyDown(document.body, { key: '[', code: 'BracketLeft' });
+      expect(screen.getByRole('dialog', { name })).toBe(dialog);
+      fireEvent.keyDown(dialog, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(officeButton('Taipei')).toHaveAttribute('aria-pressed', 'true');
+    });
+  });
+
   it('the shortcut list has U for the company upgrades and 4 for a fourth candidate', () => {
     mount(createGameStore(gameOnDay(1)));
     fireEvent.keyDown(document.body, { key: '?' });
@@ -2109,6 +2262,7 @@ describe('first-time guidance', () => {
     expect(within(help).getByText('Pause or resume')).toBeInTheDocument();
     expect(within(help).queryByText('Software')).not.toBeInTheDocument();
     expect(within(help).queryByText('Company upgrades and policies')).not.toBeInTheDocument();
+    expect(within(help).queryByText('Office upgrades (office on screen)')).not.toBeInTheDocument();
     fireEvent.keyDown(document.body, { key: 'Escape' });
 
     // Once they appear, so do their buttons, keys and rows.
@@ -2124,6 +2278,20 @@ describe('first-time guidance', () => {
     const all = screen.getByRole('dialog', { name: 'Keyboard shortcuts' });
     expect(within(all).getByText('Software')).toBeInTheDocument();
     expect(within(all).getByText('Company upgrades and policies')).toBeInTheDocument();
+    expect(within(all).getByText('Office upgrades (office on screen)')).toBeInTheDocument();
+  });
+
+  it('while Software is hidden the overhead tag is a plain tag, and a button once Software shows', () => {
+    stubWidth(false);
+    mount(createGameStore(withOverheadAt(guidedGame(100, ['deptUpgrades', 'officeUpgrades']), 'o1')));
+    const ops = () => within(screen.getByRole('region', { name: 'Operations' }));
+    expect(ops().getByText(/^Spreadsheet overhead \+\d+%$/).tagName).toBe('SPAN');
+    expect(screen.queryByRole('button', { name: /Spreadsheet overhead/ })).not.toBeInTheDocument();
+    cleanup();
+
+    mount(createGameStore(withOverheadAt(guidedGame(100, ['deptUpgrades', 'officeUpgrades', 'software']), 'o1')));
+    fireEvent.click(ops().getByRole('button', { name: /^Spreadsheet overhead \+\d+%$/ }));
+    expect(screen.getByRole('dialog', { name: 'Software' })).toBeInTheDocument();
   });
 
   it('while hidden, headers have no Upgrades button, Hire keeps its place, and one office shows no office row', () => {

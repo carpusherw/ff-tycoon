@@ -1181,6 +1181,41 @@ describe('DepartmentBoard: effects on the board', () => {
     expect(within(column('Sales')).queryByText(/Cut-over/)).not.toBeInTheDocument();
   });
 
+  const TIP = 'Every task in this office needs 15% more work while it runs on spreadsheets. Any FMS ends it.';
+
+  it('with Software on screen the overhead tag is a button that opens it, its tooltip saying an FMS ends it', () => {
+    const s = game();
+    busy(s, halfway);
+    const onOpenSoftware = vi.fn();
+    mount(s, vi.fn(), { onOpenSoftware });
+    for (const name of ['Sales', 'Operations', 'Accounting']) {
+      // The same pill and text, now a button, with the tooltip as its description.
+      const tag = within(column(name)).getByRole('button', { name: 'Spreadsheet overhead +15%' });
+      expect(tag).toHaveClass('fx-tag', 'is-overhead');
+      expect(tag).toHaveAccessibleDescription(TIP);
+      expect(tag.parentElement).toHaveClass('tip');
+    }
+    fireEvent.click(within(column('Operations')).getByRole('button', { name: 'Spreadsheet overhead +15%' }));
+    expect(onOpenSoftware).toHaveBeenCalledTimes(1);
+  });
+
+  it('with Software not on screen yet the overhead tag stays a plain tag', () => {
+    const s = game();
+    busy(s, halfway);
+    mount(s);
+    for (const name of ['Sales', 'Operations', 'Accounting']) {
+      expect(within(column(name)).getByText('Spreadsheet overhead +15%').tagName).toBe('SPAN');
+    }
+    expect(screen.queryByRole('button', { name: /Spreadsheet overhead/ })).not.toBeInTheDocument();
+  });
+
+  it('below the noticeable overhead there is no tag, even with Software on screen', () => {
+    const s = game();
+    busy(s, B.overhead.free);
+    mount(s, vi.fn(), { onOpenSoftware: vi.fn() });
+    expect(screen.queryByText(/Spreadsheet overhead/)).not.toBeInTheDocument();
+  });
+
   it.each([
     ['zh-Hant', '維護試算表的隱形成本 +15%'],
     ['zh-Hans', '维护电子表格的隐性成本 +15%'],

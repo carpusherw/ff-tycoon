@@ -1,10 +1,11 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Settings } from '../app/persistence';
 import { createGameStore, type GameStore } from '../app/store';
 import { I18nProvider } from '../i18n/I18nProvider';
 import type { Lang } from '../i18n';
 import { B } from '../rules/balance';
+import { endTour, revealPart } from '../rules/guidance';
 import { createGame } from '../rules/newGame';
 import type { YearReport } from '../rules/types';
 import { GameScreen } from './GameScreen';
@@ -420,6 +421,60 @@ describe('keyboard hotkeys', () => {
     expect(pressedSpeed()).toBe('1×');
   });
 
+  it('Shift+U opens the office upgrades of the office on screen; U alone still opens the company upgrades', async () => {
+    const user = mount(createGameStore(twoOffices()));
+    await user.keyboard(']');
+    expect(viewedOffice()).toEqual([expect.stringContaining('Singapore')]);
+    await user.keyboard('{Shift>}u{/Shift}');
+    expect(screen.getByRole('dialog', { name: 'Singapore office upgrades' })).toBeInTheDocument();
+    // Inside it, U and Shift+U do what U does inside the company dialog: nothing.
+    await user.keyboard('{Shift>}u{/Shift}');
+    await user.keyboard('u');
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByRole('dialog', { name: 'Singapore office upgrades' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.keyboard('u');
+    expect(screen.getByRole('dialog', { name: 'Company upgrades and policies' })).toBeInTheDocument();
+    await user.keyboard('u');
+    await user.keyboard('{Shift>}u{/Shift}');
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByRole('dialog', { name: 'Company upgrades and policies' })).toBeInTheDocument();
+  });
+
+  it('the Office upgrades button shows Shift+U in its tooltip and aria-keyshortcuts', () => {
+    mount(createGameStore(twoOffices()));
+    const button = within(screen.getByRole('group', { name: 'Offices' })).getByRole('button', { name: 'Office upgrades' });
+    expect(button).toHaveAttribute('aria-keyshortcuts', 'Shift+U');
+    expect(tipText(button)).toBe('Taipei office upgrades (⇧U)');
+    expect(tipKeys(button)).toEqual(['⇧U', '⇧', 'U']);
+  });
+
+  it('while office upgrades are hidden, Shift+U does nothing, not even the company upgrades of plain U', async () => {
+    // A guided game on day 1: office and company upgrades both still hidden.
+    const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+    endTour(s);
+    s.day = 1;
+    const hidden = mount(createGameStore(s));
+    await hidden.keyboard('{Shift>}u{/Shift}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    cleanup();
+
+    // Company upgrades shown, office upgrades not: U opens the company's, Shift+U still nothing, as a job-ad key
+    // whose button can't be used does nothing rather than falling back to its plain letter.
+    const t = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal', tutorial: true });
+    endTour(t);
+    t.day = 1;
+    revealPart(t, 'companyUpgrades', { note: false });
+    const user = mount(createGameStore(t));
+    expect(screen.queryByRole('button', { name: /Office upgrades/ })).not.toBeInTheDocument();
+    await user.keyboard('{Shift>}u{/Shift}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.keyboard('u');
+    expect(screen.getByRole('dialog', { name: 'Company upgrades and policies' })).toBeInTheDocument();
+  });
+
   it('? opens the hotkey help, which lists every key; Escape closes it', async () => {
     const user = mount(createGameStore(gameOnDay(1)));
     await user.keyboard('?');
@@ -454,11 +509,13 @@ describe('keyboard hotkeys', () => {
       { what: 'Previous / next office', keys: ['[', ']'], caps: [] },
       { what: 'Software', keys: ['W'], caps: [] },
       { what: 'Company upgrades and policies', keys: ['U'], caps: [] },
+      { what: 'Office upgrades (office on screen)', keys: ['Shift+U'], caps: [['⇧=Shift', 'U']] },
       { what: 'Show the news', keys: ['N'], caps: [] },
       { what: 'Show this list', keys: ['?', '/'], caps: [] },
       { what: 'Hire that candidate', keys: ['1', '2', '3', '4'], caps: [] },
       { what: 'Re-roll the candidates', keys: ['R'], caps: [] },
       { what: 'Continue after a year report', keys: ['Enter', 'Space'], caps: [] },
+      { what: 'Previous / next office (in office upgrades)', keys: ['[', ']'], caps: [] },
       { what: 'Close', keys: ['Esc'], caps: [] },
     ]);
 

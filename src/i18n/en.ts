@@ -381,6 +381,7 @@ export const en = {
   'software.billNote':
     'Billed at each month end on the shipments delivered that month. An RMS counts only the shipments you sold.',
   'software.none': 'No software yet: every office runs on spreadsheets.',
+  'software.overheadHint': 'Any FMS ends spreadsheet overhead (now +{pct}% in {city}).',
   'software.owned': 'Subscribed',
   'software.inCutover': 'Cut-over · {n} d left',
   'software.available': 'Available',
@@ -485,9 +486,12 @@ export const en = {
   'upgrades.policyCost': 'costs: {cost}',
   'upgrades.cantAfford': 'Not enough cash: you have {cash}.',
   'hotkey.upgrades': 'Company upgrades and policies',
+  'hotkey.officeUpgrades': 'Office upgrades (office on screen)',
+  'hotkey.officeInUpgrades': 'Previous / next office (in office upgrades)',
   // M3 effects and costs on screen (Task 12). `{amount}` is a signed figure ("+1", "−20%"); `{source}` names where
   // it comes from: a product, an upgrade or one of the fx.* words.
   'dept.overheadTag': 'Spreadsheet overhead +{pct}%',
+  'dept.overheadTip': 'Every task in this office needs {pct}% more work while it runs on spreadsheets. Any FMS ends it.',
   'dept.cutoverTag': 'Cut-over {pct} · {n} d left',
   'staff.base': '{v} on their own',
   'staff.source': '{amount} {source}',

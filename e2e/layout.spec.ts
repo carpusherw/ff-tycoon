@@ -15,6 +15,7 @@ import {
   fullStaff,
   guidedGame,
   lateOperations,
+  overheadGame,
   savedGame,
   seedSave,
   softwareGame,
@@ -582,6 +583,9 @@ test.describe('the Hire button stays put', () => {
 
         await expect(late).toBeVisible();
         await expect(tag).toHaveText(/^Spreadsheet overhead \+\d+%$/);
+        // The tag is a button that opens Software, and adds no sideways scroll.
+        await expect(tag).toHaveRole('button');
+        await expectNoSidewaysOverflow(page, 'overhead tag');
         await expect(here).toHaveCount(0);
         await record();
         await page.keyboard.press('o');
@@ -1183,6 +1187,51 @@ test.describe("buying in the Office upgrades dialog never changes its height, an
           });
         });
       }
+    });
+  }
+});
+
+test.describe('the office upgrades window switches offices in place', () => {
+  for (const viewport of [LAPTOP, PHONE]) {
+    test.describe(`${viewport.width} px`, () => {
+      test.use({ viewport });
+
+      test('Shift+U, then ] names the other office; Escape leaves it on the board', async ({ page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        // Shanghai and Rotterdam, Shanghai on screen.
+        await seedSave(page, overheadGame());
+        await continuePaused(page);
+        const pressed = page.locator('.office-tab[aria-pressed="true"]');
+        await expect(pressed).toContainText('Shanghai');
+        await page.keyboard.press('Shift+U');
+        const dialog = page.getByRole('dialog', { name: 'Shanghai office upgrades' });
+        await expect(dialog).toBeVisible();
+        // The board's office row under the window's header: both offices by name, Shanghai pressed, and the arrows.
+        const offices = dialog.getByRole('group', { name: 'Offices' });
+        await expect(offices.locator('.office-tab')).toHaveText([/Shanghai/, /Rotterdam/]);
+        await expect(offices.locator('.office-tab[aria-pressed="true"]')).toContainText('Shanghai');
+        await expect(offices.getByRole('button', { name: 'Previous office' })).toBeVisible();
+        await expect(offices.getByRole('button', { name: 'Next office' })).toBeVisible();
+        await settle(page);
+        await expectNoSidewaysOverflow(page, 'office upgrades with its office row');
+
+        await page.keyboard.press(']');
+        const rotterdam = page.getByRole('dialog', { name: 'Rotterdam office upgrades' });
+        await expect(rotterdam).toBeVisible();
+        await expect(rotterdam.locator('.office-tab[aria-pressed="true"]')).toContainText('Rotterdam');
+        await expect(rotterdam.locator('.office-tab[aria-pressed="true"]')).toBeFocused();
+        await settle(page);
+        await expectNoSidewaysOverflow(page, 'office upgrades after ]');
+        // A click on a chip selects that office, as on the board.
+        await rotterdam.locator('.office-tab', { hasText: 'Shanghai' }).click();
+        await expect(page.getByRole('dialog', { name: 'Shanghai office upgrades' })).toBeVisible();
+        await page.keyboard.press(']');
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(pressed).toContainText('Rotterdam');
+        expect(errors).toEqual([]);
+      });
     });
   }
 });

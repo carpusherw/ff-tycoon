@@ -5,7 +5,7 @@ import { HIRE_KEYS } from './HiringDialog';
 import { DEPT_HOTKEYS, hireKeys, OFFICE_HOTKEYS } from './useHotkeys';
 import { Combo, type KeyCombo } from './Kbd';
 import { Tooltip } from './Tooltip';
-import { UPGRADES_HOTKEY } from './Upgrades';
+import { OFFICE_UPGRADES_HOTKEY, UPGRADES_HOTKEY } from './Upgrades';
 import { useBackdropDismiss } from './useBackdropDismiss';
 import { useModalKeys } from './useModalKeys';
 
@@ -14,9 +14,13 @@ export interface HotkeyHelpDialogProps {
   onClose: () => void;
   /** Called after the dialog closes when the element focused before it is gone. */
   onClosed?: () => void;
-  /** Whether the Software (W), company Upgrades (U) and news (N) rows show: not while their parts are hidden. */
+  /**
+   * Whether the Software (W), company Upgrades (U), office upgrades (Shift+U) and news (N) rows show: not while their
+   * parts are hidden.
+   */
   showSoftware?: boolean;
   showUpgrades?: boolean;
+  showOfficeUpgrades?: boolean;
   showNews?: boolean;
 }
 
@@ -35,6 +39,7 @@ const GROUPS: { title?: MsgKey; rows: Row[] }[] = [
       { keys: [OFFICE_HOTKEYS.prev, OFFICE_HOTKEYS.next], what: 'hotkey.office' },
       { keys: ['W'], what: 'hotkey.software' },
       { keys: [UPGRADES_HOTKEY], what: 'hotkey.upgrades' },
+      { keys: [OFFICE_UPGRADES_HOTKEY], what: 'hotkey.officeUpgrades' },
       { keys: ['N'], what: 'hotkey.news' },
       { keys: ['?', '/'], what: 'hotkey.help' },
     ],
@@ -50,6 +55,7 @@ const GROUPS: { title?: MsgKey; rows: Row[] }[] = [
     title: 'hotkey.inDialogs',
     rows: [
       { keys: ['Enter', SPACE], what: 'hotkey.continue' },
+      { keys: [OFFICE_HOTKEYS.prev, OFFICE_HOTKEYS.next], what: 'hotkey.officeInUpgrades' },
       { keys: ['Esc'], what: 'hotkey.close' },
     ],
   },
@@ -62,6 +68,7 @@ export function HotkeyHelpDialog({
   onClosed,
   showSoftware = true,
   showUpgrades = true,
+  showOfficeUpgrades = true,
   showNews = true,
 }: HotkeyHelpDialogProps) {
   const { t } = useT();
@@ -95,6 +102,7 @@ export function HotkeyHelpDialog({
   const shown = (what: MsgKey) =>
     (what !== 'hotkey.software' || showSoftware) &&
     (what !== 'hotkey.upgrades' || showUpgrades) &&
+    ((what !== 'hotkey.officeUpgrades' && what !== 'hotkey.officeInUpgrades') || showOfficeUpgrades) &&
     (what !== 'hotkey.news' || showNews);
   return (
     <div className="dialog-backdrop" {...backdrop}>
