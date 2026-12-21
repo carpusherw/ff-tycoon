@@ -1,0 +1,36 @@
+/**
+ * United States: given names in Latin letters, common Hispanic names included. Women's names first, then men's. Proper
+ * names are not localized.
+ */
+export const US: readonly string[] = [
+  'Emma', 'Olivia', 'Ava', 'Sophia', 'Isabella', 'Mia', 'Charlotte', 'Amelia', 'Harper', 'Evelyn',
+  'Abigail', 'Emily', 'Elizabeth', 'Avery', 'Ella', 'Madison', 'Scarlett', 'Grace', 'Chloe', 'Victoria',
+  'Riley', 'Aria', 'Lily', 'Aubrey', 'Zoey', 'Hannah', 'Layla', 'Brooklyn', 'Natalie', 'Addison',
+  'Lillian', 'Leah', 'Audrey', 'Savannah', 'Allison', 'Samantha', 'Nora', 'Skylar', 'Camila', 'Anna',
+  'Paisley', 'Ariana', 'Ellie', 'Aaliyah', 'Claire', 'Violet', 'Stella', 'Sadie', 'Mila', 'Gabriella',
+  'Lucy', 'Hazel', 'Kennedy', 'Sarah', 'Madelyn', 'Caroline', 'Kaylee', 'Peyton', 'Ashley', 'Jessica',
+  'Jennifer', 'Amanda', 'Melissa', 'Stephanie', 'Nicole', 'Heather', 'Megan', 'Rachel', 'Lauren', 'Brittany',
+  'Danielle', 'Rebecca', 'Kimberly', 'Amy', 'Michelle', 'Angela', 'Christina', 'Kelly', 'Laura', 'Mary',
+  'Patricia', 'Linda', 'Barbara', 'Susan', 'Nancy', 'Lisa', 'Betty', 'Sandra', 'Donna', 'Carol',
+  'Sharon', 'Deborah', 'Cynthia', 'Kathleen', 'Pamela', 'Debra', 'Brenda', 'Diane', 'Maria', 'Guadalupe',
+  'Rosa', 'Lorena', 'Carmen', 'Lucia', 'Elena', 'Paola', 'Valeria', 'Ximena', 'Daniela', 'Esperanza',
+  'Mariana', 'Andrea', 'Alejandra', 'Veronica', 'Adriana', 'Yesenia', 'Marisol', 'Leticia', 'Tiffany', 'Crystal',
+  'Erin', 'Kayla', 'Morgan', 'Taylor', 'Sydney', 'Jasmine', 'Destiny', 'Alexis', 'Courtney', 'Kristen',
+  'Lindsey', 'Molly', 'Paige', 'Shelby', 'Tara', 'Whitney', 'Wendy', 'Tamara', 'Keisha', 'Tanya',
+  'Monique', 'Brianna', 'Jada', 'Imani', 'Kiara', 'Tasha', 'Ebony', 'Latoya', 'Julia', 'Katherine',
+  'Liam', 'Noah', 'Oliver', 'Elijah', 'James', 'William', 'Benjamin', 'Lucas', 'Henry', 'Alexander',
+  'Mason', 'Michael', 'Ethan', 'Daniel', 'Jacob', 'Logan', 'Jackson', 'Levi', 'Sebastian', 'Mateo',
+  'Jack', 'Owen', 'Theodore', 'Aiden', 'Samuel', 'Joseph', 'John', 'David', 'Wyatt', 'Matthew',
+  'Luke', 'Asher', 'Carter', 'Julian', 'Grayson', 'Leo', 'Jayden', 'Gabriel', 'Isaac', 'Lincoln',
+  'Anthony', 'Hudson', 'Dylan', 'Ezra', 'Thomas', 'Charles', 'Christopher', 'Jaxon', 'Maverick', 'Josiah',
+  'Isaiah', 'Andrew', 'Elias', 'Joshua', 'Nathan', 'Caleb', 'Ryan', 'Adrian', 'Miles', 'Eli',
+  'Robert', 'Richard', 'Mark', 'Donald', 'Steven', 'Paul', 'Kenneth', 'Kevin', 'Brian', 'George',
+  'Timothy', 'Ronald', 'Edward', 'Jason', 'Jeffrey', 'Gary', 'Eric', 'Stephen', 'Larry', 'Justin',
+  'Scott', 'Brandon', 'Gregory', 'Frank', 'Raymond', 'Patrick', 'Jerry', 'Dennis', 'Tyler', 'Aaron',
+  'Adam', 'Nathaniel', 'Zachary', 'Kyle', 'Walter', 'Peter', 'Harold', 'Douglas', 'Keith', 'José',
+  'Juan', 'Carlos', 'Luis', 'Jorge', 'Miguel', 'Alejandro', 'Diego', 'Javier', 'Fernando', 'Ricardo',
+  'Eduardo', 'Francisco', 'Roberto', 'Manuel', 'Antonio', 'Rafael', 'Ángel', 'Marco', 'Travis', 'Cody',
+  'Dustin', 'Derek', 'Shane', 'Brett', 'Corey', 'Jared', 'Austin', 'Trevor', 'Garrett', 'Spencer',
+  'Wesley', 'Bradley', 'Colton', 'Hunter', 'Chase', 'Blake', 'Cole', 'Darnell', 'Malik', 'Tyrone',
+  'Jamal', 'DeShawn', 'Terrell', 'Andre', 'Marcus', 'Xavier', 'Dominic', 'Jeremy', 'Sean', 'Vincent',
+];

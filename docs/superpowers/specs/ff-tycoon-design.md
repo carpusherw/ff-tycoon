@@ -242,6 +242,7 @@ Stats grow with experience toward potential. **(owner: the idea of potential; th
 - The player reviews them and **hires one, or pays to re-roll** ($400 in M1; $200 with the Job board account in M3).
 - **The player can hire several candidates from one roll.** **(owner)** The dialog stays open after a hire with a short "Hired {name}!" note. Each candidate sits in a **fixed slot**: a hired one becomes a "Hired ✓ {name}" placeholder of the same size, so the other cards never move. The dialog closes when the player closes it; **re-roll** refills every slot with new faces. Before each hire it shows the monthly cost, e.g. "Hiring Nora: −$3,200 / mo".
 - Candidates come from **that office's country pool**, so each country has its own profile. For example, one country's candidates are cheaper but less experienced, another's cost more but have higher win rates. **(design call, built:** each country scales salary and skill; capacity is the same everywhere**)**
+- **Names.** **(owner, 2026-12-21)** Each of the 20 countries has its own list of given names, written the way that country writes names: traditional Chinese characters for Taiwan, simplified for China, kanji and kana for Japan, Hangul for Korea, Thai and Arabic script for Thailand and the UAE, and Latin letters with the country's own accents everywhere else. A name is not translated: it shows the same in every language. An office hires from its own country's list, and while the list has names left a roll shows no name twice and none of anyone already working in that office. Given names only, common everyday ones, about as many women's as men's. *Built:* 300 names a country; once an office has used them all, any name not already in the roll may come again. A name stays a run of its own next to other text, so an Arabic name doesn't pull the number after it to its side, and a name on its own (a card's heading, an avatar letter) is set in its writing's language, so a Taiwanese name is drawn with Taiwanese letterforms in any game language. An avatar shows the name's first whole character; for a Thai name that starts with a vowel written before its consonant, the consonant. Saves keep their people's names. **(builder)**
 - Rolls cost **in-game cash only. There is never real money.** **(design call)**
 
 ### Placement rules **(owner)**
@@ -271,7 +272,7 @@ Stats grow with experience toward potential. **(owner: the idea of potential; th
 **Anti-goals**
 - **Something new to manage.** No new screen, and no decision beyond the two the player already has: whom to hire and whom to let go.
 - **A raise the player didn't see coming.** The year's raises are always told, in the yearly report or the log.
-- **The first three years change.** They stay as risky as they are (§14, Balance).
+- **The first three years get much harder.** A few points more risk is fine; the limit is about 5 points over today (§14, Balance). **(owner)**
 - **A loophole around raises.** Letting a veteran go and hiring a new person at year-one pay must not undo the yearly raise (see Raises).
 
 #### Approaches
@@ -367,13 +368,13 @@ This milestone moves these targets (§14, Balance):
 | Typical player bankrupt after year 3 | under 5%, must | under 12%, must **(owner)** |
 | No-software player bankrupt after year 3 | under 10%, must | under 30%, must **(owner)** |
 | Cash in months of costs, years 5–8 and year 10 | aims | reported only **(owner)** |
-| Bankrupt in years 1–3 | 8–12%, must | unchanged |
+| Bankrupt in years 1–3 | 8–12%, must | 8–17%, must **(owner)** |
 | Cash in months of costs, years 1–4 | 3–9, must | unchanged |
 | Shipments per operator, both lines | musts | unchanged |
 | The suite's company is worth more than the no-software one | must | unchanged |
 
 - **Tuned towards:** about 1 in 10 for the typical player and about 1 in 4 for the no-software player. The raise numbers stay believable before they chase those: if the starting numbers leave the game safer than that, it is recorded, not tuned up.
-- **The first three years are the tight one.** Levels and raises both start in year 1. In the trials above the share bankrupt by year 3 read 15% with no raise, 16% at 2–5%, 18% at 10% and 17% at 10% with faster staff, at 100 games each (the check's own figure, at 500 games, is 11.4%). To hold the band the builder may change what a level gives, the worked days a level takes, and the two raise sizes within their ranges. Start cash, the margin and when raises happen are the owner's. If nothing within the ranges holds the band, the build stops and brings the owner the table. **(design call)**
+- **The first three years may get a little riskier.** Levels and raises both start in year 1. In the trials above the share bankrupt by year 3 read 15% with no raise, 16% at 2–5%, 18% at 10% and 17% at 10% with faster staff, at 100 games each. The owner, shown those, took the rise: "from 15% to 16–18%, even 20, is acceptable". **(owner)** The check's own figure, at 500 games, reads 11.4% where that sample read 15%, so the same 5 points make its limit 17%. **(design call: reading the owner's figures as points over today)** If the share passes 17%, the builder may change what a level gives, the worked days a level takes, and the two raise sizes within their ranges. Start cash, the margin and when raises happen are the owner's; if nothing within the ranges holds the limit, the build stops and brings the owner the table. **(design call)**
 - **Growth lifts shipments per operator.** The no-software line (20–50) is the one at risk late in a run; if it goes over, a level gives less.
 - The check's simulated players stay as they are: they pick hires by speed × capacity ÷ salary, ignore stars and never let anyone go.
 - The events' survival check is run again (§12).
@@ -1387,6 +1388,12 @@ Plan: [`2026-12-18-m6.2-balance-round-1.md`](../plans/2026-12-18-m6.2-balance-ro
 Scope issue: [#50](https://github.com/carpusherw/ff-tycoon/issues/50). The owner's company, about 300 people with thousands of open quotes, outgrew the browser's storage between month ends, and the "Couldn't save" warning came and went. Three fixes that change no rule: every save stores a pruned copy, the stored save is compressed while older plain saves still load (§16, Saving), and the day's step finds expired quotes by id instead of searching the lists once for each, which took a day's step for that company from about 55 ms to about 10 ms. No number in `npm run balance` moves, and the save format version stays 6.
 
 **How it was built:** the owner's save growth was reproduced first with a scripted player, then each fix was measured on its dumped saves. The quote change was checked to give the same results: the balance check's output and a 60-day replay of the dumped saves were identical before and after.
+
+### Staff names: issue #52 — built 2026-12-21
+
+Scope issue: [#52](https://github.com/carpusherw/ff-tycoon/issues/52). The owner kept seeing the same names: every office hired from one list of 42. Now each country has 300 given names in its own writing, and a roll skips the names already in the office (§8, Names). A roll still takes one random number per name, so no number in `npm run balance` moves, and the save format version stays 6.
+
+**How it was built:** the tests came first: a list for every country, each in its writing by Unicode script, rolls without repeats, whole avatar letters and an isolated Arabic name. The balance check's JSON was byte-identical before and after.
 
 ### Later milestones
 

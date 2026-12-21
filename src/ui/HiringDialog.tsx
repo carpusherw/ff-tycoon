@@ -11,10 +11,11 @@ import { buyUpgrade } from '../rules/upgrades';
 import type { Candidate, DeptKey, Employee, GameState, Result } from '../rules/types';
 import { COUNTRIES } from '../rules/world';
 import { runAction } from './actions';
-import { DEPT_KEYS, oneDecimal } from './format';
+import { DEPT_KEYS, firstLetter, nameLangOf, oneDecimal } from './format';
 import { DiceIcon } from './Icons';
 import { Tooltip } from './Tooltip';
 import { HIRING_UPGRADES, UpgradeList } from './Upgrades';
+import { PersonName } from './PersonName';
 import type { HotkeyMap } from './useHotkeys';
 import { useBackdropDismiss } from './useBackdropDismiss';
 import { useModalKeys } from './useModalKeys';
@@ -118,6 +119,7 @@ export function HiringDialog({ store, onClosed }: HiringDialogProps) {
   const canReroll = state.cash >= rerollCost;
   const buy = (id: UpgradeId, officeId: string | null) => runAction(store, (s) => buyUpgrade(s, id, officeId));
   const focused = session.candidates.find((c) => c.candidateId === focusId) ?? session.candidates[0];
+  const nameLang = (name: string) => nameLangOf(state, session.officeId, name);
 
   return (
     <div className="dialog-backdrop" {...backdrop}>
@@ -157,11 +159,13 @@ export function HiringDialog({ store, onClosed }: HiringDialogProps) {
                 salary={pay(slot.candidate.salary)}
                 hotkey={HIRE_KEYS[i]}
                 dept={session.dept}
+                nameLang={nameLang(slot.candidate.name)}
                 onFocus={() => setFocusId(slot.candidate.candidateId)}
                 onHire={() => hire(slot.candidate)}
               />
             ) : (
-              <HiredCard key={slot.employeeId} name={slot.name} employee={state.employees.find((e) => e.id === slot.employeeId)} dept={session.dept} fx={fx} />
+              <HiredCard key={slot.employeeId} name={slot.name} nameLang={nameLang(slot.name)}
+                employee={state.employees.find((e) => e.id === slot.employeeId)} dept={session.dept} fx={fx} />
             ),
           )}
         </ul>
@@ -217,6 +221,8 @@ interface CandidateCardProps {
   /** The key that hires this candidate, if any. */
   hotkey?: string;
   dept: DeptKey;
+  /** The language the candidate's name is written in (`nameLangOf`), for the name and its avatar letter. */
+  nameLang: string | undefined;
   onFocus: () => void;
   onHire: () => void;
 }
@@ -225,8 +231,8 @@ interface CandidateCardProps {
  * A hired candidate's slot: the card stays laid out but invisible, inert and hidden from screen readers,
  * so the slot keeps its exact size, with the "Hired" note on top.
  */
-function HiredCard({ name, employee: e, dept, fx }: { name: string; employee: Employee | undefined; dept: DeptKey;
-  fx: EffectTable }) {
+function HiredCard({ name, nameLang, employee: e, dept, fx }: { name: string; nameLang: string | undefined;
+  employee: Employee | undefined; dept: DeptKey; fx: EffectTable }) {
   const { t } = useT();
   // The new employee has the candidate's stats, which lay the hidden card out exactly as it was.
   const ghost: Candidate | null = e
@@ -236,12 +242,12 @@ function HiredCard({ name, employee: e, dept, fx }: { name: string; employee: Em
     <li className="cand is-hired">
       {e && ghost && (
         <div className="cand-ghost" aria-hidden="true" inert>
-          <CandidateBody candidate={ghost} salary={salaryOf(fx, e)} dept={dept} onHire={() => {}} />
+          <CandidateBody candidate={ghost} salary={salaryOf(fx, e)} dept={dept} nameLang={nameLang} onHire={() => {}} />
         </div>
       )}
       <div className="cand-hired">
-        <span className="cand-avatar" aria-hidden="true">
-          {name.slice(0, 1)}
+        <span className="cand-avatar" aria-hidden="true" lang={nameLang}>
+          {firstLetter(name)}
         </span>
         <p>{t('hire.slotHired', { name })}</p>
       </div>
@@ -257,14 +263,16 @@ function CandidateCard({ onFocus, ...props }: CandidateCardProps) {
   );
 }
 
-function CandidateBody({ candidate: c, salary, hotkey, dept, onHire }: Omit<CandidateCardProps, 'onFocus'>) {
+function CandidateBody({ candidate: c, salary, hotkey, dept, nameLang, onHire }: Omit<CandidateCardProps, 'onFocus'>) {
   const { t, tn, money, lang } = useT();
   return (
     <>
-      <span className="cand-avatar" aria-hidden="true">
-        {c.name.slice(0, 1)}
+      <span className="cand-avatar" aria-hidden="true" lang={nameLang}>
+        {firstLetter(c.name)}
       </span>
-      <h3>{c.name}</h3>
+      <h3>
+        <PersonName name={c.name} lang={nameLang} />
+      </h3>
       <dl className="stats">
         <Stat label={t('hire.speed')} value={t('hire.speedValue', { v: oneDecimal(lang, c.speed) })} fill={c.speed / PIP_MAX.speed} />
         <Stat

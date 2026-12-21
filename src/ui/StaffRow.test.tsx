@@ -434,6 +434,44 @@ describe("StaffRow: a person's card stays in the window while it asks to let the
   });
 });
 
+describe("StaffRow: names in their country's writing", () => {
+  /** Sales staff with these names, working in a Dubai office. */
+  function inDubai(names: string[]) {
+    const { s, people } = salesWith(names);
+    s.offices.push({ id: 'o9', portId: 'DXB', regionId: 'AE', rent: 0 });
+    for (const e of people) e.officeId = 'o9';
+    return s;
+  }
+
+  it('an Arabic name has a whole avatar letter, an isolated Arabic heading, and stays isolated in the question', () => {
+    mountRow(inDubai(['فاطمة']));
+    const button = chip(/فاطمة/);
+    expect(button.getAttribute('aria-label')).toMatch(/^\u2068فاطمة\u2069, 0 of \d+ tasks open$/);
+    expect(button.querySelector('.avatar')!.textContent).toBe('ف');
+    expect(button.querySelector('.avatar')).toHaveAttribute('lang', 'ar');
+
+    fireEvent.click(button);
+    const card = document.getElementById(button.getAttribute('aria-controls')!)!;
+    const name = card.querySelector('h3 bdi')!;
+    expect(name.textContent).toBe('فاطمة');
+    expect(name).toHaveAttribute('lang', 'ar');
+    fireEvent.click(within(card).getByRole('button', { name: 'Let go · $3,200' }));
+    expect(within(card).getByRole('group').querySelector('.confirm-text')!.textContent).toBe(
+      'Let \u2068فاطمة\u2069 go? It costs $3,200, one month of salary.',
+    );
+  });
+
+  it('the full list marks each name with its writing, and leaves a name from before the lists unmarked', () => {
+    mountRow(inDubai(['محمد', 'Mia', 'سارة', 'خالد', 'ليلى', 'علي', 'مريم', 'يوسف', 'هند', 'عمر', 'نورة', 'سعيد']));
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 13 staff' }));
+    const list = screen.getByRole('dialog', { name: 'Sales staff' });
+    const langOf = (name: string) => within(list).getByRole('heading', { name }).querySelector('bdi')!.getAttribute('lang');
+    expect(langOf('محمد')).toBe('ar');
+    expect(langOf('سعيد')).toBe('ar');
+    expect(langOf('Mia')).toBeNull();
+  });
+});
+
 describe('StaffRow: Cancel has words of its own', () => {
   it.each([
     ['en', 'Cancel'],

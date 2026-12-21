@@ -1,6 +1,8 @@
 import { B } from './balance';
 import { foldEffects, nextDayEffects, rerollCostOf, rollSizeOf } from './effects';
 import { createGame } from './newGame';
+import { PERSON_NAMES } from './personNames';
+import { nextFloat } from './rng';
 import { cancelHiring, hireCandidate, hiringSlots, moveOwner, rerollCandidates, rollCandidate, startHiring } from './staff';
 import { DEPTS, type Candidate, type DeptKey, type GameState, type Task } from './types';
 import { COUNTRIES, REGIONS } from './world';
@@ -341,6 +343,100 @@ describe('gacha hiring', () => {
     s.cash = 199;
     expect(rerollCandidates(s, nextDayEffects(s))).toEqual({ ok: false, reason: 'error.cannotAfford' });
     expect(s.cash).toBe(199);
+  });
+});
+
+describe('candidate names', () => {
+  /** Puts people with these names to work in the office, as if they had been hired there. */
+  function employ(s: GameState, officeId: string, names: readonly string[]): void {
+    const owner = s.employees[0];
+    names.forEach((name, i) =>
+      s.employees.push({ ...owner, id: `e-staff-${officeId}-${i}`, name, officeId, dept: 'ops', isOwner: false }),
+    );
+  }
+  const namesOfRoll = (s: GameState) => s.hiring!.candidates.map((c) => c.name);
+
+  it("a candidate gets a name from the office's own country", () => {
+    const s = newGame();
+    s.offices.push({ id: 'o9', portId: 'DXB', regionId: 'AE', rent: 0 }, { id: 'o8', portId: 'LCH', regionId: 'TH', rent: 0 });
+    for (let i = 0; i < 50; i++) {
+      expect(PERSON_NAMES.TW).toContain(rollCandidate(s, 'o1', 'ops').name);
+      expect(PERSON_NAMES.AE).toContain(rollCandidate(s, 'o9', 'sales').name);
+      expect(PERSON_NAMES.TH).toContain(rollCandidate(s, 'o8', 'accounting').name);
+    }
+  });
+
+  it('a name takes one random draw, as before, so every other roll of the game stays the same', () => {
+    const s = newGame();
+    const replay = { rngState: s.rngState };
+    rollCandidate(s, 'o1', 'ops');
+    // Speed, capacity and the name.
+    for (let i = 0; i < 3; i++) nextFloat(replay);
+    expect(s.rngState).toBe(replay.rngState);
+  });
+
+  it("a roll never repeats a name, nor the name of anyone working in the office, while names are left", () => {
+    const s = newGame();
+    s.cash = 1e9;
+    for (let round = 0; round < 60; round++) {
+      if (round % 3 === 0) {
+        cancelHiring(s);
+        expect(startHiring(s, nextDayEffects(s), 'o1', DEPTS[round % DEPTS.length])).toEqual({ ok: true });
+      } else {
+        expect(rerollCandidates(s, nextDayEffects(s))).toEqual({ ok: true });
+      }
+      const names = namesOfRoll(s);
+      const working = new Set(s.employees.filter((e) => e.officeId === 'o1').map((e) => e.name));
+      expect(new Set(names).size).toBe(names.length);
+      expect(names.filter((n) => working.has(n))).toEqual([]);
+      // Hire two of each roll, so the office fills up as the rounds go on.
+      for (const c of s.hiring!.candidates.slice(0, 2)) expect(hireCandidate(s, c.candidateId)).toEqual({ ok: true });
+    }
+    expect(s.employees.filter((e) => e.officeId === 'o1')).toHaveLength(121);
+  });
+
+  it('with only three names left, the roll is exactly those three', () => {
+    const s = newGame();
+    const left = PERSON_NAMES.TW.slice(-3);
+    employ(s, 'o1', PERSON_NAMES.TW.slice(0, -3));
+    startHiring(s, nextDayEffects(s), 'o1', 'ops');
+    expect(namesOfRoll(s).sort()).toEqual([...left].sort());
+  });
+
+  it('the hired ones of the open roll are skipped by its re-roll', () => {
+    const s = newGame();
+    const left = PERSON_NAMES.TW.slice(-4);
+    employ(s, 'o1', PERSON_NAMES.TW.slice(0, -4));
+    startHiring(s, nextDayEffects(s), 'o1', 'ops');
+    const hired = s.hiring!.candidates[0];
+    hireCandidate(s, hired.candidateId);
+    rerollCandidates(s, nextDayEffects(s));
+    expect(namesOfRoll(s).sort()).toEqual(left.filter((n) => n !== hired.name).sort());
+  });
+
+  it("someone in another office doesn't use up a name here", () => {
+    const s = createGame({ seed: 1, homePortId: 'SHA', mode: 'normal' });
+    s.offices.push({ id: 'o9', portId: 'SZX', regionId: 'CN-S', rent: 0 });
+    employ(s, 'o9', PERSON_NAMES.CN.slice(0, -3));
+    employ(s, 'o1', PERSON_NAMES.CN.slice(-3));
+    // Everyone in Shanghai has one of the last three names, so Shanghai rolls from the names Shenzhen uses.
+    startHiring(s, nextDayEffects(s), 'o1', 'ops');
+    for (const name of namesOfRoll(s)) expect(PERSON_NAMES.CN.slice(0, -3)).toContain(name);
+  });
+
+  it('once every name works in the office, names come again, but never twice in one roll', () => {
+    const s = newGame();
+    s.upgrades.push({ upgradeId: 'recruiter', officeId: null, level: 1, startDay: 0, endDay: null });
+    employ(s, 'o1', PERSON_NAMES.TW);
+    s.cash = 1e9;
+    startHiring(s, nextDayEffects(s), 'o1', 'sales');
+    for (let i = 0; i < 30; i++) {
+      const names = namesOfRoll(s);
+      expect(names).toHaveLength(4);
+      expect(new Set(names).size).toBe(4);
+      for (const name of names) expect(PERSON_NAMES.TW).toContain(name);
+      rerollCandidates(s, nextDayEffects(s));
+    }
   });
 });
 

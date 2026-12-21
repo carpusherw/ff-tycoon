@@ -2,16 +2,36 @@ import { B } from './balance';
 import { rerollCostOf, rollSizeOf, type EffectTable } from './effects';
 import { newId } from './ids';
 import { addLog } from './log';
-import { PERSON_NAMES } from './names';
+import { PERSON_NAMES } from './personNames';
 import { pick, randInt, randRange } from './rng';
 import type { Candidate, DeptKey, GameState, HiringSession, Result } from './types';
 import { unassignAll } from './work';
 import { COUNTRIES, REGIONS } from './world';
 
-function officePool(s: GameState, officeId: string): { salaryMult: number; skillMult: number } {
+/** The country an office is in (a key of `COUNTRIES`). */
+export function officeCountry(s: GameState, officeId: string): string {
   const office = s.offices.find((o) => o.id === officeId);
   if (!office) throw new Error(`Unknown office ${officeId}`);
-  return COUNTRIES[REGIONS[office.regionId].country].pool;
+  return REGIONS[office.regionId].country;
+}
+
+function officePool(s: GameState, officeId: string): { salaryMult: number; skillMult: number } {
+  return COUNTRIES[officeCountry(s, officeId)].pool;
+}
+
+/**
+ * A name from the office's country list, in one random draw. It skips the names already in this roll and those of
+ * everyone working in the office; once the office has used every name, any name not already in the roll may come
+ * again.
+ */
+function rollName(s: GameState, officeId: string, rolled: readonly string[]): string {
+  const list = PERSON_NAMES[officeCountry(s, officeId)];
+  const inRoll = new Set(rolled);
+  const working = new Set(s.employees.filter((e) => e.officeId === officeId).map((e) => e.name));
+  const unused = list.filter((n) => !inRoll.has(n) && !working.has(n));
+  if (unused.length > 0) return pick(s, unused);
+  const notInRoll = list.filter((n) => !inRoll.has(n));
+  return pick(s, notInRoll.length > 0 ? notInRoll : list);
 }
 
 function position(value: number, min: number, max: number): number {
@@ -22,8 +42,9 @@ function position(value: number, min: number, max: number): number {
  * Rolls one candidate from the office's country pool. Speed and win rate are scaled by the
  * pool's `skillMult`; capacity is an integer drawn from the department's range, unscaled.
  * The asking salary rises with quality: the mean position of each rolled stat in its range.
+ * The name comes from the country's list and is none of `rolled`, the names already in this roll.
  */
-export function rollCandidate(s: GameState, officeId: string, dept: DeptKey): Candidate {
+export function rollCandidate(s: GameState, officeId: string, dept: DeptKey, rolled: readonly string[] = []): Candidate {
   const { salaryMult, skillMult } = officePool(s, officeId);
   const h = B.hiring;
 
@@ -42,11 +63,13 @@ export function rollCandidate(s: GameState, officeId: string, dept: DeptKey): Ca
 
   const quality = parts.reduce((a, b) => a + b, 0) / parts.length;
   const salary = Math.round(h.baseSalary[dept] * salaryMult * (0.75 + 0.5 * quality));
-  return { candidateId: newId(s, 'k'), name: pick(s, PERSON_NAMES), speed, capacity, winRate, salary };
+  return { candidateId: newId(s, 'k'), name: rollName(s, officeId, rolled), speed, capacity, winRate, salary };
 }
 
 function rollAll(s: GameState, officeId: string, dept: DeptKey, rollSize: number): Candidate[] {
-  return Array.from({ length: rollSize }, () => rollCandidate(s, officeId, dept));
+  const roll: Candidate[] = [];
+  for (let i = 0; i < rollSize; i++) roll.push(rollCandidate(s, officeId, dept, roll.map((c) => c.name)));
+  return roll;
 }
 
 /** Pays for a job ad and opens a hiring session with a fresh roll of candidates; one session at a time. */

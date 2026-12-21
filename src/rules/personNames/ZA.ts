@@ -1,0 +1,36 @@
+/**
+ * South Africa: English, Afrikaans, Zulu, Xhosa and Sotho given names. Women's names first, then men's. Proper names
+ * are not localized.
+ */
+export const ZA: readonly string[] = [
+  'Lerato', 'Thandiwe', 'Nomvula', 'Zanele', 'Nandi', 'Lindiwe', 'Ayanda', 'Nokuthula', 'Sibongile', 'Thembi',
+  'Palesa', 'Naledi', 'Dineo', 'Boitumelo', 'Mpho', 'Refilwe', 'Kgomotso', 'Tumelo', 'Karabo', 'Keabetswe',
+  'Nosipho', 'Busisiwe', 'Nompumelelo', 'Zodwa', 'Phumzile', 'Ntombi', 'Thandeka', 'Nolwazi', 'Zinhle', 'Andile',
+  'Asanda', 'Lwazi', 'Siphokazi', 'Nomsa', 'Noluthando', 'Lindelwa', 'Khanyisile', 'Nonhlanhla', 'Bongiwe', 'Mamello',
+  'Lineo', 'Puleng', 'Masego', 'Onalenna', 'Tshepiso', 'Itumeleng', 'Lesedi', 'Kamogelo', 'Rethabile', 'Neo',
+  'Bontle', 'Reitumetse', 'Katlego', 'Lebogang', 'Ofentse', 'Tebogo', 'Kelebogile', 'Gugulethu', 'Hlengiwe', 'Annelie',
+  'Marietjie', 'Elmarie', 'Riana', 'Karin', 'Mariska', 'Liezl', 'Elsabé', 'Hanlie', 'Anri', 'Elna',
+  'Ilse', 'Jana', 'Lize', 'Magda', 'Ronel', 'Sonja', 'Wilna', 'Zelda', 'Anika', 'Carina',
+  'Chantelle', 'Danelle', 'Lindie', 'Melissa', 'Nadia', 'Retha', 'Riëtte', 'Sunette', 'Elzaan', 'Marlize',
+  'Carla', 'Leandri', 'Michelle', 'Bianca', 'Heidi', 'Inge', 'Lizelle', 'Monique', 'Jessica', 'Megan',
+  'Emma', 'Sarah', 'Lauren', 'Caitlin', 'Kayla', 'Jade', 'Amy', 'Nicole', 'Tracey', 'Candice',
+  'Bronwyn', 'Shannon', 'Kirsty', 'Robyn', 'Natasha', 'Samantha', 'Kerry', 'Claire', 'Faith', 'Grace',
+  'Precious', 'Gift', 'Charmaine', 'Nokwanda', 'Mbali', 'Amahle', 'Zandile', 'Nomthandazo', 'Priya', 'Kavitha',
+  'Shireen', 'Fatima', 'Aisha', 'Zainab', 'Thobeka', 'Yolanda', 'Lindokuhle', 'Sindiswa', 'Nthabiseng', 'Mapula',
+  'Tsakani', 'Ntsako', 'Dimakatso', 'Pontsho', 'Ipeleng', 'Anathi', 'Lulama', 'Elize', 'Talitha', 'Ruth',
+  'Thabo', 'Sipho', 'Themba', 'Bongani', 'Mandla', 'Sibusiso', 'Lungile', 'Siyabonga', 'Sizwe', 'Thulani',
+  'Musa', 'Lucky', 'Vusi', 'Jabulani', 'Mthunzi', 'Sifiso', 'Nkosinathi', 'Bheki', 'Sandile', 'Mxolisi',
+  'Lwandile', 'Luthando', 'Siyabulela', 'Zola', 'Mzwandile', 'Xolani', 'Lunga', 'Ayabonga', 'Akhona', 'Lubabalo',
+  'Mfundo', 'Sakhile', 'Simphiwe', 'Thando', 'Vuyo', 'Wandile', 'Zukile', 'Unathi', 'Lindani', 'Phila',
+  'Tshepo', 'Kagiso', 'Kabelo', 'Lesego', 'Thato', 'Tumisang', 'Mothusi', 'Pule', 'Teboho', 'Lehlohonolo',
+  'Tlotlo', 'Bokang', 'Retshepile', 'Tsietsi', 'Motlatsi', 'Thapelo', 'Katleho', 'Pieter', 'Johan', 'Jan',
+  'Hendrik', 'Willem', 'Gerhard', 'Francois', 'Andries', 'Christiaan', 'Jacques', 'Riaan', 'Ruan', 'Wikus',
+  'Danie', 'Dawid', 'Gerrit', 'Jaco', 'Kobus', 'Marius', 'Morné', 'Nico', 'Schalk', 'Stefan',
+  'Theuns', 'Wian', 'Zander', 'Divan', 'Henco', 'Jurie', 'Koos', 'Pierre', 'Rudolph', 'Tiaan',
+  'Werner', 'Deon', 'Hennie', 'Gideon', 'Johannes', 'Bertus', 'Matthew', 'Ryan', 'Daniel', 'Jason',
+  'Michael', 'Bradley', 'Brandon', 'Dylan', 'Shaun', 'Craig', 'Grant', 'Gareth', 'Wayne', 'Kyle',
+  'Luke', 'Sean', 'Warren', 'Clinton', 'Darren', 'Ross', 'Blessing', 'Godfrey', 'Patrick', 'Joseph',
+  'Elias', 'Samuel', 'Moses', 'Solomon', 'Isaac', 'Kevin', 'Rajesh', 'Ashwin', 'Yusuf', 'Ebrahim',
+  'Faizel', 'Riyaad', 'Bandile', 'Khaya', 'Lethabo', 'Molefi', 'Sello', 'Mlungisi', 'Nhlanhla', 'Zwelethu',
+  'Sabelo', 'Banele', 'Melusi', 'Njabulo', 'Ntokozo', 'Mandisi', 'Wesley', 'Ettienne', 'Charl', 'Hannes',
+];
