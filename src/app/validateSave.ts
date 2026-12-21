@@ -277,9 +277,12 @@ function voyagesFit(s: GameState): boolean {
   );
 }
 
-/** No one has earned more stars than they can. */
+/**
+ * No one has earned more stars than they can, and the stars counted at the last year end are no more than they hold
+ * (the year-end raise pays for the difference).
+ */
 function starsFit(s: GameState): boolean {
-  return s.employees.every((e) => e.stars <= e.potential);
+  return s.employees.every((e) => e.stars <= e.potential && e.raiseStars <= e.stars);
 }
 
 /** The ids of `records`, or null when two of them share one. */

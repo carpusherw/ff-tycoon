@@ -736,6 +736,12 @@ describe('migrateSave', () => {
         expect(isValidSave(withStaff({ potential: 2, stars: 3 }))).toBe(false);
       });
 
+      // The year-end raise pays for the stars earned since the last one: more counted than held would be a pay cut.
+      it('refuses more stars counted at the last year end than the person holds', () => {
+        expect(isValidSave(withStaff({ potential: 3, stars: 0, raiseStars: 1 }))).toBe(false);
+        expect(isValidSave(withStaff({ potential: 3, stars: 2, raiseStars: 2 }))).toBe(true);
+      });
+
       it.each<[string, SaveRecord]>([
         ['a potential over 5', { potential: 6 }],
         ['a negative potential', { potential: -1 }],
