@@ -25,14 +25,19 @@ export interface Target {
 }
 
 /**
- * Today's game: the share of early bankruptcies the game had before balance round 1 (0.10, at 100 seeds). The round
- * first brought it down to 0.06; the owner then lowered the margin 10% to bring it back, so the first three years are
- * as risky as before the round.
+ * The share of early bankruptcies the game had before balance round 1 (0.10, at 100 seeds). The round first brought
+ * it down to 0.06; the owner then lowered the margin 10% to bring it back, so the first three years were as risky as
+ * before the round.
  */
 export const BALANCE_TODAY = { earlyBankrupt: 0.1 };
 
-/** How far the share of early bankruptcies may move from today's. */
+/** How far under that the share of early bankruptcies may go. */
 const EARLY_ROOM = 0.02;
+/**
+ * The most it may come to with staff growth and raises (M5): the owner took a few points more risk in the first three
+ * years, 5 points over the 0.114 the check read then.
+ */
+const EARLY_MAX = 0.17;
 
 export const TARGETS: readonly Target[] = [
   /** Shipments per operator a month, for a player that never buys software. */
@@ -41,15 +46,16 @@ export const TARGETS: readonly Target[] = [
   { id: 'opsGoFreight', player: 'steady', years: [7, 10], min: 100, max: null, kind: 'must' },
   /** Cash in months of fixed costs. */
   { id: 'cashEarly', player: 'steady', years: [1, 4], min: 3, max: 9, kind: 'must' },
-  { id: 'cashMiddle', player: 'steady', years: [5, 8], min: 6, max: 15, kind: 'aim' },
-  { id: 'cashEnd', player: 'steady', years: [10, 10], min: null, max: 24, kind: 'aim' },
-  /** The share of games bankrupt by day 1080, as today's within 2 points. */
+  /** Reported only since M5: the owner accepted that the late cash lines needn't be met. */
+  { id: 'cashMiddle', player: 'steady', years: [5, 8], min: 6, max: 15, kind: 'report' },
+  { id: 'cashEnd', player: 'steady', years: [10, 10], min: null, max: 24, kind: 'report' },
+  /** The share of games bankrupt by day 1080: 8% to 17% (M5). */
   { id: 'earlyBankrupt', player: 'steady', years: null, min: BALANCE_TODAY.earlyBankrupt - EARLY_ROOM,
-    max: BALANCE_TODAY.earlyBankrupt + EARLY_ROOM, kind: 'must' },
-  /** The share of games bankrupt after day 1080. */
-  { id: 'lateBankrupt', player: 'steady', years: null, min: null, max: 0.05, kind: 'must', strict: true },
-  /** The player that never buys software: under 1 in 10 (the owner's choice with the lower margin). */
-  { id: 'plainFinishes', player: 'spreadsheets', years: null, min: null, max: 0.1, kind: 'must', strict: true },
+    max: EARLY_MAX, kind: 'must' },
+  /** The share of games bankrupt after day 1080: under 12% with yearly raises (M5; it was 5%). */
+  { id: 'lateBankrupt', player: 'steady', years: null, min: null, max: 0.12, kind: 'must', strict: true },
+  /** The player that never buys software: under 30% with yearly raises (M5; it was 1 in 10). */
+  { id: 'plainFinishes', player: 'spreadsheets', years: null, min: null, max: 0.3, kind: 'must', strict: true },
   /** The steady player's median company value on the last day, less the spreadsheets player's. */
   { id: 'valueLead', player: 'steady', years: null, min: 0, max: null, kind: 'must', strict: true },
   /** The software bill ÷ revenue, in the years all three GoFreight products acted every day. */
