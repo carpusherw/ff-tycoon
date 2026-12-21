@@ -1,4 +1,4 @@
-import { COMPRESSED_MARKER, compressText, expandText } from './compress';
+import { COMPRESSED_MARKER, compressText, expandText, MAX_TEXT_BYTES } from './compress';
 
 const fixtures = Object.entries(
   import.meta.glob<string>('./__fixtures__/saves/*/*.json', { eager: true, query: '?raw', import: 'default' }),
@@ -68,6 +68,7 @@ describe('compressText and expandText', () => {
       ['the marker alone', COMPRESSED_MARKER],
       ['the marker and part of the length', stored.slice(0, 2)],
       ['the header alone', stored.slice(0, 3)],
+      ['the whole header alone', stored.slice(0, 5)],
       ['a truncated text', stored.slice(0, -1)],
       ['a text cut in half', stored.slice(0, stored.length >> 1)],
       ['a text with one character more', `${stored}A`],
@@ -79,6 +80,46 @@ describe('compressText and expandText', () => {
       ['the wrong marker', at(0, '{')],
     ])('%s', (_name, text) => {
       expect(expandText(text)).toBeNull();
+    });
+  });
+
+  describe("the text's stated length: no more is ever inflated", () => {
+    /** `stored` with the text's UTF-8 length in its header (characters 3 and 4) set to `n`. */
+    const withTextLength = (stored: string, n: number) =>
+      stored.slice(0, 3) + String.fromCharCode(Math.floor(n / 0x8000) + 0x20, (n % 0x8000) + 0x20) + stored.slice(5);
+    const text = largeText(2_000);
+    const bytes = new TextEncoder().encode(text).length;
+    const stored = compressText(text);
+
+    it('states the length that is there', () => {
+      expect(expandText(withTextLength(stored, bytes))).toBe(text);
+    });
+
+    it.each<[string, number]>([
+      ['one byte more than the text', bytes + 1],
+      ['one byte less than the text', bytes - 1],
+      ['zero', 0],
+      ['over the most a save may hold', MAX_TEXT_BYTES + 1],
+      ['the most the header can say', 0x7fff * 0x8000 + 0x7fff],
+    ])('a stated length of %s is null', (_name, n) => {
+      expect(expandText(withTextLength(stored, n))).toBeNull();
+    });
+
+    it('a stream that inflates to tens of millions of bytes behind a small stated length is null, quickly', () => {
+      // 50 MB of one letter deflates to about 50 kB: as stored, a value of about 26,000 characters.
+      const bomb = withTextLength(compressText('a'.repeat(50_000_000)), 1_000);
+      expect(bomb.length).toBeLessThan(30_000);
+      const start = performance.now();
+      expect(expandText(bomb)).toBeNull();
+      // Measured: under 4 ms and about 6 MB, where inflating it all takes about 100 ms and the whole 50 MB.
+      expect(performance.now() - start).toBeLessThan(50);
+    });
+
+    it('a text over the most a save may hold is refused when compressing', () => {
+      expect(MAX_TEXT_BYTES).toBe(64 * 1024 * 1024);
+      expect(() => compressText('a'.repeat(MAX_TEXT_BYTES + 1))).toThrow(RangeError);
+      // Three UTF-8 bytes a character: over the limit in bytes, under it in characters.
+      expect(() => compressText('運'.repeat(Math.floor(MAX_TEXT_BYTES / 3) + 1))).toThrow(RangeError);
     });
   });
 });

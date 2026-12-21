@@ -11,7 +11,7 @@ import type { GameState } from '../rules/types';
 import lateGameV5 from './__fixtures__/saves/v5/day-2000-late-game.json?raw';
 import lateGameV6 from './__fixtures__/saves/v6/day-2000-late-game.json?raw';
 import { CURRENT_SAVE_VERSION } from './migrations';
-import { COMPRESSED_MARKER, compressText } from './compress';
+import { COMPRESSED_MARKER, compressText, MAX_TEXT_BYTES } from './compress';
 import { packSave } from './pack';
 import {
   BACKUP_KEY,
@@ -330,6 +330,16 @@ describe('persistence', () => {
       storage.setItem(SAVE_KEY, text);
       expect(readSave(storage)).toEqual({ kind: 'unreadable', backedUp: true });
       expect(storage.getItem(BACKUP_KEY)).toBe(text);
+    });
+
+    it('a save too large to store reports false and leaves the stored save as it was', () => {
+      const storage = fakeStorage();
+      const s = steppedGame();
+      saveGame(storage, s);
+      const before = storage.getItem(SAVE_KEY);
+      const huge = { ...s, filler: 'a'.repeat(MAX_TEXT_BYTES) } as GameState;
+      expect(saveGame(storage, huge)).toBe(false);
+      expect(storage.getItem(SAVE_KEY)).toBe(before);
     });
 
     it('a new game backs up the compressed save exactly as stored', () => {
