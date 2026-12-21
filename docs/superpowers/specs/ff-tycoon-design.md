@@ -1242,9 +1242,9 @@ Plan: [`2026-12-18-m6.2-balance-round-1.md`](../plans/2026-12-18-m6.2-balance-ro
 
 ### Save size: issue #50 — built 2026-12-21
 
-Scope issue: [#50](https://github.com/carpusherw/ff-tycoon/issues/50). The owner's company, about 300 people with thousands of open quotes, outgrew the browser's storage between month ends, and the "Couldn't save" warning came and went. Fixes that change no rule: every save stores a pruned copy, and the stored save is compressed while older plain saves still load (§16, Saving). The save format version stays 6.
+Scope issue: [#50](https://github.com/carpusherw/ff-tycoon/issues/50). The owner's company, about 300 people with thousands of open quotes, outgrew the browser's storage between month ends, and the "Couldn't save" warning came and went. Three fixes that change no rule: every save stores a pruned copy, the stored save is compressed while older plain saves still load (§16, Saving), and the day's step finds expired quotes by id instead of searching the lists once for each, which took a day's step for that company from about 55 ms to about 10 ms. No number in `npm run balance` moves, and the save format version stays 6.
 
-**How it was built:** the owner's save growth was reproduced first with a scripted player, then each fix was measured on its dumped saves.
+**How it was built:** the owner's save growth was reproduced first with a scripted player, then each fix was measured on its dumped saves. The quote change was checked to give the same results: the balance check's output and a 60-day replay of the dumped saves were identical before and after.
 
 ### Later milestones
 
