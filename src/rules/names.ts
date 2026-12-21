@@ -92,52 +92,6 @@ export const AGENT_NAMES: readonly string[] = [
   'Hawserkloot Cargo',
 ];
 
-/** Given names for hiring candidates. Proper names are not localized. */
-export const PERSON_NAMES: readonly string[] = [
-  'Mia',
-  'Ken',
-  'Lily',
-  'Amy',
-  'Leo',
-  'Nora',
-  'Sam',
-  'Ivy',
-  'Max',
-  'Zoe',
-  'Ben',
-  'Ella',
-  'Hugo',
-  'Lena',
-  'Omar',
-  'Sara',
-  'Jun',
-  'Mei',
-  'Ravi',
-  'Priya',
-  'Yuki',
-  'Hana',
-  'Min-jun',
-  'Ji-woo',
-  'Wei',
-  'Ling',
-  'Tom',
-  'Anna',
-  'Lucas',
-  'Emma',
-  'Noah',
-  'Olivia',
-  'Felix',
-  'Clara',
-  'Mateo',
-  'Sofia',
-  'Ahmed',
-  'Layla',
-  'Jack',
-  'Grace',
-  'Daniel',
-  'Chloe',
-];
-
 /**
  * Made-up ships for market events (§12): an accident, pirates, a rubber duck spill or a ghost ship names one of the
  * company's ships at sea. Plain words put together, so they read like ships, and each was searched for so that none

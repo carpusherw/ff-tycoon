@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { EVENT_IDS } from '../rules/marketEvents';
 import { en } from './en';
-import { detectLang, formatMoney, listOf, t, tn, type MsgKey } from './index';
+import { detectLang, formatMoney, isolated, listOf, t, tn, type MsgKey } from './index';
 import { I18nProvider, useT } from './I18nProvider';
 import { zhHans } from './zhHans';
 import { zhHant } from './zhHant';
@@ -188,5 +188,89 @@ describe('i18n', () => {
     }
     render(createElement(I18nProvider, { lang: 'zh-Hans', children: createElement(Probe) }));
     expect(screen.getByText(/^zh-Hans\|.*Mei.*\|.*5$/)).toBeInTheDocument();
+  });
+  it('puts a right-to-left param in as its own isolated run, so the text after it stays on its side', () => {
+    const name = 'محمد';
+    expect(t('en', 'hire.preview', { name, amount: '$3,200' })).toBe('Hiring \u2068محمد\u2069: −$3,200 / mo');
+    expect(t('en', 'hire.hired', { name })).toBe('Hired \u2068محمد\u2069!');
+    expect(t('zh-Hant', 'staff.letGoAsk', { name, cost: '$3,200' })).toBe('要資遣 \u2068محمد\u2069 嗎？要付 $3,200，等於一個月的薪資。');
+    // A left-to-right name can't be pulled out of place in a left-to-right sentence; it goes in as it is.
+    expect(t('en', 'hire.hired', { name: 'สมชาย' })).toBe('Hired สมชาย!');
+    expect(t('en', 'hire.hired', { name: 'Émilie' })).toBe('Hired Émilie!');
+  });
+
+  describe('a person\'s name in Chinese copy', () => {
+    const ar = '\u2068محمد\u2069';
+    // Each name: how it reads beside Chinese text, a Chinese or Japanese name with no space, any other with one.
+    const cases: [string, string, string][] = [
+      ['Taiwanese', '宏仁', '宏仁'],
+      ['Japanese', 'さくら', 'さくら'],
+      ['Latin', 'Mia', ' Mia '],
+      ['accented Latin', 'Émilie', ' Émilie '],
+      ['Arabic', 'محمد', ` ${ar} `],
+      ['Thai', 'สมชาย', ' สมชาย '],
+      ['Korean', '민준', ' 민준 '],
+    ];
+    const trimEnd = (s: string) => s.replace(/ $/, '');
+
+    it.each(cases)('zh-Hant, a %s name', (_, name, spaced) => {
+      expect(t('zh-Hant', 'hire.preview', { name, amount: '$3,200' })).toBe(`錄用${trimEnd(spaced)}：−$3,200 / 月`);
+      expect(t('zh-Hant', 'hire.hired', { name })).toBe(`已錄用${trimEnd(spaced)}！`);
+      expect(t('zh-Hant', 'staff.letGoAsk', { name, cost: '$3,200' })).toBe(`要資遣${spaced}嗎？要付 $3,200，等於一個月的薪資。`);
+      expect(t('zh-Hant', 'log.hired', { name })).toBe(`已錄用${trimEnd(spaced)}。`);
+      expect(t('zh-Hant', 'log.letGo', { name, amount: '$3,200' })).toBe(`已資遣${trimEnd(spaced)}，支付 $3,200。`);
+    });
+
+    it.each(cases)('zh-Hans, a %s name', (_, name, spaced) => {
+      expect(t('zh-Hans', 'hire.preview', { name, amount: '$3,200' })).toBe(`录用${trimEnd(spaced)}：−$3,200 / 月`);
+      expect(t('zh-Hans', 'hire.hired', { name })).toBe(`已录用${trimEnd(spaced)}！`);
+      expect(t('zh-Hans', 'staff.letGoAsk', { name, cost: '$3,200' })).toBe(`要辞退${spaced}吗？要付 $3,200，相当于一个月的工资。`);
+      expect(t('zh-Hans', 'log.hired', { name })).toBe(`已录用${trimEnd(spaced)}。`);
+      expect(t('zh-Hans', 'log.letGo', { name, amount: '$3,200' })).toBe(`已辞退${trimEnd(spaced)}，支付 $3,200。`);
+    });
+
+    it('an already-isolated Arabic name keeps exactly one pair of marks and reads as the bare name', () => {
+      for (const name of [ar, `\u2067محمد\u2069`]) {
+        expect(t('en', 'hire.hired', { name })).toBe(`Hired ${name}!`);
+        expect(t('zh-Hant', 'hire.hired', { name })).toBe(`已錄用 ${name}！`);
+        expect(t('zh-Hans', 'staff.letGoAsk', { name, cost: '$3,200' }))
+          .toBe(`要辞退 ${name} 吗？要付 $3,200，相当于一个月的工资。`);
+      }
+      // Marks nested by someone else are left as they are, and the letter inside them still decides the space.
+      const nested = `\u2068${ar}\u2069`;
+      expect(t('zh-Hant', 'staff.letGoAsk', { name: nested, cost: '$3,200' }))
+        .toBe(`要資遣 ${nested} 嗎？要付 $3,200，等於一個月的薪資。`);
+      expect(t('zh-Hant', 'hire.hired', { name: `\u2068\u2068宏仁\u2069\u2069` })).toBe('已錄用\u2068\u2068宏仁\u2069\u2069！');
+    });
+
+    it('wrapping twice gives the same text as wrapping once', () => {
+      for (const v of ['محمد', 'Mia', '宏仁', `${ar} و ${ar}`, `Hired ${ar}!`]) expect(isolated(isolated(v))).toBe(isolated(v));
+      // Two isolates side by side are not one isolate: the whole goes in a pair of its own.
+      expect(isolated(`${ar} و ${ar}`)).toBe(`\u2068${ar} و ${ar}\u2069`);
+    });
+
+    it('a sentence holding an isolated name, passed in as a param, keeps its inner pair and gets one outer pair', () => {
+      const sentence = t('en', 'hire.hired', { name: 'محمد' });
+      expect(sentence).toBe(`Hired ${ar}!`);
+      // The outer pair starts with "H", so the sentence runs left to right; the name inside stays its own run.
+      expect(t('en', 'hire.hired', { name: sentence })).toBe(`Hired \u2068Hired ${ar}!\u2069!`);
+      // In Chinese the edge letters are "H" (a space before) and "!" (not a letter: no space after).
+      expect(t('zh-Hant', 'staff.letGoAsk', { name: sentence, cost: '$3,200' }))
+        .toBe(`要資遣 \u2068Hired ${ar}!\u2069嗎？要付 $3,200，等於一個月的薪資。`);
+      const zh = t('zh-Hant', 'hire.hired', { name: 'محمد' });
+      expect(zh).toBe(`已錄用 ${ar}！`);
+      expect(t('zh-Hans', 'hire.hired', { name: zh })).toBe(`已录用\u2068${zh}\u2069！`);
+    });
+
+    it('the hired placeholder keeps its space after the check mark, whatever the name', () => {
+      expect(t('zh-Hant', 'hire.slotHired', { name: '宏仁' })).toBe('已錄用 ✓ 宏仁');
+      expect(t('zh-Hans', 'hire.slotHired', { name: 'Mia' })).toBe('已录用 ✓ Mia');
+    });
+
+    it('English is unchanged', () => {
+      expect(t('en', 'hire.preview', { name: '宏仁', amount: '$3,200' })).toBe('Hiring 宏仁: −$3,200 / mo');
+      expect(t('en', 'staff.letGoAsk', { name: 'Émilie', cost: '$3,200' })).toBe('Let Émilie go? It costs $3,200, one month of salary.');
+      expect(t('en', 'log.letGo', { name: 'สมชาย', amount: '$3,200' })).toBe('Let สมชาย go for $3,200.');
+    });
   });
 });

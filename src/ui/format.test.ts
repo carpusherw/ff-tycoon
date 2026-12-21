@@ -1,6 +1,6 @@
 import { formatMoney, t, type Lang } from '../i18n';
 import type { I18n } from '../i18n/I18nProvider';
-import { renderMsg } from './format';
+import { firstLetter, renderMsg } from './format';
 
 function i18n(lang: Lang): I18n {
   return { lang, t: (key, params) => t(lang, key, params), money: (n) => formatMoney(lang, n) } as I18n;
@@ -91,5 +91,33 @@ describe('renderMsg', () => {
     const rateWar = { key: 'news.you.effects', params: { effects: 'margin:−20%' } } as const;
     expect(renderMsg(i18n('en'), rateWar)).toBe('Margin −20% in every office.');
     expect(renderMsg(i18n('zh-Hans'), rateWar)).toBe('每个办公室的每票毛利 −20%。');
+  });
+});
+
+describe('firstLetter', () => {
+  it('is the first whole written character of a name', () => {
+    expect(firstLetter('Émilie')).toBe('É');
+    // The same letter written as E plus a combining accent stays whole.
+    expect(firstLetter('E\u0301milie')).toBe('E\u0301');
+    expect(firstLetter('Ngọc Lan')).toBe('N');
+    expect(firstLetter('محمد')).toBe('م');
+    expect(firstLetter('怡君')).toBe('怡');
+    expect(firstLetter('민준')).toBe('민');
+    // A Thai consonant with the vowel written above it is one character.
+    expect(firstLetter('ปิยะ')).toBe('ปิ');
+    expect(firstLetter('สมชาย')).toBe('ส');
+    expect(firstLetter('')).toBe('');
+  });
+
+  it("skips a Thai vowel written before its consonant, as Thai initials do", () => {
+    expect(firstLetter('เพ็ญศรี')).toBe('พ็');
+    expect(firstLetter('ไพโรจน์')).toBe('พ');
+  });
+});
+
+describe('renderMsg with a person', () => {
+  it('keeps an Arabic name isolated in a log line', () => {
+    const msg = { key: 'log.letGo', params: { name: 'فاطمة', amount: 3200 } } as const;
+    expect(renderMsg(i18n('en'), msg)).toBe('Let \u2068فاطمة\u2069 go for $3,200.');
   });
 });
