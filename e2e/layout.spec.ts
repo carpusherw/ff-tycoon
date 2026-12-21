@@ -15,6 +15,7 @@ import {
   fullStaff,
   guidedGame,
   lateOperations,
+  overheadGame,
   savedGame,
   seedSave,
   softwareGame,
@@ -1186,6 +1187,41 @@ test.describe("buying in the Office upgrades dialog never changes its height, an
           });
         });
       }
+    });
+  }
+});
+
+test.describe('the office upgrades window switches offices in place', () => {
+  for (const viewport of [LAPTOP, PHONE]) {
+    test.describe(`${viewport.width} px`, () => {
+      test.use({ viewport });
+
+      test('Shift+U, then ] names the other office; Escape leaves it on the board', async ({ page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        // Shanghai and Rotterdam, Shanghai on screen.
+        await seedSave(page, overheadGame());
+        await continuePaused(page);
+        const pressed = page.locator('.office-tab[aria-pressed="true"]');
+        await expect(pressed).toContainText('Shanghai');
+        await page.keyboard.press('Shift+U');
+        const dialog = page.getByRole('dialog', { name: 'Shanghai office upgrades' });
+        await expect(dialog).toBeVisible();
+        await expect(dialog.getByRole('button', { name: 'Previous office' })).toBeVisible();
+        await expect(dialog.getByRole('button', { name: 'Next office' })).toBeVisible();
+        await settle(page);
+        await expectNoSidewaysOverflow(page, 'office upgrades with arrows');
+
+        await page.keyboard.press(']');
+        await expect(page.getByRole('dialog', { name: 'Rotterdam office upgrades' })).toBeVisible();
+        await expect(page.getByRole('dialog', { name: 'Rotterdam office upgrades' }).getByRole('button', { name: 'Next office' })).toBeFocused();
+        await settle(page);
+        await expectNoSidewaysOverflow(page, 'office upgrades after ]');
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(pressed).toContainText('Rotterdam');
+        expect(errors).toEqual([]);
+      });
     });
   }
 });

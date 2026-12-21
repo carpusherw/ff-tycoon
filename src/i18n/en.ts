@@ -487,6 +487,7 @@ export const en = {
   'upgrades.cantAfford': 'Not enough cash: you have {cash}.',
   'hotkey.upgrades': 'Company upgrades and policies',
   'hotkey.officeUpgrades': 'Office upgrades (office on screen)',
+  'hotkey.officeInUpgrades': 'Previous / next office (in office upgrades)',
   // M3 effects and costs on screen (Task 12). `{amount}` is a signed figure ("+1", "−20%"); `{source}` names where
   // it comes from: a product, an upgrade or one of the fx.* words.
   'dept.overheadTag': 'Spreadsheet overhead +{pct}%',

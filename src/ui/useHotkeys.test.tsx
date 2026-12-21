@@ -515,6 +515,7 @@ describe('keyboard hotkeys', () => {
       { what: 'Hire that candidate', keys: ['1', '2', '3', '4'], caps: [] },
       { what: 'Re-roll the candidates', keys: ['R'], caps: [] },
       { what: 'Continue after a year report', keys: ['Enter', 'Space'], caps: [] },
+      { what: 'Previous / next office (in office upgrades)', keys: ['[', ']'], caps: [] },
       { what: 'Close', keys: ['Esc'], caps: [] },
     ]);
 

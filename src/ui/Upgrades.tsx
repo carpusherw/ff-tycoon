@@ -17,6 +17,7 @@ import { canBuyUpgrade, nextLevel, upgradeCost, upgradeParams } from '../rules/u
 import { DEPT_KEYS, upgradeEffectKey, upgradeNameKey } from './format';
 import { guideAttr } from './guide/GuideBubble';
 import { NewDot } from './guide/NewDot';
+import { OfficeArrow } from './OfficeSwitcher';
 import { Tooltip } from './Tooltip';
 import { useBackdropDismiss } from './useBackdropDismiss';
 import { useOpenPopover } from './openPopovers';
@@ -291,6 +292,11 @@ export interface UpgradesDialogProps {
   onClosed?: () => void;
   /** Whether the screen holds the clock while it is open ("Pause for big moments" on); the ribbon says which. */
   held: boolean;
+  /**
+   * The office upgrades with two or more offices: shows the previous / next office in place, from the arrows by the
+   * title or with [ and ], as the office row does.
+   */
+  onStepOffice?: (step: 1 | -1) => void;
   children: ReactNode;
 }
 
@@ -298,7 +304,7 @@ export interface UpgradesDialogProps {
  * A modal list of upgrades with the M1 dialog's ribbon (the company's, or an office's). It says whether the screen
  * holds the clock while it is open. Renders nothing while closed.
  */
-export function UpgradesDialog({ open, title, onClose, onClosed, held, children }: UpgradesDialogProps) {
+export function UpgradesDialog({ open, title, onClose, onClosed, held, onStepOffice, children }: UpgradesDialogProps) {
   const { t } = useT();
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -322,16 +328,31 @@ export function UpgradesDialog({ open, title, onClose, onClosed, held, children 
     }
   }, [open, onClosed]);
 
-  useModalKeys(open, dialogRef, onClose);
+  // [ and ] step like the arrows, and focus goes to that key's arrow, as a click on it leaves it there.
+  const stepBy = (step: 1 | -1) => () => {
+    if (!onStepOffice) return;
+    onStepOffice(step);
+    dialogRef.current?.querySelector<HTMLElement>(`[data-step="${step < 0 ? 'prev' : 'next'}"]`)?.focus();
+  };
+  useModalKeys(open, dialogRef, onClose, onStepOffice ? { '[': stepBy(-1), ']': stepBy(1) } : {});
   const backdrop = useBackdropDismiss(onClose);
 
   if (!open) return null;
+  const heading = <h2 id={titleId}>{title}</h2>;
   return (
     <div className="dialog-backdrop" {...backdrop}>
       <div ref={dialogRef} className="card up-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="ribbon">
           <div className="ribbon-text">
-            <h2 id={titleId}>{title}</h2>
+            {onStepOffice ? (
+              <div className="up-title-row">
+                <OfficeArrow step={-1} onStep={onStepOffice} />
+                {heading}
+                <OfficeArrow step={1} onStep={onStepOffice} />
+              </div>
+            ) : (
+              heading
+            )}
             <p>{t(held ? 'dialog.clockHeld' : 'dialog.clockRuns')}</p>
           </div>
           <Tooltip text={t('upgrades.close')} keys={['Esc']}>

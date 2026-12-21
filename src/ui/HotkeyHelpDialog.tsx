@@ -55,6 +55,7 @@ const GROUPS: { title?: MsgKey; rows: Row[] }[] = [
     title: 'hotkey.inDialogs',
     rows: [
       { keys: ['Enter', SPACE], what: 'hotkey.continue' },
+      { keys: [OFFICE_HOTKEYS.prev, OFFICE_HOTKEYS.next], what: 'hotkey.officeInUpgrades' },
       { keys: ['Esc'], what: 'hotkey.close' },
     ],
   },
@@ -101,7 +102,7 @@ export function HotkeyHelpDialog({
   const shown = (what: MsgKey) =>
     (what !== 'hotkey.software' || showSoftware) &&
     (what !== 'hotkey.upgrades' || showUpgrades) &&
-    (what !== 'hotkey.officeUpgrades' || showOfficeUpgrades) &&
+    ((what !== 'hotkey.officeUpgrades' && what !== 'hotkey.officeInUpgrades') || showOfficeUpgrades) &&
     (what !== 'hotkey.news' || showNews);
   return (
     <div className="dialog-backdrop" {...backdrop}>

@@ -14,6 +14,30 @@ export function stepOffice(state: GameState, officeId: string, step: 1 | -1): st
   return ids[(i + step + ids.length) % ids.length];
 }
 
+/**
+ * The arrow for the previous (`step` −1) or next office, with its key in the tooltip and aria-keyshortcuts: in the
+ * office row, and in the office upgrades window.
+ */
+export function OfficeArrow({ step, onStep }: { step: 1 | -1; onStep: (step: 1 | -1) => void }) {
+  const { t } = useT();
+  const label = t(step < 0 ? 'office.prev' : 'office.next');
+  const key = step < 0 ? OFFICE_HOTKEYS.prev : OFFICE_HOTKEYS.next;
+  return (
+    <Tooltip text={label} keys={[key]}>
+      <button
+        type="button"
+        className="step-btn"
+        aria-label={label}
+        aria-keyshortcuts={key}
+        data-step={step < 0 ? 'prev' : 'next'}
+        onClick={() => onStep(step)}
+      >
+        <span aria-hidden="true">{step < 0 ? '‹' : '›'}</span>
+      </button>
+    </Tooltip>
+  );
+}
+
 export interface OfficeSwitcherProps {
   state: GameState;
   /** The office on screen. */
@@ -43,17 +67,7 @@ export function OfficeSwitcher({ state, officeId, onSelect, actions }: OfficeSwi
     const id = stepOffice(state, officeId, n);
     if (id) onSelect(id);
   };
-  const arrow = (n: 1 | -1) => {
-    const label = t(n < 0 ? 'office.prev' : 'office.next');
-    const key = n < 0 ? OFFICE_HOTKEYS.prev : OFFICE_HOTKEYS.next;
-    return (
-      <Tooltip text={label} keys={[key]}>
-        <button type="button" className="step-btn" aria-label={label} aria-keyshortcuts={key} onClick={() => step(n)}>
-          <span aria-hidden="true">{n < 0 ? '‹' : '›'}</span>
-        </button>
-      </Tooltip>
-    );
-  };
+  const arrow = (n: 1 | -1) => <OfficeArrow step={n} onStep={step} />;
 
   return (
     <div className="office-switch" role="group" aria-label={t('office.switcher')}>

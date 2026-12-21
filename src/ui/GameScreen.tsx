@@ -715,6 +715,8 @@ export function GameScreen({
               onClose={() => setOfficeUpgradesOpen(false)}
               onClosed={focusRoot}
               held={settings.autoPause}
+              // The window is for the office on screen: stepping in it changes that office, as [ and ] do on the board.
+              onStepOffice={state.offices.length > 1 ? (step) => stepTo(step)() : undefined}
             >
               <UpgradeList state={state} ids={OFFICE_UPGRADES} officeId={viewedOfficeId} onBuy={buy} />
             </UpgradesDialog>

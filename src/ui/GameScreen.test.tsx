@@ -1861,6 +1861,108 @@ describe('GameScreen: buying upgrades', () => {
     expect(within(row(taipei, 'Headsets')).getByRole('button', { name: 'Buy' })).toBeEnabled();
   });
 
+  describe('switching offices inside office upgrades', () => {
+    const officeUps = () => within(switcher()).getByRole('button', { name: 'Office upgrades' });
+    const arrow = (dialog: HTMLElement, name: 'Previous office' | 'Next office') => within(dialog).getByRole('button', { name });
+
+    it('with one office the window has no arrows', () => {
+      stubWidth(false);
+      mount(createGameStore(gameOnDay(10)));
+      fireEvent.click(officeUps());
+      const dialog = screen.getByRole('dialog', { name: 'Taipei office upgrades' });
+      expect(within(dialog).queryByRole('button', { name: /office$/ })).not.toBeInTheDocument();
+      // [ and ] do nothing there either.
+      fireEvent.keyDown(document.body, { key: ']', code: 'BracketRight' });
+      expect(screen.getByRole('dialog', { name: 'Taipei office upgrades' })).toBe(dialog);
+    });
+
+    it('the arrows step through the offices in place, wrapping as the office row does, and the board follows', () => {
+      vi.useFakeTimers();
+      stubWidth(false);
+      const s = threeOffices();
+      s.upgrades.push({ upgradeId: 'officeEquipment', officeId: 'o90', level: 1, startDay: 5, endDay: null });
+      const store = createGameStore(s);
+      mount(store);
+      fireEvent.click(screen.getByRole('button', { name: '3×' }));
+      fireEvent.click(officeUps());
+      const dialog = screen.getByRole('dialog', { name: 'Taipei office upgrades' });
+      const prev = arrow(dialog, 'Previous office');
+      const next = arrow(dialog, 'Next office');
+      // The office row's arrows: their keys in aria-keyshortcuts and in the tooltip, as there.
+      expect(prev).toHaveAttribute('aria-keyshortcuts', '[');
+      expect(next).toHaveAttribute('aria-keyshortcuts', ']');
+      expect(prev).toHaveAccessibleDescription('Previous office ([)');
+      expect(next).toHaveAccessibleDescription('Next office (])');
+      expect(levelsOwned(row(dialog, 'Office equipment'))).toBe('0 of 3 levels owned');
+
+      // Next: the same window, now Singapore's, with Singapore's levels; focus stays on the arrow.
+      next.focus();
+      fireEvent.click(next);
+      expect(screen.getByRole('dialog', { name: 'Singapore office upgrades' })).toBe(dialog);
+      expect(levelsOwned(row(dialog, 'Office equipment'))).toBe('1 of 3 levels owned');
+      expect(document.activeElement).toBe(next);
+      // Buying there buys for Singapore.
+      fireEvent.click(within(row(dialog, 'Office equipment')).getByRole('button', { name: 'Buy' }));
+      expect(store.getState().upgrades.filter((u) => u.upgradeId === 'officeEquipment')).toEqual([
+        { upgradeId: 'officeEquipment', officeId: 'o90', level: 1, startDay: 5, endDay: null },
+        { upgradeId: 'officeEquipment', officeId: 'o90', level: 2, startDay: 10, endDay: null },
+      ]);
+
+      // Previous twice wraps from Taipei to Houston, the last office, as the office row's arrow does.
+      fireEvent.click(prev);
+      fireEvent.click(prev);
+      expect(screen.getByRole('dialog', { name: 'Houston office upgrades' })).toBe(dialog);
+      fireEvent.click(next);
+      expect(screen.getByRole('dialog', { name: 'Taipei office upgrades' })).toBe(dialog);
+      fireEvent.click(prev);
+
+      // The clock stayed held throughout; closing brings it back at 3×, with Houston on the board.
+      act(() => {
+        vi.advanceTimersByTime(B.dayMs * 3);
+      });
+      expect(store.getState().day).toBe(10);
+      expect(pressed('Pause')).toBe('true');
+      fireEvent.keyDown(dialog, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(pressed('3×')).toBe('true');
+      expect(officeButton('Houston')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('[ and ] step inside the window, putting focus on that key\'s arrow', () => {
+      stubWidth(false);
+      mount(createGameStore(threeOffices()));
+      fireEvent.click(officeButton('Singapore'));
+      fireEvent.keyDown(document.body, { key: 'U', code: 'KeyU', shiftKey: true });
+      const dialog = screen.getByRole('dialog', { name: 'Singapore office upgrades' });
+      fireEvent.keyDown(document.body, { key: ']', code: 'BracketRight' });
+      expect(screen.getByRole('dialog', { name: 'Houston office upgrades' })).toBe(dialog);
+      expect(document.activeElement).toBe(arrow(dialog, 'Next office'));
+      fireEvent.keyDown(document.body, { key: ']', code: 'BracketRight' });
+      expect(screen.getByRole('dialog', { name: 'Taipei office upgrades' })).toBe(dialog);
+      fireEvent.keyDown(document.body, { key: '[', code: 'BracketLeft' });
+      expect(screen.getByRole('dialog', { name: 'Houston office upgrades' })).toBe(dialog);
+      expect(document.activeElement).toBe(arrow(dialog, 'Previous office'));
+      fireEvent.keyDown(dialog, { key: 'Escape' });
+      expect(officeButton('Houston')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it.each(['Software', 'Company upgrades and policies', 'Hiring · Sales'])('[ and ] do nothing in %s', (name) => {
+      stubWidth(false);
+      mount(createGameStore(threeOffices()));
+      if (name === 'Software') fireEvent.keyDown(document.body, { key: 'w', code: 'KeyW' });
+      else if (name === 'Hiring · Sales') fireEvent.click(hireButton('Sales'));
+      else fireEvent.keyDown(document.body, { key: 'u', code: 'KeyU' });
+      const dialog = screen.getByRole('dialog', { name });
+      fireEvent.keyDown(document.body, { key: ']', code: 'BracketRight' });
+      fireEvent.keyDown(document.body, { key: '[', code: 'BracketLeft' });
+      fireEvent.keyDown(document.body, { key: '[', code: 'BracketLeft' });
+      expect(screen.getByRole('dialog', { name })).toBe(dialog);
+      fireEvent.keyDown(dialog, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(officeButton('Taipei')).toHaveAttribute('aria-pressed', 'true');
+    });
+  });
+
   it('the shortcut list has U for the company upgrades and 4 for a fourth candidate', () => {
     mount(createGameStore(gameOnDay(1)));
     fireEvent.keyDown(document.body, { key: '?' });

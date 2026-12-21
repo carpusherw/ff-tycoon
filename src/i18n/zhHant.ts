@@ -482,6 +482,7 @@ export const zhHant: Record<MsgKey, string> = {
   'upgrades.cantAfford': '現金不足：你只有 {cash}。',
   'hotkey.upgrades': '全公司升級與政策',
   'hotkey.officeUpgrades': '辦公室升級（畫面上的辦公室）',
+  'hotkey.officeInUpgrades': '上一間 / 下一間辦公室（在辦公室升級中）',
   // M3 effects and costs on screen (Task 12).
   'dept.overheadTag': '維護試算表的隱形成本 +{pct}%',
   'dept.overheadTip': '這間辦公室還在用試算表，每項任務的工作量多 {pct}%。導入任何一套 FMS 就能解決。',

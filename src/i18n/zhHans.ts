@@ -482,6 +482,7 @@ export const zhHans: Record<MsgKey, string> = {
   'upgrades.cantAfford': '现金不足：你只有 {cash}。',
   'hotkey.upgrades': '全公司升级与政策',
   'hotkey.officeUpgrades': '办公室升级（屏幕上的办公室）',
+  'hotkey.officeInUpgrades': '上一间 / 下一间办公室（在办公室升级中）',
   // M3 effects and costs on screen (Task 12).
   'dept.overheadTag': '维护电子表格的隐性成本 +{pct}%',
   'dept.overheadTip': '这个办公室还在用电子表格，每项任务的工作量多 {pct}%。用上任何一套 FMS 就能解决。',
