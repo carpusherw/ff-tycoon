@@ -5027,7 +5027,7 @@ window.__WORDS__ = {"app.title": ["FF Tycoon", "FF Tycoon", "FF Tycoon"], "setup
       '§fire': (li) => t('ev.accident.head', { ship: SHIP }, li),
     };
     const cell = (k, p, li) => {
-      if (k.startsWith('guide.note')) return esc(word(k, li).replace('|', ''));
+      if (k.startsWith('guide.note')) return esc(word(k, li).replaceAll('|', ''));
       const params = typeof p === 'function' ? p(li) : { ...(p || {}) };
       for (const [a, b] of Object.entries(params)) if (SPECIAL[b]) params[a] = SPECIAL[b](li);
       return esc(t(k, params, li));

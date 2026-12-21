@@ -4285,7 +4285,7 @@ window.__WORDS__ = {"app.title": ["FF Tycoon", "FF Tycoon", "FF Tycoon"], "setup
       ['settings.bigMomentsHintB', 'Q4 B only: the changed hint · draft'],
     ];
     const cell = (k, li) => {
-      if (k.startsWith('guide.note')) return esc(word(k, li).replace('|', ''));
+      if (k.startsWith('guide.note')) return esc(word(k, li).replaceAll('|', ''));
       if (k.startsWith('guide.step')) return esc(t(k, { n: 3, total: 6 }, li));
       return th(k, FILL, li);
     };
