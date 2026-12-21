@@ -2136,6 +2136,7 @@ describe('first-time guidance', () => {
     expect(within(help).getByText('Pause or resume')).toBeInTheDocument();
     expect(within(help).queryByText('Software')).not.toBeInTheDocument();
     expect(within(help).queryByText('Company upgrades and policies')).not.toBeInTheDocument();
+    expect(within(help).queryByText('Office upgrades (office on screen)')).not.toBeInTheDocument();
     fireEvent.keyDown(document.body, { key: 'Escape' });
 
     // Once they appear, so do their buttons, keys and rows.
@@ -2151,6 +2152,7 @@ describe('first-time guidance', () => {
     const all = screen.getByRole('dialog', { name: 'Keyboard shortcuts' });
     expect(within(all).getByText('Software')).toBeInTheDocument();
     expect(within(all).getByText('Company upgrades and policies')).toBeInTheDocument();
+    expect(within(all).getByText('Office upgrades (office on screen)')).toBeInTheDocument();
   });
 
   it('while Software is hidden the overhead tag is a plain tag, and a button once Software shows', () => {

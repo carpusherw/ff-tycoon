@@ -31,6 +31,8 @@ export type SetPolicy = (id: UpgradeId, on: boolean) => Result;
 
 /** The key that opens the company upgrades and policies. */
 export const UPGRADES_HOTKEY = 'U';
+/** The keys that open the office upgrades of the office on screen: Shift and the company upgrades' key. */
+export const OFFICE_UPGRADES_HOTKEY = ['Shift', UPGRADES_HOTKEY] as const;
 
 const where = (id: UpgradeId) => UPGRADES[id].where;
 /** The items bought in an office, in catalog order. */

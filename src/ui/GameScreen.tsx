@@ -41,7 +41,7 @@ import { SoftwareDialog } from './SoftwareDialog';
 import { Tooltip } from './Tooltip';
 import { LogSection, MoneySection, SidePanel } from './SidePanel';
 import { TopBar } from './TopBar';
-import { CompanyUpgrades, DeptUpgradesSheet, OFFICE_UPGRADES, UpgradeList, UpgradesDialog } from './Upgrades';
+import { CompanyUpgrades, DeptUpgradesSheet, OFFICE_UPGRADES, OFFICE_UPGRADES_HOTKEY, UpgradeList, UpgradesDialog } from './Upgrades';
 import { useMediaQuery } from './useMediaQuery';
 import { YearReportDialog } from './YearReportDialog';
 
@@ -473,6 +473,10 @@ export function GameScreen({
     // A hidden part's key does nothing.
     ...(shown('software') ? { w: openSoftware } : {}),
     ...(shown('companyUpgrades') ? { u: openUpgrades } : {}),
+    // Bound even while hidden, as the job-ad keys are, so it never falls back to U: it does nothing until its button shows.
+    'shift+u': () => {
+      if (shown('officeUpgrades')) openOfficeUpgrades();
+    },
     ...(newsShown ? { n: toggleNews } : {}),
   });
 
@@ -486,10 +490,11 @@ export function GameScreen({
       onSelect={setViewedOfficeId}
       actions={
         shown('officeUpgrades') && (
-          <Tooltip text={officeUpgradesTitle} className="office-ups">
+          <Tooltip text={officeUpgradesTitle} keys={[OFFICE_UPGRADES_HOTKEY]} className="office-ups">
             <button
               type="button"
               className={fresh('officeUpgrades') ? 'btn btn-soft btn-small has-dot' : 'btn btn-soft btn-small'}
+              aria-keyshortcuts={OFFICE_UPGRADES_HOTKEY.join('+')}
               onClick={openOfficeUpgrades}
               {...guideAttr('officeUpgrades')}
             >
@@ -692,6 +697,7 @@ export function GameScreen({
               onClosed={focusRoot}
               showSoftware={shown('software')}
               showUpgrades={shown('companyUpgrades')}
+              showOfficeUpgrades={shown('officeUpgrades')}
               showNews={newsShown}
             />
             <UpgradesDialog

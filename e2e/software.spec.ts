@@ -159,7 +159,9 @@ test('a launch card, a switch to GoFreight FMS, an office upgrade and Overtime, 
   await expect(fms.locator('.sw-badge')).toHaveText(/^Cut-over · \d+ d left$/);
   await expect(software.locator('[data-product="legacyFms"] .sw-badge')).toHaveText('Available');
   await software.getByRole('button', { name: 'Close' }).click();
-  await page.getByRole('button', { name: 'Office upgrades' }).click();
+  // Shift+U opens the office upgrades of the office on screen, as its button does.
+  await page.keyboard.press('Shift+U');
+  await expect(officeUps).toBeVisible();
   await expect(levels).toHaveAttribute('aria-label', '1 of 3 levels owned');
   await officeUps.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Upgrades', exact: true }).click();
