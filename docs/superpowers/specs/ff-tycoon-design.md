@@ -382,6 +382,25 @@ This milestone moves these targets (§14, Balance):
 - The check's simulated players stay as they are: they pick hires by speed × capacity ÷ salary, ignore potential and never let anyone go.
 - The events' survival check is run again (§12).
 
+**As built (2026-12-21).** The starting numbers above held every limit, so none was tuned. The balance check at 100 seeds (500 ten-year games a player), before M5 and with it:
+
+| Target | Before M5 | With M5 | Limit | |
+|---|---|---|---|---|
+| Typical player bankrupt by the end of year 3 | 0.114 | 0.132 | 0.08–0.17, must | pass |
+| Typical player bankrupt after year 3 | 0.010 | 0.016 | under 0.12, must | pass |
+| No-software player bankrupt after year 3 | 0.064 | 0.168 | under 0.30, must | pass |
+| Cash in months of costs, years 1–4 (worst year) | 4.0 | 3.7 | 3–9, must | pass |
+| The same, years 5–8 (worst year) | 39.7 | 35.7 | reported | |
+| The same, year 10 | 57.4 | 50.0 | reported | |
+| Shipments per operator, no software | 24.0 | 24.5 | 20–50, must | pass |
+| The same with GoFreight FMS and AI, years 7–10 | 104 | 119 | at least 100, must | pass |
+| The suite's company is worth more than the no-software one | $54.3M | $58.2M | over 0, must | pass |
+| The suite's bill ÷ revenue | 0.199 | 0.197 | at most 0.20, aim | pass |
+
+- **The game is safer late than the owner allowed for:** about 1 typical game in 60 and 1 no-software game in 6 go bankrupt after year 3, against the 1 in 10 and 1 in 4 tuned towards. It is recorded, not tuned up, as said above.
+- **Stars and raises nearly cancel for a company with software.** In one scripted ten-year game the last day's cash was $47.9M before M5; the higher asking pay made it $36.9M, stars then $76.1M (people who grow win and handle more), and raises $55.8M. Counted in months of costs, which rose with pay, late cash ends a little under what it was before M5 (the table).
+- **The no-software company pays for it:** its salaries are most of its revenue, so the yearly raise is what sinks 1 in 6.
+
 #### Left to the builder
 
 - Every number above marked as a builder number, within the ranges given.
@@ -643,7 +662,7 @@ A random event system makes every run tell a different story and keeps the map a
 **Anti-goals**
 - **It takes a political side** (§2). A tariff or a conflict never names a country or a side. A tariff is "a new round of tariffs" and acts on all trade; a conflict is "fighting near the southern Red Sea" and happens only there, never at a strait whose name would point at a country. Seas, canals and port cities are named, as the map already names them. **(design call)**
 - **It names a real company.** Carriers and ships in event text are made up (§2, and the agent guide). The stuck-ship headline keeps its Chinese pun as 運河大排長龍 / 运河大排长龙, without the carrier's name. **(owner)**
-- **A run ends on an event the player couldn't answer.** There are no loans yet (§14), so a slump is sized to be survivable without one. **(design call)** Simulated runs of full games check it (`npm run simulate-events`): a company that keeps hiring to its workload survives nearly as often with events as without them. Measured in M6 over 1,000 ten-year runs each, a company that hires as work comes in went bankrupt in 8.2% of runs without events and 9.7% with them, 1.5 points more, give or take 0.6. Letting an idle person go when requests fall changed nothing measurable; letting people go all through a slump raised bankruptcies to 16.5%. Slumps may pile up on Normal: allowing only one at a time made no measurable difference for that company. *M6.2:* measured again on the balanced game, the same company went bankrupt in 5.7% of runs without events and 6.5% with them, 0.8 points more, give or take 0.3. With the margin then lowered 10% (§14, Balance), it goes bankrupt in 9.3% of runs without events and 11.2% with them, 1.9 points more, give or take 0.6. Letting an idle person go still changes nothing measurable (11.3%), and letting people go all through a slump gives 17.6%, 8.3 points more than without events (16.5% in M6). The events still sink far fewer than 1 game in 20 more for the company that hires as work comes in, so their numbers stay as they are.
+- **A run ends on an event the player couldn't answer.** There are no loans yet (§14), so a slump is sized to be survivable without one. **(design call)** Simulated runs of full games check it (`npm run simulate-events`): a company that keeps hiring to its workload survives nearly as often with events as without them. Measured in M6 over 1,000 ten-year runs each, a company that hires as work comes in went bankrupt in 8.2% of runs without events and 9.7% with them, 1.5 points more, give or take 0.6. Letting an idle person go when requests fall changed nothing measurable; letting people go all through a slump raised bankruptcies to 16.5%. Slumps may pile up on Normal: allowing only one at a time made no measurable difference for that company. *M6.2:* measured again on the balanced game, the same company went bankrupt in 5.7% of runs without events and 6.5% with them, 0.8 points more, give or take 0.3. With the margin then lowered 10% (§14, Balance), it goes bankrupt in 9.3% of runs without events and 11.2% with them, 1.9 points more, give or take 0.6. Letting an idle person go still changes nothing measurable (11.3%), and letting people go all through a slump gives 17.6%, 8.3 points more than without events (16.5% in M6). The events still sink far fewer than 1 game in 20 more for the company that hires as work comes in, so their numbers stay as they are. *M5:* measured again with staff growth and raises, the same company went bankrupt in 12.9% of runs without events and 14.9% with them, 2.0 points more, give or take 0.7. Letting an idle person go still changes nothing measurable (15.0%), and letting people go all through a slump gives 19.9%, 7.0 points more than without events. The events' numbers stay as they are.
 - **The news nags.** One card per event, never one per stage.
 
 ### Approaches
