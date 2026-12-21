@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
 import { useT, type I18n } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
 import { PRODUCTS, UPGRADES } from '../rules/catalog';
@@ -748,25 +748,28 @@ function StarMark({ day }: { day: number }) {
 
 /**
  * Under a person's name: as many stars as they can earn, those earned solid. Its words say only how many are earned,
- * never how far the next one is. The owner, who never grows, has none.
+ * never how far the next one is. The owner, who never grows, has none. It takes only the numbers it draws, so a long
+ * list's rows skip it on the days nobody's stars change.
  */
-function StaffStars({ employee: e }: { employee: Employee }) {
+const StaffStars = memo(function StaffStars({ isOwner, potential, stars }: { isOwner: boolean; potential: number;
+  stars: number }) {
   const { t } = useT();
-  if (e.isOwner || e.potential === 0) return null;
+  if (isOwner || potential === 0) return null;
   const words =
-    e.stars === 0
-      ? t('staff.starsNone', { max: e.potential })
-      : e.stars >= e.potential
+    stars === 0
+      ? t('staff.starsNone', { max: potential })
+      : stars >= potential
         ? t('staff.starsFull')
-        : t('staff.starsEarned', { n: e.stars, max: e.potential });
+        : t('staff.starsEarned', { n: stars, max: potential });
   return (
     <div className="staff-stars">
-      <Tooltip text={words} tap>
-        <Stars slots="potential" earned={e.stars} potential={e.potential} label={words} />
+      {/* Its words are the stars' own name, so the tooltip needs to be in the page only while it shows. */}
+      <Tooltip text={words} tap lazy>
+        <Stars slots="potential" earned={stars} potential={potential} label={words} />
       </Tooltip>
     </div>
   );
-}
+});
 
 /**
  * One person's name, stars and stats as they work now, each stat with its sources, for the chip's card and the
@@ -789,7 +792,7 @@ function StaffStats({ employee: e, fx, nameLang, markDay: marked = null }: { emp
         {e.isOwner ? name : <PersonName name={name} lang={nameLang} />}
         {marked !== null && <StarMark day={marked} />}
       </h3>
-      <StaffStars employee={e} />
+      <StaffStars isOwner={e.isOwner} potential={e.potential} stars={e.stars} />
       <dl className="staff-stats">
         <dt>{t('hire.speed')}</dt>
         <dd>{t('hire.speedValue', { v: oneDecimal(lang, speedOf(fx, e)) })}</dd>

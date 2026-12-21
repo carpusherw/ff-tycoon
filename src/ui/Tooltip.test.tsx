@@ -157,6 +157,37 @@ describe('Tooltip', () => {
     expect(tip.querySelector('.tooltip-hint')).toHaveTextContent('Only you can switch departments.');
   });
 
+  it('a lazy tooltip is in the page, and describes, only while it shows; a plain one stays for screen readers', () => {
+    vi.useFakeTimers();
+    render(
+      <>
+        <Tooltip text="Has earned 2 of 5 stars" lazy>
+          <span role="img" aria-label="Has earned 2 of 5 stars" tabIndex={0}>
+            ★★
+          </span>
+        </Tooltip>
+        <Tooltip text="Pause">
+          <button type="button">❚❚</button>
+        </Tooltip>
+      </>,
+    );
+    const picture = screen.getByRole('img');
+    expect(document.querySelectorAll('[role="tooltip"]')).toHaveLength(1);
+    expect(picture).not.toHaveAttribute('aria-describedby');
+    expect(screen.getByRole('button')).toHaveAccessibleDescription('Pause');
+
+    fireEvent.pointerEnter(picture.parentElement!, { pointerType: 'mouse' });
+    act(() => {
+      vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
+    });
+    const tip = screen.getByRole('tooltip');
+    expect(tip).toHaveTextContent('Has earned 2 of 5 stars');
+    expect(tipOf(picture)).toBe(tip);
+    fireEvent.pointerLeave(picture.parentElement!, { pointerType: 'mouse' });
+    expect(document.querySelectorAll('[role="tooltip"]')).toHaveLength(1);
+    expect(picture).not.toHaveAttribute('aria-describedby');
+  });
+
   it('no text means no tooltip', () => {
     vi.useFakeTimers();
     render(

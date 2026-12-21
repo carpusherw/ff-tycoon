@@ -38,6 +38,11 @@ export interface TooltipProps {
    * anywhere else, hides it. A button's tap is its click, so a button's tooltip leaves taps alone.
    */
   tap?: boolean;
+  /**
+   * The tooltip is in the page only while it shows, and describes nothing while hidden: for a picture whose own name
+   * (`aria-label`) already says the same words, in a list that can be long (each person's stars).
+   */
+  lazy?: boolean;
 }
 
 /**
@@ -89,7 +94,7 @@ if (typeof document !== 'undefined') {
  * that takes the hover, so a disabled button (which some browsers give no pointer events) still shows it.
  * The tooltip floats over the page (no layout shift) and is kept inside the window.
  */
-export function Tooltip({ text, keys, keysLabel, hint, children, className, tap = false }: TooltipProps) {
+export function Tooltip({ text, keys, keysLabel, hint, children, className, tap = false, lazy = false }: TooltipProps) {
   const id = useId();
   const wrapRef = useRef<HTMLSpanElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
@@ -146,7 +151,8 @@ export function Tooltip({ text, keys, keysLabel, hint, children, className, tap 
 
   if (text === null) return <span className={['tip', className].filter(Boolean).join(' ')}>{children}</span>;
 
-  const describedBy = [children.props['aria-describedby'], id].filter(Boolean).join(' ');
+  const present = open || !lazy;
+  const describedBy = [children.props['aria-describedby'], present && id].filter(Boolean).join(' ') || undefined;
   return (
     <span
       ref={wrapRef}
@@ -175,15 +181,16 @@ export function Tooltip({ text, keys, keysLabel, hint, children, className, tap 
       onBlur={hide}
     >
       {cloneElement(children, { 'aria-describedby': describedBy })}
-      {createPortal(
-        <div ref={tipRef} id={id} role="tooltip" className="tooltip" hidden={!open} style={place}>
-          <span className="tooltip-label">
-            {keysLabel || (keys && keys.length > 0) ? <HotkeyHint action={text} keys={keys} keysLabel={keysLabel} /> : text}
-          </span>
-          {hint && <span className="tooltip-hint">{hint}</span>}
-        </div>,
-        document.body,
-      )}
+      {present &&
+        createPortal(
+          <div ref={tipRef} id={id} role="tooltip" className="tooltip" hidden={!open} style={place}>
+            <span className="tooltip-label">
+              {keysLabel || (keys && keys.length > 0) ? <HotkeyHint action={text} keys={keys} keysLabel={keysLabel} /> : text}
+            </span>
+            {hint && <span className="tooltip-hint">{hint}</span>}
+          </div>,
+          document.body,
+        )}
     </span>
   );
 }

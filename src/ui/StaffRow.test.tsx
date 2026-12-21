@@ -708,6 +708,32 @@ describe('StaffRow: stars on the staff', () => {
         expect(row.querySelector('.staff-stats')).not.toBeNull();
       });
     });
+
+    it("a long list adds no hidden tooltips to the page: a row's stars put theirs there only while it shows", () => {
+      const tips = () => document.querySelectorAll('body > [role="tooltip"]');
+      const { s, people } = salesOn(Array.from({ length: 60 }, (_, i) => `Seller ${i + 1}`));
+      people.forEach((e, i) => grow(e, 1 + (i % 5), i % 2));
+      mountRow(s);
+      const before = tips().length;
+      fireEvent.click(screen.getByRole('button', { name: 'Show all 61 staff' }));
+      const list = screen.getByRole('dialog', { name: 'Sales staff' });
+      expect(list.querySelectorAll('.stars')).toHaveLength(60);
+      expect(tips()).toHaveLength(before);
+
+      // The words are the stars' own name; the tooltip says them again while it's open.
+      const stars = within(list).getAllByRole('img', { name: 'Has earned 1 of 2 stars' })[0];
+      expect(stars).not.toHaveAttribute('aria-describedby');
+      fireEvent.pointerDown(stars, { pointerType: 'touch' });
+      const tip = screen.getByRole('tooltip');
+      expect(tip).toHaveTextContent(/^Has earned 1 of 2 stars$/);
+      expect(stars.getAttribute('aria-describedby')).toBe(tip.id);
+      expect(tips()).toHaveLength(before + 1);
+      // A second tap puts it away (a tap outside would close the list too).
+      fireEvent.pointerDown(stars, { pointerType: 'touch' });
+      expect(stars.isConnected).toBe(true);
+      expect(tips()).toHaveLength(before);
+      expect(stars).not.toHaveAttribute('aria-describedby');
+    });
   });
 
   describe('the sparkle', () => {
