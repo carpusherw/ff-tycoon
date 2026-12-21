@@ -1207,16 +1207,26 @@ test.describe('the office upgrades window switches offices in place', () => {
         await page.keyboard.press('Shift+U');
         const dialog = page.getByRole('dialog', { name: 'Shanghai office upgrades' });
         await expect(dialog).toBeVisible();
-        await expect(dialog.getByRole('button', { name: 'Previous office' })).toBeVisible();
-        await expect(dialog.getByRole('button', { name: 'Next office' })).toBeVisible();
+        // The board's office row under the window's header: both offices by name, Shanghai pressed, and the arrows.
+        const offices = dialog.getByRole('group', { name: 'Offices' });
+        await expect(offices.locator('.office-tab')).toHaveText([/Shanghai/, /Rotterdam/]);
+        await expect(offices.locator('.office-tab[aria-pressed="true"]')).toContainText('Shanghai');
+        await expect(offices.getByRole('button', { name: 'Previous office' })).toBeVisible();
+        await expect(offices.getByRole('button', { name: 'Next office' })).toBeVisible();
         await settle(page);
-        await expectNoSidewaysOverflow(page, 'office upgrades with arrows');
+        await expectNoSidewaysOverflow(page, 'office upgrades with its office row');
 
         await page.keyboard.press(']');
-        await expect(page.getByRole('dialog', { name: 'Rotterdam office upgrades' })).toBeVisible();
-        await expect(page.getByRole('dialog', { name: 'Rotterdam office upgrades' }).getByRole('button', { name: 'Next office' })).toBeFocused();
+        const rotterdam = page.getByRole('dialog', { name: 'Rotterdam office upgrades' });
+        await expect(rotterdam).toBeVisible();
+        await expect(rotterdam.locator('.office-tab[aria-pressed="true"]')).toContainText('Rotterdam');
+        await expect(rotterdam.locator('.office-tab[aria-pressed="true"]')).toBeFocused();
         await settle(page);
         await expectNoSidewaysOverflow(page, 'office upgrades after ]');
+        // A click on a chip selects that office, as on the board.
+        await rotterdam.locator('.office-tab', { hasText: 'Shanghai' }).click();
+        await expect(page.getByRole('dialog', { name: 'Shanghai office upgrades' })).toBeVisible();
+        await page.keyboard.press(']');
         await page.keyboard.press('Escape');
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await expect(pressed).toContainText('Rotterdam');

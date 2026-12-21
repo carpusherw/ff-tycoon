@@ -2954,20 +2954,14 @@ kbd.kbd-combo,
   font: 700 13px/1.3 var(--font-round);
   color: var(--muted);
 }
-/* With two or more offices the office upgrades title sits between the previous and next office arrows. */
-.up-title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
+/* With two or more offices the office upgrades window shows the board's office row under its ribbon. */
+.up-dialog > .office-switch {
+  margin-bottom: var(--space-4);
 }
-.up-title-row h2 {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-/* The brand ring would vanish on the dark theme's ribbon, which is the same green: the ribbon's text color instead. */
-.up-title-row .step-btn:focus-visible {
-  outline-color: var(--on-accent);
+/* Room all round for a chip's focus ring, which a key puts there: on the phone the list scrolls sideways and clips. */
+.up-dialog .office-switch-list {
+  padding: 5px;
+  scroll-padding-inline: 8px;
 }
 .up-dialog .ribbon + .up-group {
   margin-top: 0;

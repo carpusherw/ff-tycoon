@@ -1863,20 +1863,30 @@ describe('GameScreen: buying upgrades', () => {
 
   describe('switching offices inside office upgrades', () => {
     const officeUps = () => within(switcher()).getByRole('button', { name: 'Office upgrades' });
-    const arrow = (dialog: HTMLElement, name: 'Previous office' | 'Next office') => within(dialog).getByRole('button', { name });
+    /** The window's own office row, as the board's: a group named Offices with a chip per office between two arrows. */
+    const rowIn = (dialog: HTMLElement) => within(dialog).getByRole('group', { name: 'Offices' });
+    const chip = (dialog: HTMLElement, city: string) =>
+      within(rowIn(dialog)).getByRole('button', { name: new RegExp(`^${city}`) });
+    const selected = (dialog: HTMLElement) =>
+      within(rowIn(dialog)).getAllByRole('button', { pressed: true }).map((b) => b.textContent);
+    /** Nothing but the ✕ beside the title: the old arrows by the title are gone. */
+    const ribbonButtons = (dialog: HTMLElement) =>
+      [...dialog.querySelectorAll('.ribbon button')].map((b) => b.getAttribute('aria-label'));
 
-    it('with one office the window has no arrows', () => {
+    it('with one office the window has no office row', () => {
       stubWidth(false);
       mount(createGameStore(gameOnDay(10)));
       fireEvent.click(officeUps());
       const dialog = screen.getByRole('dialog', { name: 'Taipei office upgrades' });
+      expect(within(dialog).queryByRole('group', { name: 'Offices' })).not.toBeInTheDocument();
       expect(within(dialog).queryByRole('button', { name: /office$/ })).not.toBeInTheDocument();
+      expect(ribbonButtons(dialog)).toEqual(['Close']);
       // [ and ] do nothing there either.
       fireEvent.keyDown(document.body, { key: ']', code: 'BracketRight' });
       expect(screen.getByRole('dialog', { name: 'Taipei office upgrades' })).toBe(dialog);
     });
 
-    it('the arrows step through the offices in place, wrapping as the office row does, and the board follows', () => {
+    it("shows the board's office row under its header; a chip selects that office in place, and the board follows", () => {
       vi.useFakeTimers();
       stubWidth(false);
       const s = threeOffices();
@@ -1886,21 +1896,33 @@ describe('GameScreen: buying upgrades', () => {
       fireEvent.click(screen.getByRole('button', { name: '3×' }));
       fireEvent.click(officeUps());
       const dialog = screen.getByRole('dialog', { name: 'Taipei office upgrades' });
-      const prev = arrow(dialog, 'Previous office');
-      const next = arrow(dialog, 'Next office');
-      // The office row's arrows: their keys in aria-keyshortcuts and in the tooltip, as there.
-      expect(prev).toHaveAttribute('aria-keyshortcuts', '[');
-      expect(next).toHaveAttribute('aria-keyshortcuts', ']');
-      expect(prev).toHaveAccessibleDescription('Previous office ([)');
-      expect(next).toHaveAccessibleDescription('Next office (])');
+      // One control: the row under the header, none by the title.
+      expect(ribbonButtons(dialog)).toEqual(['Close']);
+      const officeRow = rowIn(dialog);
+      expect(dialog.querySelector('.ribbon')!.compareDocumentPosition(officeRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(officeRow.compareDocumentPosition(dialog.querySelector('.up-list')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // Every office by name, the one on screen pressed, the owner's star on Taipei, and the board's arrows with their keys.
+      expect(within(officeRow).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
+        'Previous office',
+        expect.stringMatching(/^⌂★Taipei/),
+        expect.stringMatching(/^●Singapore/),
+        expect.stringMatching(/^●Houston/),
+        'Next office',
+      ]);
+      expect(selected(dialog)).toEqual([expect.stringContaining('Taipei')]);
+      expect(within(officeRow).getByRole('button', { name: 'Previous office' })).toHaveAttribute('aria-keyshortcuts', '[');
+      expect(within(officeRow).getByRole('button', { name: 'Next office' })).toHaveAttribute('aria-keyshortcuts', ']');
+      expect(within(officeRow).getByRole('button', { name: 'Next office' })).toHaveAccessibleDescription('Next office (])');
       expect(levelsOwned(row(dialog, 'Office equipment'))).toBe('0 of 3 levels owned');
 
-      // Next: the same window, now Singapore's, with Singapore's levels; focus stays on the arrow.
-      next.focus();
-      fireEvent.click(next);
+      // Singapore's chip: the same window, now Singapore's, with Singapore's levels; focus stays on the chip.
+      const singapore = chip(dialog, 'Singapore');
+      singapore.focus();
+      fireEvent.click(singapore);
       expect(screen.getByRole('dialog', { name: 'Singapore office upgrades' })).toBe(dialog);
+      expect(selected(dialog)).toEqual([expect.stringContaining('Singapore')]);
       expect(levelsOwned(row(dialog, 'Office equipment'))).toBe('1 of 3 levels owned');
-      expect(document.activeElement).toBe(next);
+      expect(document.activeElement).toBe(singapore);
       // Buying there buys for Singapore.
       fireEvent.click(within(row(dialog, 'Office equipment')).getByRole('button', { name: 'Buy' }));
       expect(store.getState().upgrades.filter((u) => u.upgradeId === 'officeEquipment')).toEqual([
@@ -1908,13 +1930,10 @@ describe('GameScreen: buying upgrades', () => {
         { upgradeId: 'officeEquipment', officeId: 'o90', level: 2, startDay: 10, endDay: null },
       ]);
 
-      // Previous twice wraps from Taipei to Houston, the last office, as the office row's arrow does.
-      fireEvent.click(prev);
-      fireEvent.click(prev);
+      // The row's arrows wrap as on the board: previous twice goes Taipei, then Houston.
+      fireEvent.click(within(rowIn(dialog)).getByRole('button', { name: 'Previous office' }));
+      fireEvent.click(within(rowIn(dialog)).getByRole('button', { name: 'Previous office' }));
       expect(screen.getByRole('dialog', { name: 'Houston office upgrades' })).toBe(dialog);
-      fireEvent.click(next);
-      expect(screen.getByRole('dialog', { name: 'Taipei office upgrades' })).toBe(dialog);
-      fireEvent.click(prev);
 
       // The clock stayed held throughout; closing brings it back at 3×, with Houston on the board.
       act(() => {
@@ -1928,7 +1947,7 @@ describe('GameScreen: buying upgrades', () => {
       expect(officeButton('Houston')).toHaveAttribute('aria-pressed', 'true');
     });
 
-    it('[ and ] step inside the window, putting focus on that key\'s arrow', () => {
+    it("[ and ] step and wrap inside the window, putting focus on the chip of the office now selected", () => {
       stubWidth(false);
       mount(createGameStore(threeOffices()));
       fireEvent.click(officeButton('Singapore'));
@@ -1936,13 +1955,18 @@ describe('GameScreen: buying upgrades', () => {
       const dialog = screen.getByRole('dialog', { name: 'Singapore office upgrades' });
       fireEvent.keyDown(document.body, { key: ']', code: 'BracketRight' });
       expect(screen.getByRole('dialog', { name: 'Houston office upgrades' })).toBe(dialog);
-      expect(document.activeElement).toBe(arrow(dialog, 'Next office'));
+      expect(document.activeElement).toBe(chip(dialog, 'Houston'));
       fireEvent.keyDown(document.body, { key: ']', code: 'BracketRight' });
       expect(screen.getByRole('dialog', { name: 'Taipei office upgrades' })).toBe(dialog);
+      expect(document.activeElement).toBe(chip(dialog, 'Taipei'));
       fireEvent.keyDown(document.body, { key: '[', code: 'BracketLeft' });
       expect(screen.getByRole('dialog', { name: 'Houston office upgrades' })).toBe(dialog);
-      expect(document.activeElement).toBe(arrow(dialog, 'Previous office'));
+      expect(document.activeElement).toBe(chip(dialog, 'Houston'));
+      // The focus trap still holds: Tab from the last control goes back to the first, inside the window.
+      fireEvent.keyDown(document.activeElement!, { key: 'Tab' });
+      expect(dialog.contains(document.activeElement)).toBe(true);
       fireEvent.keyDown(dialog, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(officeButton('Houston')).toHaveAttribute('aria-pressed', 'true');
     });
 
