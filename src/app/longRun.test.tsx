@@ -18,7 +18,8 @@ import { DEPTS, type DeptKey, type GameState } from '../rules/types';
 import { buyUpgrade, nextLevel, upgradeCost } from '../rules/upgrades';
 import { PORTS, type HomePortId, type PortId } from '../rules/world';
 import { TopBar } from '../ui/TopBar';
-import { serializeSave } from './persistence';
+import lateGameV6 from './__fixtures__/saves/v6/day-2000-late-game.json?raw';
+import { loadGame, plainSaveText, SAVE_KEY, saveGame, serializeSave, storedSaveText } from './persistence';
 
 // `stepDay` prunes through this module. The flag lets one run play without pruning, as the game did before.
 const pruning = vi.hoisted(() => ({ on: true }));
@@ -29,6 +30,11 @@ vi.mock('../rules/prune', async (importOriginal) => {
 
 /** Save budget in characters: browsers keep about 5.2M per site, leaving room for the backup copy. */
 const SAVE_BUDGET = 1_500_000;
+/**
+ * The stored (compressed) save's limit in the stress run below, at month ends and the day before: twice the largest
+ * measured when it was set (90,841 characters, Rotterdam; #50).
+ */
+const STORED_BUDGET = 182_000;
 
 /**
  * Hires `n` staff into `dept` at an office (the home office unless named), topping cash up first so a job ad is
@@ -245,12 +251,18 @@ describe('a 10-year run growing a full network', () => {
     (port) => {
       const s = newGame(port, stress, true);
       let largest = 0;
+      let largestStored = 0;
       const fullNetworkMs: number[] = [];
       for (let day = 1; day <= B.runDays; day++) {
         const ms = playDay(s, true, stress);
         if (s.offices.length === 4) fullNetworkMs.push(ms);
         if (day === B.daysPerYear * 3) expect(coveredRegions(s).size, 'regions covered by year 3').toBe(23);
-        if (day % B.daysPerMonth !== 0) continue;
+        const monthDay = day % B.daysPerMonth;
+        if (monthDay !== 0 && monthDay !== B.daysPerMonth - 1) continue;
+        const stored = storedSaveText(s).length;
+        largestStored = Math.max(largestStored, stored);
+        expect(stored, `stored, day ${day}`).toBeLessThan(STORED_BUDGET);
+        if (monthDay !== 0) continue;
         const size = serializeSave(s).length;
         largest = Math.max(largest, size);
         expect(size, `day ${day}`).toBeLessThan(SAVE_BUDGET);
@@ -267,10 +279,74 @@ describe('a 10-year run growing a full network', () => {
         }
       }
       expect(largest).toBeGreaterThan(0);
+      expect(largestStored).toBeGreaterThan(0);
       fullNetworkMs.sort((a, b) => a - b);
       expect(fullNetworkMs[Math.floor(fullNetworkMs.length / 2)]).toBeLessThan(20);
     },
   );
+});
+
+/** A storage holding only what is written to it. */
+function memoryStorage(): Storage {
+  const data = new Map<string, string>();
+  return {
+    get length() {
+      return data.size;
+    },
+    key: (i: number) => [...data.keys()][i] ?? null,
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => void data.set(k, v),
+    removeItem: (k: string) => void data.delete(k),
+    clear: () => data.clear(),
+  };
+}
+
+/**
+ * The frozen late-game save grown to the scale of the owner's company in #50, mid-month: `open` open quotes, each with
+ * its shipment, Sales task and prospect, and `lost` quotes lost since the month end. Every copy varies its numbers.
+ */
+function ownerScale(open: number, lost: number): GameState {
+  const storage = memoryStorage();
+  storage.setItem(SAVE_KEY, lateGameV6);
+  const s = loadGame(storage)!;
+  const task = s.tasks.find((t) => t.kind === 'quote')!;
+  const shipment = s.shipments.find((sh) => sh.id === task.shipmentId)!;
+  const names = s.customers.map((c) => c.name);
+  const add = (i: number, status: 'quoting' | 'lost') => {
+    const customer = { ...s.customers[0], id: `cx${i}`, name: names[(i * 7) % names.length], status: 'prospect' as const };
+    s.customers.push(customer);
+    s.shipments.push({
+      ...shipment, id: `shx${i}`, customerId: customer.id, status, margin: 900 + ((i * 37) % 1100),
+      localCharges: 100 + ((i * 13) % 300),
+    });
+    if (status === 'quoting') {
+      s.tasks.push({
+        ...task, id: `tx${i}`, shipmentId: `shx${i}`, workload: 0.5 + ((i * 7919) % 1000) / 1000,
+        progress: ((i * 104729) % 1000) / 1000, createdDay: s.day - (i % 5), deadline: s.day + (i % 5) + 1,
+      });
+    }
+  };
+  for (let i = 0; i < open; i++) add(i, 'quoting');
+  for (let i = open; i < open + lost; i++) add(i, 'lost');
+  return s;
+}
+
+describe('the stored save at the scale of the owner\'s company (#50)', () => {
+  it('a mid-month save with 6,000 open quotes and 30,000 lost ones leaves out the lost, is stored small and loads', () => {
+    // The stress run above is milder than the owner's company, whose Sales held 5,000–7,000 open quotes: this is
+    // that scale. Measured when it was set: 20.8 million characters as plain objects, 2.21 million as the pruned
+    // rows `serializeSave` writes, 108,526 stored. The limit is twice that.
+    const s = ownerScale(6_000, 30_000);
+    const storage = memoryStorage();
+    expect(saveGame(storage, s)).toBe(true);
+    const stored = storage.getItem(SAVE_KEY)!;
+    expect(stored.length).toBeLessThan(218_000);
+    const pruned = structuredClone(s);
+    pruneState(pruned);
+    expect(pruned.shipments.length).toBe(s.shipments.length - 30_000);
+    expect(plainSaveText(stored)).toBe(serializeSave(pruned));
+    expect(loadGame(storage)).toEqual(pruned);
+  });
 });
 
 /** The careful player's seeds and home ports for the 10-year checks. */

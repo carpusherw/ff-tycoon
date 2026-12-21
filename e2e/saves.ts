@@ -6,7 +6,8 @@
  */
 import type { Page } from '@playwright/test';
 import lateGame from '../src/app/__fixtures__/saves/v5/day-2000-late-game.json' with { type: 'json' };
-import { SAVE_KEY } from '../src/app/persistence';
+import { unpackSave } from '../src/app/pack';
+import { plainSaveText, SAVE_KEY } from '../src/app/persistence';
 import { B } from '../src/rules/balance';
 import { nextDayEffects } from '../src/rules/effects';
 import { endTour } from '../src/rules/guidance';
@@ -415,6 +416,14 @@ export function withOverhead(s: GameState, n = B.overhead.free + (B.overhead.ful
     s.shipments.push({ ...model, id: newId(s, 's'), status: 'atSea', sellingOfficeId: s.offices[0].id });
   }
   return s;
+}
+
+/** The game the page has saved, read back from `localStorage` and expanded from its stored form. */
+export async function storedGame(page: Page): Promise<GameState> {
+  const stored = await page.evaluate((key) => window.localStorage.getItem(key), SAVE_KEY);
+  const text = stored === null ? null : plainSaveText(stored);
+  if (text === null) throw new Error('no readable save is stored');
+  return unpackSave(JSON.parse(text)) as GameState;
 }
 
 /**

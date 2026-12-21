@@ -11,19 +11,23 @@ import type { GameState } from '../rules/types';
 import lateGameV5 from './__fixtures__/saves/v5/day-2000-late-game.json?raw';
 import lateGameV6 from './__fixtures__/saves/v6/day-2000-late-game.json?raw';
 import { CURRENT_SAVE_VERSION } from './migrations';
+import { COMPRESSED_MARKER, compressText } from './compress';
 import { packSave } from './pack';
 import {
   BACKUP_KEY,
+  backupSave,
   clearGame,
   getStorage,
   loadGame,
   loadSettings,
+  plainSaveText,
   readSave,
   SAVE_KEY,
   saveGame,
   saveSettings,
   serializeSave,
   SETTINGS_KEY,
+  storedSaveText,
 } from './persistence';
 
 function fakeStorage(opts: { setItemThrows?: boolean } = {}): Storage {
@@ -127,7 +131,7 @@ describe('persistence', () => {
   it('always saves at the current save version', () => {
     const storage = fakeStorage();
     expect(saveGame(storage, { ...newGame(), version: 0 } as unknown as GameState)).toBe(true);
-    expect(JSON.parse(storage.getItem(SAVE_KEY)!).version).toBe(CURRENT_SAVE_VERSION);
+    expect(JSON.parse(plainSaveText(storage.getItem(SAVE_KEY)!)!).version).toBe(CURRENT_SAVE_VERSION);
   });
 
   describe('a stored save that cannot be loaded is backed up before anything can overwrite it', () => {
@@ -195,7 +199,7 @@ describe('persistence', () => {
       const s = steppedGame();
       expect(s.customers.length).toBeGreaterThan(0);
       expect(saveGame(storage, s)).toBe(true);
-      const text = storage.getItem(SAVE_KEY)!;
+      const text = plainSaveText(storage.getItem(SAVE_KEY)!)!;
       expect(text).toBe(serializeSave(s));
       const stored = JSON.parse(text) as Record<string, unknown>;
       for (const key of ['shipments', 'tasks', 'customers']) {
@@ -258,6 +262,82 @@ describe('persistence', () => {
       expect(readSave(storage)).toEqual({ kind: 'unreadable', backedUp: true });
       expect(storage.getItem(BACKUP_KEY)).toBe(text);
       expect(loadGame(storage)).toBeNull();
+    });
+  });
+
+  describe('the stored save is compressed, and older plain saves still load', () => {
+    /** Every character's code below U+0020 or a surrogate. */
+    const unsafeChars = (s: string) =>
+      [...Array(s.length).keys()].map((i) => s.charCodeAt(i)).filter((c) => c < 0x20 || (c >= 0xd800 && c <= 0xdfff));
+
+    it('a save written by this build is stored compressed and loads', () => {
+      const storage = fakeStorage();
+      const s = steppedGame();
+      expect(saveGame(storage, s)).toBe(true);
+      const stored = storage.getItem(SAVE_KEY)!;
+      expect(stored[0]).toBe(COMPRESSED_MARKER);
+      expect(stored).toBe(storedSaveText(s));
+      expect(stored).toBe(compressText(serializeSave(s)));
+      expect(plainSaveText(stored)).toBe(serializeSave(s));
+      expect(loadGame(storage)).toEqual(s);
+    });
+
+    it('a plain save written before this build loads: packed rows, or one object a row', () => {
+      const s = steppedGame();
+      const packed = fakeStorage();
+      packed.setItem(SAVE_KEY, serializeSave(s));
+      expect(loadGame(packed)).toEqual(s);
+      const plain = fakeStorage();
+      plain.setItem(SAVE_KEY, JSON.stringify({ ...s, version: CURRENT_SAVE_VERSION }));
+      expect(loadGame(plain)).toEqual(s);
+      expect(plainSaveText(serializeSave(s))).toBe(serializeSave(s));
+    });
+
+    it('stores no control character and no surrogate', () => {
+      const s = steppedGame();
+      expect(unsafeChars(storedSaveText(s))).toEqual([]);
+    });
+
+    it('stores a ten-year save in a small share of the characters', () => {
+      // Measured for #50: the plain text over the stored one was 12–16 for real saves of 0.2–3.3 million characters.
+      // Asserted with a margin: 8.
+      const late = fakeStorage();
+      late.setItem(SAVE_KEY, lateGameV6);
+      const s = loadGame(late)!;
+      const plain = serializeSave(s);
+      expect(plain.length).toBeGreaterThan(200_000);
+      expect(storedSaveText(s).length).toBeLessThan(plain.length / 8);
+    });
+
+    it.each<[string, (stored: string) => string]>([
+      ['cut short', (stored) => stored.slice(0, -5)],
+      ['with a character changed', (stored) => stored.slice(0, 100) + (stored[100] === 'A' ? 'B' : 'A') + stored.slice(101)],
+      ['with the marker alone', () => COMPRESSED_MARKER],
+    ])('a compressed save %s is unreadable, and copied to the backup slot exactly as stored', (_name, damage) => {
+      const storage = fakeStorage();
+      const text = damage(storedSaveText(steppedGame()));
+      storage.setItem(SAVE_KEY, text);
+      expect(plainSaveText(text)).toBeNull();
+      expect(readSave(storage)).toEqual({ kind: 'unreadable', backedUp: true });
+      expect(storage.getItem(BACKUP_KEY)).toBe(text);
+      expect(storage.getItem(SAVE_KEY)).toBe(text);
+      expect(loadGame(storage)).toBeNull();
+    });
+
+    it('a compressed save that fails validation is backed up as stored', () => {
+      const storage = fakeStorage();
+      const text = compressText(serializeSave({ ...steppedGame(), cash: 'lots' } as unknown as GameState));
+      storage.setItem(SAVE_KEY, text);
+      expect(readSave(storage)).toEqual({ kind: 'unreadable', backedUp: true });
+      expect(storage.getItem(BACKUP_KEY)).toBe(text);
+    });
+
+    it('a new game backs up the compressed save exactly as stored', () => {
+      const storage = fakeStorage();
+      saveGame(storage, steppedGame());
+      const stored = storage.getItem(SAVE_KEY);
+      expect(backupSave(storage)).toBe(true);
+      expect(storage.getItem(BACKUP_KEY)).toBe(stored);
     });
   });
 
