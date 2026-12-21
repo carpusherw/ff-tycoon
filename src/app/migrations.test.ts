@@ -899,6 +899,16 @@ describe('migrateSave', () => {
     it('validation refuses a note card for an unknown part', () => {
       expect(isValidSave(at(60, { guidance: guidance(false, ['deptUpgrades']), cards: [note('map')] }))).toBe(false);
     });
+
+    it('validation accepts the stars note as shown and queued, never with a new dot', () => {
+      expect(isValidSave(at(60, {
+        guidance: guidance(false, ['potential']),
+        cards: [note('potential')],
+        pauseReasons: ['news'],
+      }))).toBe(true);
+      expect(isValidSave(at(60, { guidance: guidance(false, ['potential'], ['potential']) }))).toBe(false);
+      expect(isValidSave(at(60, { guidance: guidance(false, []), cards: [note('potential')] }))).toBe(false);
+    });
   });
 
   describe('version 5 events', () => {

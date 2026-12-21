@@ -1,6 +1,6 @@
 import type { MsgKey } from '../i18n/en';
 import type { GoFreightId, ProductId, UpgradeId } from './catalog';
-import type { GuidePart } from './guidance';
+import type { GuidePart, NotePart } from './guidance';
 import type { EventId, MarketEvents } from './marketEvents';
 export type Mode = 'easy' | 'normal' | 'hardcore';
 export type DeptKey = 'sales' | 'ops' | 'accounting';
@@ -135,14 +135,14 @@ export type NewsCard =
   | { kind: 'launch'; productId: GoFreightId; form: 'news' | 'agent' | 'customer' | 'tradeShow';
       params: Record<string, string> }
   | { kind: 'away'; productIds: GoFreightId[] }
-  | { kind: 'note'; part: GuidePart }
+  | { kind: 'note'; part: NotePart }
   | { kind: 'event'; event: EventId; head: Msg; body: Msg; you: Msg;
       /** It adds the line saying where to let staff go. */ tip: boolean };
 /**
- * First-time guidance for a run with the tutorial on. `revealed` lists the parts that have appeared, in the order
- * they appeared; `fresh` the ones still carrying the "new" dot.
+ * First-time guidance for a run with the tutorial on. `revealed` lists the parts that have appeared, and the tips
+ * shown, in the order they came; `fresh` the parts still carrying the "new" dot (a tip never has one).
  */
-export interface Guidance { tourPending: boolean; revealed: GuidePart[]; fresh: GuidePart[] }
+export interface Guidance { tourPending: boolean; revealed: NotePart[]; fresh: GuidePart[] }
 export interface GameState { version: 7; seed: number; rngState: number; mode: Mode; day: number; cash: number;
   nextId: number; offices: Office[]; agents: Agent[]; employees: Employee[]; customers: Customer[];
   shipments: Shipment[]; tasks: Task[]; hiring: HiringSession | null; log: LogEntry[];

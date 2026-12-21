@@ -521,4 +521,46 @@ describe('HiringDialog', () => {
       expect(ghost.querySelectorAll('.stars .is-on')).toHaveLength(3);
     });
   });
+
+  describe('the stars note over the dialog', () => {
+    const potentialTargets = () => [...document.querySelectorAll('[data-guide="potential"]')];
+
+    it("marks the first open candidate's Potential row as its target", () => {
+      const store = storeHiring('ops');
+      mount(store);
+      expect(potentialTargets()).toHaveLength(1);
+      expect(potentialTargets()[0].closest('li')).toBe(candSlots()[0]);
+      expect(potentialTargets()[0]).toHaveTextContent('Potential');
+      // Once the first is hired, the next open one is the target.
+      fireEvent.click(within(candSlots()[0]).getByRole('button', { name: 'Hire' }));
+      expect(potentialTargets()).toHaveLength(1);
+      expect(potentialTargets()[0].closest('li')).toBe(candSlots()[1]);
+    });
+
+    it('while the note is up the keys wait; once it goes, focus is back in the dialog', () => {
+      const store = storeHiring('ops');
+      const view = render(
+        <I18nProvider lang="en">
+          <HiringDialog store={store} noteOpen />
+        </I18nProvider>,
+      );
+      const before = store.getState();
+      fireEvent.keyDown(document.body, { key: '1', code: 'Digit1' });
+      fireEvent.keyDown(document.body, { key: 'r', code: 'KeyR' });
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(store.getState().employees).toHaveLength(before.employees.length);
+      expect(store.getState().cash).toBe(before.cash);
+      expect(store.getState().hiring).not.toBeNull();
+
+      document.body.focus();
+      view.rerender(
+        <I18nProvider lang="en">
+          <HiringDialog store={store} noteOpen={false} />
+        </I18nProvider>,
+      );
+      expect(document.activeElement).toBe(screen.getByRole('dialog'));
+      fireEvent.keyDown(document.body, { key: '1', code: 'Digit1' });
+      expect(store.getState().employees).toHaveLength(before.employees.length + 1);
+    });
+  });
 });

@@ -1,6 +1,7 @@
 import { B } from './balance';
 import { rerollCostOf, rollSizeOf, type EffectTable } from './effects';
 import { potentialOf } from './growth';
+import { showTip } from './guidance';
 import { newId } from './ids';
 import { addLog } from './log';
 import { PERSON_NAMES } from './personNames';
@@ -90,6 +91,8 @@ export function startHiring(s: GameState, fx: EffectTable, officeId: string, dep
   s.yearTotals.hiring += B.hiring.jobAdCost;
   const rollSize = rollSizeOf(fx);
   s.hiring = { officeId, dept, candidates: rollAll(s, officeId, dept, rollSize), hired: [], rollSize };
+  // The first hiring dialog of a guided run explains the candidates' stars.
+  showTip(s, 'potential');
   return { ok: true };
 }
 

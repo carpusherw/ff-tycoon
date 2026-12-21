@@ -85,6 +85,22 @@ export function t(lang: Lang, key: MsgKey, params?: Record<string, string | numb
 }
 
 /**
+ * The spaces `t` would put around `value` standing for `{param}` in `key`'s copy (Chinese typesetting's, see
+ * `spaced`), as [before, after]: for a param drawn as an element of its own with `tx`, such as a person's name in its
+ * own `lang`.
+ */
+export function spacesAround(lang: Lang, key: MsgKey, param: string, value: string): [string, string] {
+  if (lang === 'en') return ['', ''];
+  const template = dicts[lang][key] || en[key] || key;
+  const match = `{${param}}`;
+  const at = template.indexOf(match);
+  if (at < 0) return ['', ''];
+  const out = spaced(value, template[at - 1], template[at + match.length]);
+  const start = out.indexOf(value);
+  return [out.slice(0, start), out.slice(start + value.length)];
+}
+
+/**
  * A list joined the way the language writes it ("FMS, RMS, and AI", "FMS、RMS 和 AI"), with Chinese's space between
  * a Latin word and the Chinese connector.
  */

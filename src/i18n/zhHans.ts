@@ -637,6 +637,7 @@ export const zhHans: Record<MsgKey, string> = {
   'log.letGo': '已辞退{name}，支付 {amount}。',
   'error.cantLetGo': '现在无法辞退这名员工。',
   'guide.note.news': '新功能：新闻。从现在起，市场随时可能变化：罢工、风暴、热潮和低迷。大多数事件会提前一两周在这里预告。',
+  'guide.note.potential': '星星代表这个人能成长多少。员工会边干边升星，每年年底也会调薪。',
   'place.suez': '苏伊士运河',
   'place.panama': '巴拿马运河',
   'place.redSea': '红海南部',

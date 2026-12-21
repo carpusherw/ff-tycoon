@@ -175,8 +175,79 @@ test('a note waits behind an open popover, and no popover opens over a note', as
   await expect(page.getByRole('dialog')).toHaveCount(1);
 });
 
+/** A guided run on day 10 that hasn't posted a job ad yet, so its first one brings the stars note. */
+function beforeFirstJobAd() {
+  const s = guidedGame(10);
+  s.guidance!.revealed = s.guidance!.revealed.filter((p) => p !== 'potential');
+  return s;
+}
+
+const STARS = 'Stars show how far a person can grow. People earn them as they work, and get a raise each year end.';
+
+/** Opens the Sales hiring dialog and checks the stars note is over it, outlining the first Potential row. */
+async function starsNoteOverHiring(page: Page) {
+  await seedSave(page, beforeFirstJobAd());
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Continue your company' }).click();
+  await page.getByRole('region', { name: 'Sales', exact: true }).getByRole('button', { name: /^Hire · / }).click();
+  const hiring = page.getByRole('dialog', { name: 'Hiring · Sales' });
+  const note = page.getByRole('dialog', { name: 'New' });
+  await expect(hiring).toBeVisible();
+  await expect(note).toContainText(STARS);
+  await expect(note.getByRole('button', { name: 'Got it' })).toBeFocused();
+  // It draws above the dialog: what's under its middle is the note itself.
+  const box = (await note.boundingBox())!;
+  const top = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x, y)?.closest('.guide-bubble') !== null,
+    [box.x + box.width / 2, box.y + box.height / 2],
+  );
+  expect(top).toBe(true);
+  // It outlines the first candidate's Potential row, and leaves it in sight.
+  const target = hiring.locator('.cands > li').first().locator('[data-guide="potential"]');
+  await expect(target).toBeVisible();
+  await expect(page.locator('.guide-ring')).toHaveCount(1);
+  const row = (await target.boundingBox())!;
+  const ring = (await page.locator('.guide-ring').boundingBox())!;
+  expect(ring.x <= row.x && ring.y <= row.y).toBe(true);
+  expect(ring.x + ring.width >= row.x + row.width && ring.y + ring.height >= row.y + row.height).toBe(true);
+  const covers = box.x < row.x + row.width && row.x < box.x + box.width && box.y < row.y + row.height && row.y < box.y + box.height;
+  expect(covers, 'the note covers its target').toBe(false);
+  return { hiring, note, box };
+}
+
+test("a guided run's first job ad brings the stars note over the hiring dialog, once", async ({ page }) => {
+  const { hiring, note } = await starsNoteOverHiring(page);
+  const hireButtons = hiring.getByRole('button', { name: 'Hire', exact: true });
+  await expect(hireButtons).toHaveCount(3);
+  // The dialog's keys wait for the note: 1 hires no one.
+  await page.keyboard.press('1');
+  await expect(hireButtons).toHaveCount(3);
+  // Enter is Got it: it neither hires nor closes the dialog, and focus goes back into it.
+  await page.keyboard.press('Enter');
+  await expect(note).toBeHidden();
+  await expect(hiring).toBeVisible();
+  await expect(hireButtons).toHaveCount(3);
+  expect(await page.evaluate(() => document.activeElement?.closest('.hire') != null)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(hiring).toBeHidden();
+
+  await page.getByRole('region', { name: 'Sales', exact: true }).getByRole('button', { name: /^Hire · / }).click();
+  await expect(hiring).toBeVisible();
+  await expect(note).toHaveCount(0);
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+
+  test('the stars note fits over the hiring dialog', async ({ page }) => {
+    const { hiring, note, box } = await starsNoteOverHiring(page);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    await note.getByRole('button', { name: 'Got it' }).tap();
+    await expect(note).toBeHidden();
+    await expect(hiring).toBeVisible();
+  });
 
   test('the day-90 note switches to the Offices tab', async ({ page }) => {
     await seedSave(page, guidedGame(88));

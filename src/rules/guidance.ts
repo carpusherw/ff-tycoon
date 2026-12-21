@@ -13,6 +13,17 @@ import type { GameState } from './types';
 export const GUIDE_PARTS = ['deptUpgrades', 'officeUpgrades', 'companyUpgrades', 'software', 'news'] as const;
 export type GuidePart = (typeof GUIDE_PARTS)[number];
 
+/**
+ * Tips: notes about something the player meets for the first time, not about a part of the screen. A tip hides
+ * nothing and carries no "new" dot; it is listed in `revealed` once shown, so it shows once a run. The rule that
+ * meets the moment queues it (`showTip`): the stars note, by the first job ad.
+ */
+export const TIP_PARTS = ['potential'] as const;
+export type TipPart = (typeof TIP_PARTS)[number];
+
+/** What a note card is about: a part of the screen that has just appeared, or a tip. */
+export type NotePart = GuidePart | TipPart;
+
 /** What a bubble can point at: plain ids the UI puts in `data-guide` attributes. */
 export type GuideTargetId =
   | 'map'
@@ -28,6 +39,8 @@ export type GuideTargetId =
   | 'companyUpgrades'
   | 'software'
   | 'news'
+  // The first open candidate's Potential row in the hiring dialog.
+  | 'potential'
   // The phone's Operations and Accounting department sub-tabs (tour step 3 on the phone).
   | 'deptTabOps'
   | 'deptTabAccounting';
@@ -75,6 +88,19 @@ export const GUIDE_NOTES: readonly GuideNote[] = [
   },
 ];
 
+/** A tip's note: its text and the place it points at. */
+export interface TipNote { part: TipPart; textKey: MsgKey; target: GuideTargetId }
+
+/** The tips' notes, one per part in `TIP_PARTS` order. */
+export const TIP_NOTES: readonly TipNote[] = [
+  { part: 'potential', textKey: 'guide.note.potential', target: 'potential' },
+];
+
+/** The note for a note card's part, a part of the screen's or a tip's. */
+export function noteOf(part: NotePart): { textKey: MsgKey; target: GuideTargetId } | undefined {
+  return GUIDE_NOTES.find((n) => n.part === part) ?? TIP_NOTES.find((n) => n.part === part);
+}
+
 /** Whether `part` shows: always with guidance off. */
 export function isRevealed(s: GameState, part: GuidePart): boolean {
   return s.guidance === null || s.guidance.revealed.includes(part);
@@ -96,7 +122,23 @@ export function revealPart(s: GameState, part: GuidePart, opts: { note: boolean 
   g.fresh.push(part);
   if (!opts.note) return;
   s.cards.push({ kind: 'note', part });
+  holdNews(s);
+}
+
+const holdNews = (s: GameState) => {
   if (!s.pauseReasons.includes('news')) s.pauseReasons.push('news');
+};
+
+/**
+ * Queues a tip's note once a run, with the news pause, first in line: it is about what has just opened (the hiring
+ * dialog), and any card queued before it waits for that anyway. Does nothing with guidance off or once shown.
+ */
+export function showTip(s: GameState, part: TipPart): void {
+  const g = s.guidance;
+  if (!g || g.revealed.includes(part)) return;
+  g.revealed.push(part);
+  s.cards.unshift({ kind: 'note', part });
+  holdNews(s);
 }
 
 const holds = (s: GameState, when: NoteWhen) => ('day' in when ? s.day >= when.day : when.moment(s));

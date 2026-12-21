@@ -12,6 +12,7 @@ import type { Candidate, DeptKey, Employee, GameState, Result } from '../rules/t
 import { COUNTRIES } from '../rules/world';
 import { runAction } from './actions';
 import { DEPT_KEYS, firstLetter, nameLangOf, oneDecimal } from './format';
+import { guideAttr } from './guide/GuideBubble';
 import { DiceIcon } from './Icons';
 import { Tooltip } from './Tooltip';
 import { HIRING_UPGRADES, UpgradeList } from './Upgrades';
@@ -35,10 +36,12 @@ export interface HiringDialogProps {
   store: GameStore;
   /** Called after the dialog closes with the department it was hiring for, so focus can go somewhere sensible. */
   onClosed?: (dept: DeptKey) => void;
+  /** The stars note is up over the dialog: the dialog's keys wait for it, and focus comes back to the dialog after. */
+  noteOpen?: boolean;
 }
 
 /** The open hiring session: candidates side by side, Hire, Re-roll and Close. Renders nothing without a session. */
-export function HiringDialog({ store, onClosed }: HiringDialogProps) {
+export function HiringDialog({ store, onClosed, noteOpen = false }: HiringDialogProps) {
   const { t, tn, money } = useT();
   const state = useGameState(store, (s) => s);
   const session = state.hiring;
@@ -91,8 +94,17 @@ export function HiringDialog({ store, onClosed }: HiringDialogProps) {
   slots.slice(0, HIRE_KEYS.length).forEach((slot, i) => {
     if (slot.kind === 'open') keys[HIRE_KEYS[i]] = () => hire(slot.candidate);
   });
-  useModalKeys(open, dialogRef, close, keys);
+  useModalKeys(open && !noteOpen, dialogRef, close, keys);
   const backdrop = useBackdropDismiss(close);
+  // The note took focus as it opened; once it's put away, focus is back in the dialog.
+  const noteWasOpen = useRef(false);
+  useEffect(() => {
+    if (noteOpen) noteWasOpen.current = true;
+    else if (noteWasOpen.current) {
+      noteWasOpen.current = false;
+      dialogRef.current?.focus({ preventScroll: true });
+    }
+  }, [noteOpen]);
 
   // The Hire button just pressed is gone, so focus moves to the next candidate's. Once everyone is hired
   // it goes to Re-roll, or to Close when a re-roll can't be afforded, or else to the dialog itself, so it
@@ -121,6 +133,8 @@ export function HiringDialog({ store, onClosed }: HiringDialogProps) {
   const buy = (id: UpgradeId, officeId: string | null) => runAction(store, (s) => buyUpgrade(s, id, officeId));
   const focused = session.candidates.find((c) => c.candidateId === focusId) ?? session.candidates[0];
   const nameLang = (name: string) => nameLangOf(state, session.officeId, name);
+  // The stars note points at the first open candidate's Potential row.
+  const firstOpen = slots.findIndex((slot) => slot.kind === 'open');
 
   return (
     <div className="dialog-backdrop" {...backdrop}>
@@ -160,6 +174,7 @@ export function HiringDialog({ store, onClosed }: HiringDialogProps) {
                 salary={pay(slot.candidate.salary)}
                 hotkey={HIRE_KEYS[i]}
                 dept={session.dept}
+                guide={i === firstOpen}
                 nameLang={nameLang(slot.candidate.name)}
                 onFocus={() => setFocusId(slot.candidate.candidateId)}
                 onHire={() => hire(slot.candidate)}
@@ -224,6 +239,8 @@ interface CandidateCardProps {
   dept: DeptKey;
   /** The language the candidate's name is written in (`nameLangOf`), for the name and its avatar letter. */
   nameLang: string | undefined;
+  /** Its Potential row is the stars note's target. */
+  guide?: boolean;
   onFocus: () => void;
   onHire: () => void;
 }
@@ -265,7 +282,7 @@ function CandidateCard({ onFocus, ...props }: CandidateCardProps) {
   );
 }
 
-function CandidateBody({ candidate: c, salary, hotkey, dept, nameLang, onHire }: Omit<CandidateCardProps, 'onFocus'>) {
+function CandidateBody({ candidate: c, salary, hotkey, dept, nameLang, guide, onHire }: Omit<CandidateCardProps, 'onFocus'>) {
   const { t, tn, money, lang } = useT();
   return (
     <>
@@ -289,7 +306,7 @@ function CandidateBody({ candidate: c, salary, hotkey, dept, nameLang, onHire }:
             fill={c.winRate / PIP_MAX.winRate}
           />
         )}
-        <PotentialStat potential={c.potential} dept={dept} />
+        <PotentialStat potential={c.potential} dept={dept} guide={guide} />
       </dl>
       <span className="salary">{t('money.perMonth', { amount: money(salary) })}</span>
       <Tooltip text={hotkey ? t('hire.hire') : null} keys={hotkey ? [hotkey] : undefined} className="tip-block">
@@ -305,7 +322,7 @@ function CandidateBody({ candidate: c, salary, hotkey, dept, nameLang, onHire }:
  * The candidate's potential as a stat row: five star places, the potential in gold, and no number. Hovering the
  * stars (a tap on a phone) says in words what they mean; a screen reader hears the first sentence as their name.
  */
-function PotentialStat({ potential, dept }: { potential: number; dept: DeptKey }) {
+function PotentialStat({ potential, dept, guide }: { potential: number; dept: DeptKey; guide?: boolean }) {
   const { t } = useT();
   const sales = dept === 'sales';
   const key: MsgKey =
@@ -318,7 +335,7 @@ function PotentialStat({ potential, dept }: { potential: number; dept: DeptKey }
         : 'hire.starsTip';
   const words = t(key, { n: potential });
   return (
-    <div className="stat stat-potential">
+    <div className="stat stat-potential" {...(guide ? guideAttr('potential') : {})}>
       <dt>{t('hire.potential')}</dt>
       <dd>
         <Tooltip text={words} tap>

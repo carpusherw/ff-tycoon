@@ -680,6 +680,8 @@ export const en = {
   'error.cantLetGo': 'That person can’t be let go right now.',
   'guide.note.news':
     'New: the news. From now on the market can turn: strikes, storms, booms and slumps. Most are announced here a week or two ahead.',
+  'guide.note.potential':
+    'Stars show how far a person can grow. People earn them as they work, and get a raise each year end.',
   'place.suez': 'Suez Canal',
   'place.panama': 'Panama Canal',
   'place.redSea': 'Southern Red Sea',

@@ -929,6 +929,16 @@ describe('GameScreen', () => {
     expect(value('Staff at year end')).toHaveTextContent('4');
   });
 
+  it("the raises note under Salaries draws the biggest raise's name in its office's writing", () => {
+    const raises = { total: 4200, topName: '怡君', topOfficeId: 'o1', topAmount: 600 };
+    mount(createGameStore(pausedAtYearEnd({ ...REPORT, raises })));
+    const dialog = screen.getByRole('dialog', { name: 'Year 1 report' });
+    const note = dialog.querySelector('.report-note')!;
+    expect(note).toHaveTextContent('Raises from this month: +$4,200 / mo · biggest: 怡君 +$600 / mo');
+    // Taipei's names are Taiwanese, drawn with Taiwanese letterforms even in the English game.
+    expect(note.querySelector('bdi')).toHaveAttribute('lang', 'zh-Hant');
+  });
+
   it('a losing year shows the profit as a bad number', () => {
     const report = { ...REPORT, revenue: 10000, profit: -22700, cashEnd: -2700, quotesWon: 0, quotesLost: 0 };
     mount(createGameStore(pausedAtYearEnd(report)));
@@ -2370,6 +2380,9 @@ describe('first-time guidance', () => {
     const store = createGameStore(guidedGame(59));
     mount(store, { ...baseSettings, autoPause: false });
     fireEvent.click(hireButton('Sales'));
+    // The stars note comes with the first job ad's dialog, over it.
+    expect(note()).toHaveTextContent('Stars show how far a person can grow.');
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
     playTo(store, 60);
     expect(store.getState().cards).toEqual([{ kind: 'note', part: 'deptUpgrades' }]);
     expect(screen.getByRole('dialog', { name: 'Hiring · Sales' })).toBeInTheDocument();
@@ -2477,6 +2490,94 @@ describe('first-time guidance', () => {
     fireEvent.keyDown(document.body, { key: 'Escape' });
     // It's there from now on, already seen: no dot.
     expect(hasDot(topBar().getByRole('button', { name: 'Software' }))).toBe(false);
+  });
+
+  describe('the stars note', () => {
+    const STARS = 'Stars show how far a person can grow. People earn them as they work, and get a raise each year end.';
+    const hiring = () => screen.getByRole('dialog', { name: 'Hiring · Sales' });
+
+    it("the first job ad's dialog brings it, over the dialog, pointing at the first candidate's Potential row", async () => {
+      stubWidth(false);
+      const user = userEvent.setup();
+      const store = createGameStore(guidedGame(10));
+      mount(store);
+      fireEvent.click(hireButton('Sales'));
+      expect(hiring()).toBeInTheDocument();
+      const bubble = note()!;
+      expect(bubble).toHaveTextContent(STARS);
+      // Its first sentence is the bold lead, as every note's is.
+      expect(bubble.querySelector('b')).toHaveTextContent(/^Stars show how far a person can grow\.$/);
+      expect(document.activeElement).toBe(within(bubble).getByRole('button', { name: 'Got it' }));
+      const targets = [...document.querySelectorAll('[data-guide="potential"]')];
+      expect(targets).toHaveLength(1);
+      expect(targets[0].closest('.cand')).toBe(hiring().querySelector('.cands > li'));
+      expect(targets[0]).toHaveTextContent('Potential');
+      expect(document.querySelectorAll('.guide-ring')).toHaveLength(1);
+      expect(pressed('Pause')).toBe('true');
+      // Nothing on the screen appeared with it: no dot anywhere.
+      expect(document.querySelector('.new-dot')).toBeNull();
+
+      // The dialog's own keys wait for it: 1 doesn't hire, R doesn't re-roll, Esc closes only the note.
+      const { cash, employees } = store.getState();
+      await user.keyboard('1r');
+      expect(store.getState().employees).toHaveLength(employees.length);
+      expect(store.getState().cash).toBe(cash);
+      await user.keyboard('{Escape}');
+      expect(note()).not.toBeInTheDocument();
+      expect(hiring()).toBeInTheDocument();
+      expect(hiring().contains(document.activeElement)).toBe(true);
+      expect(store.getState().cards).toEqual([]);
+      expect(store.getState().pauseReasons).toEqual([]);
+      // The dialog's keys are back, and the clock still waits for the dialog.
+      expect(pressed('Pause')).toBe('true');
+      await user.keyboard('1');
+      expect(store.getState().employees).toHaveLength(employees.length + 1);
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(pressed('1×')).toBe('true');
+
+      // Only once a run.
+      fireEvent.click(hireButton('Sales'));
+      expect(hiring()).toBeInTheDocument();
+      expect(note()).not.toBeInTheDocument();
+    });
+
+    it('Got it with Enter neither hires nor closes the dialog, and focus goes back into it', async () => {
+      stubWidth(false);
+      const user = userEvent.setup();
+      const store = createGameStore(guidedGame(10));
+      mount(store);
+      fireEvent.click(hireButton('Sales'));
+      const employees = store.getState().employees.length;
+      await user.keyboard('{Enter}');
+      expect(note()).not.toBeInTheDocument();
+      expect(hiring().contains(document.activeElement)).toBe(true);
+      expect(store.getState().employees).toHaveLength(employees);
+      expect(store.getState().hiring!.candidates).toHaveLength(3);
+    });
+
+    it('on the phone it shows over the dialog the same way', () => {
+      stubWidth(true);
+      const store = createGameStore(guidedGame(10));
+      mount(store);
+      fireEvent.click(hireButton('Sales'));
+      expect(hiring()).toBeInTheDocument();
+      expect(note()).toHaveTextContent(STARS);
+      expect(document.querySelectorAll('.guide-ring')).toHaveLength(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+      expect(note()).not.toBeInTheDocument();
+      expect(hiring().contains(document.activeElement)).toBe(true);
+    });
+
+    it('a run with the tutorial off never shows it', () => {
+      stubWidth(false);
+      const store = createGameStore(gameOnDay(10));
+      mount(store);
+      fireEvent.click(hireButton('Sales'));
+      expect(hiring()).toBeInTheDocument();
+      expect(note()).not.toBeInTheDocument();
+      expect(store.getState().cards).toEqual([]);
+    });
   });
 
   it('after Got it, focus goes back to what had it, else to the game root', () => {

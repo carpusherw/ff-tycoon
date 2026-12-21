@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { EVENT_IDS } from '../rules/marketEvents';
 import { en } from './en';
-import { detectLang, formatMoney, isolated, listOf, t, tn, type MsgKey } from './index';
+import { detectLang, formatMoney, isolated, listOf, spacesAround, t, tn, type MsgKey } from './index';
 import { I18nProvider, useT } from './I18nProvider';
 import { zhHans } from './zhHans';
 import { zhHant } from './zhHant';
@@ -35,6 +35,16 @@ describe('i18n', () => {
     // Spaces already in the copy, punctuation and numbers are left as they are.
     expect(t('zh-Hant', 'log.hired', { name: 'Mei' })).toBe('已錄用 Mei。');
     expect(t('zh-Hant', 'hire.title', { dept: 'OP' })).toBe('招募 · OP');
+  });
+
+  it('spacesAround gives the spaces t would put around a param drawn as an element of its own', () => {
+    expect(spacesAround('zh-Hant', 'log.raises', 'name', 'Nora')).toEqual([' ', '']);
+    expect(spacesAround('zh-Hant', 'log.raises', 'name', '怡君')).toEqual(['', '']);
+    expect(spacesAround('zh-Hans', 'log.hired', 'name', 'Mei')).toEqual([' ', '']);
+    expect(spacesAround('zh-Hant', 'staff.listTitle', 'dept', 'OP')).toEqual(['', ' ']);
+    expect(spacesAround('en', 'log.raises', 'name', 'Nora')).toEqual(['', '']);
+    // An Arabic name: the space goes by its own letters, as t's does inside the isolates.
+    expect(spacesAround('zh-Hant', 'log.raises', 'name', 'محمد')).toEqual([' ', '']);
   });
 
   it('the While-you-were-away card lists the launched products the way each language joins a list', () => {

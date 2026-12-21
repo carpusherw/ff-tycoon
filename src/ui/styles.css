@@ -2250,6 +2250,22 @@ html:has(.game.is-fixed-height) {
 .small-dialog .is-income dd {
   color: var(--good);
 }
+/* A note under a report row (the raises under Salaries): a line of its own, indented, smaller and muted, with no
+   figure, so it doesn't read as part of the profit's sum. */
+.money-row.has-note {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.money-row dd.report-note {
+  flex-basis: 100%;
+  margin: 3px 0 0;
+  padding: 3px 0 3px 10px;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+  font: 700 11.5px/1.35 var(--font-body);
+  white-space: normal;
+  text-align: left;
+}
 /* A yes/no question with no ribbon: the question, then Cancel and the action side by side. */
 .small-dialog.confirm-dialog {
   padding-top: 18px;

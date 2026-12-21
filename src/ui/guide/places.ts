@@ -21,6 +21,8 @@ export const GUIDE_PLACES: Record<GuideTargetId, { tab: PhoneTab; dept?: 'owner'
   companyUpgrades: null,
   software: null,
   news: null,
+  // In the hiring dialog, which is over every tab.
+  potential: null,
   deptTabOps: { tab: 'offices' },
   deptTabAccounting: { tab: 'offices' },
 };

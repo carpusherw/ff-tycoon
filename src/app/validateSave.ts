@@ -29,7 +29,7 @@ import type {
 } from '../rules/types';
 import { B } from '../rules/balance';
 import { CATEGORY_OF, PRODUCT_IDS, UPGRADE_IDS, type GoFreightId, type ProductId } from '../rules/catalog';
-import { GUIDE_PARTS } from '../rules/guidance';
+import { GUIDE_PARTS, TIP_PARTS } from '../rules/guidance';
 import {
   EVENT_IDS,
   SHIP_EVENTS,
@@ -71,6 +71,8 @@ const productId = idIn(PRODUCT_IDS);
 const upgradeId = idIn(UPGRADE_IDS);
 const goFreightId = oneOf<GoFreightId>({ gofreightFms: true, gofreightRms: true, gofreightAi: true });
 const guidePart = idIn(GUIDE_PARTS);
+/** A note card's part, or a part in `revealed`: a part of the screen or a tip. */
+const notePart = idIn([...GUIDE_PARTS, ...TIP_PARTS]);
 const eventId = idIn(EVENT_IDS);
 const gateId = oneOf<GateId>({ suez: true, panama: true, redSea: true, malacca: true });
 const watersId = oneOf<WatersId>({ aden: true, malacca: true, guinea: true, caribbean: true });
@@ -170,12 +172,12 @@ const launchCard = shape<Extract<NewsCard, { kind: 'launch' }>>({
 const awayCard = shape<Extract<NewsCard, { kind: 'away' }>>({
   kind: (v) => v === 'away', productIds: arrayOf(goFreightId),
 });
-const noteCard = shape<Extract<NewsCard, { kind: 'note' }>>({ kind: (v) => v === 'note', part: guidePart });
+const noteCard = shape<Extract<NewsCard, { kind: 'note' }>>({ kind: (v) => v === 'note', part: notePart });
 const eventCard = shape<Extract<NewsCard, { kind: 'event' }>>({
   kind: (v) => v === 'event', event: eventId, head: msg, body: msg, you: msg, tip: bool,
 });
 const newsCard: Guard = (v) => launchCard(v) || awayCard(v) || noteCard(v) || eventCard(v);
-const guidance = shape<Guidance>({ tourPending: bool, revealed: arrayOf(guidePart), fresh: arrayOf(guidePart) });
+const guidance = shape<Guidance>({ tourPending: bool, revealed: arrayOf(notePart), fresh: arrayOf(guidePart) });
 
 const scheduledEvent = shape<ScheduledEvent>({ event: eventId, day: num });
 const marketEventFields = shape<MarketEvent>({
