@@ -1,6 +1,6 @@
 # FF Tycoon — Game Design
 
-- **Revised:** 2026-12-20
+- **Revised:** 2026-12-21
 - **Status:** Milestone 1 shipped 2026-11-05 and Milestone 2 on 2026-11-27; the game is live at <https://carpusherw.github.io/ff-tycoon/>. Milestone 3 (software and GoFreight, §11) shipped on 2026-12-10. Milestone 3.5 (first-time guidance, §16) was designed and built on 2026-12-10. Milestone 6 (market events, §12) was designed on 2026-12-15 and built on 2026-12-16; the owner play-tested it on 2026-12-17 and it is live. A first round of balancing, Milestone 6.2 (§14, Balance), was designed on 2026-12-18 and built on 2026-12-19, and its margin was lowered on 2026-12-20 after the owner's review; the owner hasn't play-tested it yet. Later milestones are planned (§19).
 - **Tracking:** [#1](https://github.com/carpusherw/ff-tycoon/issues/1) (design), [#3](https://github.com/carpusherw/ff-tycoon/issues/3) (Milestone 1 build), [#9](https://github.com/carpusherw/ff-tycoon/issues/9) (Milestone 2 build), [#11](https://github.com/carpusherw/ff-tycoon/issues/11) (Milestone 3 build), [#24](https://github.com/carpusherw/ff-tycoon/issues/24) (Milestone 3.5 build), [#13](https://github.com/carpusherw/ff-tycoon/issues/13) (Milestone 6 build), [#42](https://github.com/carpusherw/ff-tycoon/issues/42) (Balance round 1)
 - **Visual style:** [`2026-11-04-visual-style.md`](2026-11-04-visual-style.md), the owner's pick: "Cozy tycoon" in GoFreight green.
@@ -242,6 +242,7 @@ Stats grow with experience toward potential. **(owner: the idea of potential; th
 - The player reviews them and **hires one, or pays to re-roll** ($400 in M1; $200 with the Job board account in M3).
 - **The player can hire several candidates from one roll.** **(owner)** The dialog stays open after a hire with a short "Hired {name}!" note. Each candidate sits in a **fixed slot**: a hired one becomes a "Hired ✓ {name}" placeholder of the same size, so the other cards never move. The dialog closes when the player closes it; **re-roll** refills every slot with new faces. Before each hire it shows the monthly cost, e.g. "Hiring Nora: −$3,200 / mo".
 - Candidates come from **that office's country pool**, so each country has its own profile. For example, one country's candidates are cheaper but less experienced, another's cost more but have higher win rates. **(design call, built:** each country scales salary and skill; capacity is the same everywhere**)**
+- **Names.** **(owner, 2026-12-21)** Each of the 20 countries has its own list of given names, written the way that country writes names: traditional Chinese characters for Taiwan, simplified for China, kanji and kana for Japan, Hangul for Korea, Thai and Arabic script for Thailand and the UAE, and Latin letters with the country's own accents everywhere else. A name is not translated: it shows the same in every language. An office hires from its own country's list, and while the list has names left a roll shows no name twice and none of anyone already working in that office. Given names only, common everyday ones, about as many women's as men's. *Built:* 300 names a country; once an office has used them all, any name not already in the roll may come again. A name stays a run of its own next to other text, so an Arabic name doesn't pull the number after it to its side, and a name on its own (a card's heading, an avatar letter) is set in its writing's language, so a Taiwanese name is drawn with Taiwanese letterforms in any game language. An avatar shows the name's first whole character; for a Thai name that starts with a vowel written before its consonant, the consonant. Saves keep their people's names. **(builder)**
 - Rolls cost **in-game cash only. There is never real money.** **(design call)**
 
 ### Placement rules **(owner)**
@@ -1013,7 +1014,13 @@ In a game with the tutorial on, **Software and all three kinds of upgrades start
 - **Once a player has finished year 1 with the tutorial on**, the switch turns itself off for the next new game, since they have seen every part appear. They can tick it again. **(design call)** It happens when a run with guidance passes day 360 while the clock runs, and it changes only the setting, never the running game: that run's Software note still shows. **(builder)**
 - **Old saves** (format 3 and earlier) open with every part visible and no tour. **(design call)** *M3.5* is save format 4 (see Saving).
 
-#### Later milestones
+#### Staff names: issue #52 — built 2026-12-21
+
+Scope issue: [#52](https://github.com/carpusherw/ff-tycoon/issues/52). The owner kept seeing the same names: every office hired from one list of 42. Now each country has 300 given names in its own writing, and a roll skips the names already in the office (§8, Names). A roll still takes one random number per name, so no number in `npm run balance` moves, and the save format version stays 6.
+
+**How it was built:** the tests came first: a list for every country, each in its writing by Unicode script, rolls without repeats, whole avatar letters and an isolated Arabic name. The balance check's JSON was byte-identical before and after.
+
+### Later milestones
 
 **Every later milestone includes guidance for what it adds.** **(owner)** Its design says, for each new part of the screen and each new mechanic:
 - whether it starts hidden, and when it appears: a fixed day, or a moment in play;

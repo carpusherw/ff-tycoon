@@ -189,4 +189,13 @@ describe('i18n', () => {
     render(createElement(I18nProvider, { lang: 'zh-Hans', children: createElement(Probe) }));
     expect(screen.getByText(/^zh-Hans\|.*Mei.*\|.*5$/)).toBeInTheDocument();
   });
+  it('puts a right-to-left param in as its own isolated run, so the text after it stays on its side', () => {
+    const name = 'محمد';
+    expect(t('en', 'hire.preview', { name, amount: '$3,200' })).toBe('Hiring \u2068محمد\u2069: −$3,200 / mo');
+    expect(t('en', 'hire.hired', { name })).toBe('Hired \u2068محمد\u2069!');
+    expect(t('zh-Hant', 'staff.letGoAsk', { name, cost: '$3,200' })).toBe('要資遣 \u2068محمد\u2069 嗎？要付 $3,200，等於一個月的薪資。');
+    // A left-to-right name can't be pulled out of place in a left-to-right sentence; it goes in as it is.
+    expect(t('en', 'hire.hired', { name: 'สมชาย' })).toBe('Hired สมชาย!');
+    expect(t('en', 'hire.hired', { name: 'Émilie' })).toBe('Hired Émilie!');
+  });
 });

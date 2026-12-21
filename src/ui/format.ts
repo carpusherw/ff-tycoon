@@ -3,8 +3,9 @@ import { listOf, type MsgKey } from '../i18n';
 import { B } from '../rules/balance';
 import { UPGRADES, type UpgradeId } from '../rules/catalog';
 import { EVENT_IDS, type EventId, type GateId, type WatersId } from '../rules/marketEvents';
-import { PORTS, type PortId } from '../rules/world';
-import type { DeptKey, Msg, TaskKind } from '../rules/types';
+import { NAME_LANG, PERSON_NAMES } from '../rules/personNames';
+import { PORTS, REGIONS, type PortId } from '../rules/world';
+import type { DeptKey, GameState, Msg, TaskKind } from '../rules/types';
 
 export const DEPT_KEYS: Record<DeptKey, MsgKey> = {
   sales: 'dept.sales',
@@ -15,6 +16,51 @@ export const DEPT_KEYS: Record<DeptKey, MsgKey> = {
 /** The year a day falls in: day 360 is the last day of year 1, and day 0 (before the first step) is year 1 too. */
 export function yearOfDay(day: number): number {
   return Math.max(1, Math.floor((day - 1) / B.daysPerYear) + 1);
+}
+
+const graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+
+/** The first two written characters of a text, each whole: a letter with its accents or vowel marks is one. */
+function firstTwo(text: string): string[] {
+  if (!graphemes) return text.match(/\P{M}\p{M}*/gu)?.slice(0, 2) ?? [];
+  const out: string[] = [];
+  for (const { segment } of graphemes.segment(text)) {
+    out.push(segment);
+    if (out.length === 2) break;
+  }
+  return out;
+}
+
+/** Thai vowels written before the consonant they are said after (เ แ โ ใ ไ). */
+const THAI_LEADING_VOWEL = /^[\u0e40-\u0e44]$/;
+
+/**
+ * The letter a person's avatar shows: the first whole written character of their name, never half of one (an accented
+ * letter, a Thai consonant with its vowel mark). A Thai vowel written before its consonant is skipped, as Thai initials
+ * take the consonant.
+ */
+export function firstLetter(name: string): string {
+  const [first = '', second] = firstTwo(name);
+  return THAI_LEADING_VOWEL.test(first) && second ? second : first;
+}
+
+const NAME_SETS = new Map<string, ReadonlySet<string>>();
+
+/**
+ * The language tag of a person's name (`NAME_LANG` of their office's country), for an element that holds the name on
+ * its own. Undefined when the name isn't on that country's list, as in a save from before the lists, so an English
+ * name in Tokyo isn't marked Japanese; and for an office that isn't there.
+ */
+export function nameLangOf(s: GameState, officeId: string, name: string): string | undefined {
+  const office = s.offices.find((o) => o.id === officeId);
+  if (!office) return undefined;
+  const country = REGIONS[office.regionId].country;
+  let names = NAME_SETS.get(country);
+  if (!names) {
+    names = new Set(PERSON_NAMES[country]);
+    NAME_SETS.set(country, names);
+  }
+  return names.has(name) ? NAME_LANG[country] : undefined;
 }
 
 /** "+$1,100" or "−$500" (a true minus sign), for cash-flow figures. */

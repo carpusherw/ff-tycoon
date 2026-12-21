@@ -17,8 +17,9 @@ import {
 import { letGoCost } from '../rules/letGo';
 import { winChance } from '../rules/sales';
 import type { DeptKey, Employee, GameState } from '../rules/types';
-import { oneDecimal, upgradeNameKey } from './format';
+import { firstLetter, nameLangOf, oneDecimal, upgradeNameKey } from './format';
 import { guideAttr } from './guide/GuideBubble';
+import { PersonName } from './PersonName';
 import { Tooltip } from './Tooltip';
 import { POPOVER_EDGE, POPOVER_GAP, popoverPlace, ROMAN } from './Upgrades';
 import { useOpenPopover } from './openPopovers';
@@ -345,8 +346,8 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
                 aria-controls={isOpen ? popId : undefined}
                 onClick={() => setOpenId(isOpen ? null : e.id)}
               >
-                <span className="avatar" aria-hidden="true">
-                  {name.slice(0, 1)}
+                <span className="avatar" aria-hidden="true" lang={e.isOwner ? undefined : nameLangOf(state, e.officeId, e.name)}>
+                  {firstLetter(name)}
                 </span>
                 {e.isOwner && (
                   <span className="star" aria-hidden="true">
@@ -378,7 +379,8 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
       </ul>
       {staff.length === 0 && <p className="dept-empty">{t('dept.empty')}</p>}
       {open && (
-        <StaffCard id={popId} ref={cardRef} employee={open} fx={fx} style={place.style} capped={place.capped}>
+        <StaffCard id={popId} ref={cardRef} employee={open} fx={fx} nameLang={nameLangOf(state, open.officeId, open.name)}
+          style={place.style} capped={place.capped}>
           <LetGo key={open.id} employee={open} state={state} fx={fx} onLetGo={letGo} onAsk={showAsk} shadow />
         </StaffCard>
       )}
@@ -395,7 +397,7 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
           <ul>
             {staff.map((e) => (
               <li key={e.id}>
-                <StaffStats employee={e} fx={fx} />
+                <StaffStats employee={e} fx={fx} nameLang={nameLangOf(state, e.officeId, e.name)} />
                 <LetGo employee={e} state={state} fx={fx} onLetGo={letGo} onAsk={showAsk} />
               </li>
             ))}
@@ -461,11 +463,12 @@ function MoreBelow({ listRef }: { listRef: RefObject<HTMLDivElement | null> }) {
   );
 }
 
-function StaffCard({ id, ref, employee, fx, style, capped, children }: { id: string; ref: Ref<HTMLDivElement>;
-  employee: Employee; fx: EffectTable; style: CSSProperties; capped: boolean; children: ReactNode }) {
+function StaffCard({ id, ref, employee, fx, nameLang, style, capped, children }: { id: string; ref: Ref<HTMLDivElement>;
+  employee: Employee; fx: EffectTable; nameLang: string | undefined; style: CSSProperties; capped: boolean;
+  children: ReactNode }) {
   return (
     <div id={id} ref={ref} className={capped ? 'staff-pop scroll is-capped' : 'staff-pop'} style={style} data-own-clicks>
-      <StaffStats employee={employee} fx={fx} />
+      <StaffStats employee={employee} fx={fx} nameLang={nameLang} />
       {children}
     </div>
   );
@@ -650,8 +653,11 @@ function WinChanceSources({ employee: e, fx }: { employee: Employee; fx: EffectT
   );
 }
 
-/** One person's name and stats as they work now, each with its sources, for the chip's card and the department's list. */
-function StaffStats({ employee: e, fx }: { employee: Employee; fx: EffectTable }) {
+/**
+ * One person's name and stats as they work now, each with its sources, for the chip's card and the department's list.
+ * `nameLang` is the language their name is written in (`nameLangOf`).
+ */
+function StaffStats({ employee: e, fx, nameLang }: { employee: Employee; fx: EffectTable; nameLang: string | undefined }) {
   const i18n = useT();
   const { t, tn, money, lang } = i18n;
   const name = e.isOwner ? t('staff.owner') : e.name;
@@ -662,7 +668,7 @@ function StaffStats({ employee: e, fx }: { employee: Employee; fx: EffectTable }
   const pct = (v: number) => t('hire.winRateValue', { pct: Math.round(v * 100) });
   return (
     <>
-      <h3>{name}</h3>
+      <h3>{e.isOwner ? name : <PersonName name={name} lang={nameLang} />}</h3>
       <dl className="staff-stats">
         <dt>{t('hire.speed')}</dt>
         <dd>{t('hire.speedValue', { v: oneDecimal(lang, speedOf(fx, e)) })}</dd>

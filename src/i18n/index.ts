@@ -42,12 +42,23 @@ function spaced(value: string, before: string | undefined, after: string | undef
   return out;
 }
 
+const RIGHT_TO_LEFT = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u;
+
+/**
+ * A param in right-to-left letters (an Arabic name) goes in between U+2068 and U+2069, as a run of its own: otherwise
+ * it would pull the number or punctuation that follows it to its side ("Hiring ⁨محمد⁩: −$3,200 / mo"). A
+ * left-to-right param can't be pulled out of place in the game's left-to-right sentences, so it goes in as it is.
+ */
+function isolated(value: string): string {
+  return RIGHT_TO_LEFT.test(value) ? `\u2068${value}\u2069` : value;
+}
+
 export function t(lang: Lang, key: MsgKey, params?: Record<string, string | number>): string {
   const template = dicts[lang][key] || en[key] || key;
   if (!params) return template;
   return template.replace(/\{(\w+)\}/g, (match, name: string, offset: number) => {
     if (!Object.hasOwn(params, name)) return match;
-    const value = String(params[name]);
+    const value = isolated(String(params[name]));
     return lang === 'en' ? value : spaced(value, template[offset - 1], template[offset + match.length]);
   });
 }

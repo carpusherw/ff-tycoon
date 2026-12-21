@@ -343,4 +343,54 @@ describe('HiringDialog', () => {
     expect(store.getState().cash).toBe(cash);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  describe("names in the office's own writing", () => {
+    /** A sales roll in a new office of `regionId`, its candidates given these names in this order. */
+    function storeAbroad(regionId: string, portId: string, names: string[]): GameStore {
+      const s = createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
+      s.offices.push({ id: 'o9', portId, regionId, rent: 0 });
+      startHiring(s, nextDayEffects(s), 'o9', 'sales');
+      s.hiring!.candidates.forEach((c, i) => (c.name = names[i]));
+      return createGameStore(s);
+    }
+
+    it('an Arabic name stands isolated in its own language, and the line under it keeps the money on its side', () => {
+      const store = storeAbroad('AE', 'DXB', ['محمد', 'فاطمة', 'عائشة']);
+      mount(store);
+      const card = candSlots()[0];
+      const name = within(card).getByRole('heading', { level: 3 }).querySelector('bdi')!;
+      expect(name).toHaveTextContent('محمد');
+      expect(name).toHaveAttribute('lang', 'ar');
+      expect(card.querySelector('.cand-avatar')!.textContent).toBe('م');
+      expect(card.querySelector('.cand-avatar')).toHaveAttribute('lang', 'ar');
+      const s = store.getState();
+      const pay = salaryOf(nextDayEffects(s), { salary: s.hiring!.candidates[0].salary, officeId: 'o9', dept: 'sales', isOwner: false });
+      expect(screen.getByRole('dialog').querySelector('.hire-preview')!.textContent).toBe(
+        `Hiring \u2068محمد\u2069: −$${pay.toLocaleString('en-US')} / mo`,
+      );
+
+      fireEvent.click(within(card).getByRole('button', { name: 'Hire' }));
+      expect(screen.getByRole('status').textContent).toBe('Hired \u2068محمد\u2069!');
+      expect(candSlots()[0].querySelector('.cand-hired')!.textContent).toBe('مHired ✓ \u2068محمد\u2069');
+    });
+
+    it("a Thai name's avatar letter is a whole character", () => {
+      mount(storeAbroad('TH', 'LCH', ['ปิยะนุช', 'เพ็ญศรี', 'สมชาย']));
+      const avatars = candSlots().map((li) => li.querySelector('.cand-avatar')!);
+      expect(avatars.map((a) => a.textContent)).toEqual(['ปิ', 'พ็', 'ส']);
+      for (const a of avatars) expect(a).toHaveAttribute('lang', 'th');
+    });
+
+    it('a Taipei roll is in traditional Chinese, set as such whatever the game language', () => {
+      const store = storeHiring('ops');
+      for (const c of store.getState().hiring!.candidates) expect(c.name).toMatch(/^\p{Script=Han}+$/u);
+      mount(store);
+      for (const li of candSlots()) expect(li.querySelector('h3 bdi')).toHaveAttribute('lang', 'zh-Hant');
+    });
+
+    it('a Japanese office sets its names in Japanese', () => {
+      mount(storeAbroad('JP', 'TYO', ['美咲', '翔太', 'さくら']));
+      expect(candSlots().map((li) => li.querySelector('h3 bdi')!.getAttribute('lang'))).toEqual(['ja', 'ja', 'ja']);
+    });
+  });
 });
