@@ -222,7 +222,7 @@ Each employee has:
 - **Speed:** how much workload they get through per day (§5).
 - **Capacity:** how many tasks they can keep open at once (§5).
 - **Win rate:** only matters for Sales.
-- **Potential:** how far they can grow, as 1 to 5 stars: each star is a level they can gain. *Planned (M5 Staff depth, #12; Growth and raises, below).*
+- **Potential:** how far they can grow: 1 to 5 stars they can earn. *Planned (M5 Staff depth, #12; Growth and raises, below).*
 - **Salary:** paid monthly. It starts at what they asked for when hired.
 
 Stats grow with experience toward potential. **(owner: the idea of potential; the growth curve is builder tuning)** *Planned (M5 Staff depth, #12; Growth and raises, below).*
@@ -260,7 +260,7 @@ Stats grow with experience toward potential. **(owner: the idea of potential; th
 **Goals**
 - **The hiring roll has a find.** A cheap candidate with a lot of room to grow is the rare pull; an experienced one is good today and has little room left.
 - **The player sees their people get better**, without clicking anything.
-- **Stars get expensive.** Someone who grew a lot costs clearly more than when they were hired, so late in a run the player weighs more people against software.
+- **The best people get expensive.** Someone who grew a lot costs clearly more than when they were hired, so late in a run the player weighs more people against software.
 - **Pay rises the way it does in a real company:** a little for everyone, more for those who got better. A flat 5% a year for everybody reads wrong. **(owner)**
 
 **Non-goals**
@@ -278,7 +278,7 @@ Stats grow with experience toward potential. **(owner: the idea of potential; th
 #### Approaches
 
 *How people grow.*
-1. **By the days they work, in levels (picked).** A day counts when the person has work on their desk. Levels come at set numbers of worked days, the same for every department, so an idle hire doesn't grow and a busy one grows at a pace the player can learn.
+1. **By the days they work, a star at a time (picked).** A day counts when the person has work on their desk. Stars come at set numbers of worked days, the same for every department, so an idle hire doesn't grow and a busy one grows at a pace the player can learn.
 2. **By tasks finished.** What the owner was first shown. A person finishes very different numbers of tasks by department, by capacity and above all by software: an operator with GoFreight FMS finishes several times the tasks of one without. One set of thresholds would have some people at their ceiling within a year and others never near it. **(design call: 1 over 2; the owner said yes to "experience from the tasks they finish", and 1 keeps what that meant, that people grow by working.)**
 3. **By time in the company.** Simplest, but an idle person grows too, and nothing about it rewards keeping people busy.
 
@@ -296,68 +296,71 @@ Stats grow with experience toward potential. **(owner: the idea of potential; th
 
 A company with the GoFreight suite pays about 22% of its revenue in salaries, so a raise barely touches it; a company without software pays 85–100%, so a few percent tips it over. No size of raise brings late cash near 6–15 months before it sinks the weak company. Growth takes back about half of a raise, because faster staff mean fewer hires. The simulated players never let anyone go and hire while losing money, so a person playing would do better than these shares; by how much wasn't measured.
 
-1. **Raises only with levels**, plus 1–2% for everyone. Nobody is sunk; late cash stays where it is.
-2. **A flat 3–5% for everyone**, plus more for levels. A harder middle game; it reads wrong for a real company.
+1. **Raises only with stars earned**, plus 1–2% for everyone. Nobody is sunk; late cash stays where it is.
+2. **A flat 3–5% for everyone**, plus more for stars earned. A harder middle game; it reads wrong for a real company.
 3. **A cost that grows with profit**, such as a year-end bonus. Only this kind reaches the late cash targets, but it lowers the score without adding risk, and it needs its own design. Parked (§18).
-4. **A mix (picked): about 2% for everyone and about 6% more for each level gained that year.** **(owner)** The owner took the risk that comes with it: about 1 in 10 typical players and about 1 in 4 no-software players bankrupt after year 3 "is not that worse". **(owner)**
+4. **A mix (picked): about 2% for everyone and about 6% more for each star earned that year.** **(owner)** The owner took the risk that comes with it: about 1 in 10 typical players and about 1 in 4 no-software players bankrupt after year 3 "is not that worse". **(owner)**
 
-#### Potential and levels
+#### Potential and stars
 
-- Every employee but the owner has a **level**, 0 when hired, and a **potential** of 1 to 5 **stars**: how many levels they can gain. **(owner: stars, 1–5)**
-- **A candidate's stars are rolled** apart from their stats, so a roll can hold a strong candidate with one star and a weak one with five. Five stars is rare. Starting chances: 25%, 30%, 25%, 14% and 6% for one to five stars. **(builder numbers)**
-- **Stars raise the asking salary only a little**: 2% a star to start with. **(owner: a little; builder: the number)**
-- **A level comes with worked days.** A day counts for a person when they have at least one task on their desk that day. Levels 1 to 5 come at 120, 300, 540, 840 and 1,200 worked days: someone always busy gains two levels in their first year, then one a year, and reaches level 5 early in their fourth year. **(builder numbers)**
-- **What a level gives**, to start with **(builder numbers)**:
+Stars are the only unit the player sees: potential is how many stars a person can earn, and growing is earning one. The word "level" isn't on screen. **(owner, from the mockup review)**
+
+- Every employee but the owner has a **potential** of 1 to 5 **stars**: how many they can earn. A new hire has earned none. **(owner: stars, 1–5; design call: nobody starts with one, so everyone can grow at least once)**
+- **A candidate's potential is rolled** apart from their stats, so a roll can hold a strong candidate with one star to earn and a weak one with five. Five is rare. Starting chances: 25%, 30%, 25%, 14% and 6% for one to five stars. **(builder numbers)**
+- **Potential raises the asking salary only a little**: 2% a star to start with. **(owner: a little; builder: the number)**
+- **A star comes with worked days.** A day counts for a person when they have at least one task on their desk that day. Stars 1 to 5 come at 120, 300, 540, 840 and 1,200 worked days: someone always busy earns two stars in their first year, then one a year, and the fifth early in their fourth year. **(builder numbers)**
+- **What a star gives**, to start with **(builder numbers)**:
   - speed: 8% of the speed they were hired with;
   - win rate, for Sales staff: 2 points;
-  - capacity: 1 more at levels 2 and 4.
+  - capacity: 1 more at the 2nd and the 4th star.
 
-  So a five-star salesperson hired at 1.2 speed, capacity 4 and a 45% win rate ends at 1.68, 6 and 55%.
+  So a salesperson with five stars to earn, hired at 1.2 speed, capacity 4 and a 45% win rate, ends at 1.68, 6 and 55%.
 - A person **stops growing at their potential**. Nothing else changes for them.
-- **The owner** has no level and no stars, and never changes. **(design call)**
+- **The owner** has no stars and never changes. **(design call)**
 
 #### Raises
 
-- **At each year end, every employee but the owner gets a raise:** 2% for everyone, and 6% more for each level they gained since the last year end. **(owner: the mix; builder: the two numbers, kept within 1–3% and 4–8%)** A hire who gained two levels in their first year gets 14%; a veteran at their potential gets 2%.
-- **A level is worth more than it costs:** about 8% more work for 6% more pay. Growing people stays a good deal, and the 2% is the squeeze.
-- **A candidate's asking salary rises 2% a year** with the game's year, on top of what the roll asks. **(design call)** It is the same 2% as everyone's raise, so a new hire in year 6 costs what a year-1 hire with no levels has come to cost, and letting people go to hire them again saves only what their levels added.
+- **At each year end, every employee but the owner gets a raise:** 2% for everyone, and 6% more for each star they earned since the last year end. **(owner: the mix; builder: the two numbers, kept within 1–3% and 4–8%)** A hire who earned two stars in their first year gets 14%; a veteran at their potential gets 2%.
+- **A star is worth more than it costs:** about 8% more work for 6% more pay. Growing people stays a good deal, and the 2% is the squeeze.
+- **A candidate's asking salary rises 2% a year** with the game's year, on top of what the roll asks. **(design call)** It is the same 2% as everyone's raise, so a new hire in year 6 costs what a year-1 hire with no star earned has come to cost, and letting people go to hire them again saves only what their stars added.
 - The raise takes effect with the new year: the month end that closes the year still pays the old salaries.
 - **The last year end gives no raise**, since the run ends there.
 - Letting someone go costs a month of the salary they have now (§8, Placement rules).
 
 #### What the player sees
 
-The look and the words are in the mockup ([`docs/mockups/m5-staff-depth.html`](../../mockups/m5-staff-depth.html)), which the owner reviews before the build; its five open choices are marked there, with the builder's pick.
+The look and the words come from the owner's mockup review on 2026-12-21 ([`docs/mockups/m5-staff-depth.html`](../../mockups/m5-staff-depth.html)).
 
-- **Hiring card:** a row of five stars under the stats, as many filled as the candidate's potential, with a line under it for what they can reach ("Can gain 3 levels: up to speed 1.5, capacity 7"). The asking salary and the monthly cost read as today.
-- **Stats card:** "Level 2 of 5" with the stars (filled for levels gained, outlined for levels still to gain), and a thin bar for the way to the next level. The lists under each stat gain a line for levels ("+0.2 from 2 levels"), next to the lines for software and policies (§8, Staff on screen). The salary line says what they were hired at.
-- **A level-up is a small moment, and never a pause.** **(owner)**
-  - A line in the log: "Nora reached level 2: speed 1.2 → 1.3."
+- **One way to draw stars, everywhere, always in five slots:** a gold outline is a star the person can still earn, solid gold a star they have earned, and a faint dot a slot out of their reach. A candidate who can earn five shows five outlines; someone who has earned all three of theirs shows three solid stars and two dots. **(owner: five slots; design call: the one rule, which the mockup still puts to the owner as its open question)**
+- **Hiring card:** a "Potential" row with the five slots, lined up with the speed and capacity rows. Nothing more is written on the card. Hovering the stars (a tap on a phone) says what they mean: "Can earn 3 stars. Each star: 8% faster; capacity +1 at the 2nd and 4th." A Sales candidate's adds the win rate. **(owner: no "up to speed…" line on the card)** The asking salary and the monthly cost read as today.
+- **Stats card:** the five slots under the name, and nothing else: no "level" words and no bar. **(owner)** Hovering them says how far the next star is ("132 more working days to the next star") or "Has earned every star they can". The lists under each stat gain a line for stars ("+0.2 from 2 stars"), next to the lines for software and policies (§8, Staff on screen); the win rate gets such a list too, now that it can grow. Under the salary a line says what they were hired at.
+- **Earning a star is a small moment, and never a pause.** **(owner)**
+  - A line in the log: "Nora earned a star (2 of 5): speed 1.2 → 1.3." It names capacity and win rate too when they change.
   - A sparkle on the person's chip, once.
-  - A small "↑" on their chip, and on their row in the "+N" list, for 7 days, so the player can find who it was.
-  - **Someone folded into "+N":** the "+N" chip sparkles, once however many of its people levelled up that day; the log line and the "↑" are the same as for anyone. **(owner)**
-- **"+N" staff list:** each row shows the person's level and stars with their stats.
-- **Yearly report:** one line for the raises that start now, with the biggest one named: "Raises: +$4,200 / mo from this month · biggest: Nora +$600 / mo." **(owner)** With "Pause for big moments" off there is no report (§14), so the log carries the same line.
+  - A small "↑" on their chip, and on their row in the "+N" list, for 7 days, so the player can find who it was. **(owner)**
+  - **Someone folded into "+N":** the "+N" chip sparkles, once however many of its people earned a star that day; the log line and the "↑" are the same as for anyone. **(owner)**
+- **"+N" staff list:** each row shows the person's five slots with their stats.
+- **Yearly report:** a note under the Salaries row for the raises that start now, with the biggest one named: "Raises from this month: +$4,200 / mo · biggest: Nora +$600 / mo." **(owner: with the costs)** It is drawn as a note, with no figure in the amounts column, because it isn't part of the year's profit: the report's rule is that profit equals the change in cash (§14). **(design call)** With "Pause for big moments" off there is no report (§14), so the log carries the same line.
 - **Money this month** and the top bar's net per month show the new salaries from the first day of the year, as any salary change does.
 
-In Chinese: potential is 潛力 / 潜力, level 等級 / 等级 ("2 級 / 2 级"), and a raise 調薪 / 调薪. A level-up isn't called 升級 / 升级, which is the Upgrades panel's word (§11); the log says 升上 2 級 / 升到 2 级. **(design call, for the owner to check at the mockup review)**
+In Chinese: potential is 潛力 / 潜力, earning a star is 升星 **(owner)**, and a raise is 調薪 / 调薪. The log says 「怡君升上 2 星：速度 1.2 → 1.3。」 / 「怡君升到 2 星：速度 1.2 → 1.3。」. 升級 / 升级 stays the Upgrades panel's word (§11). In English the game says "earned a star"; "star up" reads as game jargon and "rank up" as a promotion, which this milestone leaves out. **(design call)**
 
 #### First-time guidance
 
 Nothing this milestone adds starts hidden: the stars are on the first hiring card, where the player meets them.
 
-- **One note**, the first time the hiring dialog opens in a run with the tutorial on: it points at a candidate's stars and says "Stars show how far a person can grow. People level up as they work, and get a raise each year end." "Got it" closes it, as for the other notes (§16, First-time guidance).
-- The first level-up and the first raise need no note: the log line, the sparkle and the yearly report's line say what happened where it happens.
+- **One note**, the first time the hiring dialog opens in a run with the tutorial on: it points at a candidate's stars and says "Stars show how far a person can grow. People earn them as they work, and get a raise each year end." "Got it" closes it, as for the other notes (§16, First-time guidance).
+- The first star earned and the first raise need no note: the log line, the sparkle and the yearly report's line say what happened where it happens.
 - A run that started before this milestone and has the tutorial on shows the note the next time it hires.
 
 #### Saves
 
 Saves become **format 7** (§16, Saving). A save from before:
-- every employee starts at level 0 with no worked days, and gets their stars by a fixed rule from their id, at the chances above, so the same save always loads to the same stars;
-- candidates in an open hiring roll get stars the same way;
+- every employee starts with no star earned and no worked days, and gets their potential by a fixed rule from their id, at the chances above, so the same save always loads to the same potential;
+- candidates in an open hiring roll get their potential the same way;
 - salaries stay as they are, and the first raise comes at the next year end.
 
-Past time in the company isn't counted: it would level up a whole company on loading and hand it one large raise at the next year end. **(design call)**
+Past time in the company isn't counted: it would hand a whole company its stars on loading and one large raise at the next year end. **(design call)**
 
 #### Balance
 
@@ -374,17 +377,17 @@ This milestone moves these targets (§14, Balance):
 | The suite's company is worth more than the no-software one | must | unchanged |
 
 - **Tuned towards:** about 1 in 10 for the typical player and about 1 in 4 for the no-software player. The raise numbers stay believable before they chase those: if the starting numbers leave the game safer than that, it is recorded, not tuned up.
-- **The first three years may get a little riskier.** Levels and raises both start in year 1. In the trials above the share bankrupt by year 3 read 15% with no raise, 16% at 2–5%, 18% at 10% and 17% at 10% with faster staff, at 100 games each. The owner, shown those, took the rise: "from 15% to 16–18%, even 20, is acceptable". **(owner)** The check's own figure, at 500 games, reads 11.4% where that sample read 15%, so the same 5 points make its limit 17%. **(design call: reading the owner's figures as points over today)** If the share passes 17%, the builder may change what a level gives, the worked days a level takes, and the two raise sizes within their ranges. Start cash, the margin and when raises happen are the owner's; if nothing within the ranges holds the limit, the build stops and brings the owner the table. **(design call)**
-- **Growth lifts shipments per operator.** The no-software line (20–50) is the one at risk late in a run; if it goes over, a level gives less.
-- The check's simulated players stay as they are: they pick hires by speed × capacity ÷ salary, ignore stars and never let anyone go.
+- **The first three years may get a little riskier.** Stars and raises both start in year 1. In the trials above the share bankrupt by year 3 read 15% with no raise, 16% at 2–5%, 18% at 10% and 17% at 10% with faster staff, at 100 games each. The owner, shown those, took the rise: "from 15% to 16–18%, even 20, is acceptable". **(owner)** The check's own figure, at 500 games, reads 11.4% where that sample read 15%, so the same 5 points make its limit 17%. **(design call: reading the owner's figures as points over today)** If the share passes 17%, the builder may change what a star gives, the worked days a star takes, and the two raise sizes within their ranges. Start cash, the margin and when raises happen are the owner's; if nothing within the ranges holds the limit, the build stops and brings the owner the table. **(design call)**
+- **Growth lifts shipments per operator.** The no-software line (20–50) is the one at risk late in a run; if it goes over, a star gives less.
+- The check's simulated players stay as they are: they pick hires by speed × capacity ÷ salary, ignore potential and never let anyone go.
 - The events' survival check is run again (§12).
 
 #### Left to the builder
 
 - Every number above marked as a builder number, within the ranges given.
-- How a worked day is counted in the day step, and where the level-up is applied.
-- Stars are drawn from a random stream of their own, as the events' schedule is (§12), so a seed's other results stay what they were and the balance check compares like with like.
-- More than a few level-ups in one office on one day may share one log line.
+- How a worked day is counted in the day step, and where a star is earned. What the code calls a star is the builder's.
+- Potential is drawn from a random stream of their own, as the events' schedule is (§12), so a seed's other results stay what they were and the balance check compares like with like.
+- More than a few people earning a star in one office on one day may share one log line.
 - The sparkle follows the browser's reduced-motion setting, as the game's other movement does.
 - How the yearly report stores its raise figures.
 

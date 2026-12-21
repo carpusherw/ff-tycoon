@@ -24,7 +24,7 @@
 }
 
 
-/* ===== The shipped game's styles: src/ui/styles.css at ab48e94, copied as is ===== */
+/* ===== The shipped game's styles: src/ui/styles.css at 871842e, copied as is ===== */
 /* Design tokens for the "Cozy tycoon" style in GoFreight green.
    Source of truth: docs/superpowers/specs/2026-11-04-visual-style.md
    Visual reference: docs/mockups/2026-11-04-style-cozy-tycoon-green.html */
@@ -4303,7 +4303,8 @@ body.mock-page {
 /* ===== M5 proposal: potential, levels, the level-up and raises ===== */
 /* Everything below is new; the rules above are the shipped game's. Colors are tokens only. */
 
-/* A star: a filled one, an outlined one (a level still to gain) and an empty slot (past the potential, Q1 A). */
+/* The stars, one rule everywhere (the open question, A): always five slots. Solid gold is a star earned, a gold
+   outline a star this person can still earn, a faint dot a slot out of their reach. */
 .stars {
   display: inline-flex;
   align-items: center;
@@ -4311,73 +4312,66 @@ body.mock-page {
   line-height: 0;
 }
 .stars svg {
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
   flex: none;
-}
-.stars .is-on path {
-  fill: var(--star);
-  stroke: var(--star);
-}
-.stars .is-todo path {
-  fill: color-mix(in srgb, var(--star) 14%, transparent);
-  stroke: var(--star);
-}
-.stars .is-off path {
-  fill: var(--track);
-  stroke: var(--track);
 }
 .stars path {
   stroke-width: 2.2;
   stroke-linejoin: round;
 }
+.stars .is-on path {
+  fill: var(--star);
+  stroke: var(--star);
+}
+/* Still to earn: the star's own gold, as a thick outline round a light gold fill, so it reads as gold and wanted. */
+.stars .is-todo path {
+  fill: color-mix(in srgb, var(--star) 22%, transparent);
+  stroke: var(--star);
+  stroke-width: 2.6;
+}
+/* Out of reach: a small dot in a faded text color, plainly less than a star but still a slot in both themes. */
+.stars .is-dot circle {
+  fill: color-mix(in srgb, var(--muted) 40%, transparent);
+}
+/* Rule B's grey star on the hiring card, past the potential. */
+.stars .is-off path {
+  fill: var(--track);
+  stroke: var(--track);
+}
 
-/* Hiring card: the potential, as a stat row, and what the candidate can reach under it. */
+/* Hiring card: the potential, as a stat row. What the stars mean is the row's hover text. */
 .cand-pot {
   width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
 }
 .cand-pot .stat dd {
-  min-height: 13px;
+  min-height: 14px;
 }
-.pot-reach {
-  margin: 0;
-  color: var(--muted);
-  font: 700 11.5px/1.35 var(--font-body);
-  text-align: left;
-}
-
-/* Stats card: the level, its stars and the way to the next level. */
-.staff-level {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  margin: -2px 0 8px;
-  color: var(--muted);
-  font: 700 12px/1.3 var(--font-body);
-}
-.level-bar {
-  flex: 1 0 100%;
-  height: 5px;
-  border-radius: var(--radius-pill);
-  background: var(--track);
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
-.level-bar i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--star);
+/* A tooltip drawn open (the shipped .tooltip is fixed to the window; here it sits in the device screen). */
+.tooltip.is-shown {
+  position: absolute;
+  z-index: 40;
+  max-width: 280px;
 }
-.staff-pop .src-list li.is-level,
-.staff-stats .src-list li.is-level {
-  color: var(--text);
+.tooltip.is-shown .tooltip-hint {
+  font-weight: 600;
 }
 
-/* The mark for a recent level-up (Q3 A): a small "↑" on the chip's corner and after the name in the "+N" list. */
+/* Stats card: the row of five stars under the name. */
+.staff-stars {
+  margin: -2px 0 8px;
+  width: max-content;
+}
+
+/* The mark for a star earned in the last 7 days: a small "↑" on the chip's corner and after the name in the "+N" list. */
 .chip {
   position: relative;
 }
@@ -4402,11 +4396,6 @@ body.mock-page {
   margin-left: 6px;
   vertical-align: 2px;
 }
-/* Q3 B: a gold ring round the avatar instead. */
-.chip.is-ring .avatar {
-  box-shadow: 0 0 0 2px var(--star);
-}
-
 /* The sparkle: once, on the chip, the day of the level-up. Small gold stars fly out and a gold ring flashes. */
 .sparkle {
   position: absolute;
@@ -4495,18 +4484,14 @@ body.mock-page {
   }
 }
 
-/* Year report: the raises line. A (under Staff at year end): a note about next year, set off by a dotted line. */
-.money-row.raise-row {
-  flex-wrap: wrap;
-}
-.money-row.raise-row.is-note {
-  margin-top: 4px;
-  padding-top: 8px;
-  border-top: var(--border) dotted var(--line);
-}
-.money-row.raise-row dd {
-  flex: 1 1 60%;
-  white-space: normal;
+/* Year report: the raises, a note under Salaries. Indented, smaller and with no figure column, so it is not read as
+   one of the year's costs in the profit's sum. */
+.raise-note {
+  margin: -3px 0 3px;
+  padding: 3px 0 3px 10px;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+  font: 700 11.5px/1.35 var(--font-body);
 }
 
 /* ===== Mockup-only chrome added for M5 ===== */
@@ -4593,6 +4578,54 @@ body.mock-page {
 .mock-swatch.is-col.has-pop {
   padding-bottom: 400px;
 }
+.mock-swatch.has-tip {
+  position: relative;
+}
+.mock-swatch.has-tip .tooltip.is-local {
+  max-width: 230px;
+}
+.mock-questions .mock-decided {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px 18px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.mock-questions .mock-decided li {
+  font: 600 13px/1.4 var(--font-body);
+}
+.mock-questions h2.mock-open {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1.5px dashed var(--line);
+}
+.mock-questions > p {
+  margin: 0 0 8px;
+  font: 600 13px/1.4 var(--font-body);
+}
+.mock-ab.is-wide {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.mock-ab.is-wide .mock-opt {
+  padding: 10px 12px;
+  border-radius: var(--radius-small);
+  font: 600 13px/1.4 var(--font-body);
+}
+.mock-rule {
+  border-collapse: collapse;
+}
+.mock-rule th {
+  padding: 4px 14px 4px 0;
+  color: var(--muted);
+  font: 700 12px/1.3 var(--font-body);
+  text-align: left;
+}
+.mock-rule td {
+  padding: 4px 0;
+}
 .mock-copy td.is-new::after {
   content: 'new';
   margin-left: 6px;
@@ -4629,50 +4662,56 @@ window.__WORDS__ = {"app.title":["FF Tycoon","FF Tycoon","FF Tycoon"],"setup.tit
 
   // ---------- Words: the game's own strings (src/i18n, read at build time) plus the new ones, as [en, zh-Hant, zh-Hans] ----------
   const NEW = {
-    // Hiring card
+    // Hiring card: the stars row keeps the Potential label; what the stars mean is its hover text (a tap on the phone).
     'hire.potential': ['Potential', '潛力', '潜力'],
-    'hire.stars': ['{n} of 5 stars', '{n} 顆星（最多 5 顆）', '{n} 颗星（最多 5 颗）'],
-    'hire.reach.one': ['Can gain {n} level: up to {stats}', '還能升 {n} 級，最高可達{stats}', '还能升 {n} 级，最高可达{stats}'],
-    'hire.reach.other': ['Can gain {n} levels: up to {stats}', '還能升 {n} 級，最高可達{stats}', '还能升 {n} 级，最高可达{stats}'],
-    'hire.reach.speed': ['speed {v}', '速度 {v}', '速度 {v}'],
-    'hire.reach.capacity': ['capacity {n}', '容量 {n}', '容量 {n}'],
-    'hire.reach.winRate': ['win rate {pct}%', '成交率 {pct}%', '成单率 {pct}%'],
-    // Stats card
-    'staff.level': ['Level {level} of {max}', '{level} 級 / 最高 {max} 級', '{level} 级 / 最高 {max} 级'],
-    'staff.levelNext.one': ['{n} more working day to level {next}', '再工作 {n} 天升上 {next} 級', '再工作 {n} 天升到 {next} 级'],
-    'staff.levelNext.other': ['{n} more working days to level {next}', '再工作 {n} 天升上 {next} 級', '再工作 {n} 天升到 {next} 级'],
-    'fx.levels.one': ['from {n} level', '等級加成（{n} 級）', '等级加成（{n} 级）'],
-    'fx.levels.other': ['from {n} levels', '等級加成（{n} 級）', '等级加成（{n} 级）'],
+    'hire.starsTip.one': ['Can earn {n} star.', '最多能升到 {n} 星。', '最多能升到 {n} 星。'],
+    'hire.starsTip.other': ['Can earn {n} stars.', '最多能升到 {n} 星。', '最多能升到 {n} 星。'],
+    'hire.starsEach': [
+      'Each star: 8% faster; capacity +1 at the 2nd and 4th.',
+      '每升一星：速度快 8%；升到第 2、第 4 星時，容量 +1。',
+      '每升一星：速度快 8%；升到第 2、第 4 星时，容量 +1。',
+    ],
+    'hire.starsEachSales': [
+      'Each star: 8% faster and +2 points of win rate; capacity +1 at the 2nd and 4th.',
+      '每升一星：速度快 8%，成交率 +2 個百分點；升到第 2、第 4 星時，容量 +1。',
+      '每升一星：速度快 8%，成单率 +2 个百分点；升到第 2、第 4 星时，容量 +1。',
+    ],
+    // Stats card: the five stars under the name, and their hover text.
+    'staff.starsNext.one': ['{n} more working day to the next star', '再工作 {n} 天就能升下一星', '再工作 {n} 天就能升下一星'],
+    'staff.starsNext.other': ['{n} more working days to the next star', '再工作 {n} 天就能升下一星', '再工作 {n} 天就能升下一星'],
+    'staff.starsFull': ['Has earned every star they can', '能升的星都升滿了', '能升的星都升满了'],
+    'fx.stars.one': ['from {n} star', '升星加成（{n} 星）', '升星加成（{n} 星）'],
+    'fx.stars.other': ['from {n} stars', '升星加成（{n} 星）', '升星加成（{n} 星）'],
     'staff.hiredAt': ['hired at {amount}', '錄用時 {amount}', '录用时 {amount}'],
-    // The level-up
-    'staff.levelUpMark': ['Reached level {level} on day {day}', '第 {day} 天升上 {level} 級', '第 {day} 天升到 {level} 级'],
-    'log.levelUp': ['{name} reached level {level}: {changes}.', '{name}升上 {level} 級：{changes}。', '{name}升到 {level} 级：{changes}。'],
-    'log.levelUpB': ['{name} reached level {level}: {changes}.', '{name}等級提升到 {level}：{changes}。', '{name}等级提升到 {level}：{changes}。'],
+    // Earning a star
+    'staff.starMark': ['Earned a star on day {day}', '第 {day} 天升星', '第 {day} 天升星'],
+    'log.starUp': ['{name} earned a star ({n} of {max}): {changes}.', '{name}升上 {n} 星：{changes}。', '{name}升到 {n} 星：{changes}。'],
     'log.change.speed': ['speed {from} → {to}', '速度 {from} → {to}', '速度 {from} → {to}'],
     'log.change.capacity': ['capacity {from} → {to}', '容量 {from} → {to}', '容量 {from} → {to}'],
     'log.change.winRate': ['win rate {from}% → {to}%', '成交率 {from}% → {to}%', '成单率 {from}% → {to}%'],
-    // Raises
-    'report.raises': ['Raises', '調薪', '调薪'],
-    'report.raisesValue': [
-      '{amount} / mo from this month · biggest: {name} {top} / mo',
-      '本月起每月 {amount} · 加最多的是{name}：每月 {top}',
-      '本月起每月 {amount} · 加得最多的是{name}：每月 {top}',
+    // Raises: a note under Salaries in the yearly report, and the same in the log when there is no report.
+    'report.raisesNote': [
+      'Raises from this month: {amount} / mo · biggest: {name} {top} / mo',
+      '本月起調薪：每月 {amount} · 加最多的是{name}：每月 {top}',
+      '本月起调薪：每月 {amount} · 加得最多的是{name}：每月 {top}',
     ],
     'log.raises': [
-      'Raises: {amount} / mo from this month · biggest: {name} {top} / mo.',
-      '年度調薪：本月起每月 {amount} · 加最多的是{name}：每月 {top}。',
-      '年度调薪：本月起每月 {amount} · 加得最多的是{name}：每月 {top}。',
+      'Raises from this month: {amount} / mo · biggest: {name} {top} / mo.',
+      '本月起調薪：每月 {amount} · 加最多的是{name}：每月 {top}。',
+      '本月起调薪：每月 {amount} · 加得最多的是{name}：每月 {top}。',
     ],
     // First-time guidance. The first sentence is drawn bold, as the game's notes are.
     'guide.note.stars': [
-      'Stars show how far a person can grow. People level up as they work, and get a raise each year end.',
-      '星星代表這個人還能成長多少。員工會邊做邊累積經驗、提升等級，每年年底也會調薪。',
-      '星星代表这个人还能成长多少。员工会边干边积累经验、提升等级，每年年底也会调薪。',
+      'Stars show how far a person can grow. People earn them as they work, and get a raise each year end.',
+      '星星代表這個人能成長多少。員工會邊做邊升星，每年年底也會調薪。',
+      '星星代表这个人能成长多少。员工会边干边升星，每年年底也会调薪。',
     ],
+    // The term itself, for the glossary (no string of its own on screen).
+    'term.starUp': ['earning a star', '升星', '升星'],
   };
   const W = Object.assign({}, window.__WORDS__, NEW);
   // How a list of pieces is joined: "speed 1.1, capacity 7" / 「速度 1.1、容量 7」; the log's changes take a comma.
-  const SEP = { reach: [', ', '、', '、'], change: [', ', '，', '，'] };
+  const SEP = { change: [', ', '，', '，'] };
 
   // ---------- Page state ----------
   const LANGS = ['en', 'zh-Hant', 'zh-Hans'];
@@ -4685,7 +4724,7 @@ window.__WORDS__ = {"app.title":["FF Tycoon","FF Tycoon","FF Tycoon"],"setup.tit
   let lang = Math.max(0, LANGS.indexOf(params.get('lang') || store.get('lang', 'en')));
   let theme = params.get('theme') || store.get('theme', 'light');
   // Frames that aren't an A / B comparison follow the recommendations.
-  const OPT = { q1: 'a', q2: 'a', q3: 'a', q4: 'a', q5: 'a' };
+  const OPT = {};
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const word = (k, li = lang) => {
@@ -4723,10 +4762,20 @@ window.__WORDS__ = {"app.title":["FF Tycoon","FF Tycoon","FF Tycoon"],"setup.tit
   };
 
   // ---------- Stars ----------
+  // Rule A (the builder's pick): always five slots. Solid gold = a star earned, gold outline = a star this person can
+  // still earn, a faint dot = out of their reach. Rule B (the first mockup): the hiring card fills the potential solid
+  // with grey stars after it; the stats card shows only the potential, solid for earned and outlined for still to earn.
   const STAR = 'M12 2.8l2.75 5.95 6.5.72-4.86 4.4 1.36 6.43L12 17.04l-5.75 3.26 1.36-6.43-4.86-4.4 6.5-.72z';
   const starSvg = (cls) => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${STAR}"></path></svg>`;
-  /** `on` filled, then `todo` outlined (levels still to gain), then `off` empty slots (Q1 A, past the potential). */
-  const stars = (on, todo = 0, off = 0, g = '') => `<span class="stars"${g ? ` data-g="${g}"` : ''} aria-hidden="true">${starSvg('is-on').repeat(on)}${starSvg('is-todo').repeat(todo)}${starSvg('is-off').repeat(off)}</span>`;
+  const dotSvg = '<svg class="is-dot" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.4"></circle></svg>';
+  /** A person's five slots: `earned` of `potential` (a candidate has earned none). */
+  function stars(earned, potential, { rule = 'a', card = 'stats', g = '' } = {}) {
+    let html;
+    if (rule === 'a') html = starSvg('is-on').repeat(earned) + starSvg('is-todo').repeat(potential - earned) + dotSvg.repeat(5 - potential);
+    else if (card === 'hire') html = starSvg('is-on').repeat(potential) + starSvg('is-off').repeat(5 - potential);
+    else html = starSvg('is-on').repeat(earned) + starSvg('is-todo').repeat(potential - earned);
+    return `<span class="stars"${g ? ` data-g="${g}"` : ''} aria-hidden="true">${html}</span>`;
+  }
 
   // ---------- People ----------
   // Each person: name, the language their name is written in, hired stats, stars (potential), level now, effects on them.
@@ -4777,63 +4826,50 @@ window.__WORDS__ = {"app.title":["FF Tycoon","FF Tycoon","FF Tycoon"],"setup.tit
     const pips = Array.from({ length: 5 }, (_, i) => `<i${i < filled ? ' class="on"' : ''}></i>`).join('');
     return `<div class="stat"><dt>${esc(label)}</dt><dd><span class="pips" aria-hidden="true">${pips}</span><span class="stat-value">${esc(value)}</span></dd></div>`;
   }
-  function reachLine(c, dept, li = lang) {
-    const g = grown(c, c.stars);
-    const parts = [t('hire.reach.speed', { v: num1(g.speed, li) }, li)];
-    if (g.cap > c.cap) parts.push(t('hire.reach.capacity', { n: g.cap }, li));
-    if (dept === 'sales') parts.push(t('hire.reach.winRate', { pct: pct(g.win) }, li));
-    return tn('hire.reach', c.stars, { stats: parts.join(SEP.reach[li]) }, li);
-  }
-  function potential(c, q1, dept, g = '', li = lang) {
-    const row = `<div class="stat"><dt>${esc(t('hire.potential', {}, li))}</dt><dd>${stars(c.stars, 0, q1 === 'b' ? 0 : 5 - c.stars, g)}<span class="sr-only">${esc(t('hire.stars', { n: c.stars }, li))}</span></dd></div>`;
-    return `<div class="cand-pot"><dl class="stats">${row}</dl><p class="pot-reach">${esc(reachLine(c, dept, li))}</p></div>`;
+  // The stars row's hover text (a tap on the phone): a label and a hint, as the game's Tooltip draws them.
+  const hireTip = (c, dept, li = lang) => [tn('hire.starsTip', c.stars, {}, li), t(dept === 'sales' ? 'hire.starsEachSales' : 'hire.starsEach', {}, li)];
+  const tipHtml = ([label, hint], anchor, extra = '') => `<div class="tooltip is-shown${extra}" role="tooltip" data-anchor="${anchor}"><span class="tooltip-label">${esc(label)}</span>${hint ? `<span class="tooltip-hint">${esc(hint)}</span>` : ''}</div>`;
+  function potential(c, o, dept, g = '') {
+    const tip = hireTip(c, dept);
+    const row = `<div class="stat"><dt>${esc(t('hire.potential'))}</dt><dd class="tip" title="${esc(tip.join('\n'))}">${stars(0, c.stars, { rule: o.rule, card: 'hire', g })}<span class="sr-only">${esc(tip.join(' '))}</span></dd></div>`;
+    return `<dl class="stats cand-pot">${row}</dl>`;
   }
   function candCard(c, i, o) {
     const dept = o.dept || 'ops';
+    const g = i === 0 && o.guide ? 'stars' : i === o.tipOn ? `tip${i}` : '';
     return `<li class="cand"><span class="cand-avatar" aria-hidden="true" lang="${c.nl}">${esc(firstLetter(c.name))}</span>
       <h3><bdi lang="${c.nl}">${esc(c.name)}</bdi></h3>
       <dl class="stats">${stat(t('hire.speed'), t('hire.speedValue', { v: num1(c.speed) }), c.speed / PIP_MAX.speed)}${stat(t('hire.capacity'), tn('hire.capacityValue', c.cap), c.cap / PIP_MAX.capacity)}</dl>
-      ${potential(c, o.q1, dept, i === 0 && o.guide ? 'stars' : '')}
+      ${potential(c, o, dept, g)}
       <span class="salary">${esc(t('money.perMonth', { amount: money(c.salary) }))}</span>
       <span class="tip tip-block"><button type="button" class="btn">${esc(t('hire.hire'))}</button></span></li>`;
   }
   function hireDialog(o) {
+    const tip = o.tipOn !== undefined ? tipHtml(hireTip(CANDS[o.tipOn], 'ops'), `tip${o.tipOn}`) : '';
     return `<div class="card hire" role="dialog" aria-modal="true" style="--dept: var(--ops); --cands: 3;">
       <div class="ribbon"><div class="ribbon-text"><h2>${esc(t('hire.title', { dept: t('dept.ops') }))}</h2><p role="status">${esc(tn('hire.hint', 3))}</p></div>
         <span class="tip"><button type="button" class="close" aria-label="${esc(t('hire.close'))}"><span aria-hidden="true">✕</span></button></span></div>
       <ul class="cands">${CANDS.map((c, i) => candCard(c, i, o)).join('')}</ul>
       <p class="hire-preview">${esc(t('hire.preview', { name: CANDS[0].name, amount: money(CANDS[0].salary) }))}</p>
-      <div class="hire-foot"><span class="tip"><button type="button" class="btn btn-soft">${icon('dice')} ${esc(t('hire.reroll', { cost: '$400' }))}</button></span><span>${esc(t('hire.rerollHint'))}</span></div></div>`;
+      <div class="hire-foot"><span class="tip"><button type="button" class="btn btn-soft">${icon('dice')} ${esc(t('hire.reroll', { cost: '$400' }))}</button></span><span>${esc(t('hire.rerollHint'))}</span></div></div>${tip}`;
   }
-  // One candidate card on its own, for the Q1 comparison.
-  const candSwatch = (q1, li = lang) => {
-    const prev = lang;
-    lang = li;
-    const html = `<ul class="cands is-one" style="--dept: var(--ops);">${candCard(CANDS[2], 2, { q1 })}</ul>`;
-    lang = prev;
-    return html;
-  };
 
-  // ---------- The stats card (StaffRow.tsx StaffStats), with the level line (the proposal) ----------
+  // ---------- The stats card (StaffRow.tsx StaffStats), with the stars row (the proposal) ----------
   function sources(first, lines) {
     if (!lines.length) return '';
     return `<dd class="src-list"><ul><li>${esc(first)}</li>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></dd>`;
   }
-  function levelBlock(p, q2) {
+  const starsTipText = (p) => (p.level < p.stars ? tn('staff.starsNext', p.nextDays) : t('staff.starsFull'));
+  function starsBlock(p, o = {}) {
     if (p.owner) return '';
-    const s = stars(p.level, p.stars - p.level);
-    const sr = `<span class="sr-only">${esc(t('hire.stars', { n: p.stars }))}</span>`;
-    if (q2 === 'b') return `<div class="staff-level">${s}${sr}</div>`;
-    const bar = p.level < p.stars
-      ? `<span class="level-bar" title="${esc(tn('staff.levelNext', p.nextDays, { next: p.level + 1 }))}"><i style="width:${Math.max(3, Math.round(100 * p.toNext))}%"></i></span>`
-      : '';
-    return `<div class="staff-level"><span>${esc(t('staff.level', { level: p.level, max: p.stars }))}</span>${s}${sr}${bar}</div>`;
+    const tipText = starsTipText(p);
+    return `<div class="staff-stars" title="${esc(tipText)}"${o.g ? ` data-g="${o.g}"` : ''}>${stars(p.level, p.stars, { rule: o.rule || 'a' })}<span class="sr-only">${esc(tipText)}</span></div>`;
   }
   function statsHtml(p, o = {}) {
     const level = p.owner ? 0 : p.level;
     const g = grown(p, level);
     const fx = p.fx || [];
-    const lv = level > 0 ? tn('fx.levels', level) : null;
+    const lv = level > 0 ? tn('fx.stars', level) : null;
     const speedMul = fx.reduce((m, e) => m * (e.speedMul || 1), 1);
     const capAdd = fx.reduce((m, e) => m + (e.capAdd || 0), 0);
     const winPts = fx.reduce((m, e) => m + (e.winPts || 0), 0);
@@ -4856,9 +4892,9 @@ window.__WORDS__ = {"app.title":["FF Tycoon","FF Tycoon","FF Tycoon"],"setup.tit
     const salary = p.owner
       ? `<dd>${esc(t('staff.noSalary'))}</dd>`
       : `<dd>${esc(t('money.perMonth', { amount: money(p.salary) }))}</dd><dd class="src-list"><ul><li>${esc(t('staff.hiredAt', { amount: t('money.perMonth', { amount: money(p.hiredAt) }) }))}</li></ul></dd>`;
-    const mark = o.mark ? `<span class="lvl-up is-inline" title="${esc(t('staff.levelUpMark', { level, day: o.markDay }))}" aria-hidden="true">↑</span>` : '';
+    const mark = o.mark ? `<span class="lvl-up is-inline" title="${esc(t('staff.starMark', { day: o.markDay }))}" aria-hidden="true">↑</span>` : '';
     const name = p.owner ? esc(nameOf(p)) : `<bdi lang="${p.nl}">${esc(p.name)}</bdi>`;
-    return `<h3>${name}${mark}</h3>${levelBlock(p, o.q2 || OPT.q2)}<dl class="staff-stats">
+    return `<h3>${name}${mark}</h3>${starsBlock(p, o)}<dl class="staff-stats">
       <dt>${esc(t('hire.speed'))}</dt><dd>${esc(t('hire.speedValue', { v: num1(g.speed * speedMul) }))}</dd>${sources(t('staff.base', { v: num1(p.speed) }), speedLines)}
       <dt>${esc(t('hire.capacity'))}</dt><dd>${esc(tn('hire.capacityValue', g.cap + capAdd))}</dd>${sources(t('staff.base', { v: String(p.cap) }), capLines)}
       ${win}<dt>${esc(t('staff.salary'))}</dt>${salary}</dl>`;
@@ -4892,8 +4928,8 @@ window.__WORDS__ = {"app.title":["FF Tycoon","FF Tycoon","FF Tycoon"],"setup.tit
     const p = PEOPLE[id];
     const name = nameOf(p);
     const flags = (o.marks || {})[id] || {};
-    const cls = ['chip', p.owner && 'is-owner', p.open >= p.capShown && 'is-full', flags.mark && o.q3 === 'b' && 'is-ring'].filter(Boolean).join(' ');
-    const mark = flags.mark && o.q3 !== 'b' ? `<span class="lvl-up" title="${esc(t('staff.levelUpMark', { level: p.level, day: flags.day }))}" aria-hidden="true">↑</span>` : '';
+    const cls = ['chip', p.owner && 'is-owner', p.open >= p.capShown && 'is-full'].filter(Boolean).join(' ');
+    const mark = flags.mark ? `<span class="lvl-up" title="${esc(t('staff.starMark', { day: flags.day }))}" aria-hidden="true">↑</span>` : '';
     const sp = flags.sparkle ? sparkle(o.still) : '';
     return `<li data-w="${p.owner ? CHIP.owner : CHIP.w}"${p.today ? ' data-today="1"' : ''}><button type="button" class="${cls}"${o.openChip === id ? ' aria-expanded="true"' : ''} data-chip="${id}" title="${esc(name)}">
       <span class="avatar" aria-hidden="true"${p.owner ? '' : ` lang="${p.nl}"`}>${esc(firstLetter(name))}</span>${p.owner ? '<span class="star" aria-hidden="true">★</span>' : ''}
@@ -4932,7 +4968,7 @@ window.__WORDS__ = {"app.title":["FF Tycoon","FF Tycoon","FF Tycoon"],"setup.tit
     </section>`;
   }
 
-  const LOG_TONE = { 'log.paid': 'good', 'log.quoteWon': 'good', 'log.levelUp': 'good', 'log.levelUpB': 'good' };
+  const LOG_TONE = { 'log.paid': 'good', 'log.quoteWon': 'good' };
   function logMsg([k, p]) {
     if (k === 'levelUp') return levelUpLine(p);
     if (k === 'raises') return raisesLog();
@@ -4944,10 +4980,10 @@ window.__WORDS__ = {"app.title":["FF Tycoon","FF Tycoon","FF Tycoon"],"setup.tit
       return `<li class="log-line is-${tone}"${l[3] ? ` data-g="${l[3]}"` : ''}><span class="log-day">${esc(t('game.day', { day: l[2] }))}</span><span class="log-msg">${esc(logMsg(l))}</span></li>`;
     }).join('')}</ol>`;
   }
-  function levelUpLine({ who, level, changes }, li = lang, q4 = OPT.q4) {
+  function levelUpLine({ who, level, changes }, li = lang) {
     const p = PEOPLE[who] || who;
     const parts = changes.map(([k, a, b]) => t('log.change.' + k, { from: k === 'speed' ? num1(a, li) : a, to: k === 'speed' ? num1(b, li) : b }, li));
-    return t(q4 === 'b' ? 'log.levelUpB' : 'log.levelUp', { name: p.name, level, changes: parts.join(SEP.change[li]) }, li);
+    return t('log.starUp', { name: p.name, n: level, max: p.stars, changes: parts.join(SEP.change[li]) }, li);
   }
   const RAISE = { amount: 4200, who: 'yijun', top: 600 };
   const raisesLog = (li = lang) => t('log.raises', { amount: signed(RAISE.amount), name: PEOPLE[RAISE.who].name, top: signed(RAISE.top) }, li);
@@ -5084,7 +5120,7 @@ window.__WORDS__ = {"app.title":["FF Tycoon","FF Tycoon","FF Tycoon"],"setup.tit
     moneyRows: { revenue: 61240, salaries: -41620, rent: -6800, software: -2140, upgrades: -360 },
     log: [],
   };
-  const SANNE = { name: 'Sanne' };
+  const SANNE = { name: 'Sanne', stars: 5 };
   const LOG_412 = [
     ['levelUp', { who: 'yijun', level: 2, changes: [['speed', 1.188, 1.276]] }, 412, 'logLevel'],
     ['log.paid', { customer: 'Bramblequist Teas', amount: '$2,610' }, 411],
@@ -5122,23 +5158,24 @@ window.__WORDS__ = {"app.title":["FF Tycoon","FF Tycoon","FF Tycoon"],"setup.tit
 
   // ---------- The year report (YearReportDialog.tsx), with the raises line (the proposal) ----------
   const REPORT = { year: 3, revenue: 612400, salaries: 498300, rent: 43200, fees: 3600, hiring: 6400, expansion: 0, software: 38900, upgrades: 9800, cashStart: 96500, cashEnd: 108700, won: 412, lost: 388, delivered: 401, staff: 14 };
-  function yearReport(q5, li = lang) {
+  function yearReport(li = lang) {
     const r = REPORT;
     const prev = lang;
     lang = li;
     const row = (label, v, cls = '') => `<div class="money-row ${cls}"><dt>${esc(label)}</dt><dd>${v}</dd></div>`;
-    const raise = (note) => row(t('report.raises'), esc(t('report.raisesValue', { amount: signed(RAISE.amount), name: PEOPLE[RAISE.who].name, top: signed(RAISE.top) })), `raise-row${note ? ' is-note' : ''}`);
+    // The raises start next month: a note under Salaries, not a figure of the year, so it is not in the profit's sum.
+    const raise = `<p class="raise-note">${esc(t('report.raisesNote', { amount: signed(RAISE.amount), name: PEOPLE[RAISE.who].name, top: signed(RAISE.top) }))}</p>`;
     const profit = r.revenue - r.salaries - r.rent - r.fees - r.hiring - r.expansion - r.software - r.upgrades;
     const html = `<div class="card small-dialog" role="dialog" aria-modal="true"${li !== prev ? ` lang="${LANGS[li]}"` : ''}>
       <div class="ribbon"><div class="ribbon-text"><h2>${esc(t('report.title', { year: r.year }))}</h2><p>${esc(t('report.hint'))}</p></div></div>
       <dl class="money-rows">
-        ${row(t('report.revenue'), signed(r.revenue), 'is-income')}${row(t('money.salaries'), `−${money(r.salaries)}`)}${q5 === 'b' ? raise(false) : ''}
+        ${row(t('report.revenue'), signed(r.revenue), 'is-income')}${row(t('money.salaries'), `−${money(r.salaries)}`)}${raise}
         ${row(t('money.rent'), `−${money(r.rent)}`)}${row(t('report.fees'), `−${money(r.fees)}`)}${row(t('report.hiring'), `−${money(r.hiring)}`)}
         ${row(t('report.expansion'), `−${money(r.expansion)}`)}${row(t('report.software'), `<span class="amt">−${money(r.software)}</span>`)}${row(t('report.upgrades'), `<span class="amt">−${money(r.upgrades)}</span>`)}
         ${row(t('report.profit'), signed(profit), profit >= 0 ? 'money-net is-good' : 'money-net is-bad')}
         ${row(t('report.cash'), esc(t('report.cashValue', { start: money(r.cashStart), end: money(r.cashEnd) })))}
         ${row(t('report.quotes'), esc(t('report.quotesValue', { won: r.won, lost: r.lost })))}${row(t('hire.winRate'), esc(t('hire.winRateValue', { pct: Math.round((100 * r.won) / (r.won + r.lost)) })))}
-        ${row(t('report.delivered'), r.delivered)}${row(t('report.staff'), r.staff)}${q5 === 'b' ? '' : raise(true)}
+        ${row(t('report.delivered'), r.delivered)}${row(t('report.staff'), r.staff)}
       </dl>
       <span class="tip tip-block"><button type="button" class="btn btn-wide">${esc(t('report.continue'))}</button></span></div>`;
     lang = prev;
@@ -5326,6 +5363,19 @@ window.__WORDS__ = {"app.title":["FF Tycoon","FF Tycoon","FF Tycoon"],"setup.tit
     }
   }
 
+  // A tooltip drawn open: under its anchor, centred, kept inside the screen or swatch.
+  function placeTips(box) {
+    for (const tip of box.querySelectorAll(':scope .tooltip[data-anchor]')) {
+      if (tip.closest('.device-screen') && box.classList.contains('mock-swatch')) continue;
+      const target = box.querySelector(`[data-g="${tip.dataset.anchor}"]`);
+      if (!target) continue;
+      if (tip.parentElement !== box) box.appendChild(tip);
+      const r = rectIn(box, target);
+      const W2 = box.offsetWidth;
+      tip.style.left = `${clamp(r.x + r.w / 2 - tip.offsetWidth / 2, 8, W2 - tip.offsetWidth - 8)}px`;
+      tip.style.top = `${r.y + r.h + 8}px`;
+    }
+  }
   function play(scope) {
     for (const sp of scope.querySelectorAll('.sparkle')) {
       sp.classList.remove('is-playing');
@@ -5355,48 +5405,49 @@ window.__WORDS__ = {"app.title":["FF Tycoon","FF Tycoon","FF Tycoon"],"setup.tit
       placeTicker(screen);
       placePops(screen);
       scrollList(screen);
+      placeTips(screen);
       placeGuide(screen, (SPECS.get(dev.dataset.dev) || {}).guide);
     }
-    for (const sw of root.querySelectorAll('.mock-swatch')) scrollList(sw);
+    for (const sw of root.querySelectorAll('.mock-swatch')) { scrollList(sw); placeTips(sw); }
   }
 
   // ---------- Swatches: parts shown on their own, at their real size ----------
   const swatch = (html, cls = '') => `<div class="mock-swatch${cls}"><div class="game">${html}</div></div>`;
   const zoomRow = (o, ids = ['yijun', 'zhiming', 'guanyu']) => swatch(`<div class="mock-zoom"><section class="card dept" style="--dept: var(--ops); --dept-soft: var(--ops-soft); width: 250px; padding: 10px 12px;"><div class="staff-wrap">${staffRow(ids, { fit: false, ...o })}</div></section></div>`);
-  const cardSwatch = (id, o = {}) => swatch(`<div class="staff-wrap" style="--dept: var(--${PEOPLE[id].dept}); --dept-soft: var(--${PEOPLE[id].dept}-soft);">${staffCard(id, o)}</div>`);
-  const logSwatch = (lines) => swatch(`<section class="card side-card log"><h2>${esc(t('side.log'))}</h2>${logLines(lines)}</section>`);
-  function q4Swatch(q4) {
-    const p = LOG_412[0][1];
-    const s = LOG_412[2][1];
-    return swatch(`<div class="mock-zh-pair">${[1, 2].map((li) => `<div lang="${LANGS[li]}"><p class="mock-label">${LANG_LABEL[li]}</p>
-      <section class="card side-card log"><ol class="log-lines"><li class="log-line is-good"><span class="log-day">${esc(t('game.day', { day: 412 }, li))}</span><span class="log-msg">${esc(levelUpLine(p, li, q4))}</span></li>
-      <li class="log-line is-good"><span class="log-day">${esc(t('game.day', { day: 409 }, li))}</span><span class="log-msg">${esc(levelUpLine(s, li, q4))}</span></li></ol></section></div>`).join('')}</div>`);
+  let tipSeq = 0;
+  function cardSwatch(id, o = {}) {
+    const p = PEOPLE[id];
+    const g = o.tip ? `ctip${++tipSeq}` : '';
+    const tip = o.tip ? tipHtml([starsTipText(p)], g, ' is-local') : '';
+    return swatch(`<div class="staff-wrap" style="--dept: var(--${p.dept}); --dept-soft: var(--${p.dept}-soft);">${staffCard(id, { ...o, g })}</div>${tip}`, o.tip ? ' has-tip' : '');
   }
+  const candSwatch = (rule) => swatch(`<ul class="cands is-one" style="--dept: var(--ops);">${candCard(CANDS[2], 2, { rule })}</ul>`);
 
   // ---------- The page ----------
-  const QTEXT = {
-    q1: ['Stars on the hiring card', 'How the potential reads on a candidate.', 'Always five slots, as many filled as the potential', 'Only as many stars as the potential', 1],
-    q2: ['The level on the stats card', 'How a person’s growth reads on their card.', '“Level 2 of 5” with the stars and a thin bar to the next level', 'The stars only, no words and no bar', 2],
-    q3: ['The mark after a level-up', 'So the player can find who it was, for 7 days.', '“↑” on the chip’s corner', 'Gold ring round the avatar', 3],
-    q4: ['Chinese for the level-up log line', 'Not 升級 / 升级, which is the Upgrades panel’s word.', '升上 2 級 / 升到 2 级', '等級提升到 2 / 等级提升到 2', 3],
-    q5: ['Where the raises line sits in the yearly report', 'The raises start next year; the report is about the year just ended.', 'Under “Staff at year end”, as a note about next year', 'With the cost rows, under Salaries', 4],
-  };
-  // Small pictures of each look, inside the question.
-  function qPic(q, v) {
-    const o = { [q]: v };
-    if (q === 'q1') return `<div class="mock-opt-pic"><div class="game"><dl class="stats" style="--dept: var(--ops);"><div class="stat"><dt>${esc(t('hire.potential'))}</dt><dd>${stars(3, 0, v === 'a' ? 2 : 0)}</dd></div></dl></div></div>`;
-    if (q === 'q2') return `<div class="mock-opt-pic"><div class="game">${levelBlock(PEOPLE.shufen, v)}</div></div>`;
-    if (q === 'q3') return `<div class="mock-opt-pic"><div class="game"><ul class="staff" style="--dept: var(--ops); --dept-soft: var(--ops-soft); padding: 6px;">${chip('yijun', { ...o, marks: { yijun: { mark: true, day: 412 } } })}${chip('zhiming', o)}</ul></div></div>`;
-    if (q === 'q4') return `<div class="mock-opt-pic" lang="zh-Hant"><div class="game" style="font-size:12.5px">${esc(levelUpLine(LOG_412[0][1], 1, v))}</div></div>`;
-    return '';
+  const DECIDED = [
+    ['Stars on the hiring card', 'Always five slots (Q1 A).'],
+    ['The stats card', 'The stars only: no “Level 2 of 5” words and no bar (Q2 B).'],
+    ['After someone earns a star', 'A small “↑” on their chip for 7 days (Q3 A).'],
+    ['The raises line in the yearly report', 'With the costs, under Salaries (Q5 B), drawn as a note so it isn’t read as part of the year’s profit.'],
+    ['Stars are the only unit', 'The word “level” leaves the screen. Growing is “earning a star”: 升星 in Chinese (this also settles Q4). The hiring card loses the “Can gain …” line; what the stars mean moves into the stars’ hover text.'],
+  ];
+  // The open question's pictures: the same four people under each rule.
+  function ruleTable(rule) {
+    const rows = [
+      ['A candidate who can earn 5', stars(0, 5, { rule, card: 'hire' })],
+      ['A candidate who can earn 3', stars(0, 3, { rule, card: 'hire' })],
+      ['Has earned 2 of 5', stars(2, 5, { rule })],
+      ['Has earned all 3 they can', stars(3, 3, { rule })],
+    ];
+    return `<div class="mock-opt-pic"><div class="game"><table class="mock-rule">${rows.map(([a, b]) => `<tr><th>${esc(a)}</th><td>${b}</td></tr>`).join('')}</table></div></div>`;
   }
   function questionsBox() {
-    const items = Object.keys(QTEXT).map((q, i) => {
-      const [title, why, a, b, sec] = QTEXT[q];
-      const opt = (v, label) => `<div class="mock-opt${v === 'a' ? ' is-rec' : ''}"><b>${v.toUpperCase()}</b> ${esc(label)}${v === 'a' ? ' <span class="mock-rec">Recommended</span>' : ''}${qPic(q, v)}</div>`;
-      return `<li><b>Q${i + 1}. ${esc(title)}</b><p>${esc(why)} See <a href="#s${sec}">section ${sec}</a>.</p><div class="mock-ab">${opt('a', a)}${opt('b', b)}</div></li>`;
-    }).join('');
-    return `<section class="mock-questions" aria-labelledby="mq"><h2 id="mq">Questions for the owner</h2><p class="mock-intro" style="margin:0 0 10px">The builder recommends A for each. The frames on the page follow A; where B is about looks, it is drawn next to A in its section.</p><ol>${items}</ol></section>`;
+    const decided = DECIDED.map(([a, b]) => `<li><b>${esc(a)}.</b> ${esc(b)}</li>`).join('');
+    const opt = (v, label, rec) => `<div class="mock-opt${rec ? ' is-rec' : ''}"><b>${v}</b> ${label}${rec ? ' <span class="mock-rec">Builder’s pick</span>' : ''}${ruleTable(v.toLowerCase())}</div>`;
+    return `<section class="mock-questions" aria-labelledby="mq"><h2 id="mq">Decided by the owner (2026-12-21)</h2><ul class="mock-decided">${decided}</ul>
+      <h2 class="mock-open">Open question: stars, one rule everywhere</h2>
+      <p>Should a star look the same on the hiring card and on the stats card? See <a href="#s1">section 1</a> and <a href="#s2">section 2</a> for both on the real cards.</p>
+      <div class="mock-ab is-wide">${opt('A', 'One rule everywhere, five slots: <b>solid gold</b> = a star earned, <b>gold outline</b> = a star this person can still earn, <b>faint dot</b> = out of their reach.', true)}${opt('B', 'The first mockup’s way: on the hiring card the potential is solid gold, with grey stars after it; on the stats card only the potential shows, solid for earned and outlined for still to earn.', false)}</div></section>`;
   }
 
   const fig = (cap, html, cls) => `<figure class="mock-fig${cls ? ' ' + cls : ''}" style="margin:0"><figcaption class="mock-cap">${cap}</figcaption>${html}</figure>`;
@@ -5409,29 +5460,29 @@ window.__WORDS__ = {"app.title":["FF Tycoon","FF Tycoon","FF Tycoon"],"setup.tit
   function copyTable() {
     const P0 = PEOPLE.yijun;
     const rows = [
+      ['The term', null],
+      ['term.starUp', 'Growing: what earning a star is called (no string of its own on screen; for the glossary)'],
       ['Hiring card', null],
-      ['hire.potential', 'The stars’ label'],
-      ['hire.reach.other', 'Under the stars: what they can reach', { n: 5, stats: '§reach' }],
-      ['hire.reach.one', 'The same, for a one-star candidate', { n: 1, stats: '§reach1' }],
-      ['hire.reach.speed', 'A piece of that line', { v: '1.1' }], ['hire.reach.capacity', 'A piece of that line', { n: 7 }],
-      ['hire.reach.winRate', 'A piece of that line (Sales)', { pct: 55 }],
-      ['hire.stars', 'Read out for the stars (screen readers; not on screen)', { n: 3 }],
+      ['hire.potential', 'The stars row’s label (kept)'],
+      ['hire.starsTip.other', 'Hover text on the stars (a tap on the phone), first line', { n: 3 }],
+      ['hire.starsTip.one', 'The same, for a one-star candidate', { n: 1 }],
+      ['hire.starsEach', 'Hover text, second line'],
+      ['hire.starsEachSales', 'Hover text, second line, for a Sales candidate'],
       ['Stats card', null],
-      ['staff.level', 'The level line', { level: 2, max: 5 }],
-      ['staff.levelNext.other', 'The bar, on hover and for screen readers', { n: 132, next: 3 }],
-      ['fx.levels.other', 'A source line: “{amount} {source}”, e.g. +0.2 from 2 levels', { n: 2 }],
-      ['fx.levels.one', 'The same, after one level', { n: 1 }],
+      ['staff.starsNext.other', 'Hover text on the stars', { n: 132 }],
+      ['staff.starsFull', 'Hover text on the stars, at their potential'],
+      ['fx.stars.other', 'A source line: “{amount} {source}”, e.g. +0.2 from 2 stars', { n: 2 }],
+      ['fx.stars.one', 'The same, after one star', { n: 1 }],
       ['staff.hiredAt', 'Under the salary', { amount: '§hired' }],
-      ['The level-up', null],
-      ['log.levelUp', 'Log line (Q4 A)', '§levelUp'],
-      ['log.levelUpB', 'Log line (Q4 B)', '§levelUpB'],
+      ['Earning a star', null],
+      ['log.starUp', 'Log line', '§starUp'],
+      ['log.starUp', 'Log line, a Latin name (the game’s spacing rule)', '§starUpLatin'],
       ['log.change.speed', 'A piece of the log line', { from: '1.2', to: '1.3' }],
       ['log.change.capacity', 'A piece of the log line', { from: 6, to: 7 }],
       ['log.change.winRate', 'A piece of the log line (Sales)', { from: 47, to: 49 }],
-      ['staff.levelUpMark', 'The “↑” mark, on hover and for screen readers', { level: 2, day: 412 }],
+      ['staff.starMark', 'The “↑” mark, on hover and for screen readers', { day: 412 }],
       ['Raises', null],
-      ['report.raises', 'Yearly report: the row’s label'],
-      ['report.raisesValue', 'Yearly report: the row’s figure', { amount: '+$4,200', name: P0.name, top: '+$600' }],
+      ['report.raisesNote', 'Yearly report: the note under Salaries', { amount: '+$4,200', name: P0.name, top: '+$600' }],
       ['log.raises', 'Log line, with “Pause for big moments” off', { amount: '+$4,200', name: P0.name, top: '+$600' }],
       ['First-time guidance', null],
       ['guide.note.stars', 'The note on the first hiring dialog'],
@@ -5441,13 +5492,12 @@ window.__WORDS__ = {"app.title":["FF Tycoon","FF Tycoon","FF Tycoon"],"setup.tit
       ['guide.gotIt', 'The note’s button'],
     ];
     const SPECIAL = {
-      '§reach': (li) => [t('hire.reach.speed', { v: num1(1.12, li) }, li), t('hire.reach.capacity', { n: 7 }, li)].join(SEP.reach[li]),
-      '§reach1': (li) => t('hire.reach.speed', { v: num1(1.62, li) }, li),
-      '§lv2': (li) => tn('fx.levels', 2, {}, li),
+      '§lv2': (li) => tn('fx.stars', 2, {}, li),
       '§hired': (li) => t('money.perMonth', { amount: '$3,340' }, li),
     };
     const cell = (k, p, li) => {
-      if (p === '§levelUp' || p === '§levelUpB') return esc(levelUpLine(LOG_412[0][1], li, p === '§levelUp' ? 'a' : 'b'));
+      if (p === '§starUp') return esc(levelUpLine(LOG_412[0][1], li));
+      if (p === '§starUpLatin') return esc(levelUpLine(LOG_412[2][1], li));
       const prm = { ...(p || {}) };
       for (const [a, b] of Object.entries(prm)) if (SPECIAL[b]) prm[a] = SPECIAL[b](li);
       return esc(t(k, prm, li));
@@ -5460,70 +5510,64 @@ window.__WORDS__ = {"app.title":["FF Tycoon","FF Tycoon","FF Tycoon"],"setup.tit
 
   function page() {
     devSeq = 0;
+    tipSeq = 0;
     SPECS.clear();
     mapSeq = 0;
     const seg = (name, cur, opts) => `<div class="mock-seg" role="group">${opts.map(([v, l]) => `<button type="button" data-mock="${name}" data-val="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
     const bar = `<div class="mock-bar"><h1>M5 Staff depth · mockup</h1>
       <div class="mock-ctl"><span>Theme</span>${seg('theme', theme, [['light', 'Light'], ['dark', 'Dark']])}</div>
       <div class="mock-ctl"><span>Language</span>${seg('lang', LANGS[lang], LANGS.map((l, i) => [l, LANG_LABEL[i]]))}</div></div>`;
-    const qa = '<span class="mock-q">A</span>';
-    const qb = '<span class="mock-q">B</span>';
     const NOTE = { target: 'stars', text: 'guide.note.stars' };
-    const level412 = { yijun: { mark: true, sparkle: true, day: 412 } };
+    const earned412 = { yijun: { mark: true, sparkle: true, day: 412 } };
     const secs = [
       section(1, 'The hiring roll, with potential', [
-        'Each candidate now has a potential: <b>1 to 5 stars</b>, how many levels they can gain. The stars are rolled apart from the stats, so a weak, cheap candidate can have five and a strong, dear one only one. Five stars is rare (6% of candidates).',
-        'Under the stars, one line says where they can get to: “Can gain 5 levels: up to speed 1.1, capacity 7”. It names only the stats that grow (capacity grows at levels 2 and 4, so a one-star candidate’s line names speed only); a Sales candidate’s line adds the win rate.',
+        'Each candidate has a potential: <b>how many stars they can earn</b>, 1 to 5. A new hire has earned none yet. The stars are rolled apart from the stats, so a weak, cheap candidate can have five and a strong, dear one only one. Five is rare (6% of candidates).',
+        'The row always has five slots: a <b>gold outline</b> for each star the candidate can earn, a <b>faint dot</b> for each out of their reach (the open question, A).',
+        'Hovering the stars (a tap on the phone) says what they mean for this person: “Can earn 3 stars. Each star: 8% faster; capacity +1 at the 2nd and 4th.” A Sales candidate’s adds “+2 points of win rate”. The second frame shows it open.',
         'Stars cost a little: 2% more asking salary per star. Salary and Hire read as today.',
         'The first time the hiring dialog opens in a run with the tutorial on, the note points at the first candidate’s stars. “Got it” closes it, as the other notes do.',
-        `<span class="mock-q">Q1</span>: ${qa} always five slots, as many filled as the potential (the frames). ${qb} only as many stars as the potential.`,
         'Operations hire in Taipei, year 2. Names are in the office’s own script in every language.',
-      ], fig('Laptop · 1280 × 800 · the first hiring dialog, with the note', gameDevice('laptop', 'hiring', { dialog: hireDialog({ ...OPT, guide: true }), guide: NOTE }), 'is-grow') + gap
-        + row(fig('Laptop · the same dialog after Got it', gameDevice('laptop', 'hiring', { dialog: hireDialog(OPT) }), 'is-half'),
-          fig('<b>Q1 A</b> five slots (recommended)', swatch(candSwatch('a'))), fig('<b>Q1 B</b> only the potential', swatch(candSwatch('b')))) + gap
-        + row(fig('Phone · 375 × 740 · with the note', gameDevice('phone', 'hiring', { dialog: hireDialog({ ...OPT, guide: true }), guide: NOTE })),
-          fig('Phone · after Got it', gameDevice('phone', 'hiring', { dialog: hireDialog(OPT) })))),
+      ], fig('Laptop · 1280 × 800 · the first hiring dialog, with the note', gameDevice('laptop', 'hiring', { dialog: hireDialog({ guide: true }), guide: NOTE }), 'is-grow') + gap
+        + fig('Laptop · after Got it, the mouse over 雅婷’s stars', gameDevice('laptop', 'hiring', { dialog: hireDialog({ tipOn: 2 }) }), 'is-grow') + gap
+        + row(fig('Phone · 375 × 740 · with the note', gameDevice('phone', 'hiring', { dialog: hireDialog({ guide: true }), guide: NOTE })),
+          fig('Phone · 雅婷’s stars tapped', gameDevice('phone', 'hiring', { dialog: hireDialog({ tipOn: 2 }) })),
+          fig('Open question · <b>A</b> (builder’s pick)', candSwatch('a')), fig('Open question · <b>B</b>', candSwatch('b')))),
       section(2, 'The stats card', [
-        'A chip opens the person’s card, as now. Under the name, a new line: <b>“Level 2 of 5”</b>, the stars (filled for levels gained, outlined for levels still to gain), and a thin bar for the way to the next level. Hovering the bar says how many working days are left.',
-        'Each stat’s list gains a line for levels, next to the software and policy lines: speed “+0.2 from 2 levels”, capacity “+1 from 2 levels”, and for Sales the win rate “+4 points from 2 levels”. The win rate now has a list too, as it can grow.',
-        'The salary says what they were hired at, so the raises show.',
-        'Someone at their potential shows all their stars filled and no bar. The owner’s card has no level and no stars.',
-        `<span class="mock-q">Q2</span>: ${qa} the words, the stars and the bar (the frames). ${qb} the stars only.`,
+        'A chip opens the person’s card, as now. Under the name: the row of five stars only. <b>Solid gold</b> for stars earned, <b>gold outline</b> for stars they can still earn, a <b>faint dot</b> for the rest (the open question, A).',
+        'Hovering the stars says “132 more working days to the next star”, or “Has earned every star they can”.',
+        'Each stat’s list gains a line for stars, next to the software and policy lines: speed “+0.2 from 2 stars”, capacity “+1 from 2 stars”, and for Sales the win rate “+4 points from 2 stars”. The win rate now has a list too, as it can grow.',
+        'The salary says what they were hired at, so the raises show. The owner’s card has no stars.',
       ], fig('Laptop · 1280 × 800 · day 412 · 淑芬’s card open', gameDevice('laptop', 'card', { openChip: 'shufen' }), 'is-grow') + gap
-        + row(fig('Level 2 of 5 (Sales)', cardSwatch('shufen')), fig('At their potential: level 3 of 3 (Operations)', cardSwatch('zhiming')), fig('The owner', cardSwatch('owner'))) + gap
-        + row(fig('<b>Q2 A</b> words, stars and bar (recommended)', cardSwatch('shufen', { q2: 'a' })), fig('<b>Q2 B</b> stars only', cardSwatch('shufen', { q2: 'b' })),
+        + row(fig('Earned 2 of 5 (Sales), the mouse over the stars', cardSwatch('shufen', { tip: true })), fig('Earned all 3 (Operations), the mouse over the stars', cardSwatch('zhiming', { tip: true })), fig('The owner', cardSwatch('owner'))) + gap
+        + row(fig('Open question · <b>A</b> (builder’s pick) · 冠宇, earned 1 of 4', cardSwatch('guanyu')), fig('Open question · <b>B</b> · the same person', cardSwatch('guanyu', { rule: 'b' })),
           fig('Phone · 375 × 740 · 淑芬’s card', gameDevice('phone', 'card', { openChip: 'shufen' })))),
-      section(3, 'A level-up', [
-        'A level-up is a small moment and never a pause. The person’s chip sparkles once: small gold stars fly out and a gold ring flashes (about one second). The frames play when they come into view; “Play again” replays them.',
+      section(3, 'Earning a star', [
+        'Earning a star is a small moment and never a pause. The person’s chip sparkles once: small gold stars fly out and a gold ring flashes (about one second). The frames play when they come into view; “Play again” replays them.',
         'With the device set to reduce motion, the stars stand still round the chip and fade; nothing moves.',
-        'A small <b>“↑”</b> stays on the chip’s corner for 7 days, so the player can find who it was. Hovering it says “Reached level 2 on day 412”.',
-        'The log says what changed: “怡君 reached level 2: speed 1.2 → 1.3.” When capacity or win rate also grows, the line names it too (Sanne, in the Rotterdam office, below).',
-        `<span class="mock-q">Q3</span>: ${qa} the “↑” on the chip (the frames). ${qb} a gold ring round the avatar. <span class="mock-q">Q4</span>: the Chinese for the log line, compared below in both scripts whatever the page language.`,
-        '<b>Someone folded into “+N”</b> (the last two frames, a bigger Operations team half a year later): 品妤 isn’t on the row, so the <b>“+N” chip sparkles</b> instead, once however many of its people levelled up that day. The log line is the same as for anyone.',
-        'Opening “+N” lists everyone with their level and stars above their stats. 品妤’s row carries the “↑” after the name for 7 days; the list is drawn here scrolled down to it.',
-      ], fig(`Laptop · 1280 × 800 · day 412 · 怡君 in Operations levels up ${playBtn('s3a')}`, `<div data-scope="s3a">${gameDevice('laptop', 'levelUp', { marks: level412 })}</div>`, 'is-grow') + gap
-        + row(fig(`The sparkle, close up ${playBtn('s3b')}`, `<div data-scope="s3b">${zoomRow({ marks: level412 })}</div>`),
-          fig(`With reduced motion: still, then fades ${playBtn('s3c')}`, `<div data-scope="s3c">${zoomRow({ marks: level412, still: true })}</div>`)) + gap
-        + row(fig('<b>Q3 A</b> “↑” on the chip, 7 days (recommended)', zoomRow({ q3: 'a', marks: { yijun: { mark: true, day: 412 } } })),
-          fig('<b>Q3 B</b> gold ring round the avatar, 7 days', zoomRow({ q3: 'b', marks: { yijun: { mark: true, day: 412 } } }))) + gap
-        + row(fig('<b>Q4 A</b> 升上 2 級 / 升到 2 级 (recommended)', q4Swatch('a')), fig('<b>Q4 B</b> 等級提升到 2 / 等级提升到 2', q4Swatch('b'))) + gap
-        + fig(`Laptop · 1280 × 800 · day 586 · 品妤, folded into “+N”, levels up: “+N” sparkles ${playBtn('s3d')}`, `<div data-scope="s3d">${gameDevice('laptop', 'bigOps', { moreSparkle: true })}</div>`, 'is-grow') + gap
+        'A small <b>“↑”</b> stays on the chip’s corner for 7 days, so the player can find who it was. Hovering it says “Earned a star on day 412”.',
+        'The log says what changed: “怡君 earned a star (2 of 5): speed 1.2 → 1.3.” When capacity or win rate also grows, the line names it too (Sanne, in the Rotterdam office).',
+        '<b>Someone folded into “+N”</b> (the last two frames, a bigger Operations team half a year later): 品妤 isn’t on the row, so the <b>“+N” chip sparkles</b> instead, once however many of its people earned a star that day. The log line is the same as for anyone.',
+        'Opening “+N” lists everyone with their five stars above their stats. 品妤’s row carries the “↑” after the name for 7 days; the list is drawn here scrolled down to it.',
+      ], fig(`Laptop · 1280 × 800 · day 412 · 怡君 in Operations earns a star ${playBtn('s3a')}`, `<div data-scope="s3a">${gameDevice('laptop', 'levelUp', { marks: earned412 })}</div>`, 'is-grow') + gap
+        + row(fig(`The sparkle, close up ${playBtn('s3b')}`, `<div data-scope="s3b">${zoomRow({ marks: earned412 })}</div>`),
+          fig(`With reduced motion: still, then fades ${playBtn('s3c')}`, `<div data-scope="s3c">${zoomRow({ marks: earned412, still: true })}</div>`),
+          fig('Afterwards: the “↑” for 7 days', zoomRow({ marks: { yijun: { mark: true, day: 412 } } }))) + gap
+        + fig(`Laptop · 1280 × 800 · day 586 · 品妤, folded into “+N”, earns a star: “+N” sparkles ${playBtn('s3d')}`, `<div data-scope="s3d">${gameDevice('laptop', 'bigOps', { moreSparkle: true })}</div>`, 'is-grow') + gap
         + fig('Laptop · 1280 × 800 · day 586 · “+N” opened', gameDevice('laptop', 'bigOps', { listOpen: true, listDept: 'ops' }), 'is-grow')),
       section(4, 'Year-end raises', [
-        'At each year end everyone but the owner gets a raise: 2% for everyone, and 6% more for each level they gained that year. The new salaries apply from the next month.',
-        'The yearly report gets one line for the raises that start now, with the biggest named: “Raises: +$4,200 / mo from this month · biggest: 怡君 +$600 / mo”.',
-        `<span class="mock-q">Q5</span>: ${qa} under “Staff at year end”, set off by a dotted line as a note about next year (the frame), since every row above it is about the year just ended. ${qb} with the cost rows, under Salaries.`,
+        'At each year end everyone but the owner gets a raise: 2% for everyone, and 6% more for each star they earned that year. The new salaries apply from the next month.',
+        'The yearly report says so in a note under Salaries: “Raises from this month: +$4,200 / mo · biggest: 怡君 +$600 / mo”. It is indented, smaller and without a figure column, so it doesn’t read as one of the year’s costs in the profit’s sum.',
         'With “Pause for big moments” off there is no report, so the log carries the same line, after “Year 3 is over.”',
-      ], fig('Laptop · 1280 × 800 · end of year 3', gameDevice('laptop', 'yearEnd', { dialog: yearReport('a') }), 'is-grow') + gap
-        + row(fig('<b>Q5 A</b> under Staff at year end (recommended)', swatch(yearReport('a'))), fig('<b>Q5 B</b> with the costs', swatch(yearReport('b')))) + gap
+      ], fig('Laptop · 1280 × 800 · end of year 3', gameDevice('laptop', 'yearEnd', { dialog: yearReport() }), 'is-grow') + gap
+        + row(fig('The report at its real size', swatch(yearReport()))) + gap
         + fig('Laptop · 1280 × 800 · day 1081 · “Pause for big moments” off: the log', gameDevice('laptop', 'yearEndRunning'), 'is-grow')),
       section(5, 'Words: every new string', [
-        'English is the design’s. The Chinese is a first draft, in the voice of the game’s strings: potential 潛力 / 潜力, level 等級 / 等级 (“2 級 / 2 级”), raise 調薪 / 调薪. A level-up is never 升級 / 升级, which is the Upgrades panel’s word.',
-        'Names are not translated: a Taipei office’s people have Chinese names in every language, a Rotterdam office’s Dutch ones. In Chinese a Latin name gets a space before the next character, as the game already does (“Sanne 升上 4 級”).',
+        'English is the design’s and the owner’s. The Chinese is a first draft, in the voice of the game’s strings: potential 潛力 / 潜力, earning a star 升星, a raise 調薪 / 调薪. The word “level” (等級 / 等级) no longer appears.',
+        'Names are not translated: a Taipei office’s people have Chinese names in every language, a Rotterdam office’s Dutch ones. In Chinese a Latin name gets a space before the next character, as the game already does (“Sanne 升上 4 星”).',
         'Keys are a proposal for the builder; rows marked “new” are new.',
       ], copyTable()),
     ];
-    return `${bar}<div class="mock-wrap"><p class="mock-intro">Round 1. Static frames of the real screen at 1280 × 800 and 375 × 740 with the new parts drawn in; buttons do nothing except Play again. The page chrome is in English; the language switch changes the game’s text. Sections are numbered.</p>
+    return `${bar}<div class="mock-wrap"><p class="mock-intro">Round 2, after the owner’s review on 2026-12-21. Static frames of the real screen at 1280 × 800 and 375 × 740 with the new parts drawn in; buttons do nothing except Play again. The page chrome is in English; the language switch changes the game’s text. Sections are numbered.</p>
       ${questionsBox()}${secs.join('')}</div>`;
   }
 
