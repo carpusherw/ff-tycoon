@@ -259,7 +259,7 @@ Stats grow with experience toward potential. **(owner: the idea of potential; th
 
 **Goals**
 - **The hiring roll has a find.** A cheap candidate with a lot of room to grow is the rare pull; an experienced one is good today and has little room left.
-- **The player sees their people get better**, without clicking anything.
+- **The player sees their people get better**, without clicking anything and without sums to follow: the stars and the stats say it. **(owner)**
 - **The best people get expensive.** Someone who grew a lot costs clearly more than when they were hired, so late in a run the player weighs more people against software.
 - **Pay rises the way it does in a real company:** a little for everyone, more for those who got better. A flat 5% a year for everybody reads wrong. **(owner)**
 
@@ -312,7 +312,7 @@ Stars are the only unit the player sees: potential is how many stars a person ca
 - **What a star gives**, to start with **(builder numbers)**:
   - speed: 8% of the speed they were hired with;
   - win rate, for Sales staff: 2 points;
-  - capacity: 1 more at the 2nd and the 4th star.
+  - capacity: 1 more at the 1st and the 3rd star, so that what the hiring card says in words (below) is true of anyone with a star to earn. **(design call)**
 
   So a salesperson with five stars to earn, hired at 1.2 speed, capacity 4 and a 45% win rate, ends at 1.68, 6 and 55%.
 - A person **stops growing at their potential**. Nothing else changes for them.
@@ -321,7 +321,7 @@ Stars are the only unit the player sees: potential is how many stars a person ca
 #### Raises
 
 - **At each year end, every employee but the owner gets a raise:** 2% for everyone, and 6% more for each star they earned since the last year end. **(owner: the mix; builder: the two numbers, kept within 1–3% and 4–8%)** A hire who earned two stars in their first year gets 14%; a veteran at their potential gets 2%.
-- **A star is worth more than it costs:** about 8% more work for 6% more pay. Growing people stays a good deal, and the 2% is the squeeze.
+- **A star is worth more than it costs:** about 8% more work for 6% more pay. Growing people stays a good deal, and the 2% is the squeeze. The player isn't shown these figures (What the player sees).
 - **A candidate's asking salary rises 2% a year** with the game's year, on top of what the roll asks. **(design call)** It is the same 2% as everyone's raise, so a new hire in year 6 costs what a year-1 hire with no star earned has come to cost, and letting people go to hire them again saves only what their stars added.
 - The raise takes effect with the new year: the month end that closes the year still pays the old salaries.
 - **The last year end gives no raise**, since the run ends there.
@@ -331,19 +331,19 @@ Stars are the only unit the player sees: potential is how many stars a person ca
 
 The look and the words come from the owner's mockup review on 2026-12-21 ([`docs/mockups/m5-staff-depth.html`](../../mockups/m5-staff-depth.html)).
 
-- **One way to draw stars, everywhere, always in five slots:** a gold outline is a star the person can still earn, solid gold a star they have earned, and a faint dot a slot out of their reach. A candidate who can earn five shows five outlines; someone who has earned all three of theirs shows three solid stars and two dots. **(owner: five slots; design call: the one rule, which the mockup still puts to the owner as its open question)**
-- **Hiring card:** a "Potential" row with the five slots, lined up with the speed and capacity rows. Nothing more is written on the card. Hovering the stars (a tap on a phone) says what they mean: "Can earn 3 stars. Each star: 8% faster; capacity +1 at the 2nd and 4th." A Sales candidate's adds the win rate. **(owner: no "up to speed…" line on the card)** The asking salary and the monthly cost read as today.
-- **Stats card:** the five slots under the name, and nothing else: no "level" words and no bar. **(owner)** Hovering them says how far the next star is ("132 more working days to the next star") or "Has earned every star they can". The lists under each stat gain a line for stars ("+0.2 from 2 stars"), next to the lines for software and policies (§8, Staff on screen); the win rate gets such a list too, now that it can grow. Under the salary a line says what they were hired at.
+- **The numbers behind stars stay hidden.** **(owner)** The game never says what one star gives, and never shows how far the next star is. The player sees the stars, and the person's stats when they change.
+- **Hiring card:** a "Potential" row lined up with the speed and capacity rows: five slots, the candidate's potential in solid gold and grey stars after it. **(owner)** Nothing more is written on the card. Hovering the stars (a tap on a phone) says in words what they mean: "Can earn 3 stars. With each star they work faster and can hold more tasks." A Sales candidate's adds "and win more quotes"; a candidate with one star to earn reads "With it they…". **(owner: words, no figures)** The asking salary and the monthly cost read as today.
+- **Stats card:** under the name, as many stars as the person's potential: solid gold for those earned, a gold outline for those still to earn. **(owner)** No "level" words, no bar, no days to the next star. **(owner)** The stats show the numbers as they are now: what the stars gave is inside the "on their own" figure, with no line of its own, and the lines for software and policies stay as today (§8, Staff on screen). **(owner)** Hovering the stars says only how many are earned: "Has earned 2 of 5 stars", "Has earned every star they can", or "No star yet, can earn 4". **(design call)** Under the salary a line says what they were hired at.
 - **Earning a star is a small moment, and never a pause.** **(owner)**
-  - A line in the log: "Nora earned a star (2 of 5): speed 1.2 → 1.3." It names capacity and win rate too when they change.
+  - A line in the log: "Nora earned a star (2 of 5)." It gives no figures. **(design call, from the owner's rule above)**
   - A sparkle on the person's chip, once.
   - A small "↑" on their chip, and on their row in the "+N" list, for 7 days, so the player can find who it was. **(owner)**
   - **Someone folded into "+N":** the "+N" chip sparkles, once however many of its people earned a star that day; the log line and the "↑" are the same as for anyone. **(owner)**
-- **"+N" staff list:** each row shows the person's five slots with their stats.
+- **"+N" staff list:** each row shows the person's stars as their stats card does, with their stats.
 - **Yearly report:** a note under the Salaries row for the raises that start now, with the biggest one named: "Raises from this month: +$4,200 / mo · biggest: Nora +$600 / mo." **(owner: with the costs)** It is drawn as a note, with no figure in the amounts column, because it isn't part of the year's profit: the report's rule is that profit equals the change in cash (§14). **(design call)** With "Pause for big moments" off there is no report (§14), so the log carries the same line.
 - **Money this month** and the top bar's net per month show the new salaries from the first day of the year, as any salary change does.
 
-In Chinese: potential is 潛力 / 潜力, earning a star is 升星 **(owner)**, and a raise is 調薪 / 调薪. The log says 「怡君升上 2 星：速度 1.2 → 1.3。」 / 「怡君升到 2 星：速度 1.2 → 1.3。」. 升級 / 升级 stays the Upgrades panel's word (§11). In English the game says "earned a star"; "star up" reads as game jargon and "rank up" as a promotion, which this milestone leaves out. **(design call)**
+In Chinese: potential is 潛力 / 潜力, earning a star is 升星 **(owner)**, and a raise is 調薪 / 调薪. The log says 「怡君升上 2 星（最多 5 星）。」 / 「怡君升到 2 星（最多 5 星）。」. 升級 / 升级 stays the Upgrades panel's word (§11). In English the game says "earned a star"; "star up" reads as game jargon and "rank up" as a promotion, which this milestone leaves out. **(design call)**
 
 #### First-time guidance
 
