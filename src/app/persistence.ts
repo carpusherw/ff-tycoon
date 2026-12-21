@@ -2,6 +2,7 @@ import { detectLang, type Lang } from '../i18n';
 import { pruneState } from '../rules/prune';
 import type { GameState } from '../rules/types';
 import type { ThemePref } from '../theme/theme';
+import { COMPRESSED_MARKER, compressText, expandText } from './compress';
 import { CURRENT_SAVE_VERSION, migrateSave } from './migrations';
 import { packSave, unpackSave } from './pack';
 import { isRecord, isValidSave } from './validateSave';
@@ -92,14 +93,23 @@ export type SaveRead =
   | { kind: 'unreadable'; backedUp: boolean };
 
 /**
- * Reads the stored game: parse, unpack its lists, migrate to the current version, validate. Loading prunes it, so a
- * save written before pruning existed shrinks. A stored save that can't be loaded is copied, exactly as stored, to
- * the backup slot before anything (a new game) can overwrite it; only the latest backup is kept.
+ * The save's JSON text from its stored form: a compressed save (see `compressText`) expanded, anything else (a save
+ * from before #50, stored as plain JSON) as it is. Null for a compressed save that doesn't expand.
+ */
+export function plainSaveText(stored: string): string | null {
+  return stored.startsWith(COMPRESSED_MARKER) ? expandText(stored) : stored;
+}
+
+/**
+ * Reads the stored game: expand, parse, unpack its lists, migrate to the current version, validate. Loading prunes
+ * it, so a save written before pruning existed shrinks. A stored save that can't be loaded is copied, exactly as
+ * stored, to the backup slot before anything (a new game) can overwrite it; only the latest backup is kept.
  */
 export function readSave(storage: Storage | null): SaveRead {
   const raw = readRaw(storage, SAVE_KEY);
   if (raw === null) return { kind: 'none' };
-  const migrated = migrateSave(unpackSave(parse(raw)));
+  const text = plainSaveText(raw);
+  const migrated = migrateSave(unpackSave(text === null ? undefined : parse(text)));
   if (migrated.ok && isValidSave(migrated.state)) {
     pruneState(migrated.state);
     return { kind: 'loaded', state: migrated.state };
@@ -114,15 +124,26 @@ export function loadGame(storage: Storage | null): GameState | null {
   return read.kind === 'loaded' ? read.state : null;
 }
 
-/** The text `saveGame` stores: the game at the current save version, its long lists as rows (see `packSave`). */
+/**
+ * The text `saveGame` stores: the game at the current save version, pruned as loading prunes it (so a save made
+ * between month ends leaves out what a reload would drop), its long lists as rows (see `packSave`). `s` itself isn't
+ * changed: `pruneState` only puts new lists on the copy and its `stats`.
+ */
 export function serializeSave(s: GameState): string {
-  return JSON.stringify(packSave({ ...s, version: CURRENT_SAVE_VERSION } satisfies GameState));
+  const copy: GameState = { ...s, stats: { ...s.stats }, version: CURRENT_SAVE_VERSION };
+  pruneState(copy);
+  return JSON.stringify(packSave(copy));
+}
+
+/** What `saveGame` stores: `serializeSave`'s text, compressed (see `compressText`). */
+export function storedSaveText(s: GameState): string {
+  return compressText(serializeSave(s));
 }
 
 export function saveGame(storage: Storage | null, s: GameState): boolean {
   if (!storage) return false;
   try {
-    storage.setItem(SAVE_KEY, serializeSave(s));
+    storage.setItem(SAVE_KEY, storedSaveText(s));
     return true;
   } catch {
     return false;

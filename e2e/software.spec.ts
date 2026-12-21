@@ -1,10 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { SAVE_KEY } from '../src/app/persistence';
 import { B } from '../src/rules/balance';
 import { deliveredSince } from '../src/rules/chain';
-import type { GameState } from '../src/rules/types';
 import { amount, cash, moneyRow } from './money';
-import { overheadGame, seedSave, softwareGame } from './saves';
+import { overheadGame, seedSave, softwareGame, storedGame } from './saves';
 
 const usd = (n: number) => `$${n.toLocaleString('en-US')}`;
 const dayShown = async (page: Page) => Number(await page.locator('.num-day').textContent());
@@ -165,7 +163,7 @@ test('a launch card, a switch to GoFreight FMS, an office upgrade and Overtime, 
   await page.getByRole('button', { name: 'Upgrades', exact: true }).click();
   await expect(overtime).toHaveAttribute('aria-checked', 'true');
   await companyUps.getByRole('button', { name: 'Close' }).click();
-  const stored = await page.evaluate((key) => JSON.parse(window.localStorage.getItem(key)!) as GameState, SAVE_KEY);
+  const stored = await storedGame(page);
   expect(stored.subscriptions.map(({ productId, endDay }) => [productId, endDay])).toEqual([
     ['legacyFms', day],
     ['gofreightFms', null],

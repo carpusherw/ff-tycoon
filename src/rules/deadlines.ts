@@ -1,5 +1,5 @@
 import { B } from './balance';
-import { customerName, loseQuote } from './chain';
+import { customerName, customersById, loseQuote, shipmentsById } from './chain';
 import { lateFeeOf, type EffectTable } from './effects';
 import { addLog } from './log';
 import type { GameState, Task } from './types';
@@ -7,15 +7,21 @@ import type { GameState, Task } from './types';
 /**
  * Applies the penalty for every task past its deadline that hasn't been penalised yet:
  * an expired quote is lost, a late Ops, invoice or local charges task is charged a fee once and stays.
+ * Shipments and customers are looked up by id, and expired quotes leave the task list in one pass: a company with
+ * thousands of open quotes loses hundreds a day.
  */
 export function handleMissedDeadlines(s: GameState, fx: EffectTable): void {
   const missed = s.tasks.filter((t) => t.deadline < s.day && !t.late);
+  if (missed.length === 0) return;
+  const shipments = shipmentsById(s);
+  const customers = customersById(s);
+  const expired = new Set(missed.filter((t) => t.kind === 'quote'));
+  if (expired.size > 0) s.tasks = s.tasks.filter((t) => !expired.has(t));
   for (const task of missed) {
-    const shipment = s.shipments.find((sh) => sh.id === task.shipmentId);
-    const customer = shipment ? customerName(s, shipment) : '';
+    const shipment = shipments.get(task.shipmentId);
+    const customer = shipment ? customerName(s, shipment, customers) : '';
     if (task.kind === 'quote') {
-      s.tasks = s.tasks.filter((t) => t !== task);
-      if (shipment) loseQuote(s, shipment);
+      if (shipment) loseQuote(s, shipment, customers);
       addLog(s, 'bad', { key: 'log.quoteExpired', params: { customer } });
       continue;
     }

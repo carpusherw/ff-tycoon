@@ -1,6 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import v4Save from '../src/app/__fixtures__/saves/v4/day-1500-second-office.json' with { type: 'json' };
-import { SAVE_KEY } from '../src/app/persistence';
 import { formatMoney, t, tn } from '../src/i18n';
 import { B } from '../src/rules/balance';
 import { customerName } from '../src/rules/chain';
@@ -12,7 +11,7 @@ import type { GameState } from '../src/rules/types';
 import { lateDays } from '../src/rules/voyage';
 import { PORTS, type PortId } from '../src/rules/world';
 import { cash } from './money';
-import { eventGame, eventGameWhere, gateSigns, seedSave } from './saves';
+import { eventGame, eventGameWhere, gateSigns, seedSave, storedGame } from './saves';
 
 /**
  * Market events as a player meets them (§12): each test seeds a careful player's company with one event due the next
@@ -529,7 +528,7 @@ test('a version-4 save opens with the ticker and no card', async ({ page }) => {
 
   // Its events are still to come, after the delay: the save holds them (pausing saves it).
   await paused(page).click();
-  const stored = await page.evaluate((key) => JSON.parse(window.localStorage.getItem(key)!) as GameState, SAVE_KEY);
+  const stored = await storedGame(page);
   expect(stored.events!.schedule[0].day).toBeGreaterThanOrEqual(v4.day + E.oldSaveDelay);
 });
 

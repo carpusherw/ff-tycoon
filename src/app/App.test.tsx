@@ -7,7 +7,16 @@ import type { GameState } from '../rules/types';
 import { END_TIMING } from '../ui/EndTransition';
 import { App } from './App';
 import { CURRENT_SAVE_VERSION } from './migrations';
-import { BACKUP_KEY, loadGame, loadSettings, SAVE_KEY, saveGame, saveSettings, SETTINGS_KEY } from './persistence';
+import {
+  BACKUP_KEY,
+  loadGame,
+  loadSettings,
+  plainSaveText,
+  SAVE_KEY,
+  saveGame,
+  saveSettings,
+  SETTINGS_KEY,
+} from './persistence';
 
 /** The top bar's date as read: its year and day sit in boxes of their own, so it spans several elements. */
 const dateText = () => document.querySelector('.pill-date b')?.textContent;
@@ -249,7 +258,7 @@ describe('App', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
       fireEvent.click(screen.getByRole('button', { name: 'New game' }));
-      expect((JSON.parse(localStorage.getItem(BACKUP_KEY)!) as GameState).day).toBe(3);
+      expect((JSON.parse(plainSaveText(localStorage.getItem(BACKUP_KEY)!)!) as GameState).day).toBe(3);
     } finally {
       vi.useRealTimers();
     }
