@@ -37,6 +37,8 @@
   --bad-soft: #ffdde1;
   --on-bad: #ffffff;
   --star: #f6b500;
+  /* The dark ink on --star: the "↑" for a star just earned. */
+  --on-star: #1f3a33;
   /* A person's stars (Stars.tsx): deeper than --star in the light theme so a star stands out from the card (3 : 1). */
   --gold: #b58300;
 
@@ -122,6 +124,7 @@
   --bad-soft: #52222f;
   --on-bad: #2a0910;
   --star: #f6b500;
+  --on-star: #1f3a33;
   --gold: #f6b500;
 
   --sea: #16465e;
@@ -1471,6 +1474,7 @@ html:has(.game.is-fixed-height) {
   list-style: none;
 }
 .chip {
+  position: relative;
   width: var(--chip-w, 64px);
   height: var(--chip-h);
   display: flex;
@@ -2089,6 +2093,99 @@ html:has(.game.is-fixed-height) {
 .stars .is-off path {
   fill: var(--track);
   stroke: var(--track);
+}
+/* The stats card's stars, under the name. */
+.staff-stars {
+  width: max-content;
+  margin: -2px 0 8px;
+}
+/* The "↑" for a star earned in the last 7 days: on the chip's corner, out of the chip's width so the row fits as
+   before, and after the name in the "+N" list. */
+.star-mark {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  z-index: 1;
+  width: 15px;
+  height: 15px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--star);
+  box-shadow: 0 0 0 2px var(--panel);
+  color: var(--on-star);
+  font: 800 10px/1 var(--font-body);
+}
+.star-mark.is-inline {
+  position: static;
+}
+.star-mark-tip {
+  margin-left: 6px;
+  vertical-align: 2px;
+}
+/* The sparkle for a star earned today, once, over the chip (or "+N"): small gold stars fly out and a gold ring
+   flashes. Each ends where it began, unseen, so nothing is left past the chip's edge. */
+.sparkle {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.sparkle::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 2px solid var(--gold);
+  border-radius: var(--radius-pill);
+  opacity: 0;
+  animation: sparkle-ring 900ms ease-out;
+}
+.sparkle i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  opacity: 0;
+  animation: sparkle-fly 1000ms cubic-bezier(0.15, 0.7, 0.3, 1) var(--d, 0ms) backwards;
+}
+.sparkle svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sparkle path {
+  fill: var(--gold);
+}
+@keyframes sparkle-ring {
+  0% {
+    opacity: 1;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+@keyframes sparkle-fly {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translateY(-4px) scale(0.3);
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(calc(-1 * var(--r))) rotate(calc(-1 * var(--a))) scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sparkle::before,
+  .sparkle i {
+    animation: none;
+  }
 }
 /* The Potential row has only the stars, the height of the rows above it. */
 .stat-potential dd {

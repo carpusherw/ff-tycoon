@@ -4,7 +4,8 @@ import { I18nProvider } from '../i18n/I18nProvider';
 import { nextDayEffects } from '../rules/effects';
 import { createGame } from '../rules/newGame';
 import type { Employee, GameState } from '../rules/types';
-import { fitChips, StaffRow } from './StaffRow';
+import { fitChips, forgetSparkles, StaffRow } from './StaffRow';
+import css from './styles.css?raw';
 import { noGrowth } from '../rules/testStaff';
 
 describe('fitChips', () => {
@@ -51,7 +52,7 @@ function holdTasks(s: GameState, e: Employee, n: number) {
 
 function mountRow(s: GameState) {
   const onLetGo = vi.fn();
-  render(
+  const { rerender } = render(
     <I18nProvider lang="en">
       <StaffRow
         staff={s.employees.filter((e) => e.dept === 'sales')}
@@ -64,7 +65,7 @@ function mountRow(s: GameState) {
       />
     </I18nProvider>,
   );
-  return { onLetGo };
+  return { onLetGo, rerender };
 }
 
 const chip = (name: RegExp) => within(screen.getByRole('list', { name: 'Staff' })).getByRole('button', { name });
@@ -491,5 +492,298 @@ describe('StaffRow: Cancel has words of its own', () => {
     fireEvent.click(document.querySelector<HTMLElement>('.let-go')!);
     expect(document.activeElement).toHaveTextContent(cancel);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: cancel }));
+  });
+});
+
+describe('StaffRow: stars on the staff', () => {
+  const DAY = 412;
+
+  beforeEach(() => forgetSparkles());
+
+  /** Gives a person stars to earn, some earned, the day they last earned one and a pay that may have risen. */
+  function grow(e: Employee, potential: number, stars: number, starDay: number | null = null, salary = e.salary) {
+    Object.assign(e, { potential, stars, starDay, salary });
+  }
+
+  function salesOn(names: string[]) {
+    const made = salesWith(names);
+    made.s.day = DAY;
+    return made;
+  }
+
+  function mountIn(lang: 'en' | 'zh-Hant' | 'zh-Hans', s: GameState) {
+    return render(
+      <I18nProvider lang={lang}>
+        <StaffRow staff={s.employees.filter((e) => e.dept === 'sales')} state={s} fx={nextDayEffects(s)} title="Sales"
+          dept="sales" onWorkHere={vi.fn()} onLetGo={vi.fn()} />
+      </I18nProvider>,
+    );
+  }
+
+  const cardOf = (button: HTMLElement) => document.getElementById(button.getAttribute('aria-controls')!)!;
+  const openCard = (name: RegExp) => {
+    fireEvent.click(chip(name));
+    return cardOf(chip(name));
+  };
+
+  describe('the stats card', () => {
+    it.each([
+      [5, 2, 'Has earned 2 of 5 stars'],
+      [3, 3, 'Has earned every star they can'],
+      [4, 0, 'No star yet, can earn 4'],
+    ])('potential %i with %i earned: as many stars as the potential, earned ones solid, and "%s"', (potential, earned, words) => {
+      const { s, people } = salesOn(['Nora Quill']);
+      grow(people[0], potential, earned);
+      mountRow(s);
+      const card = openCard(/^Nora Quill/);
+      const stars = within(card).getByRole('img', { name: words });
+      expect(stars.querySelectorAll('svg')).toHaveLength(potential);
+      expect(stars.querySelectorAll('.is-on')).toHaveLength(earned);
+      expect(stars.querySelectorAll('.is-todo')).toHaveLength(potential - earned);
+      // Under the name, before the stats.
+      expect(card.querySelector('h3')!.nextElementSibling).toContainElement(stars);
+      // Its tooltip (a tap on a phone) says the same words, and nothing about the next star.
+      fireEvent.pointerDown(stars, { pointerType: 'touch' });
+      const tip = screen.getByRole('tooltip');
+      expect(tip).toHaveTextContent(new RegExp(`^${words}$`));
+      expect(stars.getAttribute('aria-describedby')).toBe(tip.id);
+    });
+
+    it.each([
+      ['zh-Hant', 5, 2, '已升到 2 星（最多 5 星）'],
+      ['zh-Hant', 3, 3, '能升的星都升滿了'],
+      ['zh-Hant', 4, 0, '還沒升星，最多 4 星'],
+      ['zh-Hans', 5, 2, '已升到 2 星（最多 5 星）'],
+      ['zh-Hans', 3, 3, '能升的星都升满了'],
+      ['zh-Hans', 4, 0, '还没升星，最多 4 星'],
+    ] as const)('%s: potential %i with %i earned reads "%s"', (lang, potential, earned, words) => {
+      const { s, people } = salesOn(['Nora Quill']);
+      grow(people[0], potential, earned);
+      mountIn(lang, s);
+      fireEvent.click(screen.getAllByRole('button', { name: /^Nora Quill/ })[0]);
+      expect(screen.getByRole('img', { name: words })).toBeInTheDocument();
+    });
+
+    it("the owner's card has no stars", () => {
+      const { s } = salesOn([]);
+      mountRow(s);
+      const card = openCard(/^You,/);
+      expect(card.querySelector('.stars')).toBeNull();
+      expect(within(card).queryByRole('img')).not.toBeInTheDocument();
+    });
+
+    it('the stat lists stay as they are: no line for stars, and no number tied to a star', () => {
+      const { s, people } = salesOn(['Nora Quill', 'Tilda Quenby']);
+      grow(people[0], 5, 3);
+      mountRow(s);
+      const grown = openCard(/^Nora Quill/);
+      const terms = (card: HTMLElement) => [...card.querySelectorAll('dt')].map((dt) => dt.textContent);
+      expect(terms(grown)).toEqual(['Speed', 'Capacity', 'Win rate', 'Win chance', 'Salary']);
+      // The words about stars live only in the stars' label and tooltip; the card writes none.
+      expect(grown.textContent).not.toMatch(/star/i);
+      const grownSources = [...grown.querySelectorAll('.src-list li')].map((li) => li.textContent);
+      fireEvent.click(chip(/^Nora Quill/));
+      const plain = openCard(/^Tilda Quenby/);
+      expect(terms(plain)).toEqual(terms(grown));
+      expect(grownSources).toEqual([...plain.querySelectorAll('.src-list li')].map((li) => li.textContent));
+    });
+
+    it('nor in Chinese', () => {
+      const { s, people } = salesOn(['Nora Quill']);
+      grow(people[0], 5, 3, DAY - 2);
+      mountIn('zh-Hant', s);
+      fireEvent.click(screen.getAllByRole('button', { name: /^Nora Quill/ })[0]);
+      const card = document.querySelector<HTMLElement>('.staff-pop')!;
+      expect(card.textContent).not.toMatch(/星|級/);
+    });
+
+    it('a "hired at" line sits under the salary when the salary has moved from what they were hired at', () => {
+      const { s, people } = salesOn(['Nora Quill', 'Tilda Quenby']);
+      grow(people[0], 5, 2, null, 3800);
+      mountRow(s);
+      const card = openCard(/^Nora Quill/);
+      const salary = [...card.querySelectorAll('dt')].find((dt) => dt.textContent === 'Salary')!;
+      expect(salary.nextElementSibling).toHaveTextContent(/^\$3,800 \/ mo$/);
+      expect(salary.nextElementSibling!.nextElementSibling).toHaveTextContent(/^hired at \$3,200 \/ mo$/);
+
+      // A fresh hire's salary is what they were hired at: no second line with the same figure.
+      fireEvent.click(chip(/^Nora Quill/));
+      expect(openCard(/^Tilda Quenby/).textContent).not.toMatch(/hired at/);
+    });
+
+    it.each([
+      ['zh-Hant', '錄用時 $3,200 / 月'],
+      ['zh-Hans', '录用时 $3,200 / 月'],
+    ] as const)('%s: the "hired at" line reads "%s"', (lang, words) => {
+      const { s, people } = salesOn(['Nora Quill']);
+      grow(people[0], 5, 2, null, 3800);
+      mountIn(lang, s);
+      fireEvent.click(screen.getAllByRole('button', { name: /^Nora Quill/ })[0]);
+      expect(screen.getByText(words)).toBeInTheDocument();
+    });
+
+    it("the owner's card has no \"hired at\" line", () => {
+      const { s } = salesOn([]);
+      const owner = s.employees.find((e) => e.isOwner)!;
+      owner.hiredSalary = 1;
+      mountRow(s);
+      expect(openCard(/^You,/).textContent).not.toMatch(/hired at/);
+    });
+  });
+
+  describe('the "↑" mark', () => {
+    it.each([
+      [DAY, true],
+      [DAY - 6, true],
+      [DAY - 7, false],
+      [null, false],
+    ])('a star earned on day %s: a mark on the chip while %s', (starDay, marked) => {
+      const { s, people } = salesOn(['Nora Quill']);
+      grow(people[0], 5, 1, starDay);
+      mountRow(s);
+      const button = chip(/^Nora Quill/);
+      if (!marked) {
+        expect(button.querySelector('.star-mark')).toBeNull();
+        expect(button).not.toHaveAccessibleDescription(/star/);
+        return;
+      }
+      const mark = button.querySelector('.star-mark')!;
+      expect(mark.textContent).toBe('↑');
+      expect(mark).toHaveAttribute('title', `Earned a star on day ${starDay}`);
+      expect(button).toHaveAccessibleDescription(`Earned a star on day ${starDay}`);
+    });
+
+    it('the mark sits on the chip\'s corner, so the chips fit as before', () => {
+      const names = Array.from({ length: 12 }, (_, i) => `Seller ${i + 1}`);
+      const plain = salesOn(names);
+      mountRow(plain.s);
+      const shown = within(screen.getByRole('list', { name: 'Staff' })).getAllByRole('button').length;
+      cleanup();
+      const marked = salesOn(names);
+      for (const e of marked.people) grow(e, 5, 1, DAY - 1);
+      mountRow(marked.s);
+      expect(within(screen.getByRole('list', { name: 'Staff' })).getAllByRole('button')).toHaveLength(shown);
+      expect(css).toMatch(/\.star-mark \{[^}]*position: absolute;/);
+      expect(css).toMatch(/\.chip \{[^}]*position: relative;/);
+    });
+
+    it('a row of the "+N" list has the mark after the name while it lasts, with its words', () => {
+      const { s, people } = salesOn(Array.from({ length: 12 }, (_, i) => `Seller ${i + 1}`));
+      grow(people[9], 5, 2, DAY - 3);
+      grow(people[10], 5, 2, DAY - 7);
+      mountRow(s);
+      fireEvent.click(screen.getByRole('button', { name: 'Show all 13 staff' }));
+      const list = screen.getByRole('dialog', { name: 'Sales staff' });
+      const marks = within(list).getAllByRole('img', { name: /^Earned a star on day/ });
+      expect(marks).toHaveLength(1);
+      expect(marks[0]).toHaveAccessibleName(`Earned a star on day ${DAY - 3}`);
+      expect(marks[0].textContent).toBe('↑');
+      expect(marks[0].closest('h3')).toHaveTextContent(/^Seller 10/);
+    });
+
+    it.each([
+      ['zh-Hant', '第 410 天升星'],
+      ['zh-Hans', '第 410 天升星'],
+    ] as const)('%s: the mark reads "%s"', (lang, words) => {
+      const { s, people } = salesOn(['Nora Quill']);
+      grow(people[0], 5, 2, 410);
+      mountIn(lang, s);
+      expect(screen.getAllByRole('button', { name: /^Nora Quill/ })[0]).toHaveAccessibleDescription(words);
+    });
+  });
+
+  describe('"+N" list rows', () => {
+    it('each row shows the person\'s stars with their stats; the owner\'s has none', () => {
+      const { s, people } = salesOn(Array.from({ length: 12 }, (_, i) => `Seller ${i + 1}`));
+      people.forEach((e, i) => grow(e, 1 + (i % 5), i % 2));
+      mountRow(s);
+      fireEvent.click(screen.getByRole('button', { name: 'Show all 13 staff' }));
+      const list = screen.getByRole('dialog', { name: 'Sales staff' });
+      const rows = [...list.querySelectorAll<HTMLElement>(':scope > ul > li')];
+      expect(rows[0].querySelector('.stars')).toBeNull();
+      rows.slice(1).forEach((row, i) => {
+        const stars = row.querySelector('.stars')!;
+        expect(stars.querySelectorAll('svg')).toHaveLength(1 + (i % 5));
+        expect(stars.querySelectorAll('.is-on')).toHaveLength(i % 2);
+        expect(row.querySelector('.staff-stats')).not.toBeNull();
+      });
+    });
+  });
+
+  describe('the sparkle', () => {
+    it('plays once on the chip of someone who earned a star today: not again on a re-render, a card, or a remount', () => {
+      const { s, people } = salesOn(['Nora Quill', 'Tilda Quenby']);
+      grow(people[0], 5, 1, DAY);
+      grow(people[1], 5, 1, DAY - 1);
+      const { rerender } = mountRow(s);
+      const sparkles = () => chip(/^Nora Quill/).querySelectorAll('.sparkle');
+      expect(sparkles()).toHaveLength(1);
+      const played = sparkles()[0];
+      // Yesterday's star has the mark but no sparkle.
+      expect(chip(/^Tilda Quenby/).querySelector('.sparkle')).toBeNull();
+
+      rerender(<I18nProvider lang="en"><StaffRow staff={s.employees.filter((e) => e.dept === 'sales')}
+        state={structuredClone(s)} fx={nextDayEffects(s)} title="Sales" dept="sales" onWorkHere={vi.fn()}
+        onLetGo={vi.fn()} /></I18nProvider>);
+      expect(sparkles()).toHaveLength(1);
+      expect(sparkles()[0]).toBe(played);
+
+      fireEvent.click(chip(/^Nora Quill/));
+      fireEvent.click(chip(/^Nora Quill/));
+      expect(sparkles()[0]).toBe(played);
+
+      // Shown again (another office, back again), the day it already played: nothing more.
+      cleanup();
+      mountRow(s);
+      expect(sparkles()).toHaveLength(0);
+      expect(chip(/^Nora Quill/).querySelector('.star-mark')).not.toBeNull();
+    });
+
+    it('a later star plays again', () => {
+      const { s, people } = salesOn(['Nora Quill']);
+      grow(people[0], 5, 1, DAY);
+      mountRow(s);
+      cleanup();
+      s.day = DAY + 200;
+      grow(people[0], 5, 2, DAY + 200);
+      mountRow(s);
+      expect(chip(/^Nora Quill/).querySelectorAll('.sparkle')).toHaveLength(1);
+    });
+
+    it('someone folded into "+N" makes the "+N" chip sparkle, once however many of them earned one', () => {
+      const { s, people } = salesOn(Array.from({ length: 12 }, (_, i) => `Seller ${i + 1}`));
+      grow(people[10], 5, 1, DAY);
+      grow(people[11], 5, 1, DAY);
+      mountRow(s);
+      const more = screen.getByRole('button', { name: 'Show all 13 staff' });
+      // Both are folded.
+      expect(within(screen.getByRole('list', { name: 'Staff' })).queryByRole('button', { name: /^Seller 11/ })).toBeNull();
+      expect(more.querySelectorAll('.sparkle')).toHaveLength(1);
+      expect(document.querySelectorAll('.sparkle')).toHaveLength(1);
+      const played = more.querySelector('.sparkle');
+
+      fireEvent.click(more);
+      fireEvent.click(more);
+      expect(more.querySelector('.sparkle')).toBe(played);
+      cleanup();
+      mountRow(s);
+      expect(document.querySelectorAll('.sparkle')).toHaveLength(0);
+    });
+
+    it('nobody folded earned one today: the "+N" chip stays still', () => {
+      const { s, people } = salesOn(Array.from({ length: 12 }, (_, i) => `Seller ${i + 1}`));
+      grow(people[10], 5, 1, DAY - 1);
+      mountRow(s);
+      expect(document.querySelectorAll('.sparkle')).toHaveLength(0);
+    });
+
+    it('with reduced motion the sparkle has no animation', () => {
+      const reduced = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]);
+      const rule = reduced.map((block) => /([^{}]*\.sparkle[^{}]*)\{([^}]*)\}/.exec(block)).find(Boolean);
+      expect(rule, 'a reduced-motion rule for the sparkle').toBeTruthy();
+      expect(rule![1]).toMatch(/\.sparkle i/);
+      expect(rule![1]).toMatch(/\.sparkle::before/);
+      expect(rule![2]).toMatch(/animation: none;/);
+    });
   });
 });

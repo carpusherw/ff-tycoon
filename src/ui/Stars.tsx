@@ -1,6 +1,7 @@
 /** Every star place on screen, whatever the drawing. */
 const MAX_STARS = 5;
-const STAR = 'M12 2.8l2.75 5.95 6.5.72-4.86 4.4 1.36 6.43L12 17.04l-5.75 3.26 1.36-6.43-4.86-4.4 6.5-.72z';
+/** One star's outline, in a 24 × 24 box. */
+export const STAR = 'M12 2.8l2.75 5.95 6.5.72-4.86 4.4 1.36 6.43L12 17.04l-5.75 3.26 1.36-6.43-4.86-4.4 6.5-.72z';
 
 export interface StarsProps {
   /** Stars earned so far; only the staff drawing (`slots="potential"`) shows them. */

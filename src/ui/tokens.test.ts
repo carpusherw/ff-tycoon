@@ -44,6 +44,8 @@ const TEXT_PAIRS: [text: string, background: string][] = [
   ['bad', 'panel'],
   ['bad', 'panel-2'],
   ['on-bad', 'bad'],
+  // The "↑" for a star just earned.
+  ['on-star', 'star'],
 ];
 
 /**

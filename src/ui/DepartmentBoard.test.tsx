@@ -120,7 +120,8 @@ function addStaff(s: GameState, dept: DeptKey, name: string, over: Partial<Emplo
     speed: 0.8,
     capacity: 2,
     winRate: 0.3,
-    ...noGrowth(2400),
+    // Hired at the salary they are given.
+    ...noGrowth(over.salary ?? 2400),
     ...over,
   };
   s.employees.push(e);
