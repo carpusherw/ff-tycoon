@@ -2,8 +2,20 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
-/** Where the game is served. Link previews need full addresses; a move to another site changes this line. */
+/**
+ * Where the game is served, ending in "/". The build's base path, the link-preview tags and the end-to-end checks'
+ * address all follow it. A move to another address changes this line; leaving GitHub Pages also needs a new deploy
+ * step in place of `.github/workflows/deploy.yml`, and the README and the design doc name the address in their links.
+ */
 export const SITE_URL = 'https://carpusherw.github.io/ff-tycoon/';
+
+/** The path the game is served under at `siteUrl`: Vite's base. */
+export function basePathOf(siteUrl: string): string {
+  return new URL(siteUrl).pathname;
+}
+
+/** The path the game is served under, "/" at the root of a site. */
+export const BASE_PATH = basePathOf(SITE_URL);
 
 /** What a shared link to the game shows on LinkedIn, Slack and chat apps. */
 export const LINK_PREVIEW = {
@@ -59,7 +71,7 @@ function linkPreview(siteUrl: string): Plugin {
 }
 
 export default defineConfig({
-  base: '/ff-tycoon/',
+  base: BASE_PATH,
   plugins: [react(), linkPreview(SITE_URL)],
   test: {
     environment: 'jsdom',

@@ -1,5 +1,5 @@
 import indexHtml from '/index.html?raw';
-import { LINK_PREVIEW, linkPreviewHtml, SITE_URL } from '../vite.config';
+import config, { BASE_PATH, basePathOf, LINK_PREVIEW, linkPreviewHtml, SITE_URL } from '../vite.config';
 
 /** The pictures in public/, as data URLs, by file name. */
 const PUBLIC_PNGS: Record<string, string> = Object.fromEntries(
@@ -82,5 +82,24 @@ describe('link preview', () => {
     expect(html.replace(/\n\s*<(meta (name|property)="(description|og:|twitter:)|link rel="canonical")[^>]*>/g, '')).toBe(
       indexHtml,
     );
+  });
+
+  it("serves the game under the site address's path", () => {
+    expect(BASE_PATH).toBe(new URL(SITE_URL).pathname);
+    expect(config.base).toBe(BASE_PATH);
+  });
+
+  it.each([
+    ['the root of a site', 'https://play.example.com/', '/'],
+    ['a path on a site', 'https://example.com/games/ff-tycoon/', '/games/ff-tycoon/'],
+  ])('follows a move to %s', (_, siteUrl, base) => {
+    expect(basePathOf(siteUrl)).toBe(base);
+    const doc = new DOMParser().parseFromString(linkPreviewHtml(indexHtml, siteUrl), 'text/html');
+    expect(meta(doc, 'property', 'og:url')).toBe(siteUrl);
+    expect(doc.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(siteUrl);
+    expect(meta(doc, 'property', 'og:image')).toBe(`${siteUrl}${LINK_PREVIEW.image}`);
+    expect(meta(doc, 'name', 'twitter:image')).toBe(`${siteUrl}${LINK_PREVIEW.image}`);
+    // The picture's address is the base path's, on the site's host.
+    expect(new URL(meta(doc, 'property', 'og:image')!).pathname).toBe(`${base}${LINK_PREVIEW.image}`);
   });
 });

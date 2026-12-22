@@ -21,7 +21,7 @@ A browser-based freight forwarding management game, built as a side project that
 - `src/rules/` is the game's rule engine: pure TypeScript with no React, DOM, `window` or `localStorage`. Rule functions mutate the `GameState` passed to them; the app clones the state before each change.
 - Randomness only comes from the seeded RNG stored in the state (`src/rules/rng.ts`), never `Math.random()`, so runs are reproducible in tests.
 - Every tuning number lives in `src/rules/balance.ts`; per-country numbers (hiring pool, rent factor) live with the country data in `src/rules/world.ts`.
-- The site's address is written once, as `SITE_URL` in `vite.config.ts`; the link-preview tags the build adds to `index.html` take their full addresses from it.
+- The site's address is written once, as `SITE_URL` in `vite.config.ts`. Vite's base path, the link-preview tags in `index.html` and the end-to-end checks' address follow it, so a move changes that one line in the code (leaving GitHub Pages also needs a new deploy step).
 - Front end only: progress is saved in `localStorage`, and every storage access is wrapped in `try/catch`.
 - Any change to GameState's shape bumps `CURRENT_SAVE_VERSION` (`src/app/migrations.ts`), adds a migration step and a new fixture folder (`npm run save-fixtures`); never edit the fixtures of a released version. A version that hasn't merged yet may delete and regenerate its own folder. After writing fixtures, run `npx vitest --clearCache`, or the tests may not see the new folder.
 - A milestone that adds or changes a rule or a tuning number says in its design which balance targets it moves (`src/rules/balanceTargets.ts`), runs `npm run balance`, and puts the table in its pull request (design §14, Balance).
