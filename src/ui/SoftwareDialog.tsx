@@ -28,6 +28,7 @@ import {
 import { DEPTS, type DeptKey, type GameState, type Result, type Subscription } from '../rules/types';
 import { PORTS, type PortId } from '../rules/world';
 import { runAction } from './actions';
+import { GoFreightMark } from './brand/GoFreightLogo';
 import { DEPT_KEYS, signedMoney, yearOfDay } from './format';
 import { Tooltip } from './Tooltip';
 import { useBackdropDismiss } from './useBackdropDismiss';
@@ -338,6 +339,7 @@ function ProductItem({ state, id, onStep, onRenewalOn }: { state: GameState; id:
   return (
     <li className={classes} aria-labelledby={nameId} data-product={id}>
       <h4 className="sw-name">
+        {PRODUCTS[id].maker === 'gofreight' && <GoFreightMark decorative className="sw-mark" />}
         <span id={nameId}>{PRODUCTS[id].name}</span> {badge}
       </h4>
       <p className="sw-persona">{t(personaKey(id))}</p>

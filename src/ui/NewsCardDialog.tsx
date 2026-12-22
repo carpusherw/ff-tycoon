@@ -4,6 +4,7 @@ import { useT } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
 import { CATEGORY_OF, PRODUCTS, type GoFreightId } from '../rules/catalog';
 import type { GameState, NewsCard } from '../rules/types';
+import { GoFreightMark } from './brand/GoFreightLogo';
 import { renderMsg } from './format';
 import { priceNow, productGoodKey, productParams } from './SoftwareDialog';
 import { useBackdropDismiss } from './useBackdropDismiss';
@@ -72,6 +73,8 @@ export function NewsCardDialog({ state, card, autoPause, onSee, onLater, onClose
     <div className="dialog-backdrop" {...backdrop}>
       <div ref={dialogRef} className="card small-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="ribbon">
+          {/* A launch card's title names the GoFreight product; the away card's doesn't. */}
+          <GoFreightMark decorative={card.kind === 'launch'} className="ribbon-mark" />
           <div className="ribbon-text">
             <h2 id={titleId}>
               {card.kind === 'launch' ? t('card.launchTitle', { product: PRODUCTS[card.productId].name }) : t('card.awayTitle')}
