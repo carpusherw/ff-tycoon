@@ -179,6 +179,23 @@ describe('SetupScreen', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it.each<[Lang, string, string, string]>([
+    ['en', 'A game by GoFreight', 'A game by', ''],
+    ['zh-Hant', '由 GoFreight 製作的遊戲', '由', '製作的遊戲'],
+    ['zh-Hans', '由 GoFreight 制作的游戏', '由', '制作的游戏'],
+  ])('ends with a quiet "A game by GoFreight" line, the logo standing for the name (%s)', (lang, label, before, after) => {
+    mount({ lang });
+    const card = screen.getByRole('heading', { level: 1 }).closest('section') as HTMLElement;
+    const line = card.lastElementChild as HTMLElement;
+    // A screen reader hears one sentence; the words and logo drawn on screen are hidden from it.
+    expect(within(line).getByText(label)).toHaveClass('sr-only');
+    const drawn = line.querySelector('[aria-hidden="true"]') as HTMLElement;
+    const parts = [...drawn.children].map((el) => (el.classList.contains('gf-logo') ? 'logo' : el.textContent));
+    expect(parts).toEqual([before, 'logo', after].filter(Boolean));
+    expect(within(line).queryByRole('img')).not.toBeInTheDocument();
+    expect(within(line).queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('shows Traditional Chinese title under zh-Hant', () => {
     mount({ lang: 'zh-Hant' });
     expect(screen.getByRole('heading', { level: 1, name: '創立你的貨代公司' })).toBeInTheDocument();

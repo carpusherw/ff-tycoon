@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useT } from '../i18n/I18nProvider';
 import { HOME_PORTS, PORTS, type HomePortId } from '../rules/world';
+import { GoFreightLogo } from './brand/GoFreightLogo';
 import { yearOfDay } from './format';
 import { useModalKeys } from './useModalKeys';
 
@@ -88,9 +89,26 @@ export function SetupScreen({
             </li>
           ))}
         </ul>
+        <MadeBy />
       </section>
       {pending && question && <ConfirmDialog text={question} onCancel={cancel} onConfirm={() => onNewGame(pending)} />}
     </main>
+  );
+}
+
+/** "A game by GoFreight", the logo standing for the name. A screen reader hears the label as one sentence. */
+function MadeBy() {
+  const { t } = useT();
+  const [before, after] = t('setup.madeBy').split('{logo}').map((part) => part.trim());
+  return (
+    <p className="made-by">
+      <span className="sr-only">{t('setup.madeByLabel')}</span>
+      <span className="made-by-line" aria-hidden="true">
+        {before && <span>{before}</span>}
+        <GoFreightLogo decorative className="made-by-logo" />
+        {after && <span>{after}</span>}
+      </span>
+    </p>
   );
 }
 

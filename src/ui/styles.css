@@ -20,6 +20,8 @@
   --accent-shadow: #0b5e54;
   --brand: #34aa97;
   --brand-soft: #d7f1ec;
+  /* The chip behind GoFreight's mark where its navy centre would sink in: the dark theme and the green ribbon. */
+  --logo-chip: #fffef9;
 
   /* Departments */
   --sales: #ff7d66;
@@ -109,6 +111,7 @@
   --accent-shadow: #207f73;
   --brand: #4ec1ac;
   --brand-soft: #123f3a;
+  --logo-chip: #ecf7f1;
 
   --sales: #ff9b87;
   --sales-soft: #4a2d33;
@@ -330,6 +333,62 @@ body {
   margin: 0;
   font-weight: 700;
   color: var(--text);
+}
+
+/* GoFreight's logo (brand/GoFreightLogo.tsx): the colour file on the light theme, the white file on the dark. */
+.gf-logo {
+  display: inline-flex;
+  flex: none;
+  height: 32px;
+}
+.gf-logo img {
+  display: block;
+  width: auto;
+  height: 100%;
+}
+.gf-logo .gf-logo-for-dark,
+:root[data-theme='dark'] .gf-logo .gf-logo-for-light {
+  display: none;
+}
+:root[data-theme='dark'] .gf-logo .gf-logo-for-dark {
+  display: block;
+}
+/* The mark alone. Its navy centre needs a light chip on the dark theme and on the green ribbon. */
+.gf-mark {
+  flex: none;
+  box-sizing: content-box;
+  width: auto;
+  height: 18px;
+  padding: 2px;
+  border-radius: 6px;
+}
+:root[data-theme='dark'] .gf-mark,
+.ribbon .gf-mark {
+  background: var(--logo-chip);
+}
+.demo-logo {
+  align-self: center;
+}
+.ribbon-mark {
+  height: 24px;
+  padding: 3px;
+  border-radius: var(--radius-small);
+}
+/* The setup screen's last line: "A game by" and the logo, quiet. */
+.made-by {
+  margin: 0;
+  font: 700 12px/1.4 var(--font-body);
+  color: var(--muted);
+}
+.made-by-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.made-by-logo {
+  height: 18px;
 }
 
 .btn:disabled {

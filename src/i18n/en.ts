@@ -1,5 +1,7 @@
 export const en = {
   'app.title': 'FF Tycoon',
+  // The name of GoFreight's logo for a screen reader.
+  'brand.gofreight': 'GoFreight',
 
   'setup.title': 'Start your forwarding company',
   'setup.chooseHome': 'Pick the city for your first office.',
@@ -10,6 +12,9 @@ export const en = {
   'setup.replaceConfirm': 'Start a new game? Your current run (Year {year}, Day {day}) will be replaced.',
   'setup.discardCancel': 'Cancel',
   'setup.discardStart': 'Start new game',
+  // The logo stands in for {logo}; the label is what a screen reader says for the whole line.
+  'setup.madeBy': 'A game by {logo}',
+  'setup.madeByLabel': 'A game by GoFreight',
 
   'game.day': 'Day {day}',
 

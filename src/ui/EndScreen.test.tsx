@@ -5,6 +5,8 @@ import { I18nProvider } from '../i18n/I18nProvider';
 import { newId } from '../rules/ids';
 import { createGame } from '../rules/newGame';
 import type { GameState, YearReport } from '../rules/types';
+import logoUrl from './brand/gofreight-logo.svg';
+import logoWhiteUrl from './brand/gofreight-logo-white.svg';
 import { EndScreen } from './EndScreen';
 
 const REPORT: YearReport = {
@@ -104,6 +106,18 @@ describe('EndScreen', () => {
       'href',
       'https://gofreight.com/get-demo?utm_campaign=62635067-ff-tycoon-launch&utm_source=ff-tycoon&utm_medium=game&utm_content=end-screen',
     );
+  });
+
+  it.each<['completed' | 'bankrupt', number, string]>([
+    ['completed', 3600, 'Real forwarders run on GoFreight. See it for real.'],
+    ['bankrupt', 420, 'See what would have kept you afloat.'],
+  ])("the demo box shows GoFreight's logo above its line (%s)", (reason, day, line) => {
+    mount(endedGame(reason, day, 1_000));
+    const demo = screen.getByRole('link', { name: 'Book a demo with GoFreight' }).closest('.demo') as HTMLElement;
+    const logo = within(demo).getByRole('img', { name: 'GoFreight' });
+    expect(logo.compareDocumentPosition(within(demo).getByText(line)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The colour file for the light theme's panel, the white one for the dark theme's.
+    expect([...logo.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([logoUrl, logoWhiteUrl]);
   });
 
   it("a completed run shows its final year's report", () => {

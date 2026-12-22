@@ -2,6 +2,7 @@ import type { MsgKey } from './en';
 
 export const zhHant: Record<MsgKey, string> = {
   'app.title': 'FF Tycoon',
+  'brand.gofreight': 'GoFreight',
 
   'setup.title': '創立你的貨代公司',
   'setup.chooseHome': '選一座城市，開設你的第一間辦公室。',
@@ -12,6 +13,8 @@ export const zhHant: Record<MsgKey, string> = {
   'setup.replaceConfirm': '要開始新遊戲嗎？目前的公司（第 {year} 年，第 {day} 天）會被取代。',
   'setup.discardCancel': '取消',
   'setup.discardStart': '開始新遊戲',
+  'setup.madeBy': '由{logo}製作的遊戲',
+  'setup.madeByLabel': '由 GoFreight 製作的遊戲',
 
   'game.day': '第 {day} 天',
 

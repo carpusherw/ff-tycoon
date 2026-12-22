@@ -10,6 +10,7 @@ import { createGame } from '../rules/newGame';
 import { openSubscription, subscribe } from '../rules/software';
 import type { GameState } from '../rules/types';
 import { PORTS } from '../rules/world';
+import markUrl from './brand/gofreight-mark.svg';
 import { SoftwareDialog } from './SoftwareDialog';
 
 /** Seed 1 (Normal): GoFreight FMS launches on day 735, RMS on 1062 and AI on 1745. */
@@ -151,6 +152,23 @@ describe('SoftwareDialog', () => {
     const ai = item('GoFreight AI');
     expect(ai).toHaveTextContent('Needs GoFreight FMS or RMS');
     expect(within(ai).getByRole('button', { name: 'Subscribe' })).toBeDisabled();
+  });
+
+  it("GoFreight's products carry its mark beside the name; rivals carry none", () => {
+    const s = game();
+    s.day = 1745;
+    mount(createGameStore(s));
+    for (const name of ['GoFreight FMS', 'GoFreight RMS', 'GoFreight AI']) {
+      const heading = within(item(name)).getByRole('heading', { level: 4 });
+      const mark = heading.querySelector('img') as HTMLImageElement;
+      expect(mark.getAttribute('src')).toBe(markUrl);
+      // The name beside it already says GoFreight, so the mark is decorative.
+      expect(mark).toHaveAttribute('alt', '');
+      expect(item(name)).toBe(screen.getByRole('listitem', { name }));
+    }
+    for (const name of ['Kludgeport 2003', 'Gravalith Suite', 'Mothbinder']) {
+      expect(item(name).querySelector('img')).toBeNull();
+    }
   });
 
   it.each<[Lang, string]>([

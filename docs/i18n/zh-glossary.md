@@ -200,6 +200,7 @@ These use plain business Chinese rather than forwarder jargon, and no market sou
 | Potential (how many stars a person can earn) | 潛力 | 潜力 | M5: the hiring card's Potential row. |
 | Earn a star | 升星 | 升星 | M5: the log line (「怡君升上 2 星（最多 5 星）。」 / 「怡君升到 2 星（最多 5 星）。」), the stars' words and the "↑" mark. Never 升級 / 升级, which is the Upgrades panel's word. **Owner's choice** (M5 design). |
 | Raise (yearly pay rise) | 調薪 | 调薪 | M5: the yearly report's note and its log line, 本月起調薪 / 本月起调薪, and the first-time note on reading a candidate. |
+| A game by GoFreight (setup screen, GoFreight's logo standing for the name) | 由 GoFreight 製作的遊戲 | 由 GoFreight 制作的游戏 | #61: the quiet last line of the setup screen; the logo comes after 由, so the word order differs from English. The builder's wording, not looked up in a market source. |
 
 ## Market events (M6)
 

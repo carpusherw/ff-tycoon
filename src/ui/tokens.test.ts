@@ -76,4 +76,7 @@ describe.each([
   it.each(CONTROL_PAIRS)('--%s as a control on --%s meets WCAG non-text contrast', (control, background) => {
     expect(contrast(t[control], t[background])).toBeGreaterThanOrEqual(3);
   });
+  it("GoFreight's mark keeps its navy centre (brand/gofreight-mark.svg) visible on its chip", () => {
+    expect(contrast('#1a213d', t['logo-chip'])).toBeGreaterThanOrEqual(3);
+  });
 });
