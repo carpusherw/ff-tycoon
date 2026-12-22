@@ -13,6 +13,8 @@ export const zhHans: Record<MsgKey, string> = {
   'setup.replaceConfirm': '要开始新游戏吗？当前的公司（第 {year} 年，第 {day} 天）会被替换。',
   'setup.discardCancel': '取消',
   'setup.discardStart': '开始新游戏',
+  'setup.madeBy': '由{logo}制作的游戏',
+  'setup.madeByLabel': '由 GoFreight 制作的游戏',
 
   'game.day': '第 {day} 天',
 

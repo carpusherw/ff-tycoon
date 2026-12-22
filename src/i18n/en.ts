@@ -12,6 +12,9 @@ export const en = {
   'setup.replaceConfirm': 'Start a new game? Your current run (Year {year}, Day {day}) will be replaced.',
   'setup.discardCancel': 'Cancel',
   'setup.discardStart': 'Start new game',
+  // The logo stands in for {logo}; the label is what a screen reader says for the whole line.
+  'setup.madeBy': 'A game by {logo}',
+  'setup.madeByLabel': 'A game by GoFreight',
 
   'game.day': 'Day {day}',
 
