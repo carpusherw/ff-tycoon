@@ -27,7 +27,7 @@ export const LINK_PREVIEW = {
   imageWidth: 1200,
   imageHeight: 630,
   imageAlt:
-    'FF Tycoon: a cartoon world map with cargo ships sailing between ports, offices and partner agents, and the line "Run a freight forwarding company for ten years".',
+    'FF Tycoon: a cartoon world map with cargo ships sailing between ports, offices and partner agents, and the line "Run a freight forwarding company for ten years". GoFreight\'s logo sits in the corner.',
 };
 
 function escapeAttr(text: string): string {
