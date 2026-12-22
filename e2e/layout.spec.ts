@@ -654,6 +654,49 @@ test.describe("a phone with the software screen, a launch card or the hiring dia
   }
 });
 
+test.describe("the hiring card's stat rows", () => {
+  for (const [locale, lang] of LANGS) {
+    for (const viewport of [LAPTOP, PHONE]) {
+      test.describe(`${locale}, ${viewport.width} px`, () => {
+        test.use({ locale, viewport });
+        const phone = viewport === PHONE;
+
+        test('the dots and stars start at one edge, and each value ends at the right edge, on one line', async ({ page }) => {
+          await seedSave(page, savedGame(30));
+          await continuePaused(page);
+          await page.locator('[data-hire-dept="sales"]').first().click();
+          await expect(page.locator('.cands > li.cand')).toHaveCount(3);
+          await settle(page);
+          for (const card of await page.locator('.cands > li.cand').all()) {
+            const rows = await card.locator('.stat').evaluateAll((all) =>
+              all.map((row) => {
+                const box = (sel: string) => row.querySelector(sel)?.getBoundingClientRect() ?? null;
+                return { row: row.getBoundingClientRect(), label: box('dt')!, marks: box('.pips, .stars')!, value: box('.stat-value') };
+              }),
+            );
+            // Speed, Capacity, Win rate and Potential.
+            expect(rows).toHaveLength(4);
+            for (const { row, label, marks, value } of rows) {
+              expect(Math.abs(marks.left - rows[0].marks.left), `${lang} dots' edge`).toBeLessThanOrEqual(0.5);
+              if (value) expect(Math.abs(value.right - row.right), `${lang} value's edge`).toBeLessThanOrEqual(0.5);
+              if (phone) {
+                // The label on a line of its own, the dots under it from the row's left edge.
+                expect(marks.top, `${lang} label above`).toBeGreaterThanOrEqual(label.bottom - 0.5);
+                expect(Math.abs(marks.left - row.left), `${lang} dots at the left`).toBeLessThanOrEqual(0.5);
+              } else {
+                expect(marks.left, `${lang} dots after the label`).toBeGreaterThan(label.right);
+              }
+            }
+          }
+          await expectEachOneLine(page.locator('.cands .stat dt'), `${lang} stat labels`);
+          await expectEachOneLine(page.locator('.cands .stat-value'), `${lang} stat values`);
+          await expectNoSidewaysOverflow(page, `${lang} hiring card`);
+        });
+      });
+    }
+  }
+});
+
 /** Each element's text is one line tall; at least one of them shows. */
 async function expectEachOneLine(items: Locator, what: string): Promise<void> {
   const all = await items.all();

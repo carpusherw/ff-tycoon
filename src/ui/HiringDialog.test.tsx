@@ -522,6 +522,25 @@ describe('HiringDialog', () => {
     });
   });
 
+  it("each stat row is its label, then the dots (or the stars) and the value, which the card lines up in columns", () => {
+    mount(storeHiring('sales'));
+    for (const slot of candSlots()) {
+      const rows = [...slot.querySelectorAll('dl.stats > .stat')];
+      expect(rows).toHaveLength(4);
+      for (const row of rows) {
+        expect([...row.children].map((c) => c.tagName)).toEqual(['DT', 'DD']);
+        const dd = row.querySelector('dd')!;
+        if (row.matches('.stat-potential')) {
+          // The stars only, no value.
+          expect(dd.querySelector('.stars')).not.toBeNull();
+          expect(dd.querySelector('.stat-value')).toBeNull();
+        } else {
+          expect([...dd.children].map((c) => c.className)).toEqual(['pips', 'stat-value']);
+        }
+      }
+    }
+  });
+
   describe('the reading-a-candidate note over the dialog', () => {
     const statsTargets = () => [...document.querySelectorAll('[data-guide="candidateStats"]')];
 

@@ -2020,23 +2020,25 @@ html:has(.game.is-fixed-height) {
   font: 600 16px/1.2 var(--font-round);
   overflow-wrap: anywhere;
 }
+/* A candidate's stats: the labels in a column as wide as the longest, so every row's dots (and the stars) start at
+   one edge; each value ends at the card's right edge. */
 .stats {
   width: 100%;
   margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 5px var(--space-3);
 }
 .stat {
-  display: flex;
-  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 2px var(--space-3);
+  row-gap: 2px;
   font-size: 12px;
   text-align: left;
 }
 .stat dt {
-  flex: 1 1 auto;
   color: var(--muted);
   font-weight: 700;
 }
@@ -2044,6 +2046,7 @@ html:has(.game.is-fixed-height) {
   margin: 0;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
 }
 .pips {
@@ -2721,23 +2724,28 @@ kbd.kbd-combo,
   .cand h3 {
     font-size: 12.5px;
   }
+  /* Each label on a line of its own, the dots under it from the row's left edge and the value at its right. A
+     recruiter's four slots leave no room beside the dots, so there the value goes under them, still at the right. */
   .stat {
+    grid-template-columns: minmax(0, 1fr);
     font-size: 11px;
   }
   .stat dd {
     flex-wrap: wrap;
     gap: 2px var(--space-1);
   }
+  .stat-value {
+    margin-left: auto;
+  }
   .pips {
     gap: 2px;
   }
   .pips i {
-    width: 7px;
-    height: 7px;
+    width: 6px;
+    height: 6px;
   }
   .stat-value {
     font-size: 11.5px;
-    white-space: normal;
   }
   .stars svg {
     width: 11px;
