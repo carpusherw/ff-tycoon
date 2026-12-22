@@ -1,5 +1,7 @@
 export const en = {
   'app.title': 'FF Tycoon',
+  // The name of GoFreight's logo for a screen reader.
+  'brand.gofreight': 'GoFreight',
 
   'setup.title': 'Start your forwarding company',
   'setup.chooseHome': 'Pick the city for your first office.',

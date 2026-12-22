@@ -2,6 +2,7 @@ import type { MsgKey } from './en';
 
 export const zhHans: Record<MsgKey, string> = {
   'app.title': 'FF Tycoon',
+  'brand.gofreight': 'GoFreight',
 
   'setup.title': '创立你的货代公司',
   'setup.chooseHome': '选一座城市，开设你的第一间办公室。',
