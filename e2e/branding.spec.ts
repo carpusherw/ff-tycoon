@@ -59,9 +59,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
         const logo = demo.getByRole('img', { name: 'GoFreight' });
         await expect(logo).toBeVisible();
         expect(await shownFiles(logo)).toEqual([{ file, drawn: true }]);
-        const logoBox = (await logo.boundingBox())!;
-        const lineBox = (await demo.getByText('Real forwarders run on GoFreight. See it for real.').boundingBox())!;
-        expect(logoBox.y + logoBox.height).toBeLessThanOrEqual(lineBox.y);
+        const line = demo.getByText('Real forwarders run on GoFreight. See it for real.');
+        await expect(line).toBeVisible();
+        // Both edges are read in one frame: the end screen can still be moving when it first shows.
+        const [logoBottom, lineTop] = await demo.evaluate((box) => {
+          const shown = [...box.querySelectorAll('.gf-logo img')].find((el) => el.getClientRects().length > 0)!;
+          const img = shown.getBoundingClientRect();
+          const text = box.querySelector('p')!.getBoundingClientRect();
+          return [img.bottom, text.top];
+        });
+        expect(logoBottom).toBeLessThanOrEqual(lineTop);
         await noSidewaysScroll(page);
       });
     });
