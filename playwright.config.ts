@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
+import { BASE_PATH } from './vite.config';
 
-const BASE_URL = 'http://localhost:4173/ff-tycoon/';
+const BASE_URL = `http://localhost:4173${BASE_PATH}`;
 const CI = Boolean(process.env.CI);
 // A local Chromium to use instead of Playwright's own download (CI installs Playwright's).
 const executablePath = process.env.PW_CHROMIUM_PATH || undefined;
@@ -28,7 +29,7 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], launchOptions: { executablePath } },
     },
   ],
-  // Serves the production build (`npm run build` first), under the same base path as GitHub Pages.
+  // Serves the production build (`npm run build` first), under the same base path as the live site (`BASE_PATH`, from `SITE_URL` in vite.config.ts).
   webServer: {
     command: 'npm run preview -- --port 4173 --strictPort',
     url: BASE_URL,
