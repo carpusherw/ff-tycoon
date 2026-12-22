@@ -7,7 +7,9 @@ import type { GameState, Mode, YearReport } from '../rules/types';
 import { signedMoney } from './format';
 import { ReportRow } from './YearReportDialog';
 
-export const DEMO_URL = 'https://gofreight.com/get-demo';
+/** GoFreight's demo page. The query marks a visit as coming from the game's end screen. */
+export const DEMO_URL =
+  'https://gofreight.com/get-demo?utm_campaign=62635067-ff-tycoon-launch&utm_source=ff-tycoon&utm_medium=game&utm_content=end-screen';
 
 const MODE_KEYS: Record<Mode, MsgKey> = { easy: 'mode.easy', normal: 'mode.normal', hardcore: 'mode.hardcore' };
 

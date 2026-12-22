@@ -68,7 +68,7 @@ test('end screen offers the demo', async ({ page }) => {
   // 8 s: the last day takes 1 s at 1×, then the fireworks (2.5 s) and the fade (0.6 s), plus slack for slow runners.
   await expect(page.getByRole('heading', { name: 'Ten years in business!' })).toBeVisible({ timeout: 8_000 });
   const demo = page.getByRole('link', { name: 'Book a demo with GoFreight' });
-  await expect(demo).toHaveAttribute('href', 'https://gofreight.com/get-demo');
+  await expect(demo).toHaveAttribute('href', 'https://gofreight.com/get-demo?utm_campaign=62635067-ff-tycoon-launch&utm_source=ff-tycoon&utm_medium=game&utm_content=end-screen');
   await expect(demo).toHaveAttribute('target', '_blank');
   await expect(demo).toHaveAttribute('rel', 'noopener noreferrer');
 });

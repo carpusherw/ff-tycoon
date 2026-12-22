@@ -73,7 +73,7 @@ describe('EndScreen', () => {
     expect(screen.getByText('Real forwarders run on GoFreight. See it for real.')).toBeInTheDocument();
     expect(screen.queryByText('See what would have kept you afloat.')).not.toBeInTheDocument();
     const link = screen.getByRole('link', { name: 'Book a demo with GoFreight' });
-    expect(link).toHaveAttribute('href', 'https://gofreight.com/get-demo');
+    expect(link).toHaveAttribute('href', 'https://gofreight.com/get-demo?utm_campaign=62635067-ff-tycoon-launch&utm_source=ff-tycoon&utm_medium=game&utm_content=end-screen');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link.getAttribute('rel')).toContain('noopener');
     expect(link.getAttribute('rel')).toContain('noreferrer');
@@ -102,7 +102,7 @@ describe('EndScreen', () => {
     expect(valueOf('Company value')).toBe('$103,500');
     expect(screen.getByRole('link', { name: 'Book a demo with GoFreight' })).toHaveAttribute(
       'href',
-      'https://gofreight.com/get-demo',
+      'https://gofreight.com/get-demo?utm_campaign=62635067-ff-tycoon-launch&utm_source=ff-tycoon&utm_medium=game&utm_content=end-screen',
     );
   });
 
