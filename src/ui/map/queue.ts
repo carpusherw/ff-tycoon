@@ -100,9 +100,10 @@ function groupSpots(line: Line, k: number, count: number): Spot[] {
  * a gap back on the side they came from. They take its spots in rings, first come, first served, at sea before land,
  * clear of every other ship waiting at the place, the other line's too, and of where each ship stopped. A ship in the
  * group may stand a little behind where it stopped, and off its course; on its first day of waiting it is still
- * where it stopped, and it slides to its spot that day. A ship keeps its spot (`kept`) while it waits: when one
- * sails on, its spot goes to the next ship to arrive, and when the first sails on, the next in line moves up to the
- * spot. Returns where each held ship is drawn on `day`, for the ships at their spot that day, and every grouped
+ * where it stopped, and it slides to its spot that day. A ship keeps its spot (`kept`) while it waits, unless a ship
+ * that came later needs it (the other line's first ship, or a ship stopping there): then only that ship moves. When
+ * one sails on, its spot goes to the next ship to arrive, and when the first sails on, the next in line moves up to
+ * the spot. Returns where each held ship is drawn on `day`, for the ships at their spot that day, and every grouped
  * ship's spot, to pass in again.
  */
 export function queuePlaces(
@@ -168,26 +169,26 @@ export function queuePlaces(
       takenBy(line).push(spot);
       places.set(sh.id, { km: sh.voyage!.hold!.atKm, off: [spot[0] - line.entrance[0], spot[1] - line.entrance[1]] });
     };
-    // Ships that have a spot keep it; then each newcomer takes the first free spot of its line's group.
+    const clearOf = (line: Line, p: XY) =>
+      takenBy(line).every((t) => Math.hypot(t[0] - p[0], t[1] - p[1]) >= CLEAR * k);
+    // Ships that have a spot keep it while it is still clear: another line's first ship or a ship stopping today may
+    // need it. Then each ship without one takes the first free spot of its line's group.
     const fresh: typeof waiting = [];
     for (const w of waiting) {
       const key = kept.get(w.sh.id);
       const ij = key?.startsWith(`${w.line.key}|`) ? key.slice(w.line.key.length + 1).split(',').map(Number) : null;
-      if (key && ij?.length === 2 && ij.every(Number.isInteger)) {
-        set(w.line, w.sh, key, gridPoint(centreOf(w.line, k), ij[0], ij[1], k));
-      } else {
-        fresh.push(w);
-      }
+      const valid = key && ij?.length === 2 && ij.every(Number.isInteger);
+      const spot = valid ? gridPoint(centreOf(w.line, k), ij[0], ij[1], k) : null;
+      if (key && spot && clearOf(w.line, spot)) set(w.line, w.sh, key, spot);
+      else fresh.push(w);
     }
     fresh.sort((a, b) => a.sh.voyage!.hold!.since - b.sh.voyage!.hold!.since || a.sh.id.localeCompare(b.sh.id));
     const lists = new Map<string, { spots: Spot[]; next: number }>();
     for (const { line, sh } of fresh) {
       let list = lists.get(line.key);
       if (!list) lists.set(line.key, (list = { spots: groupSpots(line, k, waiting.length), next: 0 }));
-      const near = takenBy(line);
-      const clear = (p: XY) => near.every((t) => Math.hypot(t[0] - p[0], t[1] - p[1]) >= CLEAR * k);
       // Spots before `next` were taken or too near when looked at, and nothing has left since.
-      while (list.next < list.spots.length && !clear(list.spots[list.next].at)) list.next += 1;
+      while (list.next < list.spots.length && !clearOf(line, list.spots[list.next].at)) list.next += 1;
       const spot = list.spots[list.next] ?? list.spots[list.spots.length - 1];
       set(line, sh, spot.key, spot.at);
     }

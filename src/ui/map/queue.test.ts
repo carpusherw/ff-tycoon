@@ -174,6 +174,27 @@ describe('queuePlaces', () => {
     }
   });
 
+  it("a kept spot the other line's first ship now needs is given up, and only its ship moves", () => {
+    const south = lineOf(16);
+    for (const k of SCALES) {
+      const before = queuePlaces(south, DAY, k);
+      // The first northbound ship stops today and stands at the north entrance from tomorrow.
+      const north = held(DAY, SUEZ_NORTH, ['RTM', 'SHA']);
+      const all = [...south, north];
+      const first = queuePlaces(all, DAY, k, before.spots);
+      const next = queuePlaces(all, DAY + 1, k, first.spots);
+      for (const [day, { places }] of [[DAY, first], [DAY + 1, next]] as const) {
+        const spots = all.map((sh) => at(sh, places.get(sh.id)));
+        // The two entrances are 4.9 map units apart, so the two first ships are as close as that.
+        const heads = (i: number, j: number) => i === 0 && j === south.length && day === DAY + 1;
+        expect(closest(spots, heads), `day ${day} at scale ${k}`).toBeGreaterThanOrEqual((HULL * k) / 4);
+      }
+      // Every southbound ship but those in the way keeps its spot.
+      const moved = south.filter((sh) => next.spots.get(sh.id) !== before.spots.get(sh.id));
+      expect(moved.length, `scale ${k}`).toBeLessThanOrEqual(2);
+    }
+  });
+
   it('a mass hold of ships on one spot is laid out quickly', () => {
     const many = Array.from({ length: 300 }, () => held(DAY - 1, { fromKm: 3000, atKm: 3000 }));
     for (const sh of many) sh.voyage!.hold!.place = null;
