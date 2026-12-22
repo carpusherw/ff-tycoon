@@ -60,6 +60,7 @@ FF Tycoon is a short, web-based **management** game in which the player runs a f
 
 - **Front end only, no server.** Progress is saved in the browser's `localStorage` (§16). **(owner)**
 - **Hosted on GitHub Pages** from this public repo, at <https://carpusherw.github.io/ff-tycoon/>, deployed by GitHub Actions. **(owner)**
+  - **Link previews** (2026-12-22, #58). The page carries a description and Open Graph and Twitter card tags, so a shared link shows a card with the title, the README's line and a 1200×630 picture: a title card over a screenshot of the map (`public/link-preview.png`). These tags need full addresses, so the site's address is written once, as `SITE_URL` in `vite.config.ts`, and the build fills it in. A move to another site changes that one line. Sites keep a preview for a while, so an old card can linger after a change. **(design call)**
 - **React + TypeScript, no game engine.** The game is mostly screens of numbers and choices, which is UI work. **(owner)**
 - **The game rules live in plain TypeScript, separate from React.** The simulation (tasks, staff, events, money) has no UI dependency, so it can be tested and tuned on its own. It uses a seeded random number generator, so a run can be replayed exactly in tests. **(owner)**
 - **Laptop first, works on phone.** Design each screen at laptop size, then make sure it works at phone width (no sideways scrolling at 375 px). **(owner)**
