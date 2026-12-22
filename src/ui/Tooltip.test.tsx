@@ -157,6 +157,37 @@ describe('Tooltip', () => {
     expect(tip.querySelector('.tooltip-hint')).toHaveTextContent('Only you can switch departments.');
   });
 
+  it('a lazy tooltip is in the page, and describes, only while it shows; a plain one stays for screen readers', () => {
+    vi.useFakeTimers();
+    render(
+      <>
+        <Tooltip text="Has earned 2 of 5 stars" lazy>
+          <span role="img" aria-label="Has earned 2 of 5 stars" tabIndex={0}>
+            ★★
+          </span>
+        </Tooltip>
+        <Tooltip text="Pause">
+          <button type="button">❚❚</button>
+        </Tooltip>
+      </>,
+    );
+    const picture = screen.getByRole('img');
+    expect(document.querySelectorAll('[role="tooltip"]')).toHaveLength(1);
+    expect(picture).not.toHaveAttribute('aria-describedby');
+    expect(screen.getByRole('button')).toHaveAccessibleDescription('Pause');
+
+    fireEvent.pointerEnter(picture.parentElement!, { pointerType: 'mouse' });
+    act(() => {
+      vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
+    });
+    const tip = screen.getByRole('tooltip');
+    expect(tip).toHaveTextContent('Has earned 2 of 5 stars');
+    expect(tipOf(picture)).toBe(tip);
+    fireEvent.pointerLeave(picture.parentElement!, { pointerType: 'mouse' });
+    expect(document.querySelectorAll('[role="tooltip"]')).toHaveLength(1);
+    expect(picture).not.toHaveAttribute('aria-describedby');
+  });
+
   it('no text means no tooltip', () => {
     vi.useFakeTimers();
     render(
@@ -170,5 +201,67 @@ describe('Tooltip', () => {
     });
     expect(screen.queryByRole('tooltip', { hidden: true })).not.toBeInTheDocument();
     expect(screen.getByRole('button')).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('a tap does nothing on a button: the tap is its click', () => {
+    render(
+      <Tooltip text="Pause">
+        <button type="button">❚❚</button>
+      </Tooltip>,
+    );
+    const wrap = screen.getByRole('button').parentElement!;
+    fireEvent.pointerDown(wrap, { pointerType: 'touch' });
+    fireEvent.pointerUp(wrap, { pointerType: 'touch' });
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+
+  describe('with tap on (for a picture, not a button)', () => {
+    const picture = () => (
+      <>
+        <Tooltip text="Can earn 3 stars. With each star they work faster." tap>
+          <span role="img" aria-label="Can earn 3 stars" />
+        </Tooltip>
+        <button type="button">elsewhere</button>
+      </>
+    );
+
+    it('a tap shows it and it stays after the finger lifts; a second tap hides it', () => {
+      render(picture());
+      const img = screen.getByRole('img');
+      const wrap = img.parentElement!;
+      fireEvent.pointerDown(img, { pointerType: 'touch' });
+      fireEvent.pointerUp(img, { pointerType: 'touch' });
+      fireEvent.pointerLeave(wrap, { pointerType: 'touch' });
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Can earn 3 stars. With each star they work faster.');
+      expect(tipOf(img)).toBe(screen.getByRole('tooltip'));
+      fireEvent.pointerDown(img, { pointerType: 'touch' });
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
+
+    it('a tap anywhere else hides it, and so does Escape', () => {
+      render(picture());
+      const img = screen.getByRole('img');
+      fireEvent.pointerDown(img, { pointerType: 'touch' });
+      expect(screen.getByRole('tooltip')).toBeInTheDocument();
+      fireEvent.pointerDown(screen.getByRole('button', { name: 'elsewhere' }), { pointerType: 'touch' });
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+      fireEvent.pointerDown(img, { pointerType: 'touch' });
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
+
+    it('a mouse still hovers it as for a button', () => {
+      vi.useFakeTimers();
+      render(picture());
+      const wrap = screen.getByRole('img').parentElement!;
+      fireEvent.pointerEnter(wrap, { pointerType: 'mouse' });
+      act(() => {
+        vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
+      });
+      expect(screen.getByRole('tooltip')).toBeInTheDocument();
+      fireEvent.pointerLeave(wrap, { pointerType: 'mouse' });
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
   });
 });

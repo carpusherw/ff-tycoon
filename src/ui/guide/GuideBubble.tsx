@@ -22,6 +22,10 @@ export interface GuideBubbleProps {
   passThrough?: boolean;
   /** Called after the bubble closes when the element focused before it is gone. */
   onClosed?: () => void;
+  /** A selector for more the bubble keeps clear of, as of its targets, but without an outline. */
+  avoid?: string;
+  /** Wider, for a longer text: fewer lines, so it fits in less height. */
+  wide?: boolean;
 }
 
 interface Box {
@@ -71,8 +75,9 @@ const rectPath = ({ x, y, w, h }: Box) => `M${round1(x)},${round1(y)}h${round1(w
  * Where a bubble of `bw` × `bh` goes around `a` on a `width` × `height` screen: the side with the most room that
  * fits it and covers none of `others`; failing that, the side with the most room, which still leaves `a` clear as
  * far as the screen allows: the bubble never leaves the screen, so it may cover the edge of a target too big for it.
+ * With `near`, a side that doesn't fit counts too when the bubble, kept on screen, still covers none of `others`.
  */
-function placeAround(a: Box, bw: number, bh: number, width: number, height: number, others: Box[]) {
+function placeAround(a: Box, bw: number, bh: number, width: number, height: number, others: Box[], near = false) {
   const room: Record<Side, number> = {
     bottom: height - (a.y + a.h) - GAP - EDGE,
     top: a.y - GAP - EDGE,
@@ -92,7 +97,7 @@ function placeAround(a: Box, bw: number, bh: number, width: number, height: numb
   const sides = (Object.keys(room) as Side[]).sort((p, q) => room[q] - room[p]);
   const clear = sides.find((s) => {
     const p = at(s);
-    return p.fits && !others.some((r) => overlaps(r, p));
+    return (p.fits || near) && !others.some((r) => overlaps(r, p));
   });
   const side = clear ?? sides[0];
   return { ...at(side), side, clear: clear !== undefined };
@@ -118,7 +123,8 @@ function shown(el: Element, r: DOMRect): 'whole' | 'part' | 'none' {
 }
 
 /** Finds the targets on screen and works out the outline, the dimming and the bubble's place. */
-function measure(targets: readonly GuideTargetId[], bubble: HTMLElement, width: number, height: number, pass: boolean): Layout {
+function measure(targets: readonly GuideTargetId[], bubble: HTMLElement, width: number, height: number, pass: boolean,
+  avoid: string | undefined): Layout {
   const found: { id: GuideTargetId; box: Box; radius: number; pin: boolean }[] = [];
   for (const id of targets) {
     for (const el of document.querySelectorAll(`[data-guide="${id}"]`)) {
@@ -150,6 +156,10 @@ function measure(targets: readonly GuideTargetId[], bubble: HTMLElement, width: 
   const bw = bubble.offsetWidth;
   const bh = bubble.offsetHeight;
   const others = found.map((f) => f.box);
+  for (const el of avoid ? document.querySelectorAll(avoid) : []) {
+    const r = el.getBoundingClientRect();
+    others.push({ x: r.left, y: r.top, w: r.width, h: r.height });
+  }
   let pick = placeAround(anchor, bw, bh, width, height, others);
   if (!pick.clear) {
     // No side of the anchor leaves every target uncovered: sit beside all of them, still pointing at the anchor.
@@ -157,7 +167,9 @@ function measure(targets: readonly GuideTargetId[], bubble: HTMLElement, width: 
     const y = Math.min(...others.map((r) => r.y));
     const all = { x, y, w: Math.max(...others.map((r) => r.x + r.w)) - x, h: Math.max(...others.map((r) => r.y + r.h)) - y };
     const around = placeAround(all, bw, bh, width, height, others);
-    if (around.clear) pick = around;
+    // Failing that, nearer them than the gap if the screen is short, as long as that still covers none of them.
+    const near = around.clear ? around : placeAround(all, bw, bh, width, height, others, true);
+    if (near.clear) pick = near;
   }
   return {
     width,
@@ -185,7 +197,8 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), [tabin
  * the middle, without an arrow. Focus moves in (to the first action) and stays; Esc calls `onEscape`. Focus goes back
  * where it was when the bubble closes, else to `onClosed`.
  */
-export function GuideBubble({ targets, label, children, actions, onEscape, keys, passThrough = false, onClosed }: GuideBubbleProps) {
+export function GuideBubble({ targets, label, children, actions, onEscape, keys, passThrough = false, onClosed, avoid,
+  wide = false }: GuideBubbleProps) {
   const layerRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
@@ -227,7 +240,7 @@ export function GuideBubble({ targets, label, children, actions, onEscape, keys,
     }
     const width = layer.clientWidth || window.innerWidth;
     const height = layer.clientHeight || window.innerHeight;
-    const next = measure(targets, bubble, width, height, passThrough);
+    const next = measure(targets, bubble, width, height, passThrough, avoid);
     setLayout((prev) => (sameLayout(prev, next) ? prev : next));
   };
   useLayoutEffect(() => update.current());
@@ -263,7 +276,7 @@ export function GuideBubble({ targets, label, children, actions, onEscape, keys,
       ))}
       <div
         ref={bubbleRef}
-        className={b ? 'card guide-bubble' : 'card guide-bubble is-centered'}
+        className={['card guide-bubble', !b && 'is-centered', wide && 'is-wide'].filter(Boolean).join(' ')}
         role="dialog"
         aria-modal="true"
         aria-label={label}

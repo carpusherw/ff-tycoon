@@ -8,7 +8,7 @@ import { letGoCost } from '../src/rules/letGo';
 import { drawSchedule, type MarketEvent } from '../src/rules/marketEvents';
 import { stepDay } from '../src/rules/step';
 import type { GameState } from '../src/rules/types';
-import { lateDays } from '../src/rules/voyage';
+import { lateDays, pointOnCourse } from '../src/rules/voyage';
 import { PORTS, type PortId } from '../src/rules/world';
 import { cash } from './money';
 import { eventGame, eventGameWhere, gateSigns, seedSave, storedGame } from './saves';
@@ -108,26 +108,48 @@ const lasts = (ev: MarketEvent) => ev.endDay - ev.startDay + 1;
  * late ship's tooltip gives its reason (a ship whose wait its spare days absorb sails on in its tooltip).
  */
 function waitingAt(s: GameState, place: string): number {
+  return waitingShips(s, place).length;
+}
+
+/** The ships `waitingAt` counts. */
+function waitingShips(s: GameState, place: string) {
   return s.shipments.filter((sh) => {
     const hold = sh.voyage?.hold;
     return hold?.place === place && hold.since <= s.day && s.day <= hold.until && lateDays(sh) > 0;
-  }).length;
+  });
 }
 
-/** The day from `from` through `to` on which the most ships wait at `place`, and how many do. */
-function busiestDay(game: GameState, place: string, from: number, to: number): { day: number; ships: number } {
+/** How many lines the ships waiting at `place` today stand in: one for each spot they wait at, as the map has it. */
+function linesAt(s: GameState, place: string): number {
+  const spots = waitingShips(s, place).map((sh) => {
+    const [lon, lat] = pointOnCourse(sh, sh.voyage!.hold!.atKm).lonLat;
+    return `${lon.toFixed(2)},${lat.toFixed(2)}`;
+  });
+  return new Set(spots).size;
+}
+
+/**
+ * The day from `from` through `to` on which the most ships wait at `place`, how many do, and in how many lines (spots
+ * they wait at) they stand that day.
+ */
+function busiestDay(
+  game: GameState,
+  place: string,
+  from: number,
+  to: number,
+): { day: number; ships: number; lines: number } {
   const s = played(game, from - game.day);
-  let best = { day: s.day, ships: waitingAt(s, place) };
+  let best = { day: s.day, ships: waitingAt(s, place), lines: linesAt(s, place) };
   while (s.day < to) {
     playOn(s, 1);
     const ships = waitingAt(s, place);
-    if (ships > best.ships) best = { day: s.day, ships };
+    if (ships > best.ships) best = { day: s.day, ships, lines: linesAt(s, place) };
   }
   return best;
 }
 
 /** Where the event `game` announces makes ships wait (its port or its gate), and the day the most of them do. */
-function busiestFor(game: GameState): { day: number; ships: number } {
+function busiestFor(game: GameState): { day: number; ships: number; lines: number } {
   const ev = announced(game);
   return busiestDay(game, ev.gate ?? ev.portIds[0], ev.startDay, ev.endDay);
 }
@@ -252,7 +274,11 @@ test('the ticker stops under the mouse and goes on after it, and a click opens t
 });
 
 test('a stuck ship makes a queue at the canal', async ({ page }) => {
-  const game = eventGameWhere('stuck', (g) => busiestFor(g).ships >= 2, 'at least two ships queue at the canal');
+  // The save has at least two ships waiting at the canal on its busiest day, each in a line of its own.
+  const game = eventGameWhere('stuck', (g) => {
+    const { ships, lines } = busiestFor(g);
+    return ships >= 2 && lines === ships;
+  }, 'at least two ships wait at the canal, each in a line of its own');
   const ev = announced(game);
   const gate = ev.gate!;
   const place = t('en', `place.${gate}`);

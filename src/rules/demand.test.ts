@@ -9,6 +9,7 @@ import { createGame } from './newGame';
 import type { GameState } from './types';
 import type { Closure } from './voyage';
 import { PORTS, transitDays, type PortId } from './world';
+import { noGrowth } from './testStaff';
 
 /** Today's effects, as the daily loop folds them. */
 const fx = (s: GameState): EffectTable => foldEffects(s, s.day);
@@ -24,7 +25,7 @@ function bareGame(seed = 1): GameState {
 /** Hires one Ops employee at an office, so it works shipments for the rest of the network. */
 function staff(s: GameState, officeId: string): void {
   s.employees.push({ id: newId(s, 'e'), name: 'Test Hire', officeId, dept: 'ops', isOwner: false, salary: 3000,
-    hiredDay: s.day, speed: 1, capacity: 3, winRate: 0.4 });
+    hiredDay: s.day, speed: 1, capacity: 3, winRate: 0.4, ...noGrowth(3000) });
 }
 
 /** Every port outside Taiwan, one per region, so each agent there adds one lane. */

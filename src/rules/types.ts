@@ -1,6 +1,6 @@
 import type { MsgKey } from '../i18n/en';
 import type { GoFreightId, ProductId, UpgradeId } from './catalog';
-import type { GuidePart } from './guidance';
+import type { GuidePart, NotePart } from './guidance';
 import type { EventId, MarketEvents } from './marketEvents';
 export type Mode = 'easy' | 'normal' | 'hardcore';
 export type DeptKey = 'sales' | 'ops' | 'accounting';
@@ -21,9 +21,17 @@ export type EndRef = { kind: 'office'; officeId: string } | { kind: 'agent'; age
 export type Msg = { key: MsgKey; params?: Record<string, string | number> };
 export type Result = { ok: true } | { ok: false; reason: MsgKey };
 export interface Stats3 { speed: number; capacity: number; winRate: number }
+/**
+ * A person on the staff. `potential` is how many stars they can earn (0 for the owner, who never grows, else 1–5) and
+ * `stars` how many they have; `workedDays` counts the days they had a task on their desk, `starDay` is the day they
+ * last earned a star (null before the first), `hiredSalary` what they were hired at, and `raiseStars` the stars they
+ * held at the last year end.
+ */
 export interface Employee extends Stats3 { id: string; name: string; officeId: string; dept: DeptKey;
-  isOwner: boolean; salary: number; hiredDay: number }
-export interface Candidate extends Stats3 { candidateId: string; name: string; salary: number }
+  isOwner: boolean; salary: number; hiredDay: number; potential: number; stars: number; workedDays: number;
+  starDay: number | null; hiredSalary: number; raiseStars: number }
+/** A candidate of a roll: `potential` is how many stars they could earn, 1–5. */
+export interface Candidate extends Stats3 { candidateId: string; name: string; salary: number; potential: number }
 /** A candidate of the roll already hired: `slot` is their place in the roll as it was rolled. */
 export interface HiredSlot { slot: number; name: string; employeeId: string }
 /**
@@ -94,7 +102,12 @@ export interface YearReport { year: number; revenue: number; salaries: number; r
   /** Job ads and re-rolls. */ hiring: number; /** Agent signings and office openings. */ expansion: number;
   /** Upgrade prices and monthly costs, migration and early-exit fees. */ upgrades: number;
   profit: number; cashStart: number; cashEnd: number; quotesWon: number; quotesLost: number;
-  shipmentsDelivered: number; staffEnd: number }
+  shipmentsDelivered: number; staffEnd: number;
+  /**
+   * The raises that start with the new year: their monthly total and the biggest one, by whom and at which office.
+   * Null when no raise was given.
+   */
+  raises: { total: number; topName: string; topOfficeId: string; topAmount: number } | null }
 /** Figures at the start of the current year, so its report can count only that year. */
 export interface YearStart { cash: number; quotesWon: number; quotesLost: number }
 /** Costs paid so far in the current year. */
@@ -122,15 +135,15 @@ export type NewsCard =
   | { kind: 'launch'; productId: GoFreightId; form: 'news' | 'agent' | 'customer' | 'tradeShow';
       params: Record<string, string> }
   | { kind: 'away'; productIds: GoFreightId[] }
-  | { kind: 'note'; part: GuidePart }
+  | { kind: 'note'; part: NotePart }
   | { kind: 'event'; event: EventId; head: Msg; body: Msg; you: Msg;
       /** It adds the line saying where to let staff go. */ tip: boolean };
 /**
- * First-time guidance for a run with the tutorial on. `revealed` lists the parts that have appeared, in the order
- * they appeared; `fresh` the ones still carrying the "new" dot.
+ * First-time guidance for a run with the tutorial on. `revealed` lists the parts that have appeared, and the tips
+ * shown, in the order they came; `fresh` the parts still carrying the "new" dot (a tip never has one).
  */
-export interface Guidance { tourPending: boolean; revealed: GuidePart[]; fresh: GuidePart[] }
-export interface GameState { version: 6; seed: number; rngState: number; mode: Mode; day: number; cash: number;
+export interface Guidance { tourPending: boolean; revealed: NotePart[]; fresh: GuidePart[] }
+export interface GameState { version: 7; seed: number; rngState: number; mode: Mode; day: number; cash: number;
   nextId: number; offices: Office[]; agents: Agent[]; employees: Employee[]; customers: Customer[];
   shipments: Shipment[]; tasks: Task[]; hiring: HiringSession | null; log: LogEntry[];
   pauseReasons: PauseReason[]; ended: null | { reason: 'completed' | 'bankrupt'; day: number };

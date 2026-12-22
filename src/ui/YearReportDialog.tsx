@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { spacesAround } from '../i18n';
 import { useT } from '../i18n/I18nProvider';
 import type { YearReport } from '../rules/types';
 import { signedMoney } from './format';
+import { PersonName } from './PersonName';
 import { useBackdropDismiss } from './useBackdropDismiss';
 import { useModalKeys } from './useModalKeys';
 import { Tooltip } from './Tooltip';
@@ -9,24 +11,48 @@ import { Tooltip } from './Tooltip';
 export interface YearReportDialogProps {
   /** The finished year to show; null keeps the dialog closed. */
   report: YearReport | null;
+  /** The language the name of the year's biggest raise is written in (`nameLangOf` for its office). */
+  nameLang?: string;
   /** Continue or Escape: the caller resumes the clock. */
   onContinue: () => void;
   /** Called after the dialog closes when the element focused before it is gone. */
   onClosed?: () => void;
 }
 
-/** One label / figure row of a year report, also used by the end screen's final year. */
-export function ReportRow({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+/**
+ * One label / figure row of a year report, also used by the end screen's final year. A `note` goes on a line of its
+ * own under the row, with no figure.
+ */
+export function ReportRow({ label, className, note, children }: { label: string; className?: string; note?: ReactNode;
+  children: ReactNode }) {
   return (
-    <div className={`money-row ${className ?? ''}`}>
+    <div className={['money-row', note && 'has-note', className].filter(Boolean).join(' ')}>
       <dt>{label}</dt>
       <dd>{children}</dd>
+      {note && <dd className="report-note">{note}</dd>}
     </div>
   );
 }
 
+/** The raises that start with the new year, in words, the biggest one's name drawn as a name in its own language. */
+function RaisesNote({ raises, nameLang }: { raises: NonNullable<YearReport['raises']>; nameLang: string | undefined }) {
+  const { lang, tx, money } = useT();
+  const [before, after] = spacesAround(lang, 'log.raises', 'name', raises.topName);
+  return tx('log.raises', {
+    total: money(raises.total),
+    amount: money(raises.topAmount),
+    name: (
+      <>
+        {before}
+        <PersonName name={raises.topName} lang={nameLang} />
+        {after}
+      </>
+    ),
+  });
+}
+
 /** The modal year-end report: that year's money and work, and a Continue button. */
-export function YearReportDialog({ report, onContinue, onClosed }: YearReportDialogProps) {
+export function YearReportDialog({ report, nameLang, onContinue, onClosed }: YearReportDialogProps) {
   const { t, money } = useT();
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -72,7 +98,13 @@ export function YearReportDialog({ report, onContinue, onClosed }: YearReportDia
           <ReportRow label={t('report.revenue')} className="is-income">
             {signedMoney(money, report.revenue)}
           </ReportRow>
-          <ReportRow label={t('money.salaries')}>−{money(report.salaries)}</ReportRow>
+          {/* The raises start next month: a note, not a figure of this year, so it isn't in the profit's sum. */}
+          <ReportRow
+            label={t('money.salaries')}
+            note={report.raises && <RaisesNote raises={report.raises} nameLang={nameLang} />}
+          >
+            −{money(report.salaries)}
+          </ReportRow>
           <ReportRow label={t('money.rent')}>−{money(report.rent)}</ReportRow>
           <ReportRow label={t('report.fees')}>−{money(report.fees)}</ReportRow>
           <ReportRow label={t('report.hiring')}>−{money(report.hiring)}</ReportRow>

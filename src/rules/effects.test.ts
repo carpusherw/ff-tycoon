@@ -23,6 +23,7 @@ import { newId } from './ids';
 import { createGame } from './newGame';
 import { winChance } from './sales';
 import { DEPTS, type DeptKey, type Employee, type GameState, type Shipment, type Task } from './types';
+import { noGrowth } from './testStaff';
 
 function newGame(): GameState {
   return createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
@@ -40,7 +41,7 @@ function own(s: GameState, upgradeId: UpgradeId, officeId: string | null, startD
 
 function hire(s: GameState, dept: DeptKey, officeId = 'o1'): Employee {
   const e: Employee = { id: newId(s, 'e'), name: 'Test Staff', officeId, dept, isOwner: false, salary: 3000,
-    hiredDay: 0, speed: 1, capacity: 3, winRate: 0.4 };
+    hiredDay: 0, speed: 1, capacity: 3, winRate: 0.4, ...noGrowth(3000) };
   s.employees.push(e);
   return e;
 }

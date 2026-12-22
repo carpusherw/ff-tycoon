@@ -284,21 +284,23 @@ function m3Fixtures(): Record<string, GameState> {
   const launchCard = newGame(2, 'RTM');
   playTo(launchCard, cardDay);
 
-  // Seed 2 TPE has Kludgeport when GoFreight FMS launches. On the launch day the player reads the card and switches,
+  // Seed 18 TPE has Kludgeport when GoFreight FMS launches (seed 2 did before format 7's salaries, seed 15 before staff
+  // earned stars, seed 6 before the yearly raise). On the launch day the player reads the card and switches,
   // mid-month, so the save is a week into the cut-over with Kludgeport ended and its last month not billed yet.
-  const switchDay = launchDays(2, 'normal').gofreightFms;
+  const switchDay = launchDays(18, 'normal').gofreightFms;
   const cutoverDay = switchDay + 7;
   if (cutoverDay >= nextMonthEnd(switchDay)) throw new Error(`the switch on day ${switchDay} is too near a month end`);
-  const cutover = newGame(2, 'TPE');
+  const cutover = newGame(18, 'TPE');
   playTo(cutover, switchDay);
   dismissCards(cutover);
   const switched = subscribe(cutover, 'gofreightFms');
   if (!switched.ok) throw new Error(`day ${switchDay}: the switch to GoFreight FMS failed (${switched.reason})`);
   playTo(cutover, cutoverDay);
 
-  // A player who never buys software, busy enough that paperwork was just lost.
+  // A player who never buys software, busy enough that paperwork was just lost (seed 27 before format 7's salaries,
+  // seed 3 before staff earned stars, seed 9 before the yearly raise).
   const overheadDay = 1000;
-  const overhead = newGame(27, 'RTM');
+  const overhead = newGame(5, 'RTM');
   playTo(overhead, overheadDay, { software: false });
 
   // The whole GoFreight set, ten days after the month end that bought AI. Then overtime on, a trade-show booth and
@@ -434,12 +436,12 @@ export function buildSaveFixtures(): Record<string, GameState> {
 /** The M6 scenarios, each a careful player's run with market events on, saved the first day its case holds. */
 function m6Fixtures(): Record<string, GameState> {
   // Seed 3 Taipei: an incident task is open in Operations.
-  const incidentDay = 208;
+  const incidentDay = 213;
   const incident = newGame(3, 'TPE', true);
   playTo(incident, incidentDay);
 
   // Seed 2 Rotterdam: a port is closed, ships wait offshore for it and a booked shipment waits in port.
-  const portDay = 382;
+  const portDay = 376;
   const port = newGame(2, 'RTM', true);
   playTo(port, portDay);
 

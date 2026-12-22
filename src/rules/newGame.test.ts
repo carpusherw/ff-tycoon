@@ -19,6 +19,10 @@ describe('createGame', () => {
     expect(s.employees[0].salary).toBe(0);
     expect(s.employees[0].dept).toBe('sales');
     expect(s.employees[0].officeId).toBe('o1');
+    // The owner has no stars to earn and never grows.
+    expect(s.employees[0]).toMatchObject({
+      potential: 0, stars: 0, workedDays: 0, starDay: null, hiredSalary: 0, raiseStars: 0,
+    });
     expect(s.offices).toEqual([{ id: 'o1', portId: 'TPE', regionId: 'TW', rent: B.homeRent }]);
     expect(s.day).toBe(0);
     expect(s.cash).toBe(B.startCash);

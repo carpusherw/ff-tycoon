@@ -1,4 +1,6 @@
+import { B } from './balance';
 import { foldEffects, nextDayEffects } from './effects';
+import { applyRaises } from './growth';
 import { newId } from './ids';
 import { canLetGo, letGo, letGoCost } from './letGo';
 import { monthEnd } from './money';
@@ -6,6 +8,8 @@ import { createGame } from './newGame';
 import { startHiring } from './staff';
 import { stepDay } from './step';
 import type { DeptKey, Employee, GameState, Task, TaskKind } from './types';
+import { noGrowth } from './testStaff';
+import { recordYearReport } from './yearReport';
 
 function newGame(): GameState {
   return createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
@@ -13,7 +17,7 @@ function newGame(): GameState {
 
 function hire(s: GameState, dept: DeptKey, name: string, salary: number): Employee {
   const e: Employee = { id: newId(s, 'e'), name, officeId: 'o1', dept, isOwner: false, salary, hiredDay: 0,
-    speed: 1, capacity: 3, winRate: 0.3 };
+    speed: 1, capacity: 3, winRate: 0.3, ...noGrowth(salary) };
   s.employees.push(e);
   return e;
 }
@@ -49,6 +53,19 @@ describe('letting an employee go', () => {
     expect(s.yearTotals.salaries).toBe(3200);
     expect(s.employees).not.toContain(nora);
     expect(s.log[0]).toEqual({ day: 12, tone: 'info', msg: { key: 'log.letGo', params: { name: 'Nora Quill', amount: 3200 } } });
+  });
+
+  it('after a raise it costs a month of the raised salary', () => {
+    const s = newGame();
+    const nora = hire(s, 'sales', 'Nora Quill', 3200);
+    s.day = B.daysPerYear;
+    recordYearReport(s);
+    applyRaises(s);
+    s.day += 1;
+    expect(letGoCost(nextDayEffects(s), nora)).toBe(3264);
+    const cash = s.cash;
+    expect(letGo(s, nextDayEffects(s), nora.id)).toEqual({ ok: true });
+    expect(s.cash).toBe(cash - 3264);
   });
 
   it('the cost is the salary as the card shows it, policies included', () => {

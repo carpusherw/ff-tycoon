@@ -7,7 +7,7 @@ import { createGame } from './newGame';
 import { activeShipments } from './overhead';
 import { cancelHiring, hireCandidate, moveOwner, startHiring } from './staff';
 import { stepDay } from './step';
-import { DEPTS, type GameState } from './types';
+import { DEPTS, type Employee, type GameState } from './types';
 
 function newGame(seed = 1): GameState {
   return createGame({ seed, homePortId: 'TPE', mode: 'normal' });
@@ -59,6 +59,21 @@ describe('stepDay', () => {
     expect(s.stats.quotesWon).toBeGreaterThan(0);
     // Day 60 is a month end, which prunes finished shipments, so count the deliveries instead.
     expect(s.stats.delivered.length).toBeGreaterThan(0);
+  });
+
+  it("counts a worked day for a task assigned and finished on the same day, never for the owner", () => {
+    const s = newGame();
+    const clerk: Employee = { id: 'clerk', name: 'Clerk', officeId: s.offices[0].id, dept: 'accounting',
+      isOwner: false, salary: 3000, hiredDay: 0, speed: 1, capacity: 3, winRate: 0.4, potential: 1, stars: 0,
+      workedDays: 0, starDay: null, hiredSalary: 3000, raiseStars: 0 };
+    s.employees.push(clerk);
+    s.tasks.push({ id: 'quick', kind: 'invoice', officeId: clerk.officeId, dept: 'accounting', shipmentId: 'none',
+      workload: 0.5, progress: 0, minDuration: 1, createdDay: 0, deadline: 10, assigneeId: null, late: false,
+      what: null });
+    stepDay(s);
+    expect(s.tasks.some((t) => t.id === 'quick')).toBe(false);
+    expect(clerk.workedDays).toBe(1);
+    expect(s.employees.find((e) => e.isOwner)!.workedDays).toBe(0);
   });
 
   it('same seed, same run', () => {
@@ -189,6 +204,7 @@ describe('stepDay', () => {
       quotesLost: s.stats.quotesLost - before.yearStart.quotesLost,
       shipmentsDelivered: s.stats.delivered.reduce((a, d) => (d.day > first ? a + d.count : a), 0),
       staffEnd: 1,
+      raises: null,
     });
     expect(r.cashEnd).toBeLessThan(0);
     expect(s.yearTotals).toEqual({ salaries: 0, rent: 0, software: 0, fees: 0, hiring: 0, expansion: 0, upgrades: 0 });
@@ -239,12 +255,14 @@ describe('stepDay', () => {
     // GoFreight FMS came to cut the work of Operations tasks. Retaken again for balance round 1's tuned numbers, and
     // again for its 10% lower margin and GoFreight's trimmed prices. The hash alone was retaken when staff names came
     // from each country's own list, and again when a reviewer swapped some of them: the saved names changed, the run
-    // did not.
+    // did not. Retaken for save format 7, whose candidates ask more for their potential and for each year of the game,
+    // so the player hires differently. Retaken when staff came to earn stars as they work, and again for the yearly
+    // raise.
     expect(s.ended).toEqual({ reason: 'completed', day: B.runDays });
-    expect(s.cash).toBe(47916120);
-    expect(s.stats.quotesWon).toBe(78562);
-    expect(s.rngState).toBe(-102477593);
-    expect((hash >>> 0).toString(16)).toBe('75891a9a');
+    expect(s.cash).toBe(55818954);
+    expect(s.stats.quotesWon).toBe(93036);
+    expect(s.rngState).toBe(1387499463);
+    expect((hash >>> 0).toString(16)).toBe('678678ce');
   });
 
   it('step is fast', () => {

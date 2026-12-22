@@ -54,6 +54,28 @@ export const B = {
     baseSalary: { sales: 3200, ops: 3000, accounting: 2800 },
   },
 
+  /**
+   * Growth and raises (Growth and raises in the design). `potentialChance` is the chance of 1 to 5 stars to earn, and
+   * each star of potential adds `potentialSalary` to the asking salary. Stars 1 to 5 come at `starDays` worked days;
+   * each gives `starSpeed` of the speed hired with, `starWinRate` to Sales, and 1 capacity at the stars in
+   * `capacityAtStars`. At a year end everyone gets `raiseAll`, and `raisePerStar` more for each star earned since the
+   * last one; a candidate asks `askingPerYear` more for each year of the game. A star's "↑" mark shows for
+   * `markDays`; when more than `sharedLogOver` people in the company earn a star on one day, they share one log line.
+   */
+  growth: {
+    potentialChance: [0.25, 0.3, 0.25, 0.14, 0.06],
+    potentialSalary: 0.02,
+    starDays: [120, 300, 540, 840, 1200],
+    starSpeed: 0.08,
+    starWinRate: 0.02,
+    capacityAtStars: [1, 3],
+    raiseAll: 0.02,
+    raisePerStar: 0.06,
+    askingPerYear: 0.02,
+    markDays: 7,
+    sharedLogOver: 3,
+  },
+
   score: { officeValue: 50000, agentContractValue: 5000 },
 
   ship: { kmPerDay: 750, minTransitDays: 3 },

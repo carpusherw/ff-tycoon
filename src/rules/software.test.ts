@@ -31,6 +31,7 @@ import {
 import { stepDay } from './step';
 import type { Employee, GameState, Mode, NewsCard, Task } from './types';
 import { buyUpgrade } from './upgrades';
+import { noGrowth } from './testStaff';
 
 function newGame(mode: Mode = 'normal', seed = 1): GameState {
   return createGame({ seed, homePortId: 'TPE', mode });
@@ -731,7 +732,7 @@ describe('Kludgeport outages', () => {
 
   function opsStaff(s: GameState, officeId: string): Employee {
     const e: Employee = { id: newId(s, 'e'), name: 'Test Staff', officeId, dept: 'ops', isOwner: false, salary: 3000,
-      hiredDay: 0, speed: 1, capacity: 3, winRate: 0.4 };
+      hiredDay: 0, speed: 1, capacity: 3, winRate: 0.4, ...noGrowth(3000) };
     s.employees.push(e);
     return e;
   }

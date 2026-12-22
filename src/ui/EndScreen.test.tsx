@@ -24,6 +24,7 @@ const REPORT: YearReport = {
   quotesLost: 10,
   shipmentsDelivered: 25,
   staffEnd: 4,
+  raises: null,
 };
 
 /** A new game (1 office + 2 agents = $60,000 network) that ended on `day`, with one active customer who paid $45,000. */

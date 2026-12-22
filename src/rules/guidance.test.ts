@@ -12,13 +12,17 @@ import {
   partOfUpgrade,
   revealDue,
   revealPart,
-  type GuidePart,
+  TIP_NOTES,
+  type NotePart,
 } from './guidance';
+import { nextDayEffects } from './effects';
+import { cancelHiring, startHiring } from './staff';
 import { createGame } from './newGame';
 import { dismissCard } from './software';
 import { stepDay } from './step';
 import { ship } from './testShips';
 import type { GameState, NewsCard } from './types';
+import { noGrowth } from './testStaff';
 
 const opts = { seed: 1, homePortId: 'TPE', mode: 'normal' } as const;
 
@@ -31,7 +35,7 @@ function staffed(s: GameState): GameState {
   s.cash = 10_000_000;
   for (const dept of ['ops', 'accounting'] as const) {
     s.employees.push({ id: `staff-${dept}`, name: 'Test Staff', officeId: 'o1', dept, isOwner: false, salary: 3000,
-      hiredDay: 0, speed: 1, capacity: 3, winRate: 0.4 });
+      hiredDay: 0, speed: 1, capacity: 3, winRate: 0.4, ...noGrowth(3000) });
   }
   return s;
 }
@@ -59,7 +63,7 @@ function playAnswering(s: GameState, day: number): void {
   }
 }
 
-const note = (part: GuidePart): NewsCard => ({ kind: 'note', part });
+const note = (part: NotePart): NewsCard => ({ kind: 'note', part });
 const launch: NewsCard = { kind: 'launch', productId: 'gofreightFms', form: 'news', params: {} };
 
 describe('the guide notes', () => {
@@ -95,7 +99,7 @@ describe('the guide notes', () => {
 describe('parts that start hidden', () => {
   it('parts appear on days 60, 90, 120, 150 and 360, each with one note and the news pause', () => {
     const s = guided();
-    const seen: Partial<Record<GuidePart, number>> = {};
+    const seen: Partial<Record<NotePart, number>> = {};
     while (s.day < 400) {
       stepDay(s);
       for (const c of s.cards) if (c.kind === 'note') seen[c.part] = s.day;
@@ -249,5 +253,65 @@ describe('ending guidance', () => {
     endTour(off);
     expect(off.guidance).toBeNull();
     expect(off.cards).toEqual([]);
+  });
+});
+
+describe('the reading-a-candidate note (a tip: it hides nothing)', () => {
+  const hire = (s: GameState) => startHiring(s, nextDayEffects(s), 'o1', 'ops');
+
+  it("is its own part, pointing at a candidate's stats, and no part of the screen", () => {
+    // Its part keeps the id `potential`, which saves hold.
+    expect(TIP_NOTES).toEqual([{ part: 'potential', textKey: 'guide.note.candidate', target: 'candidateStats' }]);
+    expect(GUIDE_PARTS).not.toContain('potential');
+  });
+
+  it("a guided run's first job ad queues the note first in line, with the news pause; the second queues nothing", () => {
+    const s = guided();
+    // A card waiting behind the board's popovers when the job ad is posted stays behind the note.
+    s.cards.push(launch);
+    expect(hire(s)).toEqual({ ok: true });
+    expect(s.cards).toEqual([note('potential'), launch]);
+    expect(s.pauseReasons).toEqual(['news']);
+    // It shows nothing new and carries no dot: every hidden part stays hidden.
+    expect(s.guidance).toEqual({ tourPending: false, revealed: ['potential'], fresh: [] });
+    expect(GUIDE_PARTS.some((p) => isRevealed(s, p))).toBe(false);
+
+    s.cards = [];
+    s.pauseReasons = [];
+    cancelHiring(s);
+    expect(hire(s)).toEqual({ ok: true });
+    expect(s.cards).toEqual([]);
+    expect(s.pauseReasons).toEqual([]);
+  });
+
+  it('a job ad that fails, or a run with the tutorial off, queues nothing', () => {
+    const poor = guided();
+    poor.cash = 0;
+    expect(hire(poor).ok).toBe(false);
+    expect(poor.cards).toEqual([]);
+    expect(poor.guidance!.revealed).toEqual([]);
+
+    const off = staffed(createGame(opts));
+    expect(hire(off)).toEqual({ ok: true });
+    expect(off.cards).toEqual([]);
+    expect(off.pauseReasons).toEqual([]);
+  });
+
+  it('a guided run from before staff depth, its parts all shown, gets the note at its next job ad', () => {
+    const s = guided();
+    for (const part of GUIDE_PARTS) revealPart(s, part, { note: false });
+    for (const part of GUIDE_PARTS) markSeen(s, part);
+    hire(s);
+    expect(s.cards).toEqual([note('potential')]);
+    expect(s.guidance!.revealed).toEqual([...GUIDE_PARTS, 'potential']);
+    expect(s.guidance!.fresh).toEqual([]);
+  });
+
+  it('switching the tutorial off drops the queued note', () => {
+    const s = guided();
+    hire(s);
+    endGuidance(s);
+    expect(s.cards).toEqual([]);
+    expect(s.pauseReasons).toEqual([]);
   });
 });

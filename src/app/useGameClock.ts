@@ -18,7 +18,10 @@ export interface GameClock {
   lastSpeed: Exclude<Speed, 0>;
   /** Clears the pause reasons and plays at `lastSpeed` (once any `pauseFor` hold has ended). */
   resume(): void;
-  /** Pauses until the returned function is called, which brings back the speed from before. */
+  /**
+   * Pauses until the returned function is called, which brings back the speed from before: the last speed played when
+   * it was a pause reason that had stopped the clock, and the reasons are gone by then.
+   */
   pauseFor(reason: string): () => void;
 }
 
@@ -43,6 +46,8 @@ export function useGameClock(store: GameStore, settings: Settings, onSaved?: (ok
   const speedRef = useRef(speed);
   // The last speed actually played (never 0), which Resume comes back to; a fresh load starts at 1×.
   const lastPlayedRef = useRef<Exclude<Speed, 0>>(speed || 1);
+  // Whether a pause reason stopped the clock (a loaded save holding one, or the day it came), not the player.
+  const stoppedByReasonRef = useRef(speed === 0 && mustPause(store.getState(), settings.autoPause));
   const autoPauseRef = useRef(settings.autoPause);
   const clockRef = useRef<Clock | null>(null);
   const holdsRef = useRef({ active: new Set<{ reason: string }>(), restoreTo: 1 as Speed });
@@ -66,7 +71,10 @@ export function useGameClock(store: GameStore, settings: Settings, onSaved?: (ok
     (v: Speed) => {
       const pausing = v === 0 && speedRef.current !== 0;
       speedRef.current = v;
-      if (v !== 0) lastPlayedRef.current = v;
+      if (v !== 0) {
+        lastPlayedRef.current = v;
+        stoppedByReasonRef.current = false;
+      }
       clockRef.current?.setSpeed(v);
       setSpeedState(v);
       if (pausing) save();
@@ -83,6 +91,7 @@ export function useGameClock(store: GameStore, settings: Settings, onSaved?: (ok
         return;
       }
       if (v !== 0 && mustPause(store.getState(), autoPauseRef.current)) return;
+      stoppedByReasonRef.current = false;
       applySpeed(v);
     },
     [store, applySpeed],
@@ -106,7 +115,10 @@ export function useGameClock(store: GameStore, settings: Settings, onSaved?: (ok
         // Stopping the clock saves too, so a month end that pauses (a year end) saves once.
         const pausing = mustPause(after, autoPauseRef.current);
         if (monthOf(after.day) !== monthOf(before.day) && !(pausing && speedRef.current !== 0)) save();
-        if (pausing) applySpeed(0);
+        if (pausing) {
+          stoppedByReasonRef.current = true;
+          applySpeed(0);
+        }
       },
     });
     clock.setSpeed(speedRef.current);
@@ -142,7 +154,11 @@ export function useGameClock(store: GameStore, settings: Settings, onSaved?: (ok
   const pauseFor = useCallback(
     (reason: string) => {
       const holds = holdsRef.current;
-      if (holds.active.size === 0) holds.restoreTo = speedRef.current;
+      // A clock a pause reason stopped comes back, once the reasons are gone, to the last speed played, as Resume
+      // does; one the player paused stays paused.
+      if (holds.active.size === 0) {
+        holds.restoreTo = speedRef.current === 0 && stoppedByReasonRef.current ? lastPlayedRef.current : speedRef.current;
+      }
       const hold = { reason };
       holds.active.add(hold);
       setHeld(true);

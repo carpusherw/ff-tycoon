@@ -152,6 +152,32 @@ describe('useGameClock', () => {
     unmount();
   });
 
+  it('a hold over a clock a pause reason stopped comes back to the last speed played once the reason is gone', () => {
+    // Loaded with a note's pause: stopped by the reason, not by the player.
+    const s = gameOnDay(10);
+    s.pauseReasons = ['news'];
+    const store = createGameStore(s);
+    const { result, unmount } = mount(store, true);
+    expect(result.current.speed).toBe(0);
+    let restore = () => {};
+    act(() => {
+      restore = result.current.pauseFor('hiring');
+    });
+    // The note is put away during the hold, without Resume.
+    act(() => store.update((d) => void (d.pauseReasons = [])));
+    act(() => restore());
+    expect(result.current.speed).toBe(1);
+
+    // Paused by the player, the clock stays paused after a hold.
+    act(() => result.current.setSpeed(0));
+    act(() => {
+      restore = result.current.pauseFor('hiring');
+    });
+    act(() => restore());
+    expect(result.current.speed).toBe(0);
+    unmount();
+  });
+
   it('pauseFor pauses until its restore function runs, then brings back the previous speed', () => {
     const store = createGameStore(gameOnDay(0));
     const { result, unmount } = mount(store, true);

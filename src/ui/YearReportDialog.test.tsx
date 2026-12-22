@@ -21,12 +21,13 @@ const REPORT: YearReport = {
   quotesLost: 4,
   shipmentsDelivered: 30,
   staffEnd: 6,
+  raises: null,
 };
 
-function mount(lang: Lang = 'en') {
+function mount(lang: Lang = 'en', report: YearReport = REPORT, nameLang?: string) {
   render(
     <I18nProvider lang={lang}>
-      <YearReportDialog report={REPORT} onContinue={() => {}} />
+      <YearReportDialog report={report} nameLang={nameLang} onContinue={() => {}} />
     </I18nProvider>,
   );
   return screen.getByRole('dialog');
@@ -52,5 +53,49 @@ describe('YearReportDialog', () => {
     ['zh-Hans', '拓展（国外代理与办公室）'],
   ])('names the Expansion row in %s', (lang, label) => {
     expect(row(mount(lang), label)).toBe('−$55,000');
+  });
+
+  describe('the raises note', () => {
+    const raised = (topName: string): YearReport => ({
+      ...REPORT,
+      raises: { total: 4_200, topName, topOfficeId: 'o1', topAmount: 600 },
+    });
+    const note = (dialog: HTMLElement) => dialog.querySelector<HTMLElement>('.report-note');
+
+    it('sits under Salaries as a note, with nothing in the figures column', () => {
+      const dialog = mount('en', raised('Nora'), 'en');
+      const salaries = within(dialog).getByText('Salaries', { selector: 'dt' }).closest('.money-row')!;
+      expect(note(dialog)).toHaveTextContent('Raises from this month: +$4,200 / mo · biggest: Nora +$600 / mo');
+      expect(salaries.contains(note(dialog))).toBe(true);
+      // The Salaries figure is the year's alone: the raises start next month, so they aren't in the profit's sum.
+      expect(row(dialog, 'Salaries')).toBe('−$40,000');
+      // The name is drawn as a name, in its own language.
+      const name = note(dialog)!.querySelector('bdi')!;
+      expect(name).toHaveTextContent('Nora');
+      expect(name).toHaveAttribute('lang', 'en');
+    });
+
+    it("an Arabic name keeps its writing's language and is isolated from the amount after it", () => {
+      const dialog = mount('en', raised('محمد'), 'ar');
+      const name = note(dialog)!.querySelector('bdi')!;
+      expect(name).toHaveTextContent('محمد');
+      expect(name).toHaveAttribute('lang', 'ar');
+      expect(note(dialog)).toHaveTextContent('biggest: محمد +$600 / mo');
+    });
+
+    it.each<[Lang, string, string]>([
+      ['zh-Hant', '本月起調薪：每月 +$4,200 · 加最多的是怡君：每月 +$600', '怡君'],
+      ['zh-Hans', '本月起调薪：每月 +$4,200 · 加得最多的是怡君：每月 +$600', '怡君'],
+      // A Latin name gets Chinese typesetting's space against the Chinese before it.
+      ['zh-Hant', '本月起調薪：每月 +$4,200 · 加最多的是 Nora：每月 +$600', 'Nora'],
+    ])('reads in %s: %s', (lang, text, name) => {
+      expect(note(mount(lang, raised(name), undefined))!.textContent).toBe(text);
+    });
+
+    it('a year without raises shows no note', () => {
+      const dialog = mount();
+      expect(note(dialog)).toBeNull();
+      expect(dialog).not.toHaveTextContent('Raises');
+    });
   });
 });

@@ -1,5 +1,6 @@
 import { B } from '../rules/balance';
 import { nextDayEffects } from '../rules/effects';
+import { potentialOf } from '../rules/growth';
 import { drawSchedule } from '../rules/marketEvents';
 import { AGENT_NAMES } from '../rules/names';
 import { createGame } from '../rules/newGame';
@@ -79,6 +80,11 @@ function asVersion1(s: GameState): Record<string, any> {
     delete old[key];
   }
   if (old.hiring) delete old.hiring.rollSize;
+  for (const e of old.employees) {
+    for (const key of ['potential', 'stars', 'workedDays', 'starDay', 'hiredSalary', 'raiseStars']) delete e[key];
+  }
+  for (const c of old.hiring?.candidates ?? []) delete c.potential;
+  for (const r of old.yearReports) delete r.raises;
   for (const totals of [old.yearTotals, ...old.yearReports]) {
     delete totals.software;
     delete totals.upgrades;
@@ -513,10 +519,13 @@ describe('persistence', () => {
       expect(loaded!.hiring).toBeNull();
       // The v2 → v3 step starts the M3 fields afresh: the overhead ramps in from the save's day, not yet noticed. The
       // v4 → v5 step draws the run's market events from 30 days on. The v5 → v6 step doubles everyone's capacity and
-      // counts every delivery as sold.
+      // counts every delivery as sold. The v6 → v7 step gives each employee the potential of their id, as earned
+      // nothing, at the salary they have.
       const from = Math.max(s.day + B.events.oldSaveDelay, B.events.firstDay);
       const events = { ...drawSchedule(s.seed, from), live: [], news: [], tipShown: false };
-      const employees = s.employees.map((e) => ({ ...e, capacity: e.capacity * 2 }));
+      const employees = s.employees.map((e) => ({
+        ...e, capacity: e.capacity * 2, potential: e.isOwner ? 0 : potentialOf(s.seed, e.id), hiredSalary: e.salary,
+      }));
       const stats = { ...s.stats, delivered: s.stats.delivered.map((d) => ({ ...d, sold: d.count })) };
       expect(loaded).toEqual({ ...s, hiring: null, agents: namedAsMigrated(s), overheadNoticed: false,
         overheadRampFrom: s.day, events, employees, stats });

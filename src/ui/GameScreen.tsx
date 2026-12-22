@@ -8,7 +8,7 @@ import type { MsgKey } from '../i18n';
 import { nextDayEffects } from '../rules/effects';
 import { endGuidance, endTour } from '../rules/guidance';
 import type { UpgradeId } from '../rules/catalog';
-import { GUIDE_NOTES, GUIDE_PARTS, isFresh, isRevealed, markSeen, revealPart, type GuidePart, type GuideTargetId } from '../rules/guidance';
+import { GUIDE_PARTS, isFresh, isRevealed, markSeen, noteOf, revealPart, type GuidePart, type GuideTargetId } from '../rules/guidance';
 import { cardWaiting } from '../rules/eventStep';
 import { letGo } from '../rules/letGo';
 import type { MarketEvent } from '../rules/marketEvents';
@@ -19,12 +19,13 @@ import { buyUpgrade, setPolicy } from '../rules/upgrades';
 import { PORTS, type PortId } from '../rules/world';
 import { runAction } from './actions';
 import { DepartmentBoard, type HireError } from './DepartmentBoard';
+import { nameLangOf } from './format';
 import { GuideBubble, guideAttr } from './guide/GuideBubble';
 import { NewDot } from './guide/NewDot';
 import { GuidedTour } from './guide/GuidedTour';
 import { GUIDE_PLACES, type PhoneTab } from './guide/places';
 import { tourSteps } from './guide/tour';
-import { HiringDialog } from './HiringDialog';
+import { cardStats, HiringDialog } from './HiringDialog';
 import { HotkeyHelpDialog } from './HotkeyHelpDialog';
 import { NewsCardDialog } from './NewsCardDialog';
 import { EventCardDialog } from './news/EventCardDialog';
@@ -165,8 +166,8 @@ export function GameScreen({
     () => reopened && ({ kind: 'event', event: reopened.event, ...reopened.card, tip: false } as const),
     [reopened],
   );
-  const dialogOpen =
-    hiringOpen ||
+  // Every dialog but the hiring one, which the stars note shows over.
+  const otherDialogOpen =
     settingsOpen ||
     helpOpen ||
     softwareOpen ||
@@ -174,6 +175,7 @@ export function GameScreen({
     shownSheet !== null ||
     newsSheet ||
     reopenedShown;
+  const dialogOpen = hiringOpen || otherDialogOpen;
   // A guided new game opens with its tour, paused on day 0: a modal like the dialogs, so cards and keys wait. The step
   // is the screen's own, so a reload starts the tour again from the top.
   const tourOpen = state.guidance?.tourPending === true && !frozen;
@@ -186,7 +188,12 @@ export function GameScreen({
   const otherOpen = dialogOpen || tourOpen;
   // A card or the report also waits for an open popover, which isn't modal, so the board stays live for it.
   const waiting = otherOpen || popovers > 0;
-  const card = !frozen && !waiting ? (state.cards[0] ?? null) : null;
+  // The reading-a-candidate note is about the hiring dialog, so it is the one card that shows over it (over popovers too, which
+  // the dialog's backdrop covers). The rules queue it first in line.
+  const first = state.cards[0] ?? null;
+  const hiringTip =
+    hiringOpen && !otherDialogOpen && !tourOpen && first?.kind === 'note' && first.part === 'potential';
+  const card = !frozen && (!waiting || hiringTip) ? first : null;
   // A note about a part that has just appeared is drawn as the guide bubble; any other card as the news card.
   const note = card?.kind === 'note' ? card : null;
   const newsCard = card && (card.kind === 'launch' || card.kind === 'away') ? card : null;
@@ -404,12 +411,21 @@ export function GameScreen({
     },
     [store, reveal],
   );
-  const noteGuide = note ? GUIDE_NOTES.find((n) => n.part === note.part) : undefined;
+  const noteGuide = note ? noteOf(note.part) : undefined;
   // Before the bubble measures, so it finds its button there.
   useLayoutEffect(() => {
     if (narrow && noteGuide) showTarget(noteGuide.target);
   }, [narrow, noteGuide, showTarget]);
-  const putNoteAway = () => putCardAway(false);
+  // The reading-a-candidate note leaves the clock to the hiring dialog, which holds it (with "Pause for big moments" on) until it
+  // closes and then comes back to the speed from before.
+  const putNoteAway = () => (hiringTip ? store.update(dismissCard) : putCardAway(false));
+  // The reading-a-candidate note lists the stats the hiring dialog's cards show, by the names they show them under.
+  const candidateNote = note?.part === 'potential';
+  const statLines = candidateNote
+    ? cardStats(state.hiring?.dept ?? 'sales').map(({ name, about }) =>
+        i18n.tx('guide.note.candidate.line', { name: <b>{t(name)}</b>, text: t(about) }),
+      )
+    : undefined;
   // On the phone each tour step first brings its target's tab (and for the owner's chip or Hire, their department).
   const tourTarget = tourShown ? ((narrow && tourGuide[tourAt].narrowTargets) || tourGuide[tourAt].targets)[0] : null;
   useLayoutEffect(() => {
@@ -636,7 +652,7 @@ export function GameScreen({
         </div>
         {!frozen && (
           <>
-            <HiringDialog store={store} onClosed={returnFocus} />
+            <HiringDialog store={store} onClosed={returnFocus} noteOpen={hiringTip} />
             <SoftwareDialog
               store={store}
               open={softwareOpen}
@@ -694,6 +710,9 @@ export function GameScreen({
               <GuideBubble
                 key={note.part}
                 targets={[noteGuide.target]}
+                // Kept off every candidate, so the first one's Hire and the others' cards stay in sight.
+                avoid={candidateNote ? '.hire .cands' : undefined}
+                wide={candidateNote}
                 label={t('guide.new')}
                 onEscape={putNoteAway}
                 keys={{ enter: putNoteAway }}
@@ -704,10 +723,15 @@ export function GameScreen({
                   </button>
                 }
               >
-                <NoteText text={t(noteGuide.textKey)} />
+                <NoteText text={t(noteGuide.textKey)} list={statLines} />
               </GuideBubble>
             )}
-            <YearReportDialog report={report} onContinue={clock.resume} onClosed={focusRoot} />
+            <YearReportDialog
+              report={report}
+              nameLang={report?.raises ? nameLangOf(state, report.raises.topOfficeId, report.raises.topName) : undefined}
+              onContinue={clock.resume}
+              onClosed={focusRoot}
+            />
             <HotkeyHelpDialog
               open={helpOpen}
               onClose={() => setHelpOpen(false)}
@@ -784,7 +808,22 @@ function ScreenContexts({
 }
 
 /** A note's text, its first sentence ("New: department upgrades.") in bold. */
-function NoteText({ text }: { text: string }) {
+/** A note's text, its first sentence the bold lead; with `list`, the text is a bold title over the list. */
+function NoteText({ text, list }: { text: string; list?: readonly ReactNode[] }) {
+  if (list)
+    return (
+      <>
+        <p>
+          <b>{text}</b>
+        </p>
+        {/* Drawn without bullets; the role keeps it a list for Safari's screen reader, which drops it then. */}
+        <ul className="guide-list" role="list">
+          {list.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ul>
+      </>
+    );
   const lead = /^(.+?(?:\.(?=\s)|。))(.*)$/su.exec(text);
   return (
     <p>

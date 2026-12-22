@@ -8,7 +8,7 @@
 // After a change to `B.events`, `--with earlier.jsonl` plays only the events-on runs and takes the events-off ones from
 // the earlier check, which refuses unless that check played the same game and players and holds every run needed.
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +27,9 @@ const sim = () => load('scripts/simulate-events.ts');
  */
 async function fingerprints(B) {
   const { sourcesOf } = await load('scripts/check-sources.ts');
-  const read = (path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : undefined);
+  // A folder isn't a source: an import of one names its `index.ts`.
+  const isFile = (path) => statSync(join(root, path), { throwIfNoEntry: false })?.isFile() ?? false;
+  const read = (path) => (isFile(path) ? readFileSync(join(root, path), 'utf8') : undefined);
   const files = sourcesOf('scripts/simulate-events.ts', read).filter((f) => f !== 'src/rules/balance.ts').sort();
   const hash = (...parts) => createHash('sha256').update(parts.join('\0')).digest('hex').slice(0, 16);
   const { events, ...rest } = B;

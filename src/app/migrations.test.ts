@@ -4,6 +4,7 @@ import { nextDayEffects } from '../rules/effects';
 import { cashFlowPerMonth, revenueSince } from '../rules/money';
 import { AGENT_NAMES } from '../rules/names';
 import { drawSchedule } from '../rules/marketEvents';
+import { potentialOf } from '../rules/growth';
 import { createGame } from '../rules/newGame';
 import { companyValue } from '../rules/score';
 import { dismissCard, isLaunched, launchDays } from '../rules/software';
@@ -43,6 +44,11 @@ const v5Saves = Object.entries(
   import.meta.glob<string>('./__fixtures__/saves/v5/*.json', { eager: true, query: '?raw', import: 'default' }),
 ).map(([path, raw]) => [path.replace('./__fixtures__/saves/v5/', ''), JSON.parse(raw) as SaveRecord] as const);
 
+/** The frozen version-6 saves, by file name. */
+const v6Saves = Object.entries(
+  import.meta.glob<string>('./__fixtures__/saves/v6/*.json', { eager: true, query: '?raw', import: 'default' }),
+).map(([path, raw]) => [path.replace('./__fixtures__/saves/v6/', ''), JSON.parse(raw) as SaveRecord] as const);
+
 /** A version-4 list of shipments or tasks as version 5 has it. */
 const v5Shipments = (list: SaveRecord[]) => list.map((sh) => ({ ...sh, voyage: null, readyDay: null }));
 const v5Tasks = (list: SaveRecord[]) => list.map((t) => ({ ...t, what: null }));
@@ -58,6 +64,25 @@ const v6Stats = (stats: SaveRecord) => ({
   delivered: stats.delivered.map((d: SaveRecord) => ({ ...d, sold: d.count })),
 });
 
+/** A version-6 list of employees as version 7 has it, in a run with `seed`: a potential and nothing earned. */
+const v7Employees = (list: SaveRecord[], seed: number) =>
+  list.map((e) => ({
+    ...e, potential: e.isOwner ? 0 : potentialOf(seed, e.id), stars: 0, workedDays: 0, starDay: null,
+    hiredSalary: e.salary, raiseStars: 0,
+  }));
+/** A version-6 hiring session as version 7 has it: each well-formed candidate gets a potential. */
+const v7Hiring = (h: SaveRecord | null, seed: number) =>
+  h === null
+    ? null
+    : {
+        ...h,
+        candidates: h.candidates.map((c: SaveRecord | null) =>
+          typeof c?.candidateId === 'string' ? { ...c, potential: potentialOf(seed, c.candidateId) } : c,
+        ),
+      };
+/** Version-6 year reports as version 7 has them: no raises. */
+const v7Reports = (list: SaveRecord[]) => list.map((r) => ({ ...r, raises: null }));
+
 /** What `migrateSave` makes of `raw`, which must succeed. */
 function migrated(raw: unknown): SaveRecord {
   const result = migrateSave(structuredClone(raw));
@@ -66,10 +91,10 @@ function migrated(raw: unknown): SaveRecord {
 }
 
 describe('migrateSave', () => {
-  it('the current version is 6, a new game has it, and versions 1 to 5 have an upgrade step', () => {
-    expect(CURRENT_SAVE_VERSION).toBe(6);
+  it('the current version is 7, a new game has it, and versions 1 to 6 have an upgrade step', () => {
+    expect(CURRENT_SAVE_VERSION).toBe(7);
     expect(newGame().version).toBe(CURRENT_SAVE_VERSION);
-    expect(Object.keys(migrations)).toEqual(['1', '2', '3', '4', '5']);
+    expect(Object.keys(migrations)).toEqual(['1', '2', '3', '4', '5', '6']);
   });
 
   it('passes a current save through unchanged', () => {
@@ -94,10 +119,10 @@ describe('migrateSave', () => {
     expect(result).toEqual({ ok: false, reason: expect.stringMatching(/newer version/) });
   });
 
-  it('a save claiming version 7 is refused as newer', () => {
-    expect(migrateSave({ ...asJson(newGame()), version: 7 })).toEqual({
+  it('a save claiming version 8 is refused as newer', () => {
+    expect(migrateSave({ ...asJson(newGame()), version: 8 })).toEqual({
       ok: false,
-      reason: expect.stringMatching(/newer version \(save version 7\)/),
+      reason: expect.stringMatching(/newer version \(save version 8\)/),
     });
   });
 
@@ -166,10 +191,11 @@ describe('migrateSave', () => {
       ['a candidate with a NaN speed', { officeId: 'o1', dept: 'ops', candidates: [{ candidateId: 'c1', name: 'Mei', salary: 3000, speed: NaN, capacity: 2, winRate: 0 }] }],
     ])('leaves a pre-slots session with %s for validation to reject', (_name, hiring) => {
       const old = { ...v1NewGame(), hiring };
-      // The version 2 → 3 step gives any session its roll size and 5 → 6 doubles its candidates' capacity;
-      // validation still rejects the rest of it.
+      // The version 2 → 3 step gives any session its roll size, 5 → 6 doubles its candidates' capacity and 6 → 7
+      // gives each a potential; validation still rejects the rest of it.
       expect(migrateSave(old)).toEqual({
-        ok: true, state: { ...migrated(v1NewGame()), hiring: v6Hiring({ ...hiring, rollSize: 3 }) },
+        ok: true,
+        state: { ...migrated(v1NewGame()), hiring: v7Hiring(v6Hiring({ ...hiring, rollSize: 3 }), v1NewGame().seed) },
       });
       expect(isValidSave(migrated(old))).toBe(false);
     });
@@ -292,10 +318,10 @@ describe('migrateSave', () => {
   });
   describe('version 2 to 3', () => {
     it.each(v2Saves)('v2 → v3 starts with no software and keeps the rest (%s)', (_name, v2) => {
-      // Loading goes on to version 6; the later steps add `guidance`, `events` and the ships' voyages, double
-      // capacity and count every delivery as sold.
+      // Loading goes on to version 7; the later steps add `guidance`, `events` and the ships' voyages, double
+      // capacity, count every delivery as sold and give staff their potential.
       const v3 = migrated(v2);
-      expect(v3.version).toBe(6);
+      expect(v3.version).toBe(7);
       expect(isValidSave(v3)).toBe(true);
 
       expect(v3.subscriptions).toEqual([]);
@@ -308,11 +334,13 @@ describe('migrateSave', () => {
       expect(v3.overheadNoticed).toBe(false);
       expect(v3.overheadRampFrom).toBe(v2.day);
       expect(v3.yearTotals).toEqual({ ...v2.yearTotals, software: 0, upgrades: 0 });
-      expect(v3.yearReports).toEqual(v2.yearReports.map((r: SaveRecord) => ({ ...r, software: 0, upgrades: 0 })));
-      expect(v3.hiring).toEqual(v2.hiring === null ? null : v6Hiring({ ...v2.hiring, rollSize: 3 }));
+      expect(v3.yearReports).toEqual(
+        v7Reports(v2.yearReports.map((r: SaveRecord) => ({ ...r, software: 0, upgrades: 0 }))),
+      );
+      expect(v3.hiring).toEqual(v2.hiring === null ? null : v7Hiring(v6Hiring({ ...v2.hiring, rollSize: 3 }), v2.seed));
       expect(v3.shipments).toEqual(v5Shipments(v2.shipments));
       expect(v3.tasks).toEqual(v5Tasks(v2.tasks));
-      expect(v3.employees).toEqual(v6Capacity(v2.employees));
+      expect(v3.employees).toEqual(v7Employees(v6Capacity(v2.employees), v2.seed));
       expect(v3.stats).toEqual(v6Stats(v2.stats));
       for (const key of ['cash', 'day', 'rngState', 'nextId', 'seed', 'mode', 'offices', 'agents', 'customers', 'log', 'yearStart', 'ended']) {
         expect(v3[key], key).toEqual(v2[key]);
@@ -367,7 +395,7 @@ describe('migrateSave', () => {
       const [, v2] = v2Saves.find(([name]) => name === 'day-0150-hiring-open.json')!;
       expect(v2.hiring).not.toBeNull();
       const v3 = migrated(v2);
-      expect(v3.hiring).toEqual(v6Hiring({ ...v2.hiring, rollSize: 3 }));
+      expect(v3.hiring).toEqual(v7Hiring(v6Hiring({ ...v2.hiring, rollSize: 3 }), v2.seed));
       expect(isValidSave(v3)).toBe(true);
       // The places of the roll are counted against its roll size.
       expect(isValidSave({ ...v3, hiring: { ...v3.hiring, rollSize: 4 } })).toBe(false);
@@ -380,7 +408,7 @@ describe('migrateSave', () => {
       expect(v3Saves.length).toBeGreaterThan(0);
       for (const [, raw] of v3Saves) {
         const s = migrated(raw);
-        expect(s.version).toBe(6);
+        expect(s.version).toBe(7);
         expect(s.guidance).toBeNull();
         expect(isValidSave(s)).toBe(true);
         expect(s.rngState).toBe((raw as SaveRecord).rngState);
@@ -396,9 +424,10 @@ describe('migrateSave', () => {
 
   describe('version 4 to 5', () => {
     it.each(v4Saves)('v4 → v5 draws events at least 30 days ahead, leaves the random stream alone and shows the news at once (%s)', (_name, v4) => {
-      // Loading goes on to version 6, which doubles capacity and counts every delivery as sold.
+      // Loading goes on to version 7: version 6 doubles capacity and counts every delivery as sold, and version 7
+      // gives staff their potential.
       const v5 = migrated(v4);
-      expect(v5.version).toBe(6);
+      expect(v5.version).toBe(7);
       expect(isValidSave(v5)).toBe(true);
       expect(v5.rngState).toBe(v4.rngState);
 
@@ -419,13 +448,14 @@ describe('migrateSave', () => {
 
       expect(v5.shipments).toEqual(v5Shipments(v4.shipments));
       expect(v5.tasks).toEqual(v5Tasks(v4.tasks));
-      expect(v5.employees).toEqual(v6Capacity(v4.employees));
-      expect(v5.hiring).toEqual(v6Hiring(v4.hiring));
+      expect(v5.employees).toEqual(v7Employees(v6Capacity(v4.employees), v4.seed));
+      expect(v5.hiring).toEqual(v7Hiring(v6Hiring(v4.hiring), v4.seed));
       expect(v5.stats).toEqual(v6Stats(v4.stats));
+      expect(v5.yearReports).toEqual(v7Reports(v4.yearReports));
       const { events: _e, guidance: _g, shipments: _s, tasks: _t, employees: _em, hiring: _h, stats: _st, version: _v,
-        ...rest } = v5;
+        yearReports: _r, ...rest } = v5;
       const { guidance: _g4, shipments: _s4, tasks: _t4, employees: _em4, hiring: _h4, stats: _st4, version: _v4,
-        ...rest4 } = v4;
+        yearReports: _r4, ...rest4 } = v4;
       expect(rest).toEqual(rest4);
     });
 
@@ -444,18 +474,19 @@ describe('migrateSave', () => {
       ...v1Saves.map(([name, raw]) => [`v1/${name}`, raw] as const),
       ...v2Saves.map(([name, raw]) => [`v2/${name}`, raw] as const),
       ...v3Saves.map(([name, raw]) => [`v3/${name}`, raw] as const),
-    ])('v1 to v3 saves still reach v6 (%s)', (_name, old) => {
-      const steps = [1, 2, 3, 4, 5].map((n) => vi.spyOn(migrations, n));
+    ])('v1 to v3 saves still reach v7 (%s)', (_name, old) => {
+      const steps = [1, 2, 3, 4, 5, 6].map((n) => vi.spyOn(migrations, n));
       try {
-        const v6 = migrated(old);
+        const v7 = migrated(old);
         steps.forEach((step, i) => expect(step).toHaveBeenCalledTimes(i + 1 >= old.version ? 1 : 0));
         expect(steps[3].mock.calls[0][0].version).toBe(4);
         expect(steps[4].mock.calls[0][0].version).toBe(5);
-        expect(v6.version).toBe(6);
-        expect(v6.guidance).toBeNull();
-        expect(v6.events.schedule[0].day).toBeGreaterThanOrEqual(Math.max(old.day + 30, B.events.firstDay));
-        expect(isValidSave(v6)).toBe(true);
-        expect(v6.rngState).toBe(old.rngState);
+        expect(steps[5].mock.calls[0][0].version).toBe(6);
+        expect(v7.version).toBe(7);
+        expect(v7.guidance).toBeNull();
+        expect(v7.events.schedule[0].day).toBeGreaterThanOrEqual(Math.max(old.day + 30, B.events.firstDay));
+        expect(isValidSave(v7)).toBe(true);
+        expect(v7.rngState).toBe(old.rngState);
       } finally {
         steps.forEach((step) => step.mockRestore());
       }
@@ -475,9 +506,8 @@ describe('migrateSave', () => {
     });
 
     it("doubles everyone's capacity once, the owner's and the open job ad's candidates' too, and counts every old delivery as sold", () => {
-      const v6 = migrated(hiringOpen);
-      expect(v6.version).toBe(6);
-      expect(isValidSave(v6)).toBe(true);
+      // The step alone: loading goes on to version 7 (checked in 'version 6 to 7').
+      const v6 = migrations[5](structuredClone(hiringOpen)) as SaveRecord;
 
       expect(v6.employees).toEqual(
         hiringOpen.employees.map((e: SaveRecord) => ({ ...e, capacity: e.capacity * 2 })),
@@ -496,9 +526,13 @@ describe('migrateSave', () => {
       // Tasks and shipments keep their old size; nothing else changes.
       expect(v6.tasks).toEqual(hiringOpen.tasks);
       expect(v6.shipments).toEqual(hiringOpen.shipments);
-      const { employees: _e, hiring: _h, stats: _s, version: _v, ...rest } = v6;
-      const { employees: _e5, hiring: _h5, stats: _s5, version: _v5, ...rest5 } = hiringOpen;
+      const { employees: _e, hiring: _h, stats: _s, ...rest } = v6;
+      const { employees: _e5, hiring: _h5, stats: _s5, ...rest5 } = hiringOpen;
       expect(rest).toEqual(rest5);
+
+      const loaded = migrated(hiringOpen);
+      expect(loaded.version).toBe(7);
+      expect(isValidSave(loaded)).toBe(true);
     });
 
     it('a version-6 save is never doubled again: migrating the result changes nothing', () => {
@@ -514,7 +548,7 @@ describe('migrateSave', () => {
 
     it.each(v5Saves)('v5 → v6 loads and stays valid (%s)', (_name, v5) => {
       const v6 = migrated(v5);
-      expect(v6.version).toBe(6);
+      expect(v6.version).toBe(7);
       expect(isValidSave(v6)).toBe(true);
       expect(v6.rngState).toBe(v5.rngState);
     });
@@ -570,6 +604,176 @@ describe('migrateSave', () => {
       const v6 = migrated(v5);
       expect(v6.stats.delivered[0]).toMatchObject({ count, sold: count });
       expect(isValidSave(v6)).toBe(false);
+    });
+  });
+
+  describe('version 6 to 7', () => {
+    const v6Named = (name: string) => v6Saves.find(([n]) => n === name)![1];
+    const hiringOpen = v6Named('day-0150-hiring-open.json');
+    const yearEnd = v6Named('day-0360-year-end.json');
+
+    it('the version-6 saves have what this step changes: staff, an open job ad and a year report', () => {
+      expect(hiringOpen.version).toBe(6);
+      expect(hiringOpen.employees.filter((e: SaveRecord) => !e.isOwner).length).toBeGreaterThan(0);
+      expect(hiringOpen.hiring.candidates.length).toBeGreaterThan(0);
+      expect(yearEnd.yearReports.length).toBeGreaterThan(0);
+    });
+
+    it.each(v6Saves)(
+      'gives each employee a potential from their id, nothing earned and the salary they have, and nothing else (%s)',
+      (_name, v6) => {
+        const v7 = migrated(v6);
+        expect(v7.version).toBe(7);
+        expect(isValidSave(v7)).toBe(true);
+        expect(v7.rngState).toBe(v6.rngState);
+
+        expect(v7.employees).toEqual(
+          v6.employees.map((e: SaveRecord) => ({
+            ...e,
+            potential: e.isOwner ? 0 : potentialOf(v6.seed, e.id),
+            stars: 0,
+            workedDays: 0,
+            starDay: null,
+            hiredSalary: e.salary,
+            raiseStars: 0,
+          })),
+        );
+        expect(v7.hiring).toEqual(
+          v6.hiring === null
+            ? null
+            : {
+                ...v6.hiring,
+                candidates: v6.hiring.candidates.map((c: SaveRecord) => ({
+                  ...c,
+                  potential: potentialOf(v6.seed, c.candidateId),
+                })),
+              },
+        );
+        expect(v7.yearReports).toEqual(v6.yearReports.map((r: SaveRecord) => ({ ...r, raises: null })));
+
+        const { employees: _e, hiring: _h, yearReports: _r, version: _v, ...rest } = v7;
+        const { employees: _e6, hiring: _h6, yearReports: _r6, version: _v6, ...rest6 } = v6;
+        expect(rest).toEqual(rest6);
+      },
+    );
+
+    it('every employee but the owner gets 1 to 5 stars to earn', () => {
+      const v7 = migrated(v6Named('day-2000-late-game.json'));
+      const staff = v7.employees.filter((e: SaveRecord) => !e.isOwner);
+      expect(staff.length).toBeGreaterThan(5);
+      for (const e of staff) expect([1, 2, 3, 4, 5]).toContain(e.potential);
+      expect(v7.employees.find((e: SaveRecord) => e.isOwner).potential).toBe(0);
+    });
+
+    it('loading the same save twice gives the same potentials', () => {
+      const once = migrated(hiringOpen);
+      const twice = migrated(hiringOpen);
+      const potentials = (s: SaveRecord) => s.employees.map((e: SaveRecord) => e.potential);
+      expect(potentials(twice)).toEqual(potentials(once));
+      expect(twice.hiring.candidates.map((c: SaveRecord) => c.potential)).toEqual(
+        once.hiring.candidates.map((c: SaveRecord) => c.potential),
+      );
+    });
+
+    it('a version-7 save is never given new potentials: migrating the result changes nothing', () => {
+      const v7 = migrated(hiringOpen);
+      expect(migrated(v7)).toEqual(v7);
+    });
+
+    it('leaves the save it is given alone', () => {
+      const before = structuredClone(yearEnd);
+      migrations[6](yearEnd);
+      expect(yearEnd).toEqual(before);
+    });
+
+    it.each([
+      ...v1Saves.map(([name, raw]) => [`v1/${name}`, raw] as const),
+      ...v5Saves.map(([name, raw]) => [`v5/${name}`, raw] as const),
+    ])('an older save gets its potentials once, at step 6 (%s)', (_name, old) => {
+      const step = vi.spyOn(migrations, 6);
+      try {
+        const v7 = migrated(old);
+        expect(step).toHaveBeenCalledTimes(1);
+        expect(v7.version).toBe(7);
+        expect(v7.employees.map((e: SaveRecord) => e.potential)).toEqual(
+          old.employees.map((e: SaveRecord) => (e.isOwner ? 0 : potentialOf(old.seed, e.id))),
+        );
+        expect(isValidSave(v7)).toBe(true);
+      } finally {
+        step.mockRestore();
+      }
+    });
+
+    it('a save with a malformed seed is left for validation to reject', () => {
+      const v6 = { ...structuredClone(hiringOpen), seed: 'one' };
+      const v7 = migrated(v6);
+      expect(v7.employees[1]).not.toHaveProperty('potential');
+      expect(v7.hiring.candidates[0]).not.toHaveProperty('potential');
+      expect(isValidSave(v7)).toBe(false);
+    });
+
+    describe('validation', () => {
+      const v7 = () => migrated(hiringOpen);
+      const withStaff = (patch: SaveRecord) => {
+        const s = v7();
+        s.employees[1] = { ...s.employees[1], ...patch };
+        return s;
+      };
+      const withCandidate = (patch: SaveRecord) => {
+        const s = v7();
+        s.hiring.candidates[0] = { ...s.hiring.candidates[0], ...patch };
+        return s;
+      };
+
+      it('accepts a person with some stars earned, up to their potential, and a star day', () => {
+        const grown = { potential: 3, stars: 2, raiseStars: 1, workedDays: 400, starDay: 140 };
+        expect(isValidSave(withStaff(grown))).toBe(true);
+        const full = { potential: 5, stars: 5, raiseStars: 5, workedDays: 1300, starDay: 1300 };
+        expect(isValidSave(withStaff(full))).toBe(true);
+      });
+
+      it('refuses more stars than the potential allows', () => {
+        expect(isValidSave(withStaff({ potential: 2, stars: 3 }))).toBe(false);
+      });
+
+      // The year-end raise pays for the stars earned since the last one: more counted than held would be a pay cut.
+      it('refuses more stars counted at the last year end than the person holds', () => {
+        expect(isValidSave(withStaff({ potential: 3, stars: 0, raiseStars: 1 }))).toBe(false);
+        expect(isValidSave(withStaff({ potential: 3, stars: 2, raiseStars: 2 }))).toBe(true);
+      });
+
+      it.each<[string, SaveRecord]>([
+        ['a potential over 5', { potential: 6 }],
+        ['a negative potential', { potential: -1 }],
+        ['a fractional potential', { potential: 2.5 }],
+        ['no potential', { potential: undefined }],
+        ['fractional stars', { potential: 3, stars: 1.5 }],
+        ['negative stars', { stars: -1 }],
+        ['text worked days', { workedDays: '3' }],
+        ['negative worked days', { workedDays: -1 }],
+        ['an undefined star day', { starDay: undefined }],
+        ['no hired salary', { hiredSalary: undefined }],
+        ['fractional raise stars', { raiseStars: 0.5 }],
+      ])('refuses an employee with %s', (_name, patch) => {
+        expect(isValidSave(withStaff(patch))).toBe(false);
+      });
+
+      it.each<[string, SaveRecord]>([
+        ['no potential', { potential: undefined }],
+        ['a potential over 5', { potential: 6 }],
+        ['a fractional potential', { potential: 1.5 }],
+      ])('refuses a candidate with %s', (_name, patch) => {
+        expect(isValidSave(withCandidate(patch))).toBe(false);
+      });
+
+      it("accepts a year report's raises, or none, and refuses them half made", () => {
+        const s = migrated(yearEnd);
+        const withRaises = (raises: unknown) => ({ ...s, yearReports: [{ ...s.yearReports[0], raises }] });
+        expect(isValidSave(withRaises(null))).toBe(true);
+        expect(isValidSave(withRaises({ total: 4200, topName: 'Nora', topOfficeId: 'o1', topAmount: 600 }))).toBe(true);
+        expect(isValidSave(withRaises({ total: 4200, topName: 'Nora', topAmount: 600 }))).toBe(false);
+        expect(isValidSave(withRaises(undefined))).toBe(false);
+      });
     });
   });
 
@@ -694,6 +898,16 @@ describe('migrateSave', () => {
 
     it('validation refuses a note card for an unknown part', () => {
       expect(isValidSave(at(60, { guidance: guidance(false, ['deptUpgrades']), cards: [note('map')] }))).toBe(false);
+    });
+
+    it('validation accepts the reading-a-candidate note (part `potential`) as shown and queued, never with a new dot', () => {
+      expect(isValidSave(at(60, {
+        guidance: guidance(false, ['potential']),
+        cards: [note('potential')],
+        pauseReasons: ['news'],
+      }))).toBe(true);
+      expect(isValidSave(at(60, { guidance: guidance(false, ['potential'], ['potential']) }))).toBe(false);
+      expect(isValidSave(at(60, { guidance: guidance(false, []), cards: [note('potential')] }))).toBe(false);
     });
   });
 

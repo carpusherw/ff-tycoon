@@ -27,6 +27,12 @@ export const bool: Guard = (v) => typeof v === 'boolean';
 
 export const dept = oneOf<DeptKey>({ sales: true, ops: true, accounting: true });
 
-export const candidate = shape<Candidate>({
-  candidateId: str, name: str, salary: num, speed: num, capacity: num, winRate: num,
-});
+/** A whole number from 0 up that sums and multiplies exactly. */
+export const count: Guard = (v) => Number.isSafeInteger(v) && (v as number) >= 0;
+/** How many stars a person can earn: a whole number from 0 (the owner) to 5. */
+export const potential: Guard = (v) => count(v) && (v as number) <= 5;
+
+const candidateFields = { candidateId: str, name: str, salary: num, speed: num, capacity: num, winRate: num };
+/** A candidate as saved before version 7, without a potential. */
+export const candidateBefore7 = shape<Omit<Candidate, 'potential'>>(candidateFields);
+export const candidate = shape<Candidate>({ ...candidateFields, potential });

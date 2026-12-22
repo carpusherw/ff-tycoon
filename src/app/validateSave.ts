@@ -29,7 +29,7 @@ import type {
 } from '../rules/types';
 import { B } from '../rules/balance';
 import { CATEGORY_OF, PRODUCT_IDS, UPGRADE_IDS, type GoFreightId, type ProductId } from '../rules/catalog';
-import { GUIDE_PARTS } from '../rules/guidance';
+import { GUIDE_PARTS, TIP_PARTS } from '../rules/guidance';
 import {
   EVENT_IDS,
   SHIP_EVENTS,
@@ -43,7 +43,9 @@ import {
 } from '../rules/marketEvents';
 import { upgradesFit } from '../rules/upgrades';
 import { CURRENT_SAVE_VERSION } from './migrations';
-import { arrayOf, bool, candidate, dept, isRecord, nullOr, num, oneOf, shape, str, type Guard } from './saveGuards';
+import {
+  arrayOf, bool, candidate, count, dept, isRecord, nullOr, num, oneOf, potential, shape, str, type Guard,
+} from './saveGuards';
 
 export { isRecord } from './saveGuards';
 
@@ -69,14 +71,14 @@ const productId = idIn(PRODUCT_IDS);
 const upgradeId = idIn(UPGRADE_IDS);
 const goFreightId = oneOf<GoFreightId>({ gofreightFms: true, gofreightRms: true, gofreightAi: true });
 const guidePart = idIn(GUIDE_PARTS);
+/** A note card's part, or a part in `revealed`: a part of the screen or a tip. */
+const notePart = idIn([...GUIDE_PARTS, ...TIP_PARTS]);
 const eventId = idIn(EVENT_IDS);
 const gateId = oneOf<GateId>({ suez: true, panama: true, redSea: true, malacca: true });
 const watersId = oneOf<WatersId>({ aden: true, malacca: true, guinea: true, caribbean: true });
 
 const dayRevenue = shape<DayRevenue>({ day: num, invoices: num, charges: num });
 const dayDeliveryFields = shape<DayDeliveries>({ day: num, count: num, sold: num });
-/** A whole number from 0 up that sums and multiplies exactly. */
-const count: Guard = (v) => Number.isSafeInteger(v) && (v as number) >= 0;
 /**
  * The day's deliveries are a count, and of them a count from none to all were sold by the company itself. Software is
  * billed on them, so a count no game could reach would make the bill, and the cash, infinite.
@@ -92,6 +94,7 @@ const agent = shape<Agent>({ id: str, portId: str, regionId: str, name: str, sig
 const employee = shape<Employee>({
   id: str, name: str, officeId: str, dept, isOwner: bool, salary: num, hiredDay: num,
   speed: num, capacity: num, winRate: num,
+  potential, stars: count, workedDays: count, starDay: nullOr(num), hiredSalary: num, raiseStars: count,
 });
 const hiredSlot = shape<HiredSlot>({ slot: num, name: str, employeeId: str });
 // Required: a session from before hired slots existed is cancelled by `migrateSave` before this check.
@@ -146,6 +149,9 @@ const yearReport = shape<YearReport>({
   year: num, revenue: num, salaries: num, rent: num, software: num, fees: num, hiring: num, expansion: num,
   upgrades: num, profit: num, cashStart: num, cashEnd: num,
   quotesWon: num, quotesLost: num, shipmentsDelivered: num, staffEnd: num,
+  raises: nullOr(
+    shape<NonNullable<YearReport['raises']>>({ total: num, topName: str, topOfficeId: str, topAmount: num }),
+  ),
 });
 const yearStart = shape<YearStart>({ cash: num, quotesWon: num, quotesLost: num });
 const yearTotals = shape<YearTotals>({
@@ -166,12 +172,12 @@ const launchCard = shape<Extract<NewsCard, { kind: 'launch' }>>({
 const awayCard = shape<Extract<NewsCard, { kind: 'away' }>>({
   kind: (v) => v === 'away', productIds: arrayOf(goFreightId),
 });
-const noteCard = shape<Extract<NewsCard, { kind: 'note' }>>({ kind: (v) => v === 'note', part: guidePart });
+const noteCard = shape<Extract<NewsCard, { kind: 'note' }>>({ kind: (v) => v === 'note', part: notePart });
 const eventCard = shape<Extract<NewsCard, { kind: 'event' }>>({
   kind: (v) => v === 'event', event: eventId, head: msg, body: msg, you: msg, tip: bool,
 });
 const newsCard: Guard = (v) => launchCard(v) || awayCard(v) || noteCard(v) || eventCard(v);
-const guidance = shape<Guidance>({ tourPending: bool, revealed: arrayOf(guidePart), fresh: arrayOf(guidePart) });
+const guidance = shape<Guidance>({ tourPending: bool, revealed: arrayOf(notePart), fresh: arrayOf(guidePart) });
 
 const scheduledEvent = shape<ScheduledEvent>({ event: eventId, day: num });
 const marketEventFields = shape<MarketEvent>({
@@ -273,6 +279,14 @@ function voyagesFit(s: GameState): boolean {
   );
 }
 
+/**
+ * No one has earned more stars than they can, and the stars counted at the last year end are no more than they hold
+ * (the year-end raise pays for the difference).
+ */
+function starsFit(s: GameState): boolean {
+  return s.employees.every((e) => e.stars <= e.potential && e.raiseStars <= e.stars);
+}
+
 /** The ids of `records`, or null when two of them share one. */
 function idsOf(records: readonly { id: string }[]): Set<string> | null {
   const ids = new Set(records.map((r) => r.id));
@@ -327,5 +341,5 @@ function linksHold(s: GameState): boolean {
 
 /** Whether `v` is a save in the current format; `migrateSave` brings older ones up to it first. */
 export function isValidSave(v: unknown): v is GameState {
-  return gameState(v) && hiringFits(v as GameState) && linksHold(v as GameState);
+  return gameState(v) && hiringFits(v as GameState) && starsFit(v as GameState) && linksHold(v as GameState);
 }

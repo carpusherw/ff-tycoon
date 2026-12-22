@@ -19,6 +19,7 @@ import css from './styles.css?raw';
 import { focusVisibleLikeChromium } from './focusVisibleLikeChromium';
 import { GameScreen } from './GameScreen';
 import { project } from './map/projection';
+import { noGrowth } from '../rules/testStaff';
 
 const NARROW = '(max-width: 768px)';
 const baseSettings: Settings = { lang: 'en', theme: 'system', autoPause: true, tutorial: false };
@@ -86,6 +87,7 @@ const REPORT: YearReport = {
   quotesLost: 10,
   shipmentsDelivered: 25,
   staffEnd: 4,
+  raises: null,
 };
 
 /** A game stopped on the last day of year 1, with that year's report recorded. */
@@ -139,7 +141,7 @@ function addOffice(s: GameState, id: string, portId: PortId, staffed = true) {
   if (staffed) {
     s.employees.push({
       id: `e-${id}`, name: 'Ravi', officeId: id, dept: 'ops', isOwner: false, salary: 2400, hiredDay: 1,
-      speed: 0.8, capacity: 2, winRate: 0.3,
+      speed: 0.8, capacity: 2, winRate: 0.3, ...noGrowth(2400),
     });
   }
 }
@@ -652,7 +654,7 @@ describe('GameScreen', () => {
   it("letting someone go pays a month's salary, and focus goes to their department's Hire button", () => {
     const s = gameOnDay(1);
     s.employees.push({ id: 'e90', name: 'Orrin Vale', officeId: 'o1', dept: 'ops', isOwner: false, salary: 2600,
-      hiredDay: 0, speed: 1, capacity: 3, winRate: 0 });
+      hiredDay: 0, speed: 1, capacity: 3, winRate: 0, ...noGrowth(2600) });
     const store = createGameStore(s);
     mount(store);
     const cash = store.getState().cash;
@@ -671,7 +673,7 @@ describe('GameScreen', () => {
     const s = gameOnDay(1);
     s.cash = 100;
     s.employees.push({ id: 'e90', name: 'Orrin Vale', officeId: 'o1', dept: 'ops', isOwner: false, salary: 2600,
-      hiredDay: 0, speed: 1, capacity: 3, winRate: 0 });
+      hiredDay: 0, speed: 1, capacity: 3, winRate: 0, ...noGrowth(2600) });
     const store = createGameStore(s);
     mount(store);
     fireEvent.click(hireButton('Sales'));
@@ -925,6 +927,16 @@ describe('GameScreen', () => {
     expect(value('Win rate')).toHaveTextContent('75%');
     expect(value('Shipments delivered')).toHaveTextContent('25');
     expect(value('Staff at year end')).toHaveTextContent('4');
+  });
+
+  it("the raises note under Salaries draws the biggest raise's name in its office's writing", () => {
+    const raises = { total: 4200, topName: '怡君', topOfficeId: 'o1', topAmount: 600 };
+    mount(createGameStore(pausedAtYearEnd({ ...REPORT, raises })));
+    const dialog = screen.getByRole('dialog', { name: 'Year 1 report' });
+    const note = dialog.querySelector('.report-note')!;
+    expect(note).toHaveTextContent('Raises from this month: +$4,200 / mo · biggest: 怡君 +$600 / mo');
+    // Taipei's names are Taiwanese, drawn with Taiwanese letterforms even in the English game.
+    expect(note.querySelector('bdi')).toHaveAttribute('lang', 'zh-Hant');
   });
 
   it('a losing year shows the profit as a bad number', () => {
@@ -2368,6 +2380,9 @@ describe('first-time guidance', () => {
     const store = createGameStore(guidedGame(59));
     mount(store, { ...baseSettings, autoPause: false });
     fireEvent.click(hireButton('Sales'));
+    // The reading-a-candidate note comes with the first job ad's dialog, over it.
+    expect(note()).toHaveTextContent('Reading a candidate.');
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
     playTo(store, 60);
     expect(store.getState().cards).toEqual([{ kind: 'note', part: 'deptUpgrades' }]);
     expect(screen.getByRole('dialog', { name: 'Hiring · Sales' })).toBeInTheDocument();
@@ -2477,6 +2492,164 @@ describe('first-time guidance', () => {
     expect(hasDot(topBar().getByRole('button', { name: 'Software' }))).toBe(false);
   });
 
+  describe('the reading-a-candidate note', () => {
+    const SALES = [
+      'Speed: how much work they finish in a day.',
+      'Capacity: how many tasks they can hold at once.',
+      'Win rate: how often customers accept their quotes.',
+      'Potential: how far they can grow. People earn stars as they work, and get a raise each year end.',
+    ];
+    const lines = (bubble: HTMLElement) => within(bubble).getAllByRole('listitem').map((li) => li.textContent);
+    const hiring = (dept = 'Sales') => screen.getByRole('dialog', { name: `Hiring · ${dept}` });
+
+    it("the first job ad's dialog brings it, over the dialog, pointing at the first candidate's stats", async () => {
+      stubWidth(false);
+      const user = userEvent.setup();
+      const store = createGameStore(guidedGame(10));
+      mount(store);
+      fireEvent.click(hireButton('Sales'));
+      expect(hiring()).toBeInTheDocument();
+      const bubble = note()!;
+      // A bold title, then a list: one line per stat on the card, its name in bold as the card writes it.
+      expect(bubble.querySelector('.guide-text > p > b')).toHaveTextContent(/^Reading a candidate\.$/);
+      expect(within(bubble).getByRole('list')).toBeInTheDocument();
+      expect(lines(bubble)).toEqual(SALES);
+      const names = [...bubble.querySelectorAll('li > b')].map((b) => b.textContent);
+      const card = hiring().querySelector('.cands > li')!;
+      expect(names).toEqual([...card.querySelectorAll('dt')].map((dt) => dt.textContent));
+      expect(names).toEqual(['Speed', 'Capacity', 'Win rate', 'Potential']);
+      expect(document.activeElement).toBe(within(bubble).getByRole('button', { name: 'Got it' }));
+      const targets = [...document.querySelectorAll('[data-guide="candidateStats"]')];
+      expect(targets).toHaveLength(1);
+      expect(targets[0]).toBe(card.querySelector('dl.stats'));
+      expect(document.querySelectorAll('.guide-ring')).toHaveLength(1);
+      expect(pressed('Pause')).toBe('true');
+      // Nothing on the screen appeared with it: no dot anywhere.
+      expect(document.querySelector('.new-dot')).toBeNull();
+      // The dialog under it is inert; the note isn't.
+      expect(hiring().closest('[inert]')).not.toBeNull();
+      expect(bubble.closest('[inert]')).toBeNull();
+
+      // The dialog's own keys wait for it: 1 doesn't hire, R doesn't re-roll, Esc closes only the note.
+      const { cash, employees } = store.getState();
+      await user.keyboard('1r');
+      expect(store.getState().employees).toHaveLength(employees.length);
+      expect(store.getState().cash).toBe(cash);
+      await user.keyboard('{Escape}');
+      expect(note()).not.toBeInTheDocument();
+      expect(hiring()).toBeInTheDocument();
+      expect(hiring().contains(document.activeElement)).toBe(true);
+      expect(hiring().closest('[inert]')).toBeNull();
+      expect(store.getState().cards).toEqual([]);
+      expect(store.getState().pauseReasons).toEqual([]);
+      // The dialog's keys are back, and the clock still waits for the dialog.
+      expect(pressed('Pause')).toBe('true');
+      await user.keyboard('1');
+      expect(store.getState().employees).toHaveLength(employees.length + 1);
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(pressed('1×')).toBe('true');
+
+      // Only once a run.
+      fireEvent.click(hireButton('Sales'));
+      expect(hiring()).toBeInTheDocument();
+      expect(note()).not.toBeInTheDocument();
+    });
+
+    it('Got it with Enter neither hires nor closes the dialog, and focus goes back into it', async () => {
+      stubWidth(false);
+      const user = userEvent.setup();
+      const store = createGameStore(guidedGame(10));
+      mount(store);
+      fireEvent.click(hireButton('Sales'));
+      const employees = store.getState().employees.length;
+      await user.keyboard('{Enter}');
+      expect(note()).not.toBeInTheDocument();
+      expect(hiring().contains(document.activeElement)).toBe(true);
+      expect(store.getState().employees).toHaveLength(employees);
+      expect(store.getState().hiring!.candidates).toHaveLength(3);
+    });
+
+    it('over an Operations job ad it has no Win rate line, as the card has no Win rate row', () => {
+      stubWidth(false);
+      const store = createGameStore(guidedGame(10));
+      mount(store);
+      fireEvent.click(hireButton('Operations'));
+      expect(hiring('Operations')).toBeInTheDocument();
+      expect(lines(note()!)).toEqual([SALES[0], SALES[1], SALES[3]]);
+    });
+
+    it("in Chinese each line's name is the card's own word (成单率 in Simplified)", () => {
+      stubWidth(false);
+      const store = createGameStore(guidedGame(10));
+      mount(store, { ...baseSettings, lang: 'zh-Hans' });
+      fireEvent.click(document.querySelector('[data-hire-dept="sales"]')!);
+      const bubble = document.querySelector<HTMLElement>('.guide-bubble')!;
+      expect(bubble.querySelector('.guide-text > p > b')).toHaveTextContent(/^怎么看候选人。$/);
+      expect(lines(bubble)).toEqual([
+        '速度：一天能干完多少活。',
+        '容量：同时能接几项任务。',
+        '成单率：报价被客户接受的几率。',
+        '潜力：能成长多少。员工会边干边升星，每年年底也会调薪。',
+      ]);
+    });
+
+    it('on the phone it shows over the dialog the same way', () => {
+      stubWidth(true);
+      const store = createGameStore(guidedGame(10));
+      mount(store);
+      fireEvent.click(hireButton('Sales'));
+      expect(hiring()).toBeInTheDocument();
+      expect(lines(note()!)).toEqual(SALES);
+      expect(document.querySelectorAll('.guide-ring')).toHaveLength(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+      expect(note()).not.toBeInTheDocument();
+      expect(hiring().contains(document.activeElement)).toBe(true);
+    });
+
+    it('a game loaded with the note up plays on at 1× once the note and the dialog are put away, as after any note', () => {
+      stubWidth(false);
+      // Saved with the hiring dialog open and the note queued: the news pause stops the loaded clock.
+      const s = guidedGame(10);
+      startHiring(s, nextDayEffects(s), s.offices[0].id, 'sales');
+      expect(s.cards).toEqual([{ kind: 'note', part: 'potential' }]);
+      expect(s.pauseReasons).toEqual(['news']);
+      const store = createGameStore(s);
+      mount(store);
+      expect(lines(note()!)).toEqual(SALES);
+      expect(pressed('Pause')).toBe('true');
+      fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+      expect(store.getState().pauseReasons).toEqual([]);
+      // The dialog still holds the clock.
+      expect(pressed('Pause')).toBe('true');
+      fireEvent.click(within(hiring()).getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(pressed('1×')).toBe('true');
+    });
+
+    it('a clock the player paused before the job ad stays paused after the note and the dialog', () => {
+      stubWidth(false);
+      const store = createGameStore(guidedGame(10));
+      mount(store);
+      fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+      fireEvent.click(hireButton('Sales'));
+      fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+      fireEvent.click(within(hiring()).getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(pressed('Pause')).toBe('true');
+    });
+
+    it('a run with the tutorial off never shows it', () => {
+      stubWidth(false);
+      const store = createGameStore(gameOnDay(10));
+      mount(store);
+      fireEvent.click(hireButton('Sales'));
+      expect(hiring()).toBeInTheDocument();
+      expect(note()).not.toBeInTheDocument();
+      expect(store.getState().cards).toEqual([]);
+    });
+  });
+
   it('after Got it, focus goes back to what had it, else to the game root', () => {
     stubWidth(false);
     const store = createGameStore(guidedGame(60));
@@ -2503,7 +2676,7 @@ describe('first-time guidance', () => {
       for (let i = 0; i < n; i++) {
         s.employees.push({
           id: `e-crowd-${i}`, name: 'Ravi', officeId: 'o1', dept: 'sales', isOwner: false, salary: 2400, hiredDay: 1,
-          speed: 0.8, capacity: 2, winRate: 0.3,
+          speed: 0.8, capacity: 2, winRate: 0.3, ...noGrowth(2400),
         });
       }
       return s;

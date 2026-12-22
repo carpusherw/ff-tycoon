@@ -642,10 +642,58 @@ test.describe("a phone with the software screen, a launch card or the hiring dia
 
         await page.locator('[data-hire-dept]').first().click();
         await expect(page.locator('.cands > li')).toHaveCount(4);
+        // Each candidate's Potential row, its five star places in sight.
+        for (const candidate of await page.locator('.cands > li').all()) {
+          await expect(candidate.locator('.stat-potential .stars svg')).toHaveCount(5);
+          await expect(candidate.locator('.stat-potential .stars')).toBeVisible();
+        }
         await settle(page);
-        await expectNoSidewaysOverflow(page, `${lang} hiring dialog`);
+        await expectNoSidewaysOverflow(page, `${lang} hiring dialog with its stars`);
       });
     });
+  }
+});
+
+test.describe("the hiring card's stat rows", () => {
+  for (const [locale, lang] of LANGS) {
+    for (const viewport of [LAPTOP, PHONE]) {
+      test.describe(`${locale}, ${viewport.width} px`, () => {
+        test.use({ locale, viewport });
+        const phone = viewport === PHONE;
+
+        test('the dots and stars start at one edge, and each value ends at the right edge, on one line', async ({ page }) => {
+          await seedSave(page, savedGame(30));
+          await continuePaused(page);
+          await page.locator('[data-hire-dept="sales"]').first().click();
+          await expect(page.locator('.cands > li.cand')).toHaveCount(3);
+          await settle(page);
+          for (const card of await page.locator('.cands > li.cand').all()) {
+            const rows = await card.locator('.stat').evaluateAll((all) =>
+              all.map((row) => {
+                const box = (sel: string) => row.querySelector(sel)?.getBoundingClientRect() ?? null;
+                return { row: row.getBoundingClientRect(), label: box('dt')!, marks: box('.pips, .stars')!, value: box('.stat-value') };
+              }),
+            );
+            // Speed, Capacity, Win rate and Potential.
+            expect(rows).toHaveLength(4);
+            for (const { row, label, marks, value } of rows) {
+              expect(Math.abs(marks.left - rows[0].marks.left), `${lang} dots' edge`).toBeLessThanOrEqual(0.5);
+              if (value) expect(Math.abs(value.right - row.right), `${lang} value's edge`).toBeLessThanOrEqual(0.5);
+              if (phone) {
+                // The label on a line of its own, the dots under it from the row's left edge.
+                expect(marks.top, `${lang} label above`).toBeGreaterThanOrEqual(label.bottom - 0.5);
+                expect(Math.abs(marks.left - row.left), `${lang} dots at the left`).toBeLessThanOrEqual(0.5);
+              } else {
+                expect(marks.left, `${lang} dots after the label`).toBeGreaterThan(label.right);
+              }
+            }
+          }
+          await expectEachOneLine(page.locator('.cands .stat dt'), `${lang} stat labels`);
+          await expectEachOneLine(page.locator('.cands .stat-value'), `${lang} stat values`);
+          await expectNoSidewaysOverflow(page, `${lang} hiring card`);
+        });
+      });
+    }
   }
 });
 
@@ -1199,7 +1247,7 @@ test.describe('the office upgrades window switches offices in place', () => {
       test('Shift+U, then ] names the other office; Escape leaves it on the board', async ({ page }) => {
         const errors: string[] = [];
         page.on('pageerror', (e) => errors.push(e.message));
-        // Shanghai and Rotterdam, Shanghai on screen.
+        // Shanghai and Durban, Shanghai on screen.
         await seedSave(page, overheadGame());
         await continuePaused(page);
         const pressed = page.locator('.office-tab[aria-pressed="true"]');
@@ -1209,7 +1257,7 @@ test.describe('the office upgrades window switches offices in place', () => {
         await expect(dialog).toBeVisible();
         // The board's office row under the window's header: both offices by name, Shanghai pressed, and the arrows.
         const offices = dialog.getByRole('group', { name: 'Offices' });
-        await expect(offices.locator('.office-tab')).toHaveText([/Shanghai/, /Rotterdam/]);
+        await expect(offices.locator('.office-tab')).toHaveText([/Shanghai/, /Durban/]);
         await expect(offices.locator('.office-tab[aria-pressed="true"]')).toContainText('Shanghai');
         await expect(offices.getByRole('button', { name: 'Previous office' })).toBeVisible();
         await expect(offices.getByRole('button', { name: 'Next office' })).toBeVisible();
@@ -1217,19 +1265,19 @@ test.describe('the office upgrades window switches offices in place', () => {
         await expectNoSidewaysOverflow(page, 'office upgrades with its office row');
 
         await page.keyboard.press(']');
-        const rotterdam = page.getByRole('dialog', { name: 'Rotterdam office upgrades' });
-        await expect(rotterdam).toBeVisible();
-        await expect(rotterdam.locator('.office-tab[aria-pressed="true"]')).toContainText('Rotterdam');
-        await expect(rotterdam.locator('.office-tab[aria-pressed="true"]')).toBeFocused();
+        const durban = page.getByRole('dialog', { name: 'Durban office upgrades' });
+        await expect(durban).toBeVisible();
+        await expect(durban.locator('.office-tab[aria-pressed="true"]')).toContainText('Durban');
+        await expect(durban.locator('.office-tab[aria-pressed="true"]')).toBeFocused();
         await settle(page);
         await expectNoSidewaysOverflow(page, 'office upgrades after ]');
         // A click on a chip selects that office, as on the board.
-        await rotterdam.locator('.office-tab', { hasText: 'Shanghai' }).click();
+        await durban.locator('.office-tab', { hasText: 'Shanghai' }).click();
         await expect(page.getByRole('dialog', { name: 'Shanghai office upgrades' })).toBeVisible();
         await page.keyboard.press(']');
         await page.keyboard.press('Escape');
         await expect(page.getByRole('dialog')).toHaveCount(0);
-        await expect(pressed).toContainText('Rotterdam');
+        await expect(pressed).toContainText('Durban');
         expect(errors).toEqual([]);
       });
     });

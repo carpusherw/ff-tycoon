@@ -6,6 +6,7 @@ import { closuresOn, stepEvents } from './eventStep';
 import { revealDue } from './guidance';
 import { foldEffects } from './effects';
 import { generateHandling } from './handling';
+import { applyRaises, growStaff } from './growth';
 import { addLog } from './log';
 import { monthEnd } from './money';
 import { lostPaperwork, noticeOverhead } from './overhead';
@@ -31,6 +32,8 @@ export function stepDay(s: GameState): void {
   generateRequests(s, fx, today);
   generateHandling(s, fx);
   assignTasks(s, fx);
+  // Before the day's work, so a task assigned and finished today still counts as a worked day.
+  growStaff(s);
   // Built once: finishing a task adds no shipment and no customer.
   const shipments = shipmentsById(s);
   const customers = customersById(s);
@@ -52,6 +55,8 @@ export function stepDay(s: GameState): void {
     // With auto-pause off nobody answers a year end until Resume, so one is kept, not one per year.
     if (!s.pauseReasons.includes('yearEnd')) s.pauseReasons.push('yearEnd');
     addLog(s, 'info', { key: 'log.yearEnd', params: { year: s.day / B.daysPerYear } });
+    // After the report, so the year keeps the salaries it paid; none at the last year end, where the run ends.
+    if (s.day < B.runDays) applyRaises(s);
   }
   // After the month end and the year report, so on day 360 the report waits for the Software note.
   revealDue(s);

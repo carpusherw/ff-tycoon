@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
 import { useT, type I18n } from '../i18n/I18nProvider';
 import { B } from '../rules/balance';
 import { PRODUCTS, UPGRADES } from '../rules/catalog';
@@ -20,6 +20,7 @@ import type { DeptKey, Employee, GameState } from '../rules/types';
 import { firstLetter, nameLangOf, oneDecimal, upgradeNameKey } from './format';
 import { guideAttr } from './guide/GuideBubble';
 import { PersonName } from './PersonName';
+import { STAR, Stars } from './Stars';
 import { Tooltip } from './Tooltip';
 import { POPOVER_EDGE, POPOVER_GAP, popoverPlace, ROMAN } from './Upgrades';
 import { useOpenPopover } from './openPopovers';
@@ -94,6 +95,60 @@ function useLineWidth(ref: React.RefObject<HTMLElement | null>): number {
 
 const ALL = 'all';
 
+/** The day of the star a person's "↑" still marks, or null once `B.growth.markDays` have passed since it. */
+function markDay(e: Employee, day: number): number | null {
+  return e.starDay !== null && day - e.starDay < B.growth.markDays ? e.starDay : null;
+}
+
+/** A star earned, as the sparkle remembers it: the game (by its seed), the person and the day. */
+const sparkleKey = (s: GameState, e: Employee) => `${s.seed}:${e.id}@${e.starDay}`;
+
+/**
+ * The stars a sparkle has played for, so it plays once: not again when the row is drawn anew the same day (another
+ * office shown and back, a resize folding the person into "+N"). Kept for the page's life; a game holds a few hundred.
+ */
+const sparkled = new Set<string>();
+
+/** For tests, which draw the same people on the same day again and again. */
+export function forgetSparkles(): void {
+  sparkled.clear();
+}
+
+/** Where each of the sparkle's small stars flies: its angle, how far, and a stagger. */
+const SPARKS = Array.from({ length: 8 }, (_, i) => {
+  const angle = 45 * i + 22.5;
+  return {
+    '--a': `${angle}deg`,
+    '--r': `${Math.round(20 + 22 * Math.abs(Math.sin((angle * Math.PI) / 180)))}px`,
+    '--d': `${(i % 2) * 70}ms`,
+  } as CSSProperties;
+});
+
+/**
+ * The sparkle over a chip for stars earned today: small gold stars fly out and a gold ring flashes, once. It plays
+ * when it first appears for a star it hasn't played for yet, then stays as it ended (unseen) while it is drawn again.
+ * Give it a `key` from `stars` so a new star mounts a new one.
+ */
+function Sparkle({ stars }: { stars: string[] }) {
+  const [play] = useState(() => stars.some((k) => !sparkled.has(k)));
+  const all = stars.join(' ');
+  useEffect(() => {
+    for (const k of all.split(' ')) sparkled.add(k);
+  }, [all]);
+  if (!play) return null;
+  return (
+    <span className="sparkle" aria-hidden="true">
+      {SPARKS.map((style, i) => (
+        <i key={i} style={style}>
+          <svg viewBox="0 0 24 24" focusable="false">
+            <path d={STAR} />
+          </svg>
+        </i>
+      ))}
+    </span>
+  );
+}
+
 export interface StaffRowProps {
   staff: Employee[];
   state: GameState;
@@ -145,6 +200,11 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
   const shownCount = Math.max(0, fit - (ownerId ? 0 : 1));
   const shown = staff.slice(0, shownCount);
   const hidden = staff.length - shownCount;
+  // Folded people who earned a star today: "+N" sparkles once for all of them.
+  const foldedStars = staff
+    .slice(shownCount)
+    .filter((e) => e.starDay === state.day)
+    .map((e) => sparkleKey(state, e));
 
   // Work here disappears once pressed and the owner's chip takes its place, so focus follows to that chip.
   const moved = useRef(false);
@@ -333,6 +393,8 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
           const capacity = capacityOf(fx, e);
           const isOpen = e.id === open?.id;
           const classes = ['chip', e.isOwner && 'is-owner', busy >= capacity && 'is-full'].filter(Boolean).join(' ');
+          const marked = markDay(e, state.day);
+          const markId = `${popId}-mark-${e.id}`;
           return (
             <li key={e.id}>
               <button
@@ -342,6 +404,7 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
                 {...(e.isOwner ? guideAttr('ownerChip') : {})}
                 title={name}
                 aria-label={tn('staff.chip', capacity, { name, open: busy, capacity })}
+                aria-describedby={marked === null ? undefined : markId}
                 aria-expanded={isOpen}
                 aria-controls={isOpen ? popId : undefined}
                 onClick={() => setOpenId(isOpen ? null : e.id)}
@@ -355,6 +418,18 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
                   </span>
                 )}
                 <span className="chip-load num">{t('staff.load', { open: busy, capacity })}</span>
+                {marked !== null && (
+                  <>
+                    {/* On the chip's corner, out of its width, so the chips fit as before. */}
+                    <span className="star-mark" title={t('staff.starMark', { day: marked })} aria-hidden="true">
+                      ↑
+                    </span>
+                    <span id={markId} hidden>
+                      {t('staff.starMark', { day: marked })}
+                    </span>
+                  </>
+                )}
+                {e.starDay === state.day && <Sparkle key={sparkleKey(state, e)} stars={[sparkleKey(state, e)]} />}
               </button>
             </li>
           );
@@ -373,6 +448,7 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
               onClick={() => setOpenId(listOpen ? null : ALL)}
             >
               {t('staff.more', { n: hidden })}
+              {foldedStars.length > 0 && <Sparkle key={foldedStars.join(' ')} stars={foldedStars} />}
             </button>
           </li>
         )}
@@ -397,7 +473,8 @@ export function StaffRow({ staff: people, state, fx, title, dept, onWorkHere, on
           <ul>
             {staff.map((e) => (
               <li key={e.id}>
-                <StaffStats employee={e} fx={fx} nameLang={nameLangOf(state, e.officeId, e.name)} />
+                <StaffStats employee={e} fx={fx} nameLang={nameLangOf(state, e.officeId, e.name)}
+                  markDay={markDay(e, state.day)} />
                 <LetGo employee={e} state={state} fx={fx} onLetGo={letGo} onAsk={showAsk} />
               </li>
             ))}
@@ -654,10 +731,53 @@ function WinChanceSources({ employee: e, fx }: { employee: Employee; fx: EffectT
 }
 
 /**
- * One person's name and stats as they work now, each with its sources, for the chip's card and the department's list.
- * `nameLang` is the language their name is written in (`nameLangOf`).
+ * The "↑" after a name in the department's list, for a star earned in the last `B.growth.markDays`; hovering it (a tap
+ * on a phone) says the day.
  */
-function StaffStats({ employee: e, fx, nameLang }: { employee: Employee; fx: EffectTable; nameLang: string | undefined }) {
+function StarMark({ day }: { day: number }) {
+  const { t } = useT();
+  const words = t('staff.starMark', { day });
+  return (
+    <Tooltip text={words} tap className="star-mark-tip">
+      <span className="star-mark is-inline" role="img" aria-label={words}>
+        ↑
+      </span>
+    </Tooltip>
+  );
+}
+
+/**
+ * Under a person's name: as many stars as they can earn, those earned solid. Its words say only how many are earned,
+ * never how far the next one is. The owner, who never grows, has none. It takes only the numbers it draws, so a long
+ * list's rows skip it on the days nobody's stars change.
+ */
+const StaffStars = memo(function StaffStars({ isOwner, potential, stars }: { isOwner: boolean; potential: number;
+  stars: number }) {
+  const { t } = useT();
+  if (isOwner || potential === 0) return null;
+  const words =
+    stars === 0
+      ? t('staff.starsNone', { max: potential })
+      : stars >= potential
+        ? t('staff.starsFull')
+        : t('staff.starsEarned', { n: stars, max: potential });
+  return (
+    <div className="staff-stars">
+      {/* Its words are the stars' own name, so the tooltip needs to be in the page only while it shows. */}
+      <Tooltip text={words} tap lazy>
+        <Stars slots="potential" earned={stars} potential={potential} label={words} />
+      </Tooltip>
+    </div>
+  );
+});
+
+/**
+ * One person's name, stars and stats as they work now, each stat with its sources, for the chip's card and the
+ * department's list. What their stars gave is inside their own figures, with no line of its own. `nameLang` is the
+ * language their name is written in (`nameLangOf`); `markDay`, the list's "↑" after the name.
+ */
+function StaffStats({ employee: e, fx, nameLang, markDay: marked = null }: { employee: Employee; fx: EffectTable;
+  nameLang: string | undefined; markDay?: number | null }) {
   const i18n = useT();
   const { t, tn, money, lang } = i18n;
   const name = e.isOwner ? t('staff.owner') : e.name;
@@ -668,7 +788,11 @@ function StaffStats({ employee: e, fx, nameLang }: { employee: Employee; fx: Eff
   const pct = (v: number) => t('hire.winRateValue', { pct: Math.round(v * 100) });
   return (
     <>
-      <h3>{e.isOwner ? name : <PersonName name={name} lang={nameLang} />}</h3>
+      <h3>
+        {e.isOwner ? name : <PersonName name={name} lang={nameLang} />}
+        {marked !== null && <StarMark day={marked} />}
+      </h3>
+      <StaffStars isOwner={e.isOwner} potential={e.potential} stars={e.stars} />
       <dl className="staff-stats">
         <dt>{t('hire.speed')}</dt>
         <dd>{t('hire.speedValue', { v: oneDecimal(lang, speedOf(fx, e)) })}</dd>
@@ -694,6 +818,14 @@ function StaffStats({ employee: e, fx, nameLang }: { employee: Employee; fx: Eff
         )}
         <dt>{t('staff.salary')}</dt>
         <dd>{e.isOwner ? t('staff.noSalary') : t('money.perMonth', { amount: money(salaryOf(fx, e)) })}</dd>
+        {/* What they were hired at, once raises have moved their pay from it. */}
+        {!e.isOwner && e.salary !== e.hiredSalary && (
+          <dd className="src-list">
+            <ul>
+              <li>{t('staff.hiredAt', { amount: t('money.perMonth', { amount: money(e.hiredSalary) }) })}</li>
+            </ul>
+          </dd>
+        )}
       </dl>
     </>
   );

@@ -16,7 +16,7 @@ export function createGame(opts: {
 }): GameState {
   const { seed, homePortId, mode, tutorial = false, events = false } = opts;
   const s: GameState = {
-    version: 6,
+    version: 7,
     seed,
     rngState: seed,
     mode,
@@ -59,6 +59,12 @@ export function createGame(opts: {
     isOwner: true,
     salary: 0,
     hiredDay: 0,
+    potential: 0,
+    stars: 0,
+    workedDays: 0,
+    starDay: null,
+    hiredSalary: 0,
+    raiseStars: 0,
     ...B.owner,
   });
 

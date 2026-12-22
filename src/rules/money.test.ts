@@ -6,9 +6,11 @@ import { addRevenue, cashFlowPerMonth, fixedMonthlyCosts, monthEnd, revenueSince
 import { createGame } from './newGame';
 import { pruneState } from './prune';
 import { softwareMonthlyCost, subscribe } from './software';
+import { stepDay } from './step';
 import type { GameState } from './types';
 import { setPolicy } from './upgrades';
 import { recordYearReport } from './yearReport';
+import { noGrowth } from './testStaff';
 
 /** Today's effects, as the daily loop folds them. */
 const fx = (s: GameState): EffectTable => foldEffects(s, s.day);
@@ -26,6 +28,7 @@ function gameWithHire(salary: number): GameState {
     speed: 1,
     capacity: 3,
     winRate: 0.4,
+    ...noGrowth(salary),
   });
   return s;
 }
@@ -212,6 +215,35 @@ describe('money', () => {
     expect(costs.software).toBe(softwareMonthlyCost(s));
     expect(costs.software).toBe(gofreightFms.price * 4 + gofreightRms.price * 3);
     expect(costs.total).toBe(costs.salaries + costs.rent + costs.software + costs.upgrades);
+  });
+
+  it("the year's last month end pays the old salaries, the next one the raised ones", () => {
+    const s = gameWithHire(3000);
+    s.cash = 1_000_000;
+    s.yearStart.cash = s.cash;
+    const payroll = (day: number) =>
+      s.log.find((l) => l.day === day && l.msg.key === 'log.payroll')!.msg.params!.amount;
+
+    while (s.day < B.daysPerYear - 1) stepDay(s);
+    const before = fixedMonthlyCosts(s, nextDayEffects(s));
+    expect(before.salaries).toBe(3000);
+    stepDay(s);
+    expect(payroll(B.daysPerYear)).toBe(before.salaries + before.rent);
+
+    // The year's report keeps the salaries it paid, and its profit is still the change in cash.
+    const [r] = s.yearReports;
+    expect(r.salaries).toBe(12 * 3000);
+    expect(r.profit).toBe(r.cashEnd - r.cashStart);
+    expect(r.raises).toMatchObject({ total: 60, topAmount: 60 });
+
+    // From the first day of the new year the Money panel shows the new salary.
+    const after = fixedMonthlyCosts(s, nextDayEffects(s));
+    expect(after.salaries).toBe(3060);
+    while (s.day < B.daysPerYear + B.daysPerMonth - 1) stepDay(s);
+    const next = fixedMonthlyCosts(s, nextDayEffects(s));
+    stepDay(s);
+    expect(payroll(B.daysPerYear + B.daysPerMonth)).toBe(3060 + next.rent);
+    expect(s.yearTotals.salaries).toBe(3060);
   });
 
   it("a cheaper building cuts that office's rent by 25%", () => {

@@ -78,7 +78,7 @@ export function oneDecimal(lang: I18n['lang'], n: number): string {
   return new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(n);
 }
 
-const MONEY_PARAMS = new Set(['amount', 'fee', 'rent']);
+const MONEY_PARAMS = new Set(['amount', 'fee', 'rent', 'total']);
 
 const PORT_PARAMS = new Set(['city', 'from', 'to']);
 

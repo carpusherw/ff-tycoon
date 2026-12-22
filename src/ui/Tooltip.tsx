@@ -33,6 +33,16 @@ export interface TooltipProps {
   children: ReactElement<{ 'aria-describedby'?: string }>;
   /** Extra classes for the wrapper, which takes the button's place in the layout. */
   className?: string;
+  /**
+   * For a picture rather than a button (a row of stars): a tap shows the tooltip and the next tap, there or
+   * anywhere else, hides it. A button's tap is its click, so a button's tooltip leaves taps alone.
+   */
+  tap?: boolean;
+  /**
+   * The tooltip is in the page only while it shows, and describes nothing while hidden: for a picture whose own name
+   * (`aria-label`) already says the same words, in a list that can be long (each person's stars).
+   */
+  lazy?: boolean;
 }
 
 /**
@@ -84,7 +94,7 @@ if (typeof document !== 'undefined') {
  * that takes the hover, so a disabled button (which some browsers give no pointer events) still shows it.
  * The tooltip floats over the page (no layout shift) and is kept inside the window.
  */
-export function Tooltip({ text, keys, keysLabel, hint, children, className }: TooltipProps) {
+export function Tooltip({ text, keys, keysLabel, hint, children, className, tap = false, lazy = false }: TooltipProps) {
   const id = useId();
   const wrapRef = useRef<HTMLSpanElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
@@ -116,6 +126,16 @@ export function Tooltip({ text, keys, keysLabel, hint, children, className }: To
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
+  // A tapped-open tooltip closes on a tap anywhere else.
+  useEffect(() => {
+    if (!open || !tap) return;
+    const onPointerDown = (e: globalThis.PointerEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) hide();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [open, tap]);
+
   // Below the button, or above it when there's no room below, and never past the window's edges.
   useLayoutEffect(() => {
     if (!open) return;
@@ -131,7 +151,8 @@ export function Tooltip({ text, keys, keysLabel, hint, children, className }: To
 
   if (text === null) return <span className={['tip', className].filter(Boolean).join(' ')}>{children}</span>;
 
-  const describedBy = [children.props['aria-describedby'], id].filter(Boolean).join(' ');
+  const present = open || !lazy;
+  const describedBy = [children.props['aria-describedby'], present && id].filter(Boolean).join(' ') || undefined;
   return (
     <span
       ref={wrapRef}
@@ -141,23 +162,35 @@ export function Tooltip({ text, keys, keysLabel, hint, children, className }: To
         clearTimer();
         timer.current = setTimeout(show, TOOLTIP_DELAY_MS);
       }}
-      onPointerLeave={hide}
-      onPointerDown={hide}
+      onPointerLeave={(e: PointerEvent) => {
+        // A finger leaves as it lifts; a tapped-open tooltip stays until the next tap.
+        if (tap && e.pointerType !== 'mouse') return;
+        hide();
+      }}
+      onPointerDown={(e: PointerEvent) => {
+        if (tap && e.pointerType !== 'mouse') {
+          if (open) hide();
+          else show();
+          return;
+        }
+        hide();
+      }}
       onFocus={() => {
         if (focusFromTab) show();
       }}
       onBlur={hide}
     >
       {cloneElement(children, { 'aria-describedby': describedBy })}
-      {createPortal(
-        <div ref={tipRef} id={id} role="tooltip" className="tooltip" hidden={!open} style={place}>
-          <span className="tooltip-label">
-            {keysLabel || (keys && keys.length > 0) ? <HotkeyHint action={text} keys={keys} keysLabel={keysLabel} /> : text}
-          </span>
-          {hint && <span className="tooltip-hint">{hint}</span>}
-        </div>,
-        document.body,
-      )}
+      {present &&
+        createPortal(
+          <div ref={tipRef} id={id} role="tooltip" className="tooltip" hidden={!open} style={place}>
+            <span className="tooltip-label">
+              {keysLabel || (keys && keys.length > 0) ? <HotkeyHint action={text} keys={keys} keysLabel={keysLabel} /> : text}
+            </span>
+            {hint && <span className="tooltip-hint">{hint}</span>}
+          </div>,
+          document.body,
+        )}
     </span>
   );
 }

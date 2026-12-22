@@ -44,6 +44,8 @@ const TEXT_PAIRS: [text: string, background: string][] = [
   ['bad', 'panel'],
   ['bad', 'panel-2'],
   ['on-bad', 'bad'],
+  // The "↑" for a star just earned.
+  ['on-star', 'star'],
 ];
 
 /**
@@ -56,6 +58,9 @@ const CONTROL_PAIRS: [control: string, background: string][] = [
   ['accent', 'panel'],
   // A held booking's dashed edge against the column around it.
   ['muted', 'panel'],
+  // A person's gold stars, on a candidate's card and on the staff stats card.
+  ['gold', 'panel'],
+  ['gold', 'panel-2'],
 ];
 
 describe.each([

@@ -14,6 +14,7 @@ import { DepartmentBoard, TASK_ROWS, type DepartmentBoardProps } from './Departm
 import { popoverPlace } from './Upgrades';
 import { visibleBox } from './visibleBox';
 import css from './styles.css?raw';
+import { noGrowth } from '../rules/testStaff';
 
 const game = () => createGame({ seed: 1, homePortId: 'TPE', mode: 'normal' });
 
@@ -119,6 +120,8 @@ function addStaff(s: GameState, dept: DeptKey, name: string, over: Partial<Emplo
     speed: 0.8,
     capacity: 2,
     winRate: 0.3,
+    // Hired at the salary they are given.
+    ...noGrowth(over.salary ?? 2400),
     ...over,
   };
   s.employees.push(e);
