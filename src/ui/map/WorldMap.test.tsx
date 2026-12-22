@@ -856,7 +856,7 @@ describe('WorldMap market events', () => {
     expect(drawn(s, sh.id, 0).title).toBe(late('en', s.shipments.find((x) => x.id === sh.id)!, 'Ship stuck in a canal'));
   });
 
-  it('ships waiting at one entrance stop in a line: the first at it, the others behind, none sailing backward', () => {
+  it('ships waiting at one entrance: the first at it, the others in a group beside it, none jumping', () => {
     const s = eventsGame(380);
     const ships = [sail(s, 'TPE', 'RTM')];
     play(s, 1);
@@ -875,14 +875,17 @@ describe('WorldMap market events', () => {
     for (const sh of now) expect(sh.voyage?.hold, sh.id).toMatchObject({ place: 'suez' });
     const spots = now.map((sh) => xy(drawn(s, sh.id).move));
     const [ex, ey] = project(...coords('suezSouth'));
-    // The first to arrive waits at the entrance. Each later one stands back along its course, toward the Red Sea,
-    // a ship's length behind the one ahead, or nearer where it stopped if it was closer than that.
+    // The first to arrive waits at the entrance. The later ones stopped less than a ship's length before it, so they
+    // wait in a group beside it, near the entrance. None stands on another's spot.
     expect(Math.hypot(spots[0][0] - ex, spots[0][1] - ey)).toBeLessThan(0.01);
     for (let i = 1; i < spots.length; i++) {
       const fromFirst = Math.hypot(spots[i][0] - ex, spots[i][1] - ey);
       expect(fromFirst, `ship ${i}`).toBeGreaterThan(1);
       expect(fromFirst, `ship ${i}`).toBeLessThanOrEqual(12 * i + 0.5);
-      expect(spots[i][1], `ship ${i} is behind the entrance, to the south`).toBeGreaterThan(ey);
+      for (let j = 0; j < i; j++) {
+        const apart = Math.hypot(spots[i][0] - spots[j][0], spots[i][1] - spots[j][1]);
+        expect(apart, `ships ${j} and ${i}`).toBeGreaterThanOrEqual(17 / 4);
+      }
     }
     // The line breaks up with no jump: each ship comes up to the entrance on its last day waiting and sails on.
     while (ships.some((sh) => s.shipments.find((x) => x.id === sh.id)?.voyage?.hold) || s.day < past + 10) {

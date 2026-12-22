@@ -16,7 +16,7 @@ import type { GameStore } from '../../app/store';
 import { useT } from '../../i18n/I18nProvider';
 import { customerName } from '../../rules/chain';
 import type { GameState, Shipment } from '../../rules/types';
-import { kmLeft, pointOnCourse } from '../../rules/voyage';
+import { kmLeft } from '../../rules/voyage';
 import { coords, PORTS, route, type PortId } from '../../rules/world';
 import { guideAttr } from '../guide/GuideBubble';
 import { BoatIcon } from '../Icons';
@@ -61,7 +61,8 @@ import {
 } from './labels';
 import { PinPopup, type PopupVariant } from './PinPopup';
 import { stripScroll, type Span, type StripPin } from './strip';
-import { headingDeg, MAP, project, projectPath, type Pose, type XY } from './projection';
+import { MAP, project, projectPath, type Pose, type XY } from './projection';
+import { poseAt, queuePlaces, type Spots } from './queue';
 
 export interface WorldMapProps {
   state: GameState;
@@ -109,7 +110,7 @@ const NARROW_LAPTOP = '(max-width: 1023px)';
  * at 375 px: drawn bigger on it, the pins keep about three quarters of their size on screen, which leaves their
  * labels room to show.
  */
-const FITTED_SCALE = 2.4;
+export const FITTED_SCALE = 2.4;
 /** Half a pin head's width in map units at scale 1: its 15-unit focus circle at 0.85, which a guide ring rings. */
 const PIN_HALF_WIDTH = 12.75;
 /** Room kept between a pin brought into view on the phone strip and the strip's edge, in px. */
@@ -187,50 +188,6 @@ function shipsToDraw(atSea: readonly Shipment[], s: GameState): readonly Shipmen
   return atSea.filter((sh) => kept.has(sh.id));
 }
 
-/** km along the course over which a ship's heading is read. */
-const HEADING_KM = 1;
-
-/** A ship `km` from the end of its course, on the map, heading along it. */
-function poseAt(sh: Shipment, km: number): Pose {
-  const here = project(...pointOnCourse(sh, km).lonLat);
-  const angle =
-    km >= HEADING_KM
-      ? headingDeg(here, project(...pointOnCourse(sh, km - HEADING_KM).lonLat))
-      : headingDeg(project(...pointOnCourse(sh, km + HEADING_KM).lonLat), here);
-  return { x: here[0], y: here[1], angle };
-}
-
-/** Map units between two ships waiting in line, at pin scale 1, and about how many km a map unit is. */
-const QUEUE_GAP = 12;
-const KM_PER_UNIT = (180 / MAP.height) * 111.2;
-
-/**
- * Where ships wait, as each one is drawn: ships waiting at the same spot stand in a line behind it along their
- * courses, the first to arrive at the spot itself. A ship moves up when the one ahead sails on. Returns the km left
- * each held ship is drawn at on `day`, for the ships at their spot that day.
- */
-function queueKm(ships: readonly Shipment[], day: number, k: number): Map<string, number> {
-  const lines = new Map<string, Shipment[]>();
-  for (const sh of ships) {
-    const hold = sh.voyage?.hold;
-    // On the day a hold is set the ship is still sailing to its spot, and on its last day the rules have let it go
-    // already: it sails on from the spot itself.
-    if (!hold || day <= hold.since || day >= hold.until) continue;
-    const [lon, lat] = pointOnCourse(sh, hold.atKm).lonLat;
-    const key = `${hold.place}@${lon.toFixed(2)},${lat.toFixed(2)}`;
-    lines.set(key, [...(lines.get(key) ?? []), sh]);
-  }
-  const out = new Map<string, number>();
-  for (const line of lines.values()) {
-    line.sort((a, b) => a.voyage!.hold!.since - b.voyage!.hold!.since || a.id.localeCompare(b.id));
-    line.forEach((sh, i) => {
-      const hold = sh.voyage!.hold!;
-      out.set(sh.id, Math.min(hold.fromKm, hold.atKm + i * QUEUE_GAP * k * KM_PER_UNIT));
-    });
-  }
-  return out;
-}
-
 /** A ship at sea as the map draws it today. */
 interface ShipView {
   id: string;
@@ -238,9 +195,18 @@ interface ShipView {
   path: XY[][];
   /** km left drawn at the start of today and of tomorrow: it glides from one to the other. */
   km: [number, number];
+  /** How far off its course it is drawn then, in map units: a ship waiting beside a line stands off it. */
+  off: [XY, XY];
   /** It waits all day: no wake, and nothing to move. */
   held: boolean;
   title: string;
+}
+
+/** A ship as drawn a share `f` of the way through today. */
+function poseOf(v: ShipView, f: number): Pose {
+  const pose = poseAt(v.sh, v.km[0] + (v.km[1] - v.km[0]) * f);
+  const [[x0, y0], [x1, y1]] = v.off;
+  return { ...pose, x: pose.x + x0 + (x1 - x0) * f, y: pose.y + y0 + (y1 - y0) * f };
 }
 
 /** Ships stay upright: they face left or right and only tilt a little with the route. */
@@ -359,19 +325,28 @@ export function WorldMap({
     ),
     [state],
   );
+  // The spots ships waiting in a group took on the days last drawn, so each keeps its spot while it waits.
+  const keptSpots = useRef<Spots>(new Map());
   const voyages = useMemo<ShipView[]>(() => {
-    const today = queueKm(atSea, state.day, k);
-    const tomorrow = queueKm(atSea, state.day + 1, k);
+    // Each waiting ship keeps its spot in its group from one day to the next.
+    const day0 = queuePlaces(atSea, state.day, k, keptSpots.current);
+    const day1 = queuePlaces(atSea, state.day + 1, k, day0.spots);
+    keptSpots.current = new Map([...day0.spots, ...day1.spots]);
+    const [today, tomorrow] = [day0.places, day1.places];
     const titleOf = shipTitles(i18n, state);
     forgetTurns(atSea);
     return shipsToDraw(atSea, state).map((sh) => {
-      const km: [number, number] = [today.get(sh.id) ?? kmLeft(sh, state.day), tomorrow.get(sh.id) ?? kmLeft(sh, state.day + 1)];
+      const [a, b] = [today.get(sh.id), tomorrow.get(sh.id)];
+      const km: [number, number] = [a?.km ?? kmLeft(sh, state.day), b?.km ?? kmLeft(sh, state.day + 1)];
+      const off: [XY, XY] = [a?.off ?? [0, 0], b?.off ?? [0, 0]];
+      const still = Math.abs(km[0] - km[1]) < 1e-6 && Math.hypot(off[1][0] - off[0][0], off[1][1] - off[0][1]) < 1e-6;
       return {
         id: sh.id,
         sh,
         path: coursePath(sh),
         km,
-        held: holdOn(sh, state.day) && Math.abs(km[0] - km[1]) < 1e-6,
+        off,
+        held: holdOn(sh, state.day) && still,
         title: titleOf(sh, customerName(state, sh)),
       };
     });
@@ -380,7 +355,7 @@ export function WorldMap({
   // Between days the ships glide on every animation frame; React only redraws them when the day changes. A ship that
   // waits all day stays where React drew it.
   useEffect(() => {
-    const moving = voyages.filter((v) => v.km[0] !== v.km[1]);
+    const moving = voyages.filter((v) => v.km[0] !== v.km[1] || v.off[0][0] !== v.off[1][0] || v.off[0][1] !== v.off[1][1]);
     if (reducedMotion || moving.length === 0) return;
     let lastFraction = -1;
     let frame = 0;
@@ -391,7 +366,7 @@ export function WorldMap({
         for (const v of moving) {
           const el = shipEls.current.get(v.id);
           if (!el) continue;
-          const { move, turn } = shipTransforms(poseAt(v.sh, v.km[0] + (v.km[1] - v.km[0]) * f), k);
+          const { move, turn } = shipTransforms(poseOf(v, f), k);
           el.move.setAttribute('transform', move);
           el.turn.setAttribute('transform', turn);
         }
@@ -976,7 +951,7 @@ export function WorldMap({
 
           <g className="map-ships">
             {voyages.map((v) => {
-              const { move, turn } = shipTransforms(poseAt(v.sh, v.km[0] + (v.km[1] - v.km[0]) * nowFraction), k);
+              const { move, turn } = shipTransforms(poseOf(v, nowFraction), k);
               return (
                 <g
                   key={v.id}

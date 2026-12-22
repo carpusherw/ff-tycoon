@@ -148,6 +148,34 @@ function busiestDay(
   return best;
 }
 
+/**
+ * The biggest line of three or more ships waiting at `place` on a day from `from` through `to` when none of the ships
+ * waiting there arrived that day: the day and the line's ships, first to arrive first. Null when there is none.
+ */
+function crowdedLine(game: GameState, place: string, from: number, to: number): { day: number; ids: string[] } | null {
+  const s = played(game, from - game.day);
+  let best: { day: number; ids: string[] } | null = null;
+  for (;;) {
+    const waiting = waitingShips(s, place);
+    if (!waiting.some((sh) => sh.voyage!.hold!.since === s.day)) {
+      const lines = new Map<string, typeof waiting>();
+      for (const sh of waiting) {
+        const [lon, lat] = pointOnCourse(sh, sh.voyage!.hold!.atKm).lonLat;
+        const key = `${lon.toFixed(2)},${lat.toFixed(2)}`;
+        lines.set(key, [...(lines.get(key) ?? []), sh]);
+      }
+      for (const line of lines.values()) {
+        if (line.length >= 3 && line.length > (best?.ids.length ?? 0)) {
+          line.sort((a, b) => a.voyage!.hold!.since - b.voyage!.hold!.since || a.id.localeCompare(b.id));
+          best = { day: s.day, ids: line.map((sh) => sh.id) };
+        }
+      }
+    }
+    if (s.day >= to) return best;
+    playOn(s, 1);
+  }
+}
+
 /** Where the event `game` announces makes ships wait (its port or its gate), and the day the most of them do. */
 function busiestFor(game: GameState): { day: number; ships: number; lines: number } {
   const ev = announced(game);
@@ -330,6 +358,50 @@ test('a stuck ship makes a queue at the canal', async ({ page }) => {
   await playTo(page, ev.endDay + 1);
   await expect(marker(page, gate)).toHaveCount(0);
   await expect.poll(() => shipsWaiting(page, place)).toBe(0);
+});
+
+test('a crowded line at the canal waits in a group beside its first ship', async ({ page }) => {
+  // Three or more ships in one line, checked on a day none of the ships waiting there arrived. A ship on its first
+  // day of waiting still stands where it stopped, and the rules can stop it closer to the first in line than a
+  // quarter of a ship (174 km, 3.99 px against a 4.0 px floor, in the save of issue #57); it slides to its spot that
+  // day.
+  const game = eventGameWhere('stuck', (g) => {
+    const ev = announced(g);
+    return crowdedLine(g, ev.gate!, ev.startDay, ev.endDay) !== null;
+  }, 'three or more ships wait in one line at the canal');
+  const ev = announced(game);
+  const gate = ev.gate!;
+  const place = t('en', `place.${gate}`);
+  const crowd = crowdedLine(game, gate, ev.startDay, ev.endDay)!;
+
+  await open(page, game);
+  await play(page, 1);
+  await gotIt(eventCard(page, t('en', 'ev.stuck.head', { canal: place }))).click();
+  await playTo(page, crowd.day);
+  const says = t('en', 'map.shipWaiting', { place });
+  for (const id of crowd.ids) await expect(page.locator(`[data-ship="${id}"] > title`)).toContainText(says);
+  // No ship of the line is drawn on top of another, and the group stays by the canal's ring.
+  const ring = (await page.locator(`.ev-ring[data-ring-for="${gate}"]`).boundingBox())!;
+  const ships = await page.locator('[data-testid="ship"]').evaluateAll(
+    (els, ids) =>
+      els
+        .filter((el) => ids.includes(el.getAttribute('data-ship')!))
+        .map((el) => {
+          const r = el.querySelector('.ship-hull')!.getBoundingClientRect();
+          return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width };
+        }),
+    crowd.ids,
+  );
+  expect(ships).toHaveLength(crowd.ids.length);
+  const ringAt = { x: ring.x + ring.width / 2, y: ring.y + ring.height / 2 };
+  const apart = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+  for (const [i, a] of ships.entries()) {
+    for (const b of ships.slice(i + 1)) expect(apart(a, b), 'two waiting ships on one spot').toBeGreaterThanOrEqual(a.w / 4);
+  }
+  const nearest = Math.min(...ships.map((sh) => apart(sh, ringAt)));
+  expect(nearest).toBeLessThanOrEqual(2 * ships[0].w + ring.width / 2);
+  const farthest = Math.max(...ships.map((sh) => apart(sh, ringAt)));
+  expect(farthest, 'the group stays by the canal').toBeLessThanOrEqual(3 * ships[0].w + ring.width / 2);
 });
 
 test("an accident's task can be worked off in Operations", async ({ page }) => {
