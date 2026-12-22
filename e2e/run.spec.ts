@@ -71,6 +71,7 @@ test('end screen offers the demo', async ({ page }) => {
   await expect(demo).toHaveAttribute('href', 'https://gofreight.com/get-demo?utm_campaign=62635067-ff-tycoon-launch&utm_source=ff-tycoon&utm_medium=game&utm_content=end-screen');
   await expect(demo).toHaveAttribute('target', '_blank');
   await expect(demo).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(page.locator('.demo').getByRole('img', { name: 'GoFreight' })).toBeVisible();
 });
 
 test('survives broken storage', async ({ page }) => {

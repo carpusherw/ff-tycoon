@@ -4,6 +4,7 @@ import type { MsgKey } from '../i18n';
 import { B } from '../rules/balance';
 import { companyValue } from '../rules/score';
 import type { GameState, Mode, YearReport } from '../rules/types';
+import { GoFreightLogo } from './brand/GoFreightLogo';
 import { signedMoney } from './format';
 import { ReportRow } from './YearReportDialog';
 
@@ -75,6 +76,7 @@ export function EndScreen({ state, onPlayAgain, saveFailed = false, onRetrySave 
         {lastReport && <LastYear report={lastReport} final={lastReport.year === fellInYear} />}
 
         <div className="demo">
+          <GoFreightLogo className="demo-logo" />
           <p>{t(bankrupt ? 'end.bankruptLine' : 'end.demoLine')}</p>
           <a className="btn btn-wide" href={DEMO_URL} target="_blank" rel="noopener noreferrer">
             {t('end.demoCta')}
