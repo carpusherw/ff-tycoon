@@ -522,19 +522,22 @@ describe('HiringDialog', () => {
     });
   });
 
-  describe('the stars note over the dialog', () => {
-    const potentialTargets = () => [...document.querySelectorAll('[data-guide="potential"]')];
+  describe('the reading-a-candidate note over the dialog', () => {
+    const statsTargets = () => [...document.querySelectorAll('[data-guide="candidateStats"]')];
 
-    it("marks the first open candidate's Potential row as its target", () => {
+    it("marks the first open candidate's whole stat block as its target", () => {
       const store = storeHiring('ops');
       mount(store);
-      expect(potentialTargets()).toHaveLength(1);
-      expect(potentialTargets()[0].closest('li')).toBe(candSlots()[0]);
-      expect(potentialTargets()[0]).toHaveTextContent('Potential');
+      expect(statsTargets()).toHaveLength(1);
+      const [target] = statsTargets();
+      expect(target.closest('li')).toBe(candSlots()[0]);
+      // Every row: the stats and the stars.
+      expect(target).toBe(candSlots()[0].querySelector('dl.stats'));
+      expect([...target.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual(['Speed', 'Capacity', 'Potential']);
       // Once the first is hired, the next open one is the target.
       fireEvent.click(within(candSlots()[0]).getByRole('button', { name: 'Hire' }));
-      expect(potentialTargets()).toHaveLength(1);
-      expect(potentialTargets()[0].closest('li')).toBe(candSlots()[1]);
+      expect(statsTargets()).toHaveLength(1);
+      expect(statsTargets()[0].closest('li')).toBe(candSlots()[1]);
     });
 
     it("while the note is up the dialog is inert, so its buttons can't take focus; after, they work again", () => {

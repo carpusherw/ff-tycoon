@@ -199,7 +199,7 @@ These use plain business Chinese rather than forwarder jargon, and no market sou
 | Step N of M (tour step count) | 第 N 步，共 M 步 | 第 N 步，共 M 步 | M3.5: the step count on each tour bubble. |
 | Potential (how many stars a person can earn) | 潛力 | 潜力 | M5: the hiring card's Potential row. |
 | Earn a star | 升星 | 升星 | M5: the log line (「怡君升上 2 星（最多 5 星）。」 / 「怡君升到 2 星（最多 5 星）。」), the stars' words and the "↑" mark. Never 升級 / 升级, which is the Upgrades panel's word. **Owner's choice** (M5 design). |
-| Raise (yearly pay rise) | 調薪 | 调薪 | M5: the yearly report's note and its log line, 本月起調薪 / 本月起调薪, and the first-time stars note. |
+| Raise (yearly pay rise) | 調薪 | 调薪 | M5: the yearly report's note and its log line, 本月起調薪 / 本月起调薪, and the first-time note on reading a candidate. |
 
 ## Market events (M6)
 

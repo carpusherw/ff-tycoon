@@ -900,7 +900,7 @@ describe('migrateSave', () => {
       expect(isValidSave(at(60, { guidance: guidance(false, ['deptUpgrades']), cards: [note('map')] }))).toBe(false);
     });
 
-    it('validation accepts the stars note as shown and queued, never with a new dot', () => {
+    it('validation accepts the reading-a-candidate note (part `potential`) as shown and queued, never with a new dot', () => {
       expect(isValidSave(at(60, {
         guidance: guidance(false, ['potential']),
         cards: [note('potential')],

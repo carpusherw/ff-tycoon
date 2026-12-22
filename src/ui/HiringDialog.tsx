@@ -32,11 +32,24 @@ const PIP_MAX = {
   winRate: B.hiring.winRate[1] * MAX_SKILL,
 };
 
+/**
+ * The stats a candidate's card shows for `dept`, in its order: each row's name (`hire.*`) and the reading-a-candidate
+ * note's line about it. Win rate is a Sales row only.
+ */
+export function cardStats(dept: DeptKey): { name: MsgKey; about: MsgKey }[] {
+  return [
+    { name: 'hire.speed', about: 'guide.note.candidate.speed' },
+    { name: 'hire.capacity', about: 'guide.note.candidate.capacity' },
+    ...(dept === 'sales' ? [{ name: 'hire.winRate', about: 'guide.note.candidate.winRate' } as const] : []),
+    { name: 'hire.potential', about: 'guide.note.candidate.potential' },
+  ];
+}
+
 export interface HiringDialogProps {
   store: GameStore;
   /** Called after the dialog closes with the department it was hiring for, so focus can go somewhere sensible. */
   onClosed?: (dept: DeptKey) => void;
-  /** The stars note is up over the dialog: the dialog's keys wait for it, and focus comes back to the dialog after. */
+  /** The reading-a-candidate note is up over the dialog: the dialog's keys wait for it, and focus comes back to the dialog after. */
   noteOpen?: boolean;
 }
 
@@ -133,7 +146,7 @@ export function HiringDialog({ store, onClosed, noteOpen = false }: HiringDialog
   const buy = (id: UpgradeId, officeId: string | null) => runAction(store, (s) => buyUpgrade(s, id, officeId));
   const focused = session.candidates.find((c) => c.candidateId === focusId) ?? session.candidates[0];
   const nameLang = (name: string) => nameLangOf(state, session.officeId, name);
-  // The stars note points at the first open candidate's Potential row.
+  // The reading-a-candidate note points at the first open candidate's stats.
   const firstOpen = slots.findIndex((slot) => slot.kind === 'open');
 
   return (
@@ -240,7 +253,7 @@ interface CandidateCardProps {
   dept: DeptKey;
   /** The language the candidate's name is written in (`nameLangOf`), for the name and its avatar letter. */
   nameLang: string | undefined;
-  /** Its Potential row is the stars note's target. */
+  /** Its stats are the reading-a-candidate note's target. */
   guide?: boolean;
   onFocus: () => void;
   onHire: () => void;
@@ -293,7 +306,7 @@ function CandidateBody({ candidate: c, salary, hotkey, dept, nameLang, guide, on
       <h3>
         <PersonName name={c.name} lang={nameLang} />
       </h3>
-      <dl className="stats">
+      <dl className="stats" {...(guide ? guideAttr('candidateStats') : {})}>
         <Stat label={t('hire.speed')} value={t('hire.speedValue', { v: oneDecimal(lang, c.speed) })} fill={c.speed / PIP_MAX.speed} />
         <Stat
           label={t('hire.capacity')}
@@ -307,7 +320,7 @@ function CandidateBody({ candidate: c, salary, hotkey, dept, nameLang, guide, on
             fill={c.winRate / PIP_MAX.winRate}
           />
         )}
-        <PotentialStat potential={c.potential} dept={dept} guide={guide} />
+        <PotentialStat potential={c.potential} dept={dept} />
       </dl>
       <span className="salary">{t('money.perMonth', { amount: money(salary) })}</span>
       <Tooltip text={hotkey ? t('hire.hire') : null} keys={hotkey ? [hotkey] : undefined} className="tip-block">
@@ -323,7 +336,7 @@ function CandidateBody({ candidate: c, salary, hotkey, dept, nameLang, guide, on
  * The candidate's potential as a stat row: five star places, the potential in gold, and no number. Hovering the
  * stars (a tap on a phone) says in words what they mean; a screen reader hears the first sentence as their name.
  */
-function PotentialStat({ potential, dept, guide }: { potential: number; dept: DeptKey; guide?: boolean }) {
+function PotentialStat({ potential, dept }: { potential: number; dept: DeptKey }) {
   const { t } = useT();
   const sales = dept === 'sales';
   const key: MsgKey =
@@ -336,7 +349,7 @@ function PotentialStat({ potential, dept, guide }: { potential: number; dept: De
         : 'hire.starsTip';
   const words = t(key, { n: potential });
   return (
-    <div className="stat stat-potential" {...(guide ? guideAttr('potential') : {})}>
+    <div className="stat stat-potential">
       <dt>{t('hire.potential')}</dt>
       <dd>
         <Tooltip text={words} tap>

@@ -16,7 +16,8 @@ export type GuidePart = (typeof GUIDE_PARTS)[number];
 /**
  * Tips: notes about something the player meets for the first time, not about a part of the screen. A tip hides
  * nothing and carries no "new" dot; it is listed in `revealed` once shown, so it shows once a run. The rule that
- * meets the moment queues it (`showTip`): the stars note, by the first job ad.
+ * meets the moment queues it (`showTip`): the reading-a-candidate note, by the first job ad. (Its id is
+ * `potential`, from when it was about the stars alone; saves hold it.)
  */
 export const TIP_PARTS = ['potential'] as const;
 export type TipPart = (typeof TIP_PARTS)[number];
@@ -39,8 +40,8 @@ export type GuideTargetId =
   | 'companyUpgrades'
   | 'software'
   | 'news'
-  // The first open candidate's Potential row in the hiring dialog.
-  | 'potential'
+  // The first open candidate's stats in the hiring dialog, every row.
+  | 'candidateStats'
   // The phone's Operations and Accounting department sub-tabs (tour step 3 on the phone).
   | 'deptTabOps'
   | 'deptTabAccounting';
@@ -93,7 +94,7 @@ export interface TipNote { part: TipPart; textKey: MsgKey; target: GuideTargetId
 
 /** The tips' notes, one per part in `TIP_PARTS` order. */
 export const TIP_NOTES: readonly TipNote[] = [
-  { part: 'potential', textKey: 'guide.note.potential', target: 'potential' },
+  { part: 'potential', textKey: 'guide.note.candidate', target: 'candidateStats' },
 ];
 
 /** The note for a note card's part, a part of the screen's or a tip's. */

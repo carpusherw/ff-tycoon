@@ -359,7 +359,13 @@ In Chinese: potential is 潛力 / 潜力, earning a star is 升星 **(owner)**, 
 
 Nothing this milestone adds starts hidden: the stars are on the first hiring card, where the player meets them.
 
-- **One note**, the first time the hiring dialog opens in a run with the tutorial on: it points at a candidate's stars and says "Stars show how far a person can grow. People earn them as they work, and get a raise each year end." "Got it" closes it, as for the other notes (§16, First-time guidance).
+- **One note, "Reading a candidate"**, the first time the hiring dialog opens in a run with the tutorial on. It outlines the first open candidate's whole stat block, every row, and says what each stat on the card means, one line each with the stat's name in bold as the card writes it:
+  - "Speed: how much work they finish in a day."
+  - "Capacity: how many tasks they can hold at once."
+  - "Win rate: how often customers accept their quotes." (only when hiring for Sales, the one department whose card shows it)
+  - "Potential: how far they can grow. People earn stars as they work, and get a raise each year end."
+
+  The owner asked on 2026-12-22 for the note to cover every stat in one bubble, not the stars alone. **(owner)** "Got it" closes it, as for the other notes (§16, First-time guidance). It shows over the hiring dialog, which waits under it, and never covers the stats it explains. On a laptop it sits under the candidates, so the first one's Hire and the other cards stay in sight; on a phone it sits under them too when it fits there, else under the first candidate's stats. **(builder)**
 - The first star earned and the first raise need no note: the log line, the sparkle and the yearly report's line say what happened where it happens.
 - A run that started before this milestone and has the tutorial on shows the note the next time it hires.
 
@@ -1429,7 +1435,7 @@ Scope issue: [#52](https://github.com/carpusherw/ff-tycoon/issues/52). The owner
 
 ### M5 Staff depth: issue #12 — built 2026-12-22
 
-Plan: [`2026-12-21-m5-staff-depth.md`](../plans/2026-12-21-m5-staff-depth.md). Scope issue: [#12](https://github.com/carpusherw/ff-tycoon/issues/12). Every hire now has a potential of 1 to 5 stars and earns them one at a time with the days they work: each star makes them faster, a Sales person also wins more quotes, and the 1st and 3rd add capacity. At each year end everyone but the owner gets a raise, 2% plus 6% for each star earned that year, and a candidate's asking pay rises 2% a year. The hiring card shows the potential as stars, the stats card and the "+N" list show the stars earned, a new star brings a log line, a sparkle and a "↑" for 7 days, and the yearly report names the raises. A guided run gets one note about the stars at its first job ad. M6.2 saves load as save format 7. No number needed tuning (§8, Balance). Built, not yet play-tested by the owner.
+Plan: [`2026-12-21-m5-staff-depth.md`](../plans/2026-12-21-m5-staff-depth.md). Scope issue: [#12](https://github.com/carpusherw/ff-tycoon/issues/12). Every hire now has a potential of 1 to 5 stars and earns them one at a time with the days they work: each star makes them faster, a Sales person also wins more quotes, and the 1st and 3rd add capacity. At each year end everyone but the owner gets a raise, 2% plus 6% for each star earned that year, and a candidate's asking pay rises 2% a year. The hiring card shows the potential as stars, the stats card and the "+N" list show the stars earned, a new star brings a log line, a sparkle and a "↑" for 7 days, and the yearly report names the raises. A guided run gets one note at its first job ad that explains each stat on a candidate's card. M6.2 saves load as save format 7. No number needed tuning (§8, Balance). Built, not yet play-tested by the owner.
 
 **Open for the owner:** the game is safer late than the limits allow, about 1 typical game in 60 and 1 no-software game in 6 bankrupt after year 3, against the 1 in 10 and 1 in 4 tuned towards (§8, Balance); the light theme's darker gold for the stars; and the "↑" on a chip, whose words don't show on a phone tap (§8, What the player sees).
 

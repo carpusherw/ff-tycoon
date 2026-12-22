@@ -3557,6 +3557,10 @@ kbd.kbd-combo,
   text-align: left;
   pointer-events: auto;
 }
+/* A longer text (the reading-a-candidate note): wider, so it fits under the hiring dialog's cards. */
+.guide-bubble.is-wide {
+  width: 500px;
+}
 /* No target on screen: in the middle, without an arrow. */
 .guide-bubble.is-centered {
   left: 50%;
@@ -3572,6 +3576,15 @@ kbd.kbd-combo,
 }
 .guide-text b {
   font-weight: 800;
+}
+/* A note's list under its title: one line per item, no bullets. */
+.guide-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
 }
 .guide-actions {
   display: flex;

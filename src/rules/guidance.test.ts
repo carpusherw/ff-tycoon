@@ -256,11 +256,12 @@ describe('ending guidance', () => {
   });
 });
 
-describe('the stars note (a tip: it hides nothing)', () => {
+describe('the reading-a-candidate note (a tip: it hides nothing)', () => {
   const hire = (s: GameState) => startHiring(s, nextDayEffects(s), 'o1', 'ops');
 
-  it('is its own part, pointing at the Potential row, and no part of the screen', () => {
-    expect(TIP_NOTES).toEqual([{ part: 'potential', textKey: 'guide.note.potential', target: 'potential' }]);
+  it("is its own part, pointing at a candidate's stats, and no part of the screen", () => {
+    // Its part keeps the id `potential`, which saves hold.
+    expect(TIP_NOTES).toEqual([{ part: 'potential', textKey: 'guide.note.candidate', target: 'candidateStats' }]);
     expect(GUIDE_PARTS).not.toContain('potential');
   });
 

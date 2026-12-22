@@ -2380,8 +2380,8 @@ describe('first-time guidance', () => {
     const store = createGameStore(guidedGame(59));
     mount(store, { ...baseSettings, autoPause: false });
     fireEvent.click(hireButton('Sales'));
-    // The stars note comes with the first job ad's dialog, over it.
-    expect(note()).toHaveTextContent('Stars show how far a person can grow.');
+    // The reading-a-candidate note comes with the first job ad's dialog, over it.
+    expect(note()).toHaveTextContent('Reading a candidate.');
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
     playTo(store, 60);
     expect(store.getState().cards).toEqual([{ kind: 'note', part: 'deptUpgrades' }]);
@@ -2492,11 +2492,17 @@ describe('first-time guidance', () => {
     expect(hasDot(topBar().getByRole('button', { name: 'Software' }))).toBe(false);
   });
 
-  describe('the stars note', () => {
-    const STARS = 'Stars show how far a person can grow. People earn them as they work, and get a raise each year end.';
-    const hiring = () => screen.getByRole('dialog', { name: 'Hiring · Sales' });
+  describe('the reading-a-candidate note', () => {
+    const SALES = [
+      'Speed: how much work they finish in a day.',
+      'Capacity: how many tasks they can hold at once.',
+      'Win rate: how often customers accept their quotes.',
+      'Potential: how far they can grow. People earn stars as they work, and get a raise each year end.',
+    ];
+    const lines = (bubble: HTMLElement) => within(bubble).getAllByRole('listitem').map((li) => li.textContent);
+    const hiring = (dept = 'Sales') => screen.getByRole('dialog', { name: `Hiring · ${dept}` });
 
-    it("the first job ad's dialog brings it, over the dialog, pointing at the first candidate's Potential row", async () => {
+    it("the first job ad's dialog brings it, over the dialog, pointing at the first candidate's stats", async () => {
       stubWidth(false);
       const user = userEvent.setup();
       const store = createGameStore(guidedGame(10));
@@ -2504,14 +2510,18 @@ describe('first-time guidance', () => {
       fireEvent.click(hireButton('Sales'));
       expect(hiring()).toBeInTheDocument();
       const bubble = note()!;
-      expect(bubble).toHaveTextContent(STARS);
-      // Its first sentence is the bold lead, as every note's is.
-      expect(bubble.querySelector('b')).toHaveTextContent(/^Stars show how far a person can grow\.$/);
+      // A bold title, then a list: one line per stat on the card, its name in bold as the card writes it.
+      expect(bubble.querySelector('.guide-text > p > b')).toHaveTextContent(/^Reading a candidate\.$/);
+      expect(within(bubble).getByRole('list')).toBeInTheDocument();
+      expect(lines(bubble)).toEqual(SALES);
+      const names = [...bubble.querySelectorAll('li > b')].map((b) => b.textContent);
+      const card = hiring().querySelector('.cands > li')!;
+      expect(names).toEqual([...card.querySelectorAll('dt')].map((dt) => dt.textContent));
+      expect(names).toEqual(['Speed', 'Capacity', 'Win rate', 'Potential']);
       expect(document.activeElement).toBe(within(bubble).getByRole('button', { name: 'Got it' }));
-      const targets = [...document.querySelectorAll('[data-guide="potential"]')];
+      const targets = [...document.querySelectorAll('[data-guide="candidateStats"]')];
       expect(targets).toHaveLength(1);
-      expect(targets[0].closest('.cand')).toBe(hiring().querySelector('.cands > li'));
-      expect(targets[0]).toHaveTextContent('Potential');
+      expect(targets[0]).toBe(card.querySelector('dl.stats'));
       expect(document.querySelectorAll('.guide-ring')).toHaveLength(1);
       expect(pressed('Pause')).toBe('true');
       // Nothing on the screen appeared with it: no dot anywhere.
@@ -2560,13 +2570,37 @@ describe('first-time guidance', () => {
       expect(store.getState().hiring!.candidates).toHaveLength(3);
     });
 
+    it('over an Operations job ad it has no Win rate line, as the card has no Win rate row', () => {
+      stubWidth(false);
+      const store = createGameStore(guidedGame(10));
+      mount(store);
+      fireEvent.click(hireButton('Operations'));
+      expect(hiring('Operations')).toBeInTheDocument();
+      expect(lines(note()!)).toEqual([SALES[0], SALES[1], SALES[3]]);
+    });
+
+    it("in Chinese each line's name is the card's own word (成单率 in Simplified)", () => {
+      stubWidth(false);
+      const store = createGameStore(guidedGame(10));
+      mount(store, { ...baseSettings, lang: 'zh-Hans' });
+      fireEvent.click(document.querySelector('[data-hire-dept="sales"]')!);
+      const bubble = document.querySelector<HTMLElement>('.guide-bubble')!;
+      expect(bubble.querySelector('.guide-text > p > b')).toHaveTextContent(/^怎么看候选人。$/);
+      expect(lines(bubble)).toEqual([
+        '速度：一天能干完多少活。',
+        '容量：同时能接几项任务。',
+        '成单率：报价被客户接受的几率。',
+        '潜力：能成长多少。员工会边干边升星，每年年底也会调薪。',
+      ]);
+    });
+
     it('on the phone it shows over the dialog the same way', () => {
       stubWidth(true);
       const store = createGameStore(guidedGame(10));
       mount(store);
       fireEvent.click(hireButton('Sales'));
       expect(hiring()).toBeInTheDocument();
-      expect(note()).toHaveTextContent(STARS);
+      expect(lines(note()!)).toEqual(SALES);
       expect(document.querySelectorAll('.guide-ring')).toHaveLength(1);
       fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
       expect(note()).not.toBeInTheDocument();
@@ -2582,7 +2616,7 @@ describe('first-time guidance', () => {
       expect(s.pauseReasons).toEqual(['news']);
       const store = createGameStore(s);
       mount(store);
-      expect(note()).toHaveTextContent(STARS);
+      expect(lines(note()!)).toEqual(SALES);
       expect(pressed('Pause')).toBe('true');
       fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
       expect(store.getState().pauseReasons).toEqual([]);

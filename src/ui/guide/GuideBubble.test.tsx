@@ -18,11 +18,13 @@ function Bubble({
   onEscape = () => {},
   onOk = () => {},
   passThrough,
+  avoid,
 }: {
   targets: GuideTargetId[];
   onEscape?: () => void;
   onOk?: () => void;
   passThrough?: boolean;
+  avoid?: string;
 }) {
   return (
     <GuideBubble
@@ -30,6 +32,7 @@ function Bubble({
       label="Step 3 of 6"
       onEscape={onEscape}
       passThrough={passThrough}
+      avoid={avoid}
       actions={
         <>
           <button type="button">Back</button>
@@ -153,6 +156,60 @@ describe('GuideBubble', () => {
     expect(left).toBe(15);
     // ...with its arrow over the chip's middle, not over another target.
     expect(parseFloat(bubble.style.getPropertyValue('--ax'))).toBe(60 - left);
+  });
+
+  it('it also keeps clear of what `avoid` matches, which gets no outline', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(500);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200);
+    render(
+      <>
+        <ul className="cands">
+          <li>
+            <dl {...guideAttr('candidateStats')} />
+          </li>
+        </ul>
+        <Bubble targets={['candidateStats']} avoid=".cands" />
+      </>,
+    );
+    // The first card's stats, in a row of three cards across the middle of a laptop screen.
+    place(document.querySelector('.cands')!, 300, 248, 680, 287);
+    place(document.querySelector('[data-guide]')!, 313, 352, 192, 85);
+    fireEvent(window, new Event('resize'));
+
+    expect(document.querySelectorAll('.guide-ring')).toHaveLength(1);
+    // The right of the stats has the most room, but it's over the other cards: the bubble goes under the row,
+    // 14 px clear of it, its arrow as near the stats' middle as its corner allows.
+    const bubble = screen.getByRole('dialog');
+    expect(bubble).toHaveAttribute('data-side', 'bottom');
+    expect(parseFloat(bubble.style.top)).toBe(248 + 287 + 14);
+    expect(parseFloat(bubble.style.left)).toBe(640 - 250);
+    expect(parseFloat(bubble.style.getPropertyValue('--ax'))).toBe(26);
+  });
+
+  it('short of room for its gap, it sits as near as the screen allows, if that still covers nothing', () => {
+    vi.stubGlobal('innerHeight', 720);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(500);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(211);
+    render(
+      <>
+        <ul className="cands">
+          <li>
+            <dl {...guideAttr('candidateStats')} />
+          </li>
+        </ul>
+        <Bubble targets={['candidateStats']} avoid=".cands" />
+      </>,
+    );
+    // A shorter laptop screen: under the cards there are 216 px, less than the bubble and its 14 px gap.
+    place(document.querySelector('.cands')!, 300, 208, 680, 286);
+    place(document.querySelector('[data-guide]')!, 313, 312, 192, 85);
+    fireEvent(window, new Event('resize'));
+
+    // Still under the cards, 10 px from the screen's bottom edge and clear of them, rather than over the other cards.
+    const bubble = screen.getByRole('dialog');
+    expect(bubble).toHaveAttribute('data-side', 'bottom');
+    expect(parseFloat(bubble.style.top)).toBe(720 - 10 - 211);
+    expect(parseFloat(bubble.style.left)).toBe(640 - 250);
   });
 
   it('a pin scrolled out of its strip, even partly, gets no ring; the map it sits in keeps its own', () => {

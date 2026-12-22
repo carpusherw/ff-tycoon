@@ -680,8 +680,13 @@ export const en = {
   'error.cantLetGo': 'That person can’t be let go right now.',
   'guide.note.news':
     'New: the news. From now on the market can turn: strikes, storms, booms and slumps. Most are announced here a week or two ahead.',
-  'guide.note.potential':
-    'Stars show how far a person can grow. People earn them as they work, and get a raise each year end.',
+  // The first job ad's note: a title, then one line per stat the card shows, its name the card's own (`hire.*`).
+  'guide.note.candidate': 'Reading a candidate.',
+  'guide.note.candidate.line': '{name}: {text}',
+  'guide.note.candidate.speed': 'how much work they finish in a day.',
+  'guide.note.candidate.capacity': 'how many tasks they can hold at once.',
+  'guide.note.candidate.winRate': 'how often customers accept their quotes.',
+  'guide.note.candidate.potential': 'how far they can grow. People earn stars as they work, and get a raise each year end.',
   'place.suez': 'Suez Canal',
   'place.panama': 'Panama Canal',
   'place.redSea': 'Southern Red Sea',

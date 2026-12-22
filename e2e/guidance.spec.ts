@@ -175,29 +175,48 @@ test('a note waits behind an open popover, and no popover opens over a note', as
   await expect(page.getByRole('dialog')).toHaveCount(1);
 });
 
-/** A guided run on day 10 that hasn't posted a job ad yet, so its first one brings the stars note. */
+/** A guided run on day 10 that hasn't posted a job ad yet, so its first one brings the reading-a-candidate note. */
 function beforeFirstJobAd() {
   const s = guidedGame(10);
   s.guidance!.revealed = s.guidance!.revealed.filter((p) => p !== 'potential');
   return s;
 }
 
-const STARS = 'Stars show how far a person can grow. People earn them as they work, and get a raise each year end.';
+const READING = 'Reading a candidate.';
+const SALES_LINES = [
+  'Speed: how much work they finish in a day.',
+  'Capacity: how many tasks they can hold at once.',
+  'Win rate: how often customers accept their quotes.',
+  'Potential: how far they can grow. People earn stars as they work, and get a raise each year end.',
+];
 
-/** Opens the Sales hiring dialog and checks the stars note is over it, outlining the first Potential row. */
-async function starsNoteOverHiring(page: Page) {
+type Box = { x: number; y: number; width: number; height: number };
+const covers = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+/**
+ * Opens the Sales hiring dialog (in `lang`, English by default) and checks the reading-a-candidate note is over it,
+ * outlining the first candidate's stats and covering none of them.
+ */
+async function candidateNoteOverHiring(page: Page, lang?: string) {
+  if (lang) {
+    await page.addInitScript(
+      ([key, value]) => window.localStorage.setItem(key, value),
+      [SETTINGS_KEY, JSON.stringify({ lang, theme: 'system', autoPause: true, tutorial: true })],
+    );
+  }
   await seedSave(page, beforeFirstJobAd());
   await page.goto('./');
-  await page.getByRole('button', { name: 'Continue your company' }).click();
-  await page.getByRole('region', { name: 'Sales', exact: true }).getByRole('button', { name: /^Hire · / }).click();
-  const hiring = page.getByRole('dialog', { name: 'Hiring · Sales' });
-  const note = page.getByRole('dialog', { name: 'New' });
+  await page.locator('.screen-card > .btn-wide').click();
+  await page.locator('[data-hire-dept="sales"]').first().click();
+  const hiring = page.locator('.hire');
+  const note = page.locator('.guide-bubble');
   // The dialog is drawn, but inert under the note until Got it; the note itself isn't.
-  await expect(page.locator('.hire')).toBeVisible();
-  expect(await page.locator('.hire').evaluate((el) => el.closest('[inert]') !== null)).toBe(true);
+  await expect(hiring).toBeVisible();
+  expect(await hiring.evaluate((el) => el.closest('[inert]') !== null)).toBe(true);
   expect(await note.evaluate((el) => el.closest('[inert]') === null)).toBe(true);
-  await expect(note).toContainText(STARS);
-  await expect(note.getByRole('button', { name: 'Got it' })).toBeFocused();
+  await expect(note.getByRole('listitem')).toHaveCount(4);
+  const gotIt = note.locator('.guide-actions button');
+  await expect(gotIt).toBeFocused();
   // It draws above the dialog: what's under its middle is the note itself.
   const box = (await note.boundingBox())!;
   const top = await page.evaluate(
@@ -205,21 +224,35 @@ async function starsNoteOverHiring(page: Page) {
     [box.x + box.width / 2, box.y + box.height / 2],
   );
   expect(top).toBe(true);
-  // It outlines the first candidate's Potential row, and leaves it in sight.
-  const target = page.locator('.hire .cands > li').first().locator('[data-guide="potential"]');
+  // It outlines the first candidate's whole stat block, and leaves every row of it in sight.
+  const first = hiring.locator('.cands > li').first();
+  const target = first.locator('[data-guide="candidateStats"]');
   await expect(target).toBeVisible();
+  await expect(target.locator('.stat')).toHaveCount(4);
   await expect(page.locator('.guide-ring')).toHaveCount(1);
-  const row = (await target.boundingBox())!;
+  const stats = (await target.boundingBox())!;
   const ring = (await page.locator('.guide-ring').boundingBox())!;
-  expect(ring.x <= row.x && ring.y <= row.y).toBe(true);
-  expect(ring.x + ring.width >= row.x + row.width && ring.y + ring.height >= row.y + row.height).toBe(true);
-  const covers = box.x < row.x + row.width && row.x < box.x + box.width && box.y < row.y + row.height && row.y < box.y + box.height;
-  expect(covers, 'the note covers its target').toBe(false);
-  return { hiring, note, box };
+  expect(ring.x <= stats.x && ring.y <= stats.y).toBe(true);
+  expect(ring.x + ring.width >= stats.x + stats.width && ring.y + ring.height >= stats.y + stats.height).toBe(true);
+  expect(covers(box, stats), 'the note covers the stats').toBe(false);
+  // Got it is on screen as it opens: the player needn't scroll to reach it.
+  const viewport = page.viewportSize()!;
+  const button = (await gotIt.boundingBox())!;
+  expect(button.y >= 0 && button.y + button.height <= viewport.height, 'Got it is off screen').toBe(true);
+  return { hiring, note, box, first };
 }
 
-test("a guided run's first job ad brings the stars note over the hiring dialog, once", async ({ page }) => {
-  const { hiring, note } = await starsNoteOverHiring(page);
+test("a guided run's first job ad brings the reading-a-candidate note over the hiring dialog, once", async ({ page }) => {
+  const { hiring: dialog, note, box, first } = await candidateNoteOverHiring(page);
+  const hiring = page.getByRole('dialog', { name: 'Hiring · Sales' });
+  await expect(note.locator('.guide-text > p > b')).toHaveText(READING);
+  expect(await note.getByRole('listitem').allTextContents()).toEqual(SALES_LINES);
+  await expect(note.getByRole('listitem').locator('b')).toHaveText(await first.locator('dt').allTextContents());
+  // On a laptop it sits under the cards: the first candidate's Hire stays in sight, and no candidate is covered.
+  expect(covers(box, (await first.locator('.btn').boundingBox())!), 'the note covers the first Hire').toBe(false);
+  for (const card of await dialog.locator('.cands > li').all()) {
+    expect(covers(box, (await card.boundingBox())!), 'the note covers a candidate').toBe(false);
+  }
   const hireButtons = hiring.getByRole('button', { name: 'Hire', exact: true });
   // The dialog's keys wait for the note: 1 hires no one.
   await page.keyboard.press('1');
@@ -251,15 +284,17 @@ test("a guided run's first job ad brings the stars note over the hiring dialog, 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
 
-  test('the stars note fits over the hiring dialog', async ({ page }) => {
-    const { hiring, note, box } = await starsNoteOverHiring(page);
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(375);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-    await note.getByRole('button', { name: 'Got it' }).tap();
-    await expect(note).toBeHidden();
-    await expect(hiring).toBeVisible();
-  });
+  for (const lang of ['en', 'zh-Hant', 'zh-Hans']) {
+    test(`the reading-a-candidate note fits over the hiring dialog (${lang})`, async ({ page }) => {
+      const { hiring, note, box } = await candidateNoteOverHiring(page, lang);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(375);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+      await note.locator('.guide-actions button').tap();
+      await expect(note).toBeHidden();
+      await expect(hiring).toBeVisible();
+    });
+  }
 
   test('the day-90 note switches to the Offices tab', async ({ page }) => {
     await seedSave(page, guidedGame(88));
