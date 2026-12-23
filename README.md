@@ -2,7 +2,9 @@
 
 A short management game where you run a freight forwarding company for ten years. See how much you can earn!
 
-**Play it:** <https://carpusherw.github.io/ff-tycoon/>
+**Play it:** <https://tycoon.gofreight.com/>
+
+The game has moved to its own address, and this repository is no longer updated.
 
 ![The game screen: a world map with ships at sea, the money panel, a log, and the Sales, Operations and Accounting departments with their tasks](docs/readme/game.png)
 
